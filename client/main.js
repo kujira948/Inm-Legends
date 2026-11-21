@@ -65,16 +65,12 @@ const CloudSyncManager = {
         }
     },
 
-    // ELOの更新（ローカル + サーバー）
-    async updateElo(delta) {
-        let elo = parseInt(localStorage.getItem('inamu_elo') || '1200');
-        elo = Math.max(0, Math.min(9999, elo + delta));
-        localStorage.setItem('inamu_elo', elo.toString());
+    // レートはサーバーが計算する（ずる対策）。届いた値を覚えて表示するだけ
+    setEloFromServer(elo) {
+        if (typeof elo !== 'number') return;
+        localStorage.setItem('inamu_elo', String(elo));
         updateMyEloDisplay();
-        const name = localStorage.getItem('inamu_player_name') || 'ゲスト';
-        await this.save({ elo, name });
         this.updateRankingDisplay();
-        return elo;
     },
 
     // デッキの保存（ローカル + サーバー）
@@ -95,16 +91,10 @@ const CloudSyncManager = {
         const cloudData = await this.load();
         if (!cloudData) return; // ローカルモード
 
-        // サーバーのデータでローカルをアップデート（サーバー優先）
-        const localElo = parseInt(localStorage.getItem('inamu_elo') || '1200');
-        const cloudElo = cloudData.elo || 1200;
-        // より高いELOを採用（どちらかを失わないように）
-        const bestElo = Math.max(localElo, cloudElo);
-        localStorage.setItem('inamu_elo', bestElo.toString());
-        updateMyEloDisplay();
-        // サーバー側の記録が低いときは合わせておく（オンライン一覧・ランキングに正しいレートを出すため）
-        if (bestElo !== cloudElo) {
-            this.save({ elo: bestElo, name: localStorage.getItem('inamu_player_name') || 'ゲスト' });
+        // レートはサーバーの記録がいつも正しい（シーズンが変わって1000に戻ったときも、それに合わせる）
+        if (typeof cloudData.elo === 'number') {
+            localStorage.setItem('inamu_elo', String(cloudData.elo));
+            updateMyEloDisplay();
         }
 
         if (cloudData.deck && Array.isArray(cloudData.deck) && cloudData.deck.length === 6) {
@@ -2902,7 +2892,7 @@ let myPlayerId = null;
 
 function updateMyEloDisplay() {
     const el = document.getElementById('my-elo');
-    if (el) el.textContent = parseInt(localStorage.getItem('inamu_elo') || '1200', 10);
+    if (el) el.textContent = parseInt(localStorage.getItem('inamu_elo') || '1000', 10);
 }
 
 const PLAYER_STATUS_LABEL = { idle: '待機中', waiting: '対戦待ち', playing: '対戦中' };
@@ -3065,6 +3055,11 @@ function handleServerMessage(data) {
             break;
         case 'welcome':
             myPlayerId = data.playerId;
+            break;
+        case 'rating_update':
+            // 試合の結果からサーバーが計算したレート
+            CloudSyncManager.setEloFromServer(data.elo);
+            showRatingResult(data.delta, data.elo);
             break;
         case 'lobby_chat_history': {
             const box = document.getElementById('lobby-chat-messages');
@@ -6530,6 +6525,8 @@ function endGame(winner) {
     // オンライン対戦なら、サーバーに部屋を出ることを伝えてホスト役を解除する
     const wasOnline = !gameState.isBotMatch && !gameState.isPractice;
     if (wasOnline && socket && socket.readyState === WebSocket.OPEN) {
+        // どちらが勝ったかをサーバーに知らせる（両方の報告が合うと、サーバーがレートを計算する）
+        socket.send(JSON.stringify({ type: 'match_result', winner }));
         socket.send(JSON.stringify({ type: 'leave_room' }));
     }
     gameState.isHost = false;
@@ -6553,11 +6550,6 @@ function endGame(winner) {
     gameState.isPractice = false;
     const dpsPanel = document.getElementById('dps-panel');
     if (dpsPanel) dpsPanel.classList.add('hidden');
-
-    // ELO 計算 (簡易版)。オンライン対戦（すべてレート戦）だけ変わる。CPU対戦・練習場では変わらない
-    if (wasOnline) {
-        updateElo(winner === gameState.playerSide ? 32 : -32);
-    }
 }
 
 // 🏁 結果画面: 勝ち負け・試合時間・与えた／受けたダメージ・置いたユニット・レートの変化
@@ -6581,7 +6573,7 @@ function showResultScreen(winner, wasOnline, wasBot) {
         ['受けたダメージ', taken.toLocaleString()],
         ['置いたユニット', `${(gameState.stats && gameState.stats.placed) || 0}体`]
     ];
-    if (wasOnline) rows.push(['レート', win ? '+32' : '-32']);
+    if (wasOnline) rows.push(['レート', '計算中…']);
     const list = document.getElementById('result-stats');
     list.innerHTML = '';
     rows.forEach(([k, v]) => {
@@ -6589,6 +6581,7 @@ function showResultScreen(winner, wasOnline, wasBot) {
         r.className = 'result-row';
         const a = document.createElement('span'); a.textContent = k;
         const b = document.createElement('b'); b.textContent = v;
+        if (k === 'レート') b.id = 'result-rating';
         r.append(a, b);
         list.appendChild(r);
     });
@@ -6599,11 +6592,12 @@ function showResultScreen(winner, wasOnline, wasBot) {
     box.classList.remove('hidden');
 }
 
-function updateElo(delta) {
-    // CloudSyncManagerを通じてローカル+サーバー両方に保存
-    CloudSyncManager.updateElo(delta).then(elo => {
-        console.log(`ELO更新: ${elo > 0 ? '+' : ''}${delta} → 合計: ${elo}`);
-    });
+// 結果画面のレートの欄に、サーバーが計算した結果を出す
+function showRatingResult(delta, elo) {
+    const el = document.getElementById('result-rating');
+    if (!el || typeof delta !== 'number') return;
+    el.textContent = `${delta >= 0 ? '+' : ''}${delta} → ${elo}`;
+    el.style.color = delta >= 0 ? '#7bed9f' : '#ff6b81';
 }
 
 function removeBullet(index) {

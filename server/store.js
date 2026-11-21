@@ -1,0 +1,111 @@
+// ===============================================================
+// 📂 データの保存場所
+//   - 環境変数 MONGODB_URI があれば MongoDB Atlas（無料）に保存する
+//     → Render の無料プランでサーバーが眠っても・更新しても消えない
+//   - なければ今までどおり server/ のファイルに保存する（手元で動かすとき用）
+//   どちらの場合も、データは起動時にぜんぶ読み込んでメモリに置き、
+//   変わった分だけを少しまとめてから保存する（1回ごとに書かないので軽い）
+// ===============================================================
+const fs = require('fs');
+const path = require('path');
+
+const USER_FILE = path.join(__dirname, 'userdata.json');
+const CHAT_FILE = path.join(__dirname, 'chat_history.json');
+const FLUSH_MS = 2000;
+
+const users = new Map();      // token -> データ
+const dirtyUsers = new Set(); // 保存が必要な token
+let chat = [];
+let chatDirty = false;
+let mode = 'file';
+let db = null;
+let flushTimer = null;
+let flushing = false;
+
+async function init() {
+    const uri = process.env.MONGODB_URI;
+    if (uri) {
+        try {
+            const { MongoClient } = require('mongodb');
+            const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
+            await client.connect();
+            db = client.db(process.env.MONGODB_DB || 'inamu');
+            const docs = await db.collection('users').find({}).toArray();
+            for (const d of docs) { const t = d._id; delete d._id; users.set(t, d); }
+            const c = await db.collection('meta').findOne({ _id: 'lobby_chat' });
+            if (c && Array.isArray(c.messages)) chat = c.messages;
+            mode = 'mongo';
+            console.log(`[データ] MongoDB から ${users.size} 人分のデータを読み込みました`);
+            return;
+        } catch (err) {
+            console.error('[データ] MongoDB につながりませんでした。ファイルに保存します:', err.message);
+            db = null;
+        }
+    }
+    try {
+        if (fs.existsSync(USER_FILE)) {
+            const parsed = JSON.parse(fs.readFileSync(USER_FILE, 'utf8'));
+            for (const [t, d] of Object.entries(parsed)) users.set(t, d);
+        }
+        if (fs.existsSync(CHAT_FILE)) {
+            const parsed = JSON.parse(fs.readFileSync(CHAT_FILE, 'utf8'));
+            if (Array.isArray(parsed)) chat = parsed;
+        }
+        console.log(`[データ] ファイルから ${users.size} 人分のデータを読み込みました`);
+    } catch (err) {
+        console.error('[データ] ファイルの読み込みに失敗しました:', err.message);
+    }
+}
+
+function schedule() {
+    if (flushTimer) return;
+    flushTimer = setTimeout(() => { flushTimer = null; flush(); }, FLUSH_MS);
+}
+
+async function flush() {
+    if (flushing) { schedule(); return; }
+    flushing = true;
+    const tokens = [...dirtyUsers]; dirtyUsers.clear();
+    const hadChat = chatDirty;
+    try {
+        if (mode === 'mongo') {
+            if (tokens.length) {
+                await db.collection('users').bulkWrite(tokens.filter(t => users.has(t)).map(t => ({
+                    replaceOne: { filter: { _id: t }, replacement: users.get(t), upsert: true }
+                })), { ordered: false });
+            }
+            if (chatDirty) {
+                chatDirty = false;
+                await db.collection('meta').replaceOne({ _id: 'lobby_chat' }, { messages: chat }, { upsert: true });
+            }
+        } else {
+            if (tokens.length) {
+                await fs.promises.writeFile(USER_FILE, JSON.stringify(Object.fromEntries(users), null, 2), 'utf8');
+            }
+            if (chatDirty) {
+                chatDirty = false;
+                await fs.promises.writeFile(CHAT_FILE, JSON.stringify(chat), 'utf8');
+            }
+        }
+    } catch (err) {
+        console.error('[データ] 保存エラー（あとでもう一度保存します）:', err.message);
+        // 失敗した分はもう一度
+        tokens.forEach(t => dirtyUsers.add(t));
+        if (hadChat) chatDirty = true;
+        schedule();
+    } finally {
+        flushing = false;
+    }
+}
+
+module.exports = {
+    init,
+    flush,
+    mode: () => mode,
+    users,
+    getUser: t => users.get(t),
+    setUser(t, d) { users.set(t, d); dirtyUsers.add(t); schedule(); },
+    markUser(t) { if (users.has(t)) { dirtyUsers.add(t); schedule(); } },
+    getChat: () => chat,
+    setChat(list) { chat = list; chatDirty = true; schedule(); }
+};

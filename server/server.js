@@ -2,7 +2,6 @@ const express = require('express');
 const http = require('http');
 const WebSocket = require('ws');
 const path = require('path');
-const fs = require('fs');
 const BoardGamesServer = require('./boardgames-server'); // ♟ ☗ 将棋・チェス
 const compression = require('compression'); // 送るファイルを圧縮（軽量化）
 
@@ -17,84 +16,65 @@ const port = process.env.PORT || 3000;
 app.use(express.json());
 
 // ===============================================================
-// 📂 ユーザーデータ管理（サーバーサイド永続化: userdata.json）
-// GitHubやサーバー再起動時でもデータ（レート、デッキ、図鑑）を安全に保持
+// 📂 ユーザーデータ（レート・デッキ・図鑑）。保存先は store.js（MongoDB またはファイル）
 // ===============================================================
-const DATA_FILE = path.join(__dirname, 'userdata.json');
-const userDataStore = new Map(); // token -> { elo, deck, discoveredChimeras, name }
+const Store = require('./store');
+const START_ELO = 1000;
+// レートのシーズン。数字を上げると、全員のレートが START_ELO に戻る
+const RATING_SEASON = 2;
 
-// 起動時に保存済みデータをロード
-function loadUserData() {
-    try {
-        if (fs.existsSync(DATA_FILE)) {
-            const raw = fs.readFileSync(DATA_FILE, 'utf8');
-            const parsed = JSON.parse(raw);
-            for (const [token, data] of Object.entries(parsed)) {
-                userDataStore.set(token, data);
-            }
-            console.log(`[データ管理] ${userDataStore.size} 件のユーザーデータを読み込みました`);
+function newUser() {
+    return { elo: START_ELO, deck: null, discoveredChimeras: [], name: 'ゲスト', ratedGames: 0, season: RATING_SEASON };
+}
+function getOrCreateUser(token) {
+    let d = Store.getUser(token);
+    if (!d) { d = newUser(); Store.setUser(token, d); }
+    return d;
+}
+// 新しいシーズンになっていたら、全員のレートを最初の値に戻す
+function applySeasonReset() {
+    let n = 0;
+    Store.users.forEach((d, t) => {
+        if ((d.season || 1) < RATING_SEASON) {
+            d.elo = START_ELO; d.ratedGames = 0; d.wins = 0; d.losses = 0; d.season = RATING_SEASON;
+            Store.setUser(t, d); n++;
         }
-    } catch (err) {
-        console.error('[データ管理] データの読み込みに失敗しました:', err.message);
-    }
+    });
+    if (n) console.log(`[レート] シーズン${RATING_SEASON}: ${n}人のレートを${START_ELO}に戻しました`);
 }
-
-// データをファイルに非同期保存
-function saveUserData() {
-    try {
-        const obj = Object.fromEntries(userDataStore.entries());
-        fs.writeFile(DATA_FILE, JSON.stringify(obj, null, 2), 'utf8', (err) => {
-            if (err) console.error('[データ管理] 保存エラー:', err.message);
-        });
-    } catch (err) {
-        console.error('[データ管理] データ変換エラー:', err.message);
-    }
-}
-
-loadUserData();
 
 function getUserToken(req) {
-    return req.headers['x-user-token'] || null;
+    const t = req.headers['x-user-token'];
+    return typeof t === 'string' && /^[\w-]{1,64}$/.test(t) ? t : null;
 }
 
 // ユーザーデータの取得
 app.get('/api/userdata', (req, res) => {
     const token = getUserToken(req);
     if (!token) return res.status(400).json({ error: 'token required' });
-    const data = userDataStore.get(token) || {
-        elo: 1200,
-        deck: null,
-        discoveredChimeras: [],
-        name: 'ゲスト'
-    };
-    res.json(data);
+    const d = Store.getUser(token) || newUser();
+    res.json({ elo: d.elo, deck: d.deck, discoveredChimeras: d.discoveredChimeras, name: d.name, ratedGames: d.ratedGames || 0, season: RATING_SEASON });
 });
 
 // ユーザーデータの保存（部分更新）
+// ずる対策: レートはここでは変えられない（試合の結果を見てサーバーが計算する）
 app.post('/api/userdata', (req, res) => {
     const token = getUserToken(req);
     if (!token) return res.status(400).json({ error: 'token required' });
-    const existing = userDataStore.get(token) || { elo: 1200, deck: null, discoveredChimeras: [], name: 'ゲスト' };
-    const prevElo = existing.elo;
-    const { elo, deck, discoveredChimeras, name } = req.body;
-    if (elo !== undefined && typeof elo === 'number') existing.elo = Math.max(0, Math.min(9999, elo));
-    if (deck && Array.isArray(deck) && deck.length >= 1 && deck.length <= 10) existing.deck = deck;
-    if (discoveredChimeras && Array.isArray(discoveredChimeras)) existing.discoveredChimeras = discoveredChimeras;
-    if (name && typeof name === 'string') existing.name = name.slice(0, 20);
-    // レートが動いた = レート戦をした人（ランキングにはこの人たちだけを出す）
-    if (existing.elo !== prevElo) existing.ratedGames = (existing.ratedGames || 0) + 1;
-    userDataStore.set(token, existing);
-    saveUserData(); // ファイルへ自動保存
-    if (existing.elo !== prevElo) broadcastOnlinePlayers(); // ホーム画面のレート表示を更新
-    res.json({ ok: true, data: existing });
+    const d = getOrCreateUser(token);
+    const { deck, discoveredChimeras, name } = req.body || {};
+    if (Array.isArray(deck) && deck.length >= 1 && deck.length <= 10 && deck.every(k => typeof k === 'string' && k.length <= 40)) d.deck = deck;
+    if (Array.isArray(discoveredChimeras) && discoveredChimeras.length <= 2000) d.discoveredChimeras = discoveredChimeras.filter(k => typeof k === 'string').map(k => k.slice(0, 80));
+    if (name && typeof name === 'string') d.name = name.slice(0, 20);
+    Store.setUser(token, d);
+    res.json({ ok: true, data: { elo: d.elo, deck: d.deck, discoveredChimeras: d.discoveredChimeras, name: d.name } });
 });
 
-// ランキング上位20件
+// ランキング上位20件（レート戦をしたことがある人だけ）
 app.get('/api/ranking', (req, res) => {
-    const ranking = Array.from(userDataStore.entries())
-        // レート戦をしたことがある人だけ（遊びに来ただけの人で埋まらないように）
-        .filter(([, d]) => (d.ratedGames || 0) > 0 || (typeof d.elo === 'number' && d.elo !== 1200))
-        .map(([, d]) => ({ name: d.name || 'ゲスト', elo: d.elo || 1200 }))
+    const ranking = Array.from(Store.users.values())
+        .filter(d => (d.ratedGames || 0) > 0)
+        .map(d => ({ name: d.name || 'ゲスト', elo: typeof d.elo === 'number' ? d.elo : START_ELO }))
         .sort((a, b) => b.elo - a.elo)
         .slice(0, 20);
     res.json(ranking);
@@ -125,8 +105,8 @@ function playerStatus(ws) {
 }
 
 function playerElo(ws) {
-    const d = ws.userToken ? userDataStore.get(ws.userToken) : null;
-    return d && typeof d.elo === 'number' ? d.elo : 1200;
+    const d = ws.userToken ? Store.getUser(ws.userToken) : null;
+    return d && typeof d.elo === 'number' ? d.elo : START_ELO;
 }
 
 // オンライン一覧・対戦待ち人数を全員に送る。
@@ -159,37 +139,12 @@ function broadcastOnlinePlayers() {
 }
 
 // ===============================================================
-// 💬 全体チャット（ホーム画面）。履歴は chat_history.json に保存
-// ※ Render無料プランではサーバーが休止・再起動するとファイルが消えます
+// 💬 全体チャット（ホーム画面）。履歴は store.js で保存（MongoDB があれば消えない）
 // ===============================================================
-const CHAT_FILE = path.join(__dirname, 'chat_history.json');
 const CHAT_MAX_SAVED = 500;      // 保存する件数（古いものから消える）
 const CHAT_SEND_ON_JOIN = 100;   // 接続したときに送る件数
 const CHAT_MAX_LENGTH = 50;      // 1回の文字数
 const CHAT_INTERVAL_MS = 2000;   // 同じ人が続けて送れる間隔
-let lobbyChat = [];
-
-try {
-    if (fs.existsSync(CHAT_FILE)) {
-        const parsed = JSON.parse(fs.readFileSync(CHAT_FILE, 'utf8'));
-        if (Array.isArray(parsed)) lobbyChat = parsed.slice(-CHAT_MAX_SAVED);
-        console.log(`[全体チャット] ${lobbyChat.length} 件の履歴を読み込みました`);
-    }
-} catch (err) {
-    console.error('[全体チャット] 履歴の読み込みに失敗しました:', err.message);
-}
-
-let chatSaveTimer = null;
-function saveLobbyChat() {
-    if (chatSaveTimer) return;
-    chatSaveTimer = setTimeout(() => {
-        chatSaveTimer = null;
-        fs.writeFile(CHAT_FILE, JSON.stringify(lobbyChat), 'utf8', (err) => {
-            if (err) console.error('[全体チャット] 保存エラー:', err.message);
-        });
-    }, 1000);
-}
-
 function handleLobbyChat(ws, data) {
     const now = Date.now();
     if (typeof data.text !== 'string') return;
@@ -202,9 +157,9 @@ function handleLobbyChat(ws, data) {
     }
     ws.lastLobbyChat = now;
     const msg = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), name: ws.playerName, elo: playerElo(ws), text, time: now };
-    lobbyChat.push(msg);
-    if (lobbyChat.length > CHAT_MAX_SAVED) lobbyChat = lobbyChat.slice(-CHAT_MAX_SAVED);
-    saveLobbyChat();
+    const list = Store.getChat();
+    list.push(msg);
+    Store.setChat(list.length > CHAT_MAX_SAVED ? list.slice(-CHAT_MAX_SAVED) : list);
     const out = JSON.stringify({ type: 'lobby_chat', message: msg });
     wss.clients.forEach(client => {
         if (client.readyState === WebSocket.OPEN) client.send(out);
@@ -219,7 +174,7 @@ wss.on('connection', (ws) => {
 
     // 自分のID（一覧で「あなた」を見分ける用）と、全体チャットの履歴を送る
     ws.send(JSON.stringify({ type: 'welcome', playerId }));
-    ws.send(JSON.stringify({ type: 'lobby_chat_history', messages: lobbyChat.slice(-CHAT_SEND_ON_JOIN) }));
+    ws.send(JSON.stringify({ type: 'lobby_chat_history', messages: Store.getChat().slice(-CHAT_SEND_ON_JOIN) }));
 
     broadcastOnlinePlayers();
 
@@ -286,6 +241,7 @@ wss.on('connection', (ws) => {
 
                         opponent.roomId = roomId;
                         ws.roomId = roomId;
+                        createMatchRecord(roomId, opponent, ws);
 
                         opponent.send(JSON.stringify({
                             type: 'created',
@@ -313,6 +269,11 @@ wss.on('connection', (ws) => {
                     removeFromQueues(ws);
                     ws.send(JSON.stringify({ type: 'matching_cancelled' }));
                     broadcastOnlinePlayers();
+                    break;
+
+                case 'match_result':
+                    // 試合が終わったとき、両方の端末から「どちらが勝ったか」が届く
+                    reportMatchResult(ws, data.winner);
                     break;
 
                 case 'leave_room':
@@ -359,6 +320,7 @@ const MAX_RELAY_BUFFER = 64 * 1024;
 function leaveCurrentRoom(ws) {
     const roomId = ws.roomId;
     if (!roomId) return;
+    markMatchGone(roomId, ws);
     ws.roomId = null;
     const room = rooms.get(roomId);
     if (!room) return;
@@ -379,8 +341,92 @@ function removeFromQueues(ws) {
 }
 
 // ===============================================================
+// 🏆 レート（ずる対策: 端末ではなくサーバーが計算する）
+//   - 試合が終わると、両方の端末から勝った側が届く。両方が同じなら、レートを動かす
+//   - 食いちがったら、どちらのレートも動かさない（うその報告では得をしない）
+//   - 報告する前に抜けた（切断した）人は負け。残った人の報告でレートを動かす
+// ===============================================================
+const matchRecords = new Map(); // roomId -> 記録
+const ELO_K = 32;
+
+function createMatchRecord(roomId, leftWs, rightWs) {
+    matchRecords.set(roomId, {
+        left: { ws: leftWs, token: leftWs.userToken, name: leftWs.playerName, report: null, gone: false },
+        right: { ws: rightWs, token: rightWs.userToken, name: rightWs.playerName, report: null, gone: false },
+        done: false,
+        created: Date.now()
+    });
+}
+function recordSideOf(rec, ws) {
+    return rec.left.ws === ws ? 'left' : rec.right.ws === ws ? 'right' : null;
+}
+function reportMatchResult(ws, winner) {
+    if (winner !== 'left' && winner !== 'right') return;
+    for (const [id, rec] of matchRecords) {
+        const side = recordSideOf(rec, ws);
+        if (!side || rec.done || rec[side].report || rec[side].gone) continue;
+        rec[side].report = winner;
+        resolveMatch(id, rec);
+        return;
+    }
+}
+function markMatchGone(roomId, ws) {
+    const rec = matchRecords.get(roomId);
+    if (!rec || rec.done) return;
+    const side = recordSideOf(rec, ws);
+    if (!side) return;
+    rec[side].gone = true;
+    resolveMatch(roomId, rec);
+}
+function resolveMatch(id, rec) {
+    const L = rec.left, R = rec.right;
+    let winner = null;
+    if (L.report && R.report) {
+        if (L.report !== R.report) { finishMatch(id, rec, null, '報告が食いちがったので、レートは動かしません'); return; }
+        winner = L.report;
+    } else if (L.report && R.gone) winner = L.report;
+    else if (R.report && L.gone) winner = R.report;
+    else if (L.gone && R.gone) { finishMatch(id, rec, null, '両方とも報告がありません'); return; }
+    else return; // まだ待つ
+    finishMatch(id, rec, winner);
+}
+function expectedScore(a, b) { return 1 / (1 + Math.pow(10, (b - a) / 400)); }
+function finishMatch(id, rec, winner, note) {
+    rec.done = true;
+    matchRecords.delete(id);
+    if (!winner) { if (note) console.log(`[レート] ${id}: ${note}`); return; }
+    const W = rec[winner], Lz = rec[winner === 'left' ? 'right' : 'left'];
+    if (!W.token || !Lz.token || W.token === Lz.token) return; // 同じ人どうし（同じ端末の2つの画面）は動かさない
+    const wd = getOrCreateUser(W.token), ld = getOrCreateUser(Lz.token);
+    const we = typeof wd.elo === 'number' ? wd.elo : START_ELO, le = typeof ld.elo === 'number' ? ld.elo : START_ELO;
+    // 強い人に勝つと多く上がり、弱い人に負けると多く下がる（最低でも1は動く）
+    const delta = Math.max(1, Math.round(ELO_K * (1 - expectedScore(we, le))));
+    wd.elo = Math.min(9999, we + delta); ld.elo = Math.max(0, le - delta);
+    wd.ratedGames = (wd.ratedGames || 0) + 1; ld.ratedGames = (ld.ratedGames || 0) + 1;
+    wd.wins = (wd.wins || 0) + 1; ld.losses = (ld.losses || 0) + 1;
+    Store.setUser(W.token, wd); Store.setUser(Lz.token, ld);
+    const tell = (p, elo, d) => { if (p.ws && p.ws.readyState === WebSocket.OPEN) p.ws.send(JSON.stringify({ type: 'rating_update', elo, delta: d })); };
+    tell(W, wd.elo, delta); tell(Lz, ld.elo, -delta);
+    console.log(`[レート] ${id}: ${W.name} +${delta} (${wd.elo}) / ${Lz.name} -${delta} (${ld.elo})`);
+    broadcastOnlinePlayers();
+}
+// 古い記録（1時間以上）は片付ける
+setInterval(() => {
+    const now = Date.now();
+    for (const [id, rec] of matchRecords) if (now - rec.created > 60 * 60 * 1000) matchRecords.delete(id);
+}, 5 * 60 * 1000).unref();
+
+// ===============================================================
 // サーバー起動
 // ===============================================================
+// 止めるとき（Renderの更新など）は、保存していない分を書いてから終わる
+['SIGTERM', 'SIGINT'].forEach(sig => process.on(sig, () => {
+    Store.flush().finally(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
+}));
+
+Store.init().then(() => {
+applySeasonReset();
 server.listen(port, '0.0.0.0', () => {
     console.log('==================================================');
     console.log('   いなむーレジェンズ サーバー起動');
@@ -390,4 +436,6 @@ server.listen(port, '0.0.0.0', () => {
     if (isCloud) {
         console.log('  ☁️  クラウド環境で動作中');
     }
+    console.log(`  💾 データの保存先: ${Store.mode() === 'mongo' ? 'MongoDB' : 'ファイル'}`);
+});
 });

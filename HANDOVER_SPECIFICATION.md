@@ -42,7 +42,8 @@ R8-main/
 │   └── styles.css              # レトロモダンなゲームUIデザイン・アニメーション
 │
 ├── server/                     # サーバー側（Node.js / Express / WebSocket）
-│   ├── server.js               # マッチング、ルーム管理、通信の中継、ユーザーデータ保存（userdata.json）、全体チャット（chat_history.json）
+│   ├── server.js               # マッチング、ルーム管理、通信の中継、レート計算、全体チャット
+│   ├── store.js                # データの保存先（MONGODB_URI があれば MongoDB、なければ userdata.json / chat_history.json）
 │   └── boardgames-server.js    # 将棋・チェスのマッチング・部屋・手の確認（ルールは client/boardgames-engine.js を require）
 │
 ├── .github/workflows/ci.yml    # GitHub に push したときの自動構文チェック
@@ -93,10 +94,13 @@ R8-main/
 ### ①-2 ホーム画面（2026-11-15 追加）
 メニュー画面（`#menu.home-layout`）を3列にして、中央に今までのボタン、左に「🏆 レート・ランキング」と「🟢 オンライン一覧・対戦待ち人数」、右に「💬 全体チャット」を並べています（画面幅1000px以下は2列、600px以下は1列）。
 - **オンライン一覧**: サーバーの `online_players_update` に、各プレイヤーの `elo`（`register_player` で送られたトークンからサーバーが調べる。トークン自体は他の人に送らない）と `status`（`idle`待機中 / `waiting`対戦待ち / `playing`対戦中）、`waiting: { rated, unrated }`（対戦待ちの人数。今はすべて rated。画面には合計を出す）が入っています。何度も変化しても0.2秒にまとめて1回送ります。接続直後に `welcome`（自分のID）が届き、一覧で「（あなた）」を見分けます。
-- **ランキング**: `/api/ranking` の上位10人。レート戦をしたことがある人（`ratedGames` > 0 か、レートが1200以外）だけが出ます。
+- **ランキング**: `/api/ranking` の上位10人。レート戦をしたことがある人（`ratedGames` > 0）だけが出ます。
 - **全体チャット**: `lobby_chat` を送るとサーバーが全員に配り、`server/chat_history.json` に新しい500件まで保存します。接続時に最新100件を `lobby_chat_history` で送ります。1回50文字まで・同じ人は2秒に1回まで（超えると `lobby_chat_error`）。名前・本文は `textContent` で表示します（`innerHTML` で表示しないこと）。
-  - ⚠ **Render無料プランでは、サーバーが休止・再起動・更新されると `chat_history.json` と `userdata.json` は消えます。** 本当にずっと残したい場合は、外部のデータベース（MongoDB Atlas の無料枠など）への保存に切り替える必要があります。
-  - なお、レートは各プレイヤーのブラウザにも保存されていて、次に開いたときにサーバーへ送り直されるので、サーバー側の記録が消えても元に戻ります。
+  - **保存先（`server/store.js`）**: 環境変数 `MONGODB_URI` があれば MongoDB Atlas（DB名は `MONGODB_DB`、なければ `inamu`。コレクション `users` に1人1件 `_id`=トークン、`meta` の `_id:'lobby_chat'` にチャット）。なければ `server/userdata.json` / `server/chat_history.json`。起動時に全部メモリに読み込み、変わった分を2秒ごとにまとめて保存します。止めるとき（SIGTERM）にも保存します。設定手順は README の「💾」。
+- **レート（ずる対策・2026-11-21）**: レートは**サーバーが計算**します。`POST /api/userdata` ではレートを変えられません（名前・デッキ・図鑑だけ）。
+  - 試合が終わると、両方の端末が `match_result {winner}` を送ります（`endGame()` で `leave_room` の直前）。サーバーは部屋を作るときに `matchRecords` に記録を作り、両方の報告が同じならイロレーティング（K=32、最低1）で計算して、両方に `rating_update {elo, delta}` を送ります。結果画面の「レート」欄（`#result-rating`）に `+16 → 1016` のように出ます。
+  - 報告が食いちがったら動かしません。報告する前に部屋を出た・切断した人は負け（残った人の報告で計算）。同じトークンどうしは動かしません。
+  - **シーズン**: `server.js` の `RATING_SEASON`（今は2）。保存データの `season` がこれより小さい人は、起動時にレート1000・試合数0に戻ります。最初のレートは `START_ELO`=1000。端末の `inamu_elo` はサーバーの値をそのまま写すだけです。
 - **全体チャットの通知**: チャット画面が見えないとき（試合中・練習場・CPU戦など。`lobbyChatVisible()`）に発言が届くと、`notifyLobbyChat()` が画面の上に「💬 名前：本文」を4秒出します（`#chat-toasts`、3件まで）。自分の発言と、チャットをOFFにしている人には出しません。
 - **チャット設定**: ハンバーガーメニューの「チャットを使う」をOFFにすると、全体チャットが消えます。
 - **試合中のチャットは廃止しました**（2026-11-16）。試合画面のチャット欄と `signal` の `chat` は使いません。

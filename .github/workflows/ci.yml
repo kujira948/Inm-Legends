@@ -25,3 +25,4 @@ jobs:
         node --check client/boardgames-engine.js
         node --check client/boardgames.js
         node --check server/boardgames-server.js
+        node --check server/store.js
