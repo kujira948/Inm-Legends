@@ -51,17 +51,21 @@ R8-main/
 │   ├── moved.js                # 引っこし案内（MOVED_TO があると server.js の代わりに動く: 301 で新URLへ・片づけ用 sw.js・WebSocket に moved を送る）
 │   └── boardgames-server.js    # 将棋・チェスのマッチング・部屋・手の確認（ルールは client/boardgames-engine.js を require）
 │
-├── .github/workflows/ci.yml    # GitHub に push したときの自動構文チェック
+├── tests/                      # 自動テスト（npm test）: run.js・server.test.js・browser.test.js・lib.js
+├── docs/
+│   ├── HANDOVER.md             # 本仕様書
+│   └── DEPLOY.md               # 公開・データ保存（MongoDB Atlas）・サーバーの引っこしの手順
+├── .github/workflows/ci.yml    # GitHub に push したときの構文チェックと自動テスト
 ├── .devcontainer/              # GitHub Codespaces 用の設定
-├── render.yaml                 # Render.com 公開設定（本番環境）
-├── package.json                # 依存ライブラリ（express, ws）
-├── README.md                   # 遊び方・公開方法
-└── HANDOVER_SPECIFICATION.md   # 本仕様書
+├── render.yaml                 # Render.com の Blueprint 設定（最初に作ったサービス inamu-legends 用。名前や場所を変えると別のサービスが作られるので注意）
+├── start.bat                   # Windows でダブルクリックするとローカルサーバーを起動してブラウザを開く
+├── package.json                # 依存ライブラリ（express, ws, compression, mongodb）
+└── README.md                   # 紹介・遊び方・動かし方
 
-（Git管理外: start.bat = ローカルテスト用起動、push_to_github.bat = GitHubへのpush用）
+（Git管理外: push_to_github.bat = 持ち主のパソコン用の push 用バッチ）
 ```
 
-- **公開先**: Render.com（https://inamu-legends.onrender.com/）。GitHub の main に push すると自動で反映されます。
+- **公開先**: Render.com（https://inamu.onrender.com/、シンガポール）。GitHub の main に push すると自動で反映されます。最初のサービス（https://inamu-legends.onrender.com/、オレゴン）は環境変数 `MOVED_TO` で案内係になっていて、来た人を新しいURLへ送ります（`server/moved.js`）。
 - 以前あった「同じWi-Fi内でホストを自動検索する仕組み」（main_app.js / discovery.js / updater.js / version.json）は、Render.com に移行したため 2026-11-15 に削除しました。
 
 ---
@@ -101,7 +105,7 @@ R8-main/
 - **オンライン一覧**: サーバーの `online_players_update` に、各プレイヤーの `elo`（`register_player` で送られたトークンからサーバーが調べる。トークン自体は他の人に送らない）と `status`（`idle`待機中 / `waiting`対戦待ち / `playing`対戦中）、`waiting: { rated, unrated }`（対戦待ちの人数。今はすべて rated。画面には合計を出す）が入っています。何度も変化しても0.2秒にまとめて1回送ります。接続直後に `welcome`（自分のID）が届き、一覧で「（あなた）」を見分けます。
 - **ランキング**: `/api/ranking` の上位10人。レート戦をしたことがある人（`ratedGames` > 0）だけが出ます。
 - **全体チャット**: `lobby_chat` を送るとサーバーが全員に配り、`server/chat_history.json` に新しい500件まで保存します。接続時に最新100件を `lobby_chat_history` で送ります。1回50文字まで・同じ人は2秒に1回まで（超えると `lobby_chat_error`）。名前・本文は `textContent` で表示します（`innerHTML` で表示しないこと）。
-  - **保存先（`server/store.js`）**: 環境変数 `MONGODB_URI` があれば MongoDB Atlas（DB名は `MONGODB_DB`、なければ `inamu`。コレクション `users` に1人1件 `_id`=トークン、`meta` の `_id:'lobby_chat'` にチャット）。なければ `server/userdata.json` / `server/chat_history.json`。起動時に全部メモリに読み込み、変わった分を1秒ごとにまとめて保存します。止めるとき（SIGTERM）にも保存します。設定手順は README の「💾」。
+  - **保存先（`server/store.js`）**: 環境変数 `MONGODB_URI` があれば MongoDB Atlas（DB名は `MONGODB_DB`、なければ `inamu`。コレクション `users` に1人1件 `_id`=トークン、`meta` の `_id:'lobby_chat'` にチャット）。なければ `server/userdata.json` / `server/chat_history.json`。起動時に全部メモリに読み込み、変わった分を1秒ごとにまとめて保存します。止めるとき（SIGTERM）にも保存します。設定手順は [DEPLOY.md](DEPLOY.md) の「データを保存する」。
 - **レート（ずる対策・2026-11-21）**: レートは**サーバーが計算**します。`POST /api/userdata` ではレートを変えられません（名前・デッキ・図鑑だけ）。
   - 試合が終わると、両方の端末が `match_result {winner}` を送ります（`endGame()` で `leave_room` の直前）。サーバーは部屋を作るときに `matchRecords` に記録を作り、両方の報告が同じならイロレーティング（K=32、最低1）で計算して、両方に `rating_update {elo, delta}` を送ります。結果画面の「レート」欄（`#result-rating`）に `+16 → 1016` のように出ます。
   - 報告が食いちがったら動かしません。報告する前に部屋を出た・切断した人は負け（残った人の報告で計算）。同じトークンどうしは動かしません。
@@ -212,17 +216,66 @@ R8-main/
 - **盾の装甲**: `SHIELD_ARMOR`（木盾5・鉄盾8・魔力盾6、重ね合成でLvごとに+2）。弾が当たるたびにダメージから引きます（最低1）。盾の能力を合成で受け継いだユニットにも付きます。毒の霧・電撃チェーンなど弾以外のダメージには効きません。
 - **コスト**: すべてのユニットのコストを `UNIT_COST_RATE`（1.2倍）、合成1回に `EXTRACTION_MANA_COST`（4マナ）。マナが足りないと `getExtractionBlockReason()` が「合成には4マナ必要です！」を返します。
 
-### ③-18 アプリとして入れる（PWA）・版の管理（2026-11-21）
-- `client/manifest.webmanifest`（名前・アイコン `client/icons/icon-192.png` `icon-512.png`。アイコンはゲームのドット絵から作った）と `client/sw.js`（サービスワーカー）。メニューの「📲 アプリとして入れる」（`beforeinstallprompt` が来たときだけ出る）か、ブラウザのインストールのマークで入れられます。
-- **サービスワーカー**: 同じサイトの GET を「まずサーバー、4秒返事がない・オフラインなら覚えたもの」で返します（`/api/` と `/sw.js` はさわらない）。サーバーが眠っていても画面がすぐ出て、CPU対戦・練習場は遊べます。WebSocket がつながるまでは「サーバーを起こしています」が出ます。
-- **版の番号**: サーバーが起動時に、クライアントのファイルの中身から番号（`CLIENT_VERSION`、sha1の先頭10文字）を作り、`/` と `/index.html` を配るときに `main.js?v=番号` のように付け、`<meta name="app-version">` を入れます。`/sw.js` の `__VERSION__` も同じ番号に置きかえて配るので、更新するとサービスワーカーも入れかわり、古い覚えたものは消えます。
-  - 接続すると `welcome` に `version` が入っていて、画面の版とちがえば（覚えていた古い画面を出した）、試合中・将棋やチェスの途中でなければ1回だけ読みこみ直します（`AppInstall.checkVersion`）。
-  - **注意**: クライアントに新しいファイルを足して index.html で読むときは、server.js の `VERSIONED_ASSETS` と sw.js の `ASSETS` にも足してください。
+### ③-9 将棋・チェス（2〜4人）（2026-11-17 追加）
+- **ルール** `client/boardgames-engine.js`（`BoardEngine`。サーバーは `require` で同じものを使う）。局面 `state` は `{ game, n, N, arm, valid, board, hands, rot, alive, turn, ply, half, quiet, ep, winner, reason, last, reps }`。`board[y*N+x]` の駒は `{ t: 種類, o: 席, pr: 成り, mv: 動いたか }`。
+  - 席は時計回りに 0=下・1=左・2=上・3=右。`rot[席]` が盤を何回まわした向きか（2人は [0,2]、3人は [0,1,2]）。初期配置は下の席の形を `rotP()` でまわして作り、駒の動きは `rotV()` で席の向きに直します。
+  - 3・4人は十字形の盤（チェス14×14・将棋15×15、四すみ3×3を切り取る。`arm`=3）。
+  - 主な関数: `create(game, n)`、`legalMoves(state)`（2人は王手を放っておく手・打ち歩詰めをのぞく。3・4人は王手の決まりなし）、`play(state, move)`（新しい局面を返し、勝ち負け・引き分けも決める）、`resign(state, seat, why)`、`findLegal(state, move)`、`aiMove(state, level)`。
+  - 手は `{ f: [x,y], t: [x,y], pr }`（`pr`: 将棋は成る true／成らない false、チェスは 'Q'|'R'|'B'|'N'）か、打つ手 `{ d: '歩の種類', t: [x,y] }`。キャスリングは `castle`、アンパッサンは `ep` が付きます。
+  - 3・4人: 王を取られた人は `eliminate()` で脱落し、駒と持ち駒が消えます。チェスのポーンは8段目（`rankFromBack` が7）でプロモーション。将棋の成れる場所は自分以外の腕（`inZone()`）。行き所のない駒は `deadEnd()` で判定。1人あたり50手だれも駒を取らない・同じ局面5回で引き分け。
+  - CPU: 2人はアルファベータ探索（チェス: よわい1手・ふつう2手・つよい3手先、将棋: 1・2・2手先。調べる局面数に上限）、3・4人は1手先＋「次に取られそうな駒」＋「ほかの人の王に近づく」を見ます。
+  - **確かめ方**: 2人チェスはパーフト（初期局面4手先 197,281、Kiwipete など有名な局面）、2人将棋はパーフト（4手先 719,731）がすべて正解です。
+- **画面** `client/boardgames.js`（`BoardGames`）: ホームの「♟ チェス」「☗ 将棋」→ 設定画面（人数・オンライン／CPUと対戦／同じ画面で交代）→ 盤（DOMのマス目。オンラインは自分の席が下に来るようにまわす）。将棋の駒は持ち主の向きに回転、3・4人は持ち主の色の線を付けます。
+- **時間制限**: 時間の決まり `tc = { main: 持ち時間秒(0/60/180/300/600/1800), mode: 'none'|'byoyomi'|'increment', extra: 秒(秒読み10/30/60・加算2/5/10) }` は `normalizeTc()` で正しい値にそろえます。時計 `clock = { left: [席ごとの残りms], turnStart, seat }` の計算（`clockCreate` / `clockDeadline` / `clockView` / `clockAfterMove` / `clockSwitch`）はエンジンにあり、サーバーとブラウザで同じものを使います。秒読みは持ち時間を使い切ったあと毎手 `extra` 秒、加算は指すたびに `extra` 秒増えます。オンラインはサーバーが時計を持ち、`schedule()` のタイマーで時間切れを決めて `bg_resign`（reason: 時間切れ）を配ります。手・投了のメッセージには `clock: { left, seat }` が付き、各画面は受け取った時刻を番の始まりとして表示します。CPU戦・交代はブラウザが時計を持ち、CPUの番は時計を止めます。マッチングの待ち行列は「ゲーム・人数・時間の決まり」ごとです。
+- **オンライン** `server/boardgames-server.js`: `bg_find {game, players}` で待ち行列に入り（`bg_queue` で人数を知らせる）、そろうと `bg_start {seat, names}`。`bg_move` はサーバーが番と合法手を確かめてから全員に配り、各画面は届いた手で盤を進めます（自分の手もサーバーから届いてから反映）。`bg_resign`・`bg_leave`・切断はその人の投了（3・4人は脱落だけ）。`bg_` で始まるメッセージは `server.js` と `main.js` の `handleServerMessage()` から渡します。
 
-### ③-17 試合中に通信が切れたとき（再接続・2026-11-21）
-- **サーバー**: 試合中（部屋がある）に接続が切れると、すぐ負けにせず `startReconnectWait()` で30秒（`RECONNECT_WAIT_MS`）部屋を残し、相手に `opponent_paused` を送ります。同じトークンの人が `rejoin { roomId, token }` を送ると、部屋とレートの記録（`matchRecords`）の接続を付けかえて、本人に `rejoined`、相手に `opponent_back` を送ります。30秒で戻らなければ `leaveCurrentRoom()`（相手に `opponent_disconnected` → 相手の勝ち、切れた人の負け）。2人とも切れたら待ちません。トークンのない接続（テスト用など）は今までどおりすぐ部屋を閉じます。
-  - 10秒ごとに `ping`、返事がなければ切る。試合中の人には5秒ごとに `{"type":"hb"}` を送ります。
-- **端末（`Reconnect`）**: `gameState.paused` の間は `update()` も盤面の送信も止め、`#pause-overlay` に「つなぎ直しています… あと○秒」「相手を待っています… あと○秒」を出します。自分が切れたら1秒後につなぎ直し、`register_player` のあと `rejoin` します。再開するとホストは次をキーフレームにします。サーバーから15秒なにも届かなければ切れたとみなします。戻れなかったとき（`rejoin_failed`、または40秒つながらない）は負けとして終わります。ページを読みこみ直すと試合の中身が消えるので戻れません。
+### ③-10 軽量化・デバッグ（2026-11-17）
+- **読み込み**: `server.js` で `compression` を使い、送るファイルを gzip 圧縮（約457KB → 約124KB）。
+- **描画**: いなむーの画面が見えないとき（ホーム・将棋やチェス）は `draw()` と背景アニメを止める。HP・マナのバーは `setIfChanged()` で値が変わったときだけ書き直す。マス目の線はまとめて1回で描く。ゲーム画面の解像度はスマホでも2倍まで（`fitCanvasResolution()`）。
+- **オンラインの弾データ**: `[x, y, vx, vy, 見た目の番号]`（`netBulletCode()` / `netBulletDecode()`。表にない見た目は文字のまま送る）。1発あたり約29 → 18バイト。
+- **効果音**: `SoundManager.can()` で、音が止まっている（まだ画面を押していない・裏のタブ）ときは音を作らず、同じ音は0.05秒に1回まで（弾がたくさん出たときに音を作りすぎない）。
+- **サーバー**: 受け取るメッセージは1MBまで（`maxPayload`）。こわれたメッセージ・おかしな手を送っても止まらないことを確認済み。
+
+### ③-11 結果画面・サドンデス・はじめてガイド・スマホ縦向き（2026-11-21）
+- **結果画面** `showResultScreen()`（`#result-screen`）: CPU戦・オンライン対戦が終わると、勝ち負け・対戦相手・試合時間・与えた／受けたダメージ（本体のHPの減り）・置いたユニット（`gameState.stats.placed`）・レートの変化を出す。「もう一度」はCPU戦なら同じ難易度、オンラインならもう一度マッチング。練習場・退出では出さない。
+- **サドンデス** `suddenDeathMul()`: 準備時間のあとの試合時間 `gameState.matchFrames` が3分（`SUDDEN_DEATH_FRAMES`）を過ぎると、本体へのダメージが2倍、そのあと1分ごとに+1倍（最大6倍）。`applyPlayerDamage()` で掛ける。練習場はなし。試合時間と倍率は上のバーの `#match-clock`、倍率が変わったときは `showBattleBanner()` で大きく知らせる。ユニットで壁を作り合って決着がつかないのを防ぐため。
+- **はじめてガイド** `Tutorial`（`#tutorial-modal`、4ページ）: はじめて開いたときに1回だけ出す（`localStorage` の `inamu_tutorial_done`）。≡メニューの「📖 はじめてガイド」からいつでも見られる。
+- **スマホ縦向きの試合画面**: 上のバーは≡ボタンの分あけて2段（HP2つ／表示とボタン）、下の欄は2段（マナ・ユニット／ボタン3つ）、移動ボタンは盤の下に横並び（`--bbh` = 下の欄の高さ、`layoutGameScreen()` で設定）。試合中は背景の飾りを止めて、背景を暗い色でおおう。
+- **不具合の修正**: 試合が終わる・退出してもユニットの詳しい表示が残っていた（`hideUnitPreview()`）、将棋・チェスの設定の文が2回出ていた、ホームの「チェス」ボタンの文字が折り返していた。
+
+### ③-12 オンライン対戦のラグ対策（2026-11-21）
+- 測定: 日本 → Render（オレゴン）の往復は約0.1秒。参加者が置いてから自分の画面に出るまで、およそ「往復 + ホストの次の送信」= 約0.3秒かかっていた。端末の処理（タブレット相当の遅さでも1フレーム約9ms）は原因ではなかった。
+- **すぐ送る**: `processSummon` / `processExtraction` / コーラ発射で `NetSync.urgent = true` にし、`trySend()` は次の順番を待たずに送る。
+- **先回り表示**: 参加者が置いたユニットは `LocalGhosts` がうすい影ですぐ見せ、ホストの盤面に出たら消す（2.5秒で自動で消える）。参加者が投げたコーラは `localFiredAt` で2秒だけ隠す。
+- **相手の動きをなめらかに**: 参加者の画面では、相手の本体の位置を `netY`（受け取った目標）に向けて毎フレーム近づける。
+- **サーバーの中継**: `{"type":"signal"` で始まるメッセージは `JSON.parse` せずに `relaySignal()` でそのまま相手へ渡す（無料プランの非力なCPUでも詰まりにくい）。
+- サーバーはシンガポール（`inamu.onrender.com`）に移しました。移し方は [DEPLOY.md](DEPLOY.md) の「サーバーを移す」（Renderでは場所をあとから変えられないので作り直し、古いほうは `MOVED_TO` で案内係にする）。
+
+### ③-13 稲の弾の軽量化・画質の設定（2026-11-21）
+- **通信は変わったところだけ（`NetSync.buildPacket` / `apply`）**: 弾は `spawnBullet` で番号 `nid` を付け、「生まれたとき・速さや向きが変わったとき・参加者の画面での予想位置（最後に送った位置＋速さ×たったフレーム数）から3px以上ずれたとき」だけ `[nid,x,y,vx,vy,見た目]` を送り、消えた弾は `bx`（番号）だけ送ります。ユニットの変わる値（`ud`）も変わったものだけ、いなくなったユニットは `ux`。`k:1` のキーフレーム（30回に1回）は全部送り直します。
+  - 参加者は `NetSync.guestStep()` で、弾を `x0 + vx×倍率×(hostFrame − f0)` に動かします（`fr` = ホストのフレーム番号）。番号 `q` が飛んだら（サーバーが間引いた）`need_key` を送り、ホストは次をキーフレームにします。
+  - 弾が多い場面（約280発）で、ホストが送る量は **約107KB/秒 → 約16KB/秒**。参加者の弾とホストの弾のずれは平均0.3px。
+  - 弾のオブジェクトには最初から `nid`・`_nf` を入れておくこと（あとから足すと、弾の計算が約1ms遅くなった）。
+- **弾の描き方（`BulletSprites`）**: 米粒・レーザー・毒・冷気・狙撃弾を、向き32通りぶん先に絵にしておき、`drawImage` で貼るだけ。描く時間が約3.8ms → 約2.6ms（遅いPCを想定した4倍遅い設定で）。
+- **画質（`Graphics`、メニューの「画質・軽さ」）**: 自動（最初）/ 高 / 中 / 低。中は盤を1.5倍まで、低は元の大きさ（576×288）で描いて引きのばし、光る効果（`shadowBlur`）とパーティクルを減らします（`Graphics.light`）。自動は試合中に5秒の平均が25回/秒を下回ると1段下げ、`inamu_quality_auto` に覚えます。
+- パーティクル・ダメージ表示のON/OFFは、毎回 localStorage を読まず `_on` に覚えます（チェックボックスで変えたときに更新）。
+
+### ③-14 音とエフェクト（2026-11-21）
+- **`client/sfx.js`**: 音はファイルを使わず Web Audio で作ります（`SOUND_RECIPES`。部品 `T`=音程のある音、`N`=ノイズ）。グループは `fire`（撃つ）/ `summon`（置いた）/ `throw`（コーラを投げた）/ `death`（やられた・材質ごと）/ `hit`（当たった・材質ごと）/ `event`（合成・シークレット・爆発など）/ `ui`（ボタン・カウントダウン・勝ち負け・サドンデス・ピンチの心臓の音）。
+  - `SoundManager.sfx(group, key, { pan, pitch, gap, important })`。同じ音は `gap` ミリ秒に1回まで、同時に鳴る音は28まで（`MAX_VOICES`）。左右の位置で音が左右から聞こえます（`StereoPanner`）。
+  - 前からある `playSummon/playFire/playHit/playExplosion/playVictory` もそのまま使えます。
+- **ユニットの「声」**: `fxVoice(u)`（main.js）が `typeKey`、シークレットは `'S/キー'`（系統ごとの音＋キーから決まる高さ）、？？？は `'FINAL'` を返します。`Fx.material()` は rice / wood / iron / magic / cola / soda / secret。
+- **出す場所（main.js）**: `emitUnitFx(kind, u)`（置いた=`finalizeSummon`、撃った=`fireUnit`/`fireExtractionUnit`/レールガン、投げた=`fireColaTarget`、やられた=ユニットが消えるとき。合成の素材 `consumed` と投げたコーラは鳴らさない）、`emitEventFx(name, x, y)`（`toss` 置くために投げた、`merge` 合成、`boom` 隕石の爆発）。当たった音は `DamageNumbers.spawn` から `Fx.onDamage` を呼ぶので、ホストでも参加者でも鳴ります。
+- **オンライン**: ホストは `NetSync.pushFx([種類, 声の番号, x, y, 陣営])` で出来事をためて、盤面の情報の `sx` で送ります（1回40件まで）。参加者は自分が置いた・投げたものは自分の画面ですぐ鳴らし、ホストから届いた同じものは鳴らしません。
+- **エフェクト（`Fx`）**: ユニットごとの色と形（`FX_STYLES`: spark/ring/flash/beam/cross/snow/bubbles/zap/star/implode/square）で、撃った・置いた・やられたときに小さく光ります。画質「低」では撃つたびの光は出しません。合成は「合成！」の文字と金の輪、シークレット・？？？誕生は画面が白く光ってゆれます。
+- **当たった感じ**: 本体に12以上のダメージで画面がゆれ（`Fx.shake`、メニューの「画面のゆれ」でOFF）、自分が大きなダメージを受けると画面のふちが赤く光ります（`Fx.drawScreen`）。コーラの弾には残像が付きます（画質「低」以外）。
+
+### ③-15 ホーム画面の整理・サーバー接続の表示・盤のテーマ（2026-11-21）
+- **ホーム画面**: 中央は「⚔ 対戦する」（`#btn-play`）・デッキ編成・図鑑だけ。「対戦する」を押すと `#mode-modal`（遊び方を選ぶ）が開き、オンライン対戦（`#btn-find-match`）・CPU対戦（`#cpu-difficulty` と `#btn-bot-match`）・練習場（`#btn-practice`）・チェス／将棋（`#btn-chess` / `#btn-shogi`）を選びます。ボタンのIDは前と同じなので、今までの処理はそのまま動きます。選ぶと画面は閉じます。
+  - マッチング中はホームに `#matching-bar`（経過時間と「キャンセル」`#btn-cancel-match`）が出ます（`showMatchElapsed()` が出し入れ）。
+  - ボタンの色は `.btn-red / .btn-gold / .btn-green / .btn-blue / .btn-purple`、大きなボタンは `.btn-big`。押すと少し沈み、キーボードで選ぶと水色のわくが出ます。
+- **サーバー接続の表示（`ServerStatus`）**: WebSocket がつながるまで2秒以上かかったら、ホームに「☕ サーバーを起こしています… ○秒」と進み具合のバーを出します（5秒をこえると「はじめは30秒ほど・CPU対戦と練習場は今すぐ遊べる」の説明）。一度つながったあとに切れたときは「つなぎ直しています…」。つながると「🟢 つながりました」を少し出して消えます。
+- **盤のテーマ（`BoardTheme`）**: 標準・夜・雪・宇宙・草原・夕焼け（設定の「盤のテーマ」、`inamu_board_theme`）。背景・陣地の色・マス目をテーマごとに先に1枚の絵にして（描く倍率ごと）、毎フレームは貼るだけ。雪がふる・星がまたたく動きは画質「低」では描きません。
 
 ### ③-16 実績・ミッション・週替わりルール・ボスラッシュ（2026-11-21）
 - **記録（`client/progress.js` の `Progress`）**: 自分の端末だけに保存（`inamu_stats` / `inamu_achievements` / `inamu_missions`）。サーバーには送りません。練習場は数えません。`endGame()` が `Progress.matchEnd({ mode, event, win, level, sec, dealt, taken, placed, merges, throws, kills, minHp, sudden, boss })` を呼びます（`gameState.stats` の placed/merges/throws/kills/minHp は試合中に数える。参加者側の kills は、弱っていたユニットが消えたときに数える）。
@@ -236,66 +289,17 @@ R8-main/
 - **ボスラッシュ（`BossRush`）**: CPU 易しい(1)〜無限(10)の10人と続けて戦う。`startBotMatch({ boss: n, level: n })`。勝つと本体HPを次へ引きつぎ（最大HPの35%回復）、結果画面の「もう一度」が「👑 次のボスへ」になります。負けるか全員に勝つと終わり、`bossBest`（何人抜き）を記録。
 - `startBotMatch(opts)` の `opts` は `gameState.lastBotOpts` に残り、結果画面の「もう一度」で同じ条件になります。
 
-### ③-15 ホーム画面の整理・サーバー接続の表示・盤のテーマ（2026-11-21）
-- **ホーム画面**: 中央は「⚔ 対戦する」（`#btn-play`）・デッキ編成・図鑑だけ。「対戦する」を押すと `#mode-modal`（遊び方を選ぶ）が開き、オンライン対戦（`#btn-find-match`）・CPU対戦（`#cpu-difficulty` と `#btn-bot-match`）・練習場（`#btn-practice`）・チェス／将棋（`#btn-chess` / `#btn-shogi`）を選びます。ボタンのIDは前と同じなので、今までの処理はそのまま動きます。選ぶと画面は閉じます。
-  - マッチング中はホームに `#matching-bar`（経過時間と「キャンセル」`#btn-cancel-match`）が出ます（`showMatchElapsed()` が出し入れ）。
-  - ボタンの色は `.btn-red / .btn-gold / .btn-green / .btn-blue / .btn-purple`、大きなボタンは `.btn-big`。押すと少し沈み、キーボードで選ぶと水色のわくが出ます。
-- **サーバー接続の表示（`ServerStatus`）**: WebSocket がつながるまで2秒以上かかったら、ホームに「☕ サーバーを起こしています… ○秒」と進み具合のバーを出します（5秒をこえると「はじめは30秒ほど・CPU対戦と練習場は今すぐ遊べる」の説明）。一度つながったあとに切れたときは「つなぎ直しています…」。つながると「🟢 つながりました」を少し出して消えます。
-- **盤のテーマ（`BoardTheme`）**: 標準・夜・雪・宇宙・草原・夕焼け（設定の「盤のテーマ」、`inamu_board_theme`）。背景・陣地の色・マス目をテーマごとに先に1枚の絵にして（描く倍率ごと）、毎フレームは貼るだけ。雪がふる・星がまたたく動きは画質「低」では描きません。
+### ③-17 試合中に通信が切れたとき（再接続・2026-11-21）
+- **サーバー**: 試合中（部屋がある）に接続が切れると、すぐ負けにせず `startReconnectWait()` で30秒（`RECONNECT_WAIT_MS`）部屋を残し、相手に `opponent_paused` を送ります。同じトークンの人が `rejoin { roomId, token }` を送ると、部屋とレートの記録（`matchRecords`）の接続を付けかえて、本人に `rejoined`、相手に `opponent_back` を送ります。30秒で戻らなければ `leaveCurrentRoom()`（相手に `opponent_disconnected` → 相手の勝ち、切れた人の負け）。2人とも切れたら待ちません。トークンのない接続（テスト用など）は今までどおりすぐ部屋を閉じます。
+  - 10秒ごとに `ping`、返事がなければ切る。試合中の人には5秒ごとに `{"type":"hb"}` を送ります。
+- **端末（`Reconnect`）**: `gameState.paused` の間は `update()` も盤面の送信も止め、`#pause-overlay` に「つなぎ直しています… あと○秒」「相手を待っています… あと○秒」を出します。自分が切れたら1秒後につなぎ直し、`register_player` のあと `rejoin` します。再開するとホストは次をキーフレームにします。サーバーから15秒なにも届かなければ切れたとみなします。戻れなかったとき（`rejoin_failed`、または40秒つながらない）は負けとして終わります。ページを読みこみ直すと試合の中身が消えるので戻れません。
 
-### ③-14 音とエフェクト（2026-11-21）
-- **`client/sfx.js`**: 音はファイルを使わず Web Audio で作ります（`SOUND_RECIPES`。部品 `T`=音程のある音、`N`=ノイズ）。グループは `fire`（撃つ）/ `summon`（置いた）/ `throw`（コーラを投げた）/ `death`（やられた・材質ごと）/ `hit`（当たった・材質ごと）/ `event`（合成・シークレット・爆発など）/ `ui`（ボタン・カウントダウン・勝ち負け・サドンデス・ピンチの心臓の音）。
-  - `SoundManager.sfx(group, key, { pan, pitch, gap, important })`。同じ音は `gap` ミリ秒に1回まで、同時に鳴る音は28まで（`MAX_VOICES`）。左右の位置で音が左右から聞こえます（`StereoPanner`）。
-  - 前からある `playSummon/playFire/playHit/playExplosion/playVictory` もそのまま使えます。
-- **ユニットの「声」**: `fxVoice(u)`（main.js）が `typeKey`、シークレットは `'S/キー'`（系統ごとの音＋キーから決まる高さ）、？？？は `'FINAL'` を返します。`Fx.material()` は rice / wood / iron / magic / cola / soda / secret。
-- **出す場所（main.js）**: `emitUnitFx(kind, u)`（置いた=`finalizeSummon`、撃った=`fireUnit`/`fireExtractionUnit`/レールガン、投げた=`fireColaTarget`、やられた=ユニットが消えるとき。合成の素材 `consumed` と投げたコーラは鳴らさない）、`emitEventFx(name, x, y)`（`toss` 置くために投げた、`merge` 合成、`boom` 隕石の爆発）。当たった音は `DamageNumbers.spawn` から `Fx.onDamage` を呼ぶので、ホストでも参加者でも鳴ります。
-- **オンライン**: ホストは `NetSync.pushFx([種類, 声の番号, x, y, 陣営])` で出来事をためて、盤面の情報の `sx` で送ります（1回40件まで）。参加者は自分が置いた・投げたものは自分の画面ですぐ鳴らし、ホストから届いた同じものは鳴らしません。
-- **エフェクト（`Fx`）**: ユニットごとの色と形（`FX_STYLES`: spark/ring/flash/beam/cross/snow/bubbles/zap/star/implode/square）で、撃った・置いた・やられたときに小さく光ります。画質「低」では撃つたびの光は出しません。合成は「合成！」の文字と金の輪、シークレット・？？？誕生は画面が白く光ってゆれます。
-- **当たった感じ**: 本体に12以上のダメージで画面がゆれ（`Fx.shake`、メニューの「画面のゆれ」でOFF）、自分が大きなダメージを受けると画面のふちが赤く光ります（`Fx.drawScreen`）。コーラの弾には残像が付きます（画質「低」以外）。
-
-### ③-13 稲の弾の軽量化・画質の設定（2026-11-21）
-- **通信は変わったところだけ（`NetSync.buildPacket` / `apply`）**: 弾は `spawnBullet` で番号 `nid` を付け、「生まれたとき・速さや向きが変わったとき・参加者の画面での予想位置（最後に送った位置＋速さ×たったフレーム数）から3px以上ずれたとき」だけ `[nid,x,y,vx,vy,見た目]` を送り、消えた弾は `bx`（番号）だけ送ります。ユニットの変わる値（`ud`）も変わったものだけ、いなくなったユニットは `ux`。`k:1` のキーフレーム（30回に1回）は全部送り直します。
-  - 参加者は `NetSync.guestStep()` で、弾を `x0 + vx×倍率×(hostFrame − f0)` に動かします（`fr` = ホストのフレーム番号）。番号 `q` が飛んだら（サーバーが間引いた）`need_key` を送り、ホストは次をキーフレームにします。
-  - 弾が多い場面（約280発）で、ホストが送る量は **約107KB/秒 → 約16KB/秒**。参加者の弾とホストの弾のずれは平均0.3px。
-  - 弾のオブジェクトには最初から `nid`・`_nf` を入れておくこと（あとから足すと、弾の計算が約1ms遅くなった）。
-- **弾の描き方（`BulletSprites`）**: 米粒・レーザー・毒・冷気・狙撃弾を、向き32通りぶん先に絵にしておき、`drawImage` で貼るだけ。描く時間が約3.8ms → 約2.6ms（遅いPCを想定した4倍遅い設定で）。
-- **画質（`Graphics`、メニューの「画質・軽さ」）**: 自動（最初）/ 高 / 中 / 低。中は盤を1.5倍まで、低は元の大きさ（576×288）で描いて引きのばし、光る効果（`shadowBlur`）とパーティクルを減らします（`Graphics.light`）。自動は試合中に5秒の平均が25回/秒を下回ると1段下げ、`inamu_quality_auto` に覚えます。
-- パーティクル・ダメージ表示のON/OFFは、毎回 localStorage を読まず `_on` に覚えます（チェックボックスで変えたときに更新）。
-
-### ③-12 オンライン対戦のラグ対策（2026-11-21）
-- 測定: 日本 → Render（オレゴン）の往復は約0.1秒。参加者が置いてから自分の画面に出るまで、およそ「往復 + ホストの次の送信」= 約0.3秒かかっていた。端末の処理（タブレット相当の遅さでも1フレーム約9ms）は原因ではなかった。
-- **すぐ送る**: `processSummon` / `processExtraction` / コーラ発射で `NetSync.urgent = true` にし、`trySend()` は次の順番を待たずに送る。
-- **先回り表示**: 参加者が置いたユニットは `LocalGhosts` がうすい影ですぐ見せ、ホストの盤面に出たら消す（2.5秒で自動で消える）。参加者が投げたコーラは `localFiredAt` で2秒だけ隠す。
-- **相手の動きをなめらかに**: 参加者の画面では、相手の本体の位置を `netY`（受け取った目標）に向けて毎フレーム近づける。
-- **サーバーの中継**: `{"type":"signal"` で始まるメッセージは `JSON.parse` せずに `relaySignal()` でそのまま相手へ渡す（無料プランの非力なCPUでも詰まりにくい）。
-- サーバーをシンガポールに移す手順は README にある（Renderでは場所をあとから変えられないので作り直す）。
-
-### ③-11 結果画面・サドンデス・はじめてガイド・スマホ縦向き（2026-11-21）
-- **結果画面** `showResultScreen()`（`#result-screen`）: CPU戦・オンライン対戦が終わると、勝ち負け・対戦相手・試合時間・与えた／受けたダメージ（本体のHPの減り）・置いたユニット（`gameState.stats.placed`）・レートの変化を出す。「もう一度」はCPU戦なら同じ難易度、オンラインならもう一度マッチング。練習場・退出では出さない。
-- **サドンデス** `suddenDeathMul()`: 準備時間のあとの試合時間 `gameState.matchFrames` が3分（`SUDDEN_DEATH_FRAMES`）を過ぎると、本体へのダメージが2倍、そのあと1分ごとに+1倍（最大6倍）。`applyPlayerDamage()` で掛ける。練習場はなし。試合時間と倍率は上のバーの `#match-clock`、倍率が変わったときは `showBattleBanner()` で大きく知らせる。ユニットで壁を作り合って決着がつかないのを防ぐため。
-- **はじめてガイド** `Tutorial`（`#tutorial-modal`、4ページ）: はじめて開いたときに1回だけ出す（`localStorage` の `inamu_tutorial_done`）。≡メニューの「📖 はじめてガイド」からいつでも見られる。
-- **スマホ縦向きの試合画面**: 上のバーは≡ボタンの分あけて2段（HP2つ／表示とボタン）、下の欄は2段（マナ・ユニット／ボタン3つ）、移動ボタンは盤の下に横並び（`--bbh` = 下の欄の高さ、`layoutGameScreen()` で設定）。試合中は背景の飾りを止めて、背景を暗い色でおおう。
-- **不具合の修正**: 試合が終わる・退出してもユニットの詳しい表示が残っていた（`hideUnitPreview()`）、将棋・チェスの設定の文が2回出ていた、ホームの「チェス」ボタンの文字が折り返していた。
-
-### ③-10 軽量化・デバッグ（2026-11-17）
-- **読み込み**: `server.js` で `compression` を使い、送るファイルを gzip 圧縮（約457KB → 約124KB）。
-- **描画**: いなむーの画面が見えないとき（ホーム・将棋やチェス）は `draw()` と背景アニメを止める。HP・マナのバーは `setIfChanged()` で値が変わったときだけ書き直す。マス目の線はまとめて1回で描く。ゲーム画面の解像度はスマホでも2倍まで（`fitCanvasResolution()`）。
-- **オンラインの弾データ**: `[x, y, vx, vy, 見た目の番号]`（`netBulletCode()` / `netBulletDecode()`。表にない見た目は文字のまま送る）。1発あたり約29 → 18バイト。
-- **効果音**: `SoundManager.can()` で、音が止まっている（まだ画面を押していない・裏のタブ）ときは音を作らず、同じ音は0.05秒に1回まで（弾がたくさん出たときに音を作りすぎない）。
-- **サーバー**: 受け取るメッセージは1MBまで（`maxPayload`）。こわれたメッセージ・おかしな手を送っても止まらないことを確認済み。
-
-### ③-9 将棋・チェス（2〜4人）（2026-11-17 追加）
-- **ルール** `client/boardgames-engine.js`（`BoardEngine`。サーバーは `require` で同じものを使う）。局面 `state` は `{ game, n, N, arm, valid, board, hands, rot, alive, turn, ply, half, quiet, ep, winner, reason, last, reps }`。`board[y*N+x]` の駒は `{ t: 種類, o: 席, pr: 成り, mv: 動いたか }`。
-  - 席は時計回りに 0=下・1=左・2=上・3=右。`rot[席]` が盤を何回まわした向きか（2人は [0,2]、3人は [0,1,2]）。初期配置は下の席の形を `rotP()` でまわして作り、駒の動きは `rotV()` で席の向きに直します。
-  - 3・4人は十字形の盤（チェス14×14・将棋15×15、四すみ3×3を切り取る。`arm`=3）。
-  - 主な関数: `create(game, n)`、`legalMoves(state)`（2人は王手を放っておく手・打ち歩詰めをのぞく。3・4人は王手の決まりなし）、`play(state, move)`（新しい局面を返し、勝ち負け・引き分けも決める）、`resign(state, seat, why)`、`findLegal(state, move)`、`aiMove(state, level)`。
-  - 手は `{ f: [x,y], t: [x,y], pr }`（`pr`: 将棋は成る true／成らない false、チェスは 'Q'|'R'|'B'|'N'）か、打つ手 `{ d: '歩の種類', t: [x,y] }`。キャスリングは `castle`、アンパッサンは `ep` が付きます。
-  - 3・4人: 王を取られた人は `eliminate()` で脱落し、駒と持ち駒が消えます。チェスのポーンは8段目（`rankFromBack` が7）でプロモーション。将棋の成れる場所は自分以外の腕（`inZone()`）。行き所のない駒は `deadEnd()` で判定。1人あたり50手だれも駒を取らない・同じ局面5回で引き分け。
-  - CPU: 2人はアルファベータ探索（チェス: よわい1手・ふつう2手・つよい3手先、将棋: 1・2・2手先。調べる局面数に上限）、3・4人は1手先＋「次に取られそうな駒」＋「ほかの人の王に近づく」を見ます。
-  - **確かめ方**: 2人チェスはパーフト（初期局面4手先 197,281、Kiwipete など有名な局面）、2人将棋はパーフト（4手先 719,731）がすべて正解です。
-- **画面** `client/boardgames.js`（`BoardGames`）: ホームの「♟ チェス」「☗ 将棋」→ 設定画面（人数・オンライン／CPUと対戦／同じ画面で交代）→ 盤（DOMのマス目。オンラインは自分の席が下に来るようにまわす）。将棋の駒は持ち主の向きに回転、3・4人は持ち主の色の線を付けます。
-- **時間制限**: 時間の決まり `tc = { main: 持ち時間秒(0/60/180/300/600/1800), mode: 'none'|'byoyomi'|'increment', extra: 秒(秒読み10/30/60・加算2/5/10) }` は `normalizeTc()` で正しい値にそろえます。時計 `clock = { left: [席ごとの残りms], turnStart, seat }` の計算（`clockCreate` / `clockDeadline` / `clockView` / `clockAfterMove` / `clockSwitch`）はエンジンにあり、サーバーとブラウザで同じものを使います。秒読みは持ち時間を使い切ったあと毎手 `extra` 秒、加算は指すたびに `extra` 秒増えます。オンラインはサーバーが時計を持ち、`schedule()` のタイマーで時間切れを決めて `bg_resign`（reason: 時間切れ）を配ります。手・投了のメッセージには `clock: { left, seat }` が付き、各画面は受け取った時刻を番の始まりとして表示します。CPU戦・交代はブラウザが時計を持ち、CPUの番は時計を止めます。マッチングの待ち行列は「ゲーム・人数・時間の決まり」ごとです。
-- **オンライン** `server/boardgames-server.js`: `bg_find {game, players}` で待ち行列に入り（`bg_queue` で人数を知らせる）、そろうと `bg_start {seat, names}`。`bg_move` はサーバーが番と合法手を確かめてから全員に配り、各画面は届いた手で盤を進めます（自分の手もサーバーから届いてから反映）。`bg_resign`・`bg_leave`・切断はその人の投了（3・4人は脱落だけ）。`bg_` で始まるメッセージは `server.js` と `main.js` の `handleServerMessage()` から渡します。
+### ③-18 アプリとして入れる（PWA）・版の管理（2026-11-21）
+- `client/manifest.webmanifest`（名前・アイコン `client/icons/icon-192.png` `icon-512.png`。アイコンはゲームのドット絵から作った）と `client/sw.js`（サービスワーカー）。メニューの「📲 アプリとして入れる」（`beforeinstallprompt` が来たときだけ出る）か、ブラウザのインストールのマークで入れられます。
+- **サービスワーカー**: 同じサイトの GET を「まずサーバー、4秒返事がない・オフラインなら覚えたもの」で返します（`/api/` と `/sw.js` はさわらない）。サーバーが眠っていても画面がすぐ出て、CPU対戦・練習場は遊べます。WebSocket がつながるまでは「サーバーを起こしています」が出ます。
+- **版の番号**: サーバーが起動時に、クライアントのファイルの中身から番号（`CLIENT_VERSION`、sha1の先頭10文字）を作り、`/` と `/index.html` を配るときに `main.js?v=番号` のように付け、`<meta name="app-version">` を入れます。`/sw.js` の `__VERSION__` も同じ番号に置きかえて配るので、更新するとサービスワーカーも入れかわり、古い覚えたものは消えます。
+  - 接続すると `welcome` に `version` が入っていて、画面の版とちがえば（覚えていた古い画面を出した）、試合中・将棋やチェスの途中でなければ1回だけ読みこみ直します（`AppInstall.checkVersion`）。
+  - **注意**: クライアントに新しいファイルを足して index.html で読むときは、server.js の `VERSIONED_ASSETS` と sw.js の `ASSETS` にも足してください。
 
 ### ④ シールド系＆マナ回復系の独自特殊能力
 単なる耐久や回復量の大小ではなく、独自の固有スキルを持ちます：
@@ -362,7 +366,7 @@ R8-main/
    - シークレットキメラの追加: `client/main.js` の `SECRET_CHIMERAS` オブジェクトと `generateSprites()` にドット絵スプライトを追加。`name` は短く分かりやすい名前にする。
    - オンライン同期に関わる変更をしたら、ホストと参加者の2画面で「盤面が一致するか」「試合後に再戦できるか」を確認する。
 3. **ローカルでのテスト**:
-   - `start.bat` をダブルクリック、または `npm start` → http://localhost:3000 を2つのブラウザ（片方はシークレットウィンドウ）で開くと、1人でオンライン対戦を試せます。
+   - `start.bat`（Windows）をダブルクリック、または `npm start` → http://localhost:3000 を2つのブラウザ（片方はシークレットウィンドウ）で開くと、1人でオンライン対戦を試せます。
    - テストで作られた `server/userdata.json` は Git に入らない設定です。
    - **自動テスト `npm test`**（`tests/`）: `server.test.js`（WebSocket で直接: レート計算・ずる対策・再接続・イベント戦・版の番号）と `browser.test.js`（Chrome/Edge を画面なしで動かす: 全部の音・CPU戦・画質・ボスラッシュ・実績・オンライン対戦・再接続・レート表示・エラーなし）。サーバーは使い捨てのフォルダ（環境変数 `DATA_DIR`）にデータを保存するので、手元のデータは消えません。GitHub Actions（`.github/workflows/ci.yml`）でも push のたびに動きます。新しい機能を足したら、ここにもテストを足してください。
 4. **改行コード**:

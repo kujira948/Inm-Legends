@@ -4,8 +4,8 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-# Windows用の起動・push用バッチ（個人のパソコン用）
-*.bat
+# 持ち主のパソコン用の push バッチ（start.bat は Git に入れる）
+push_to_github.bat
 
 # サーバーが自動で作るユーザーデータ（レート・デッキなど）
 server/userdata.json

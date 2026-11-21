@@ -1,0 +1,2 @@
+# Windows のバッチファイルは CRLF のままにする（LF だと動かないことがある）
+*.bat text eol=crlf

@@ -11,24 +11,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
     - name: Use Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v5
       with:
-        node-version: 20
+        node-version: 22
         cache: 'npm'
     - run: npm install
     - name: Syntax Check
-      run: |
-        node --check server/server.js
-        node --check client/sfx.js
-        node --check client/main.js
-        node --check client/progress.js
-        node --check client/boardgames-engine.js
-        node --check client/boardgames.js
-        node --check server/boardgames-server.js
-        node --check server/store.js
-        node --check tests/run.js
+      run: for f in client/*.js server/*.js tests/*.js; do node --check "$f" || exit 1; done
     - name: Tests (server + browser)
       run: npm test
       timeout-minutes: 10
