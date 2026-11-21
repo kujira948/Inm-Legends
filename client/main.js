@@ -2296,6 +2296,7 @@ function init() {
     applyChatVisibility();
 
     connectToServer(); // 起動時に自動接続してホスト・他プレイヤー名を取得
+    Reconnect.watch();
     gameLoop();
 }
 
@@ -3186,6 +3187,67 @@ function escapeHtml(str) {
     });
 }
 
+// 🔌 試合中に通信が切れたとき（2026-11-21）
+//   自分が切れた: 試合を止めて、すぐつなぎ直し、同じ部屋に rejoin で戻る
+//   相手が切れた: 試合を止めて30秒待つ（戻ってこなければ、サーバーから opponent_disconnected が届いて勝ち）
+const Reconnect = {
+    lastMsgAt: 0,
+    timer: null,
+    until: 0,
+    mode: '',
+    inOnlineMatch() { return gameState.isPlaying && !gameState.isBotMatch && !gameState.isPractice && !!gameState.roomId; },
+    show(text) {
+        const el = document.getElementById('pause-overlay');
+        if (!el) return;
+        el.textContent = text;
+        el.classList.remove('hidden');
+    },
+    hide() { const el = document.getElementById('pause-overlay'); if (el) el.classList.add('hidden'); clearInterval(this.timer); this.timer = null; },
+    tick() {
+        const left = Math.max(0, Math.ceil((this.until - Date.now()) / 1000));
+        // 自分が切れたまま、待ち時間を10秒すぎてもつながらない → あきらめる
+        if (this.mode === 'self' && Date.now() > this.until + 10000) { this.failed(); return; }
+        if (this.mode === 'self') this.show(`📡 通信が切れました。つなぎ直しています… あと${left}秒`);
+        else this.show(`⏸ 相手の通信が切れました。もどってくるのを待っています… あと${left}秒`);
+    },
+    start(mode, seconds) {
+        gameState.paused = true;
+        this.mode = mode;
+        this.until = Date.now() + seconds * 1000;
+        clearInterval(this.timer);
+        this.timer = setInterval(() => this.tick(), 500);
+        this.tick();
+    },
+    lost() { if (this.mode !== 'self' || !gameState.paused) this.start('self', 30); },
+    opponentAway(sec) { if (this.inOnlineMatch()) this.start('foe', sec); },
+    rejoin() {
+        if (!CloudSyncManager.token) CloudSyncManager.initToken();
+        socket.send(JSON.stringify({ type: 'rejoin', roomId: gameState.roomId, token: CloudSyncManager.token }));
+    },
+    resume(msg) {
+        gameState.paused = false;
+        this.mode = '';
+        this.hide();
+        if (gameState.isHost) NetSync.forceKey = true; // 相手に盤面を全部送り直す
+        if (msg && typeof showBattleBanner === 'function' && gameState.isPlaying) showBattleBanner('🔌 ' + msg);
+    },
+    failed() {
+        gameState.paused = false;
+        this.hide();
+        if (!gameState.isPlaying) return;
+        const foe = gameState.playerSide === 'left' ? 'right' : 'left';
+        endGame(foe);
+        statusMsg.innerText = '試合にもどれませんでした（30秒をすぎたか、試合が終わっていました）。';
+    },
+    // サーバーから15秒なにも届かなければ、切れたとみなしてつなぎ直す
+    watch() {
+        setInterval(() => {
+            if (!this.inOnlineMatch() || !socket || socket.readyState !== WebSocket.OPEN) return;
+            if (performance.now() - this.lastMsgAt > 15000) { try { socket.close(); } catch (e) {} }
+        }, 3000);
+    }
+};
+
 // 🔌 サーバーにつながるまでの表示（Render の無料プランは、しばらく誰も遊ばないとサーバーが眠り、起きるまで30秒ほどかかる）
 const ServerStatus = {
     since: 0,
@@ -3237,13 +3299,17 @@ function connectToServer() {
         socket.onopen = () => {
             connectToServer.everOpened = true;
             ServerStatus.connected();
+            Reconnect.lastMsgAt = performance.now();
             sendRegisterPlayerName();
-            if (gameState.isMatching) {
+            // 試合の途中で切れていたら、同じ部屋に戻る
+            if (Reconnect.inOnlineMatch()) Reconnect.rejoin();
+            else if (gameState.isMatching) {
                 sendFindMatch();
             }
         };
 
         socket.onmessage = async (event) => {
+            Reconnect.lastMsgAt = performance.now();
             try {
                 let text;
                 if (event.data instanceof Blob) {
@@ -3264,7 +3330,10 @@ function connectToServer() {
         socket.onclose = () => {
             updateOnlinePlayersUI(null, [], { rated: 0, unrated: 0 });
             clearTimeout(connectToServer.retryTimer);
-            connectToServer.retryTimer = setTimeout(connectToServer, 5000);
+            // オンライン対戦の途中なら、試合を止めて急いでつなぎ直す
+            const inMatch = Reconnect.inOnlineMatch();
+            if (inMatch) Reconnect.lost();
+            connectToServer.retryTimer = setTimeout(connectToServer, inMatch ? 1000 : 5000);
         };
     } catch (err) {
         console.log('WebSocket接続待機（オフライン）:', err.message);
@@ -3283,6 +3352,20 @@ function handleServerMessage(data) {
             break;
         case 'welcome':
             myPlayerId = data.playerId;
+            break;
+        case 'hb': // サーバーからの「つながっているよ」の合図
+            break;
+        case 'opponent_paused':
+            Reconnect.opponentAway(data.seconds || 30);
+            break;
+        case 'opponent_back':
+            Reconnect.resume('相手がもどってきました！');
+            break;
+        case 'rejoined':
+            Reconnect.resume('試合にもどりました！');
+            break;
+        case 'rejoin_failed':
+            Reconnect.failed();
             break;
         case 'rating_update':
             // 試合の結果からサーバーが計算したレート
@@ -3367,6 +3450,7 @@ function handleServerMessage(data) {
             } else if (data.action === 'opponent_disconnected') {
                 // 試合中に相手が抜けたときだけ勝利扱い（試合後の部屋解散通知は無視）
                 if (gameState.isPlaying) {
+                    gameState.paused = false;
                     endGame(gameState.playerSide);
                     statusMsg.innerText = "相手が切断しました。あなたの勝利です！";
                 }
@@ -3554,6 +3638,8 @@ function startGame() {
 
     // ゲーム状態のリセット
     gameState.isPlaying = true;
+    gameState.paused = false;
+    Reconnect.hide();
     gameState.matchFrames = 0;        // 準備時間のあとの試合時間（フレーム）。サドンデスと結果画面に使う
     gameState.suddenLevel = 1;
     gameState.stats = { placed: 0, merges: 0 };
@@ -4089,7 +4175,7 @@ function gameLoop(timestamp = 0) {
     if (deltaTime >= interval) {
         lastTime = timestamp - (deltaTime % interval);
         // 試合中だけゲームを進める（試合後に勝敗判定や送信が繰り返されるのを防ぐ）
-        if (gameState.isPlaying) update();
+        if (gameState.isPlaying && !gameState.paused) update(); // 通信が切れて待っている間は止める
         // 軽量化: いなむーの画面が見えていないとき（ホーム画面・将棋やチェスの画面）は盤を描かない
         const boardHidden = !gameState.isPlaying && (gameUI.classList.contains('hidden') || (window.BoardGames && BoardGames.isOpen()));
         if (!boardHidden) draw();
@@ -4097,7 +4183,7 @@ function gameLoop(timestamp = 0) {
         Graphics.tick(timestamp);
 
         // オンライン対戦のホストだけ、盤面を相手へ送る
-        if (gameState.isPlaying && gameState.isHost && !gameState.isBotMatch && !gameState.isPractice &&
+        if (gameState.isPlaying && !gameState.paused && gameState.isHost && !gameState.isBotMatch && !gameState.isPractice &&
             socket && socket.readyState === WebSocket.OPEN) {
             NetSync.trySend();
         }
@@ -6934,6 +7020,8 @@ function endGame(winner) {
     // 1試合につき1回だけ実行（以前は試合後も毎フレーム呼ばれ、レートが何度も変動していた）
     if (!gameState.isPlaying) return;
     gameState.isPlaying = false;
+    gameState.paused = false;
+    Reconnect.hide();
 
     // オンライン対戦なら、サーバーに部屋を出ることを伝えてホスト役を解除する
     const wasOnline = !gameState.isBotMatch && !gameState.isPractice;
@@ -7375,6 +7463,8 @@ function leaveRoom() {
         try { socket.send(JSON.stringify({ type: 'leave_room' })); } catch (e) {}
     }
     gameState.isPlaying = false;
+    gameState.paused = false;
+    Reconnect.hide();
     gameState.roomId = null;
     gameState.isHost = false;
     gameState.isMatching = false;

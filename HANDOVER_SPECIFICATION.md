@@ -209,6 +209,11 @@ R8-main/
 - **盾の装甲**: `SHIELD_ARMOR`（木盾5・鉄盾8・魔力盾6、重ね合成でLvごとに+2）。弾が当たるたびにダメージから引きます（最低1）。盾の能力を合成で受け継いだユニットにも付きます。毒の霧・電撃チェーンなど弾以外のダメージには効きません。
 - **コスト**: すべてのユニットのコストを `UNIT_COST_RATE`（1.2倍）、合成1回に `EXTRACTION_MANA_COST`（4マナ）。マナが足りないと `getExtractionBlockReason()` が「合成には4マナ必要です！」を返します。
 
+### ③-17 試合中に通信が切れたとき（再接続・2026-11-21）
+- **サーバー**: 試合中（部屋がある）に接続が切れると、すぐ負けにせず `startReconnectWait()` で30秒（`RECONNECT_WAIT_MS`）部屋を残し、相手に `opponent_paused` を送ります。同じトークンの人が `rejoin { roomId, token }` を送ると、部屋とレートの記録（`matchRecords`）の接続を付けかえて、本人に `rejoined`、相手に `opponent_back` を送ります。30秒で戻らなければ `leaveCurrentRoom()`（相手に `opponent_disconnected` → 相手の勝ち、切れた人の負け）。2人とも切れたら待ちません。トークンのない接続（テスト用など）は今までどおりすぐ部屋を閉じます。
+  - 10秒ごとに `ping`、返事がなければ切る。試合中の人には5秒ごとに `{"type":"hb"}` を送ります。
+- **端末（`Reconnect`）**: `gameState.paused` の間は `update()` も盤面の送信も止め、`#pause-overlay` に「つなぎ直しています… あと○秒」「相手を待っています… あと○秒」を出します。自分が切れたら1秒後につなぎ直し、`register_player` のあと `rejoin` します。再開するとホストは次をキーフレームにします。サーバーから15秒なにも届かなければ切れたとみなします。戻れなかったとき（`rejoin_failed`、または40秒つながらない）は負けとして終わります。ページを読みこみ直すと試合の中身が消えるので戻れません。
+
 ### ③-16 実績・ミッション・週替わりルール・ボスラッシュ（2026-11-21）
 - **記録（`client/progress.js` の `Progress`）**: 自分の端末だけに保存（`inamu_stats` / `inamu_achievements` / `inamu_missions`）。サーバーには送りません。練習場は数えません。`endGame()` が `Progress.matchEnd({ mode, event, win, level, sec, dealt, taken, placed, merges, throws, kills, minHp, sudden, boss })` を呼びます（`gameState.stats` の placed/merges/throws/kills/minHp は試合中に数える。参加者側の kills は、弱っていたユニットが消えたときに数える）。
   - **実績** `ACHIEVEMENTS`（26個）。条件は記録 `S` か、今の試合 `m` で判定。起動時は通知なしで確認します（前からの記録で満たしている分）。

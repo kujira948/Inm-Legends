@@ -286,6 +286,11 @@ wss.on('connection', (ws) => {
                     broadcastOnlinePlayers();
                     break;
 
+                case 'rejoin':
+                    handleRejoin(ws, data);
+                    broadcastOnlinePlayers();
+                    break;
+
                 case 'match_result':
                     // 試合が終わったとき、両方の端末から「どちらが勝ったか」が届く
                     reportMatchResult(ws, data.winner);
@@ -306,14 +311,87 @@ wss.on('connection', (ws) => {
         }
     });
 
+    ws.isAlive = true;
+    ws.on('pong', () => { ws.isAlive = true; });
+
     ws.on('close', () => {
         connectedPlayers.delete(ws);
         removeFromQueues(ws);
         BoardGamesServer.onClose(ws);
-        leaveCurrentRoom(ws);
+        // 試合中に切れたときは、すぐ負けにせず30秒待つ（つなぎ直せば続きから）
+        if (!startReconnectWait(ws)) leaveCurrentRoom(ws);
         broadcastOnlinePlayers();
     });
 });
+
+// ===============================================================
+// 🔌 試合中に通信が切れたとき: 30秒だけ部屋を残して待つ（2026-11-21）
+//   - 相手には opponent_paused を送り、ホストは試合を止めて待つ
+//   - 同じ人（同じトークン）が rejoin で戻れば続きから。戻らなければ、その人の負け
+// ===============================================================
+const RECONNECT_WAIT_MS = 30 * 1000;
+function startReconnectWait(ws) {
+    const roomId = ws.roomId;
+    const room = roomId && rooms.get(roomId);
+    if (!room || !ws.userToken) return false;
+    if (room.away) {
+        // 2人とも切れた → もう待たない
+        clearTimeout(room.away.timer);
+        const other = room.away.ws;
+        room.away = null;
+        leaveCurrentRoom(other);
+        return false;
+    }
+    const side = room.players[0] === ws ? 'left' : 'right';
+    room.away = {
+        ws, token: ws.userToken, side,
+        timer: setTimeout(() => {
+            if (!room.away || room.away.ws !== ws) return;
+            room.away = null;
+            leaveCurrentRoom(ws); // 相手に opponent_disconnected が届き、相手の勝ちになる
+        }, RECONNECT_WAIT_MS)
+    };
+    room.players.forEach(p => {
+        if (p !== ws && p.readyState === WebSocket.OPEN) p.send(JSON.stringify({ type: 'opponent_paused', seconds: RECONNECT_WAIT_MS / 1000 }));
+    });
+    return true;
+}
+function handleRejoin(ws, data) {
+    const room = typeof data.roomId === 'string' ? rooms.get(data.roomId) : null;
+    const away = room && room.away;
+    if (!away || !ws.userToken || away.token !== ws.userToken || typeof data.token !== 'string' || data.token !== ws.userToken) {
+        ws.send(JSON.stringify({ type: 'rejoin_failed' }));
+        return;
+    }
+    clearTimeout(away.timer);
+    room.away = null;
+    const old = away.ws;
+    room.players = room.players.map(p => (p === old ? ws : p));
+    if (room.host === old) room.host = ws;
+    ws.roomId = data.roomId;
+    old.roomId = null;
+    // レートの記録も新しい接続に付けかえる
+    const rec = matchRecords.get(data.roomId);
+    if (rec) ['left', 'right'].forEach(sd => { if (rec[sd].ws === old) rec[sd].ws = ws; });
+    ws.send(JSON.stringify({ type: 'rejoined', side: away.side }));
+    room.players.forEach(p => {
+        if (p !== ws && p.readyState === WebSocket.OPEN) p.send(JSON.stringify({ type: 'opponent_back' }));
+    });
+    console.log(`Rejoined: ${data.roomId} (${ws.playerName})`);
+}
+
+// 通信が切れたのに気づけるように: 10秒ごとに確認し、返事がない接続は切る
+// 試合中の人には5秒ごとに小さな合図（hb）を送る（端末側も「サーバーから何も来ない」で気づける）
+setInterval(() => {
+    wss.clients.forEach(ws => {
+        if (ws.isAlive === false) { try { ws.terminate(); } catch (e) {} return; }
+        ws.isAlive = false;
+        try { ws.ping(); } catch (e) {}
+    });
+}, 10 * 1000).unref();
+setInterval(() => {
+    rooms.forEach(room => room.players.forEach(p => { if (p.readyState === WebSocket.OPEN) p.send('{"type":"hb"}'); }));
+}, 5 * 1000).unref();
 
 // 対戦の中継: 同じ部屋の相手に、届いた文字をそのまま送る
 function relaySignal(ws, text, isState) {
@@ -339,6 +417,7 @@ function leaveCurrentRoom(ws) {
     ws.roomId = null;
     const room = rooms.get(roomId);
     if (!room) return;
+    if (room.away) { clearTimeout(room.away.timer); if (room.away.ws !== ws) markMatchGone(roomId, room.away.ws); room.away = null; }
     rooms.delete(roomId);
     room.players.forEach(p => {
         // 相手がすでに別の部屋へ移っていたら何もしない（新しい試合を邪魔しない）
