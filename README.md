@@ -67,8 +67,19 @@ AIによって制作された、キメラ合成・デッキ編成・リアルタ
    - **Build Command**: `npm install`
    - **Start Command**: `npm start`
    - **Instance Type**: **Free**
-4. **「Advanced」→「Add Environment Variable」** で、`NODE_ENV` = `production`、`HOST_NAME` = `いなむーレジェンズ公式サーバー` を足す。
-   - レートやチャットを引きつぐため、`MONGODB_URI`（上の「💾」と同じ文字）も足す。
+4. **サーバーの設定（環境変数）を3つ入れる。**
+   - 環境変数は、サーバーに伝える「名前（Key）」と「中身（Value）」の組です。
+   - 同じページを下へスクロールすると **「Environment Variables」** という場所があります（見つからないときは **「Advanced」** を押して開きます）。
+   - **「Add Environment Variable」** を押すと、左に Key、右に Value を書く欄が1行出ます。1つ書いたら、もう一度押して次の行を出します。
+
+   | Key（左の欄） | Value（右の欄） | 何のため？ |
+   |---|---|---|
+   | `NODE_ENV` | `production` | 本番用の動き方にする |
+   | `HOST_NAME` | `いなむーレジェンズ公式サーバー` | ゲームの中で出るサーバーの名前 |
+   | `MONGODB_URI` | 上の「💾」の手順5でコピーした `mongodb+srv://...` の文字 | 今までのレートやチャットを引きつぐ |
+
+   - `MONGODB_URI` は、上の「💾」をまだやっていなければ入れなくても動きます（そのときは、レートは引きつがれません）。
+   - Key は大文字・小文字も含めて、表のとおりに正確に書いてください。前後に空白を入れないでください。
 5. **「Create Web Service」** を押し、数分待つ。表示されたURL（例: `https://inamu-legends-sg.onrender.com`）で遊べるか確かめる。
 6. 新しいほうで問題がなければ、古いURLを「案内係」にする（下の「🚚」）。古いURLのまま遊べるので、友だちに新しいURLを伝えなくてもだいじょうぶです。
 
