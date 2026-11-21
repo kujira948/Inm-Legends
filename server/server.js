@@ -1,3 +1,6 @@
+// 🚚 引っこし用: 環境変数 MOVED_TO にURLがあるときは、来た人をそのURLへ送るだけのサーバーになる（server/moved.js）
+if (process.env.MOVED_TO) return require('./moved')(process.env.MOVED_TO, process.env.PORT || 3000);
+
 const express = require('express');
 const http = require('http');
 const WebSocket = require('ws');

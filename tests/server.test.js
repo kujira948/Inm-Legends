@@ -72,6 +72,21 @@ module.exports = async function serverTest() {
         const sw = await (await fetch(base + '/sw.js')).text();
         ok(!!ver && html.includes('main.js?v=' + ver) && sw.includes(`'${ver}'`), '画面とサービスワーカーに同じ版の番号');
         [A, B2, C].forEach(w => w.close());
+        // 引っこし用サーバー（MOVED_TO）: 古いURLから新しいURLへ送る
+        const old = await startServer(3873, { MOVED_TO: base + '/' });
+        try {
+            const r = await fetch('http://localhost:3873/main.js?v=1', { redirect: 'manual' });
+            ok(r.status === 301 && r.headers.get('location') === base + '/main.js?v=1', '引っこし: 古いURLから新しいURLの同じ場所へ送る');
+            const osw = await (await fetch('http://localhost:3873/sw.js')).text();
+            ok(osw.includes('unregister') && osw.includes(JSON.stringify(base)), '引っこし: 覚えていた画面を片づけるサービスワーカー');
+            const ws = new WebSocket('ws://localhost:3873'); ws.msgs = [];
+            ws.on('message', x => ws.msgs.push(JSON.parse(x.toString())));
+            await sleep(400);
+            ok((last(ws, 'moved') || {}).url === base && (last(ws, 'welcome') || {}).version === 'moved', '引っこし: 開いたままの画面にも新しいURLを伝える');
+            ws.close();
+        } finally {
+            old.stop();
+        }
     } finally {
         srv.stop();
     }

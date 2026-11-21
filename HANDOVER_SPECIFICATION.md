@@ -48,6 +48,7 @@ R8-main/
 ├── server/                     # サーバー側（Node.js / Express / WebSocket）
 │   ├── server.js               # マッチング、ルーム管理、通信の中継、レート計算、全体チャット
 │   ├── store.js                # データの保存先（MONGODB_URI があれば MongoDB、なければ userdata.json / chat_history.json）
+│   ├── moved.js                # 引っこし案内（MOVED_TO があると server.js の代わりに動く: 301 で新URLへ・片づけ用 sw.js・WebSocket に moved を送る）
 │   └── boardgames-server.js    # 将棋・チェスのマッチング・部屋・手の確認（ルールは client/boardgames-engine.js を require）
 │
 ├── .github/workflows/ci.yml    # GitHub に push したときの自動構文チェック

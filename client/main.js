@@ -3212,8 +3212,19 @@ const AppInstall = {
             btn.classList.add('hidden');
         });
     },
+    // サーバーが引っこした（古いURLを開いた）→ 試合中でなければ新しいURLへ移る
+    moveTo(url) {
+        if (typeof url !== 'string' || !/^https?:\/\//.test(url)) return;
+        this._movingTo = url;
+        const go = () => { location.href = url.replace(/\/+$/, '') + location.pathname + location.search; };
+        const busy = () => gameState.isPlaying || (window.BoardGames && BoardGames.isOpen());
+        if (!busy()) go();
+        else { clearInterval(this._moving); this._moving = setInterval(() => { if (!busy()) { clearInterval(this._moving); go(); } }, 2000); }
+    },
     // サーバーの版と、いま開いている画面の版がちがう（覚えていた古い画面を出した）→ 試合中でなければ読みこみ直す
     checkVersion(serverVersion) {
+        if (this._movingTo) return; // 引っこし先へ移る途中
+
         const mine = this.myVersion();
         if (!serverVersion || !mine || serverVersion === mine) return;
         let tried = '';
@@ -3396,6 +3407,9 @@ function handleServerMessage(data) {
         case 'welcome':
             myPlayerId = data.playerId;
             AppInstall.checkVersion(data.version);
+            break;
+        case 'moved': // サーバーが新しいURLへ引っこした
+            AppInstall.moveTo(data.url);
             break;
         case 'hb': // サーバーからの「つながっているよ」の合図
             break;
