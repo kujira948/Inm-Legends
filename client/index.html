@@ -77,6 +77,17 @@
                 <label for="check-shake" style="cursor: pointer; color: #ddd; font-size: 0.8rem;">画面のゆれ</label>
             </div>
             <div style="color: #888; font-size: 0.7rem; margin-top: 4px;">大きなダメージや爆発で画面がゆれます。酔いやすい人はOFFにしてください。</div>
+            <div style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; margin-top: 10px;">
+                <label for="board-theme" style="color: #ddd;">盤のテーマ:</label>
+                <select id="board-theme" class="settings-select">
+                    <option value="classic">標準</option>
+                    <option value="night">夜</option>
+                    <option value="snow">雪</option>
+                    <option value="space">宇宙</option>
+                    <option value="meadow">草原</option>
+                    <option value="sunset">夕焼け</option>
+                </select>
+            </div>
         </div>
 
         <div class="sidebar-section">
@@ -143,44 +154,24 @@
                 <div id="lobby-chat-note"></div>
             </div>
 
-            <!-- 中央: 今までのメニュー -->
+            <!-- 中央: メインメニュー（2026-11-21 整理: 「対戦する」から遊び方を選ぶ） -->
             <div class="home-main">
             <h1>いなむーレジェンズ</h1>
+            <div id="server-status" class="server-status hidden"></div>
             <div class="input-group">
                 <label>プレイヤー名:</label>
                 <input type="text" id="player-name" maxlength="10" placeholder="名前を入力">
             </div>
-            <div style="margin: 15px 0; display: flex; flex-direction: column; gap: 10px; align-items: center;">
-                <button id="btn-find-match" style="background: #a22; width: 220px; font-weight: bold;">対戦相手を探す</button>
-                <div id="match-elapsed" style="font-size: 0.85rem; color: #ffd700; min-height: 1rem;"></div>
-                <div style="font-size: 0.8rem; color: #ccc;">🏆 オンライン対戦はすべてレート戦です</div>
+            <button id="btn-play" class="btn-big">⚔ 対戦する</button>
+            <div id="matching-bar" class="matching-bar hidden">
+                <span id="match-elapsed"></span>
+                <button id="btn-cancel-match" class="btn-small">キャンセル</button>
             </div>
-            <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 10px;">
-                <button id="btn-bot-match" style="background: #b58900; width: 220px; font-weight: bold;">🤖 CPU対戦</button>
-                <div style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem;">
-                    <label style="color: #ffd700;">難易度:</label>
-                    <select id="cpu-difficulty" style="background: #222; color: #fff; border: 1px solid #ffd700; padding: 3px 8px; border-radius: 4px; cursor: pointer;">
-                        <option value="1">⭐ 易しい</option>
-                        <option value="2" selected>⭐⭐ 普通</option>
-                        <option value="3">⭐⭐⭐ 難しい</option>
-                        <option value="4">⭐⭐⭐⭐ 超難</option>
-                        <option value="5">⭐⭐⭐⭐⭐ 鬼</option>
-                        <option value="6">🔥 修羅</option>
-                        <option value="7">🔥🔥 羅刹</option>
-                        <option value="8">👑 魔王</option>
-                        <option value="9">💀 破壊神</option>
-                        <option value="10">♾ 無限</option>
-                    </select>
-                </div>
-                <button id="btn-practice" style="background: #252; width: 220px;">練習場</button>
-                <div class="bg-home-btns">
-                    <button id="btn-chess">♟ チェス</button>
-                    <button id="btn-shogi">☗ 将棋</button>
-                </div>
+            <div class="home-sub-btns">
+                <button id="btn-deck-builder" class="btn-sub btn-blue">🃏 デッキ編成</button>
+                <button id="btn-encyclopedia" class="btn-sub btn-purple">📖 いなむー図鑑</button>
             </div>
-            <button id="btn-deck-builder" style="background: #258; margin-top: 10px; width: 220px;">デッキ編成 (最大10枚)</button>
-            <button id="btn-encyclopedia" style="background: #802880; margin-top: 10px; width: 220px;">いなむー図鑑</button>
-            <div id="status-message" style="margin-top: 15px; min-height: 1.2rem; color: #fbff00;"></div>
+            <div id="status-message"></div>
             </div>
         </div>
 
@@ -348,6 +339,7 @@
                 <p><strong>ユニットのHP</strong>: 各ユニットにも個別のHPがあり、HPが0になると消滅する。</p>
                 <p><strong>ダメージ表示</strong>: 弾が当たると、その場所にダメージの数字が出る。左上のメニューの「表示設定」でOFFにできる。</p>
                 <p><strong>音とエフェクト</strong>: ユニットごとに、撃つ音・置いた音・やられた音と光り方がちがう。当たった音は、稲・木・鉄・魔法の盾・コーラ・ソーダで変わる。大きなダメージを受けると画面がゆれる（左上のメニューの「画面のゆれ」でOFFにできる）。HPが2割を切ると心臓の音が鳴る。</p>
+                <p><strong>盤のテーマ</strong>: 左上のメニューの「表示設定」で、盤の見た目を標準・夜・雪・宇宙・草原・夕焼けから選べる。</p>
                 <p><strong>画質</strong>: 左上のメニューの「画質・軽さ」で、自動・高・中・低を選べる。動きが重いときは「低」にすると軽くなる。「自動」は重いと気づいたら自分で画質を下げる。</p>
                 <p><strong>左右配置エリア</strong>: 自分が配置できるのは自陣のみ（左プレイヤーは左半分、右プレイヤーは右半分）。</p>
 
@@ -366,7 +358,7 @@
                 <p>※ CPUはシークレット・最終形態を作らない。難しい以上のCPUは、あなたのシークレットや「？？？」がいる行に盾を置き、コーラの一部でそれを集中して狙ってくる。</p>
 
                 <h3 style="color:#c8a96b;">♟ ☗ 将棋・チェス</h3>
-                <p>ホーム画面の「♟ チェス」「☗ 将棋」から遊べる。2人・3人・4人を選び、<strong>オンライン</strong>（同じゲーム・同じ人数を選んだ人がそろうと始まる）、<strong>CPUと対戦</strong>（よわい・ふつう・つよい）、<strong>同じ画面で交代</strong>（席ごとに人かCPUを選べる）で対戦する。</p>
+                <p>ホーム画面の「⚔ 対戦する」→「♟ チェス」「☗ 将棋」から遊べる。2人・3人・4人を選び、<strong>オンライン</strong>（同じゲーム・同じ人数を選んだ人がそろうと始まる）、<strong>CPUと対戦</strong>（よわい・ふつう・つよい）、<strong>同じ画面で交代</strong>（席ごとに人かCPUを選べる）で対戦する。</p>
                 <p><strong>2人</strong>: 正式ルール。チェスはチェックメイトで勝ち（キャスリング・アンパッサン・プロモーション・ステイルメイト・50手ルール・3回同じ局面・駒不足）。将棋は詰みで勝ち（持ち駒・成り・二歩・打ち歩詰め・行き所のない駒・千日手）。</p>
                 <p><strong>3人・4人</strong>: 十字形の盤（チェス14×14・将棋15×15の四すみを切り取った形）で、下→左→上→右の順に指す。王手の決まりはなく、王を取られた人は脱落して駒が盤から消える。最後に残った人の勝ち。チェスのポーンは8段目（盤の真ん中）でプロモーション。将棋は取った駒が持ち駒になり、自分以外の陣地（腕の部分）に入ると成れる。1人あたり50手のあいだだれも駒を取らなければ引き分け。</p>
                 <p><strong>時間制限</strong>: 設定画面で持ち時間（なし・1分・3分・5分・10分・30分）と、秒読み（持ち時間を使い切ったら1手を10・30・60秒以内に指す）か加算（1手指すたびに2・5・10秒増える）を選べる。残り時間は名前の横に出て、10秒を切ると赤くなる。時間切れは負け（3・4人はその人だけ脱落）。オンラインは同じ時間の決まりを選んだ人どうしでマッチングし、時計はサーバーが計る。CPUの考える時間は数えない。</p>
@@ -400,6 +392,51 @@
             <div class="result-btns">
                 <button id="btn-result-again">🔁 もう一度</button>
                 <button id="btn-result-home">🏠 ホームへ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ⚔ 遊び方を選ぶ -->
+    <div id="mode-modal" class="hidden">
+        <div class="mode-box">
+            <div class="mode-title">⚔ 遊び方を選ぶ<button id="btn-mode-close" class="mode-close" aria-label="閉じる">✕</button></div>
+            <div class="mode-grid">
+                <div class="mode-card mode-online">
+                    <div class="mode-name">🌐 オンライン対戦</div>
+                    <div class="mode-desc">ほかの人と対戦（すべてレート戦）</div>
+                    <button id="btn-find-match" class="btn-red">対戦相手を探す</button>
+                </div>
+                <div class="mode-card mode-cpu">
+                    <div class="mode-name">🤖 CPU対戦</div>
+                    <div class="mode-desc">難易度:
+                        <select id="cpu-difficulty" class="settings-select">
+                            <option value="1">⭐ 易しい</option>
+                            <option value="2" selected>⭐⭐ 普通</option>
+                            <option value="3">⭐⭐⭐ 難しい</option>
+                            <option value="4">⭐⭐⭐⭐ 超難</option>
+                            <option value="5">⭐⭐⭐⭐⭐ 鬼</option>
+                            <option value="6">🔥 修羅</option>
+                            <option value="7">🔥🔥 羅刹</option>
+                            <option value="8">👑 魔王</option>
+                            <option value="9">💀 破壊神</option>
+                            <option value="10">♾ 無限</option>
+                        </select>
+                    </div>
+                    <button id="btn-bot-match" class="btn-gold">CPUと対戦</button>
+                </div>
+                <div class="mode-card mode-practice">
+                    <div class="mode-name">🧪 練習場</div>
+                    <div class="mode-desc">ユニットや合成を自由に試せる</div>
+                    <button id="btn-practice" class="btn-green">練習場へ</button>
+                </div>
+                <div class="mode-card mode-board">
+                    <div class="mode-name">♟ ☗ チェス・将棋</div>
+                    <div class="mode-desc">2〜4人・CPU・オンライン</div>
+                    <div class="bg-home-btns">
+                        <button id="btn-chess">♟ チェス</button>
+                        <button id="btn-shogi">☗ 将棋</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

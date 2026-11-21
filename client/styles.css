@@ -115,15 +115,21 @@ button {
     pointer-events: auto;
 }
 
+button {
+    transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
 button:hover {
     transform: scale(1.03);
     background: #3a4565;
     border-color: #0df;
 }
-
+button:not(:disabled):hover { filter: brightness(1.12); }
 button:active {
-    transform: scale(0.97);
+    transform: translateY(1px) scale(0.97);
+    filter: brightness(0.92);
 }
+button:focus-visible { outline: 2px solid #7ef2ff; outline-offset: 2px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 #game-ui {
     position: fixed;
@@ -1206,3 +1212,49 @@ body { height: 100vh; height: 100dvh; }
 
 /* 設定のセレクト */
 .settings-select { background: #1b2033; color: #fff; border: 1px solid #446; border-radius: 4px; padding: 3px 6px; font-size: 0.8rem; cursor: pointer; }
+
+/* ===== 2026-11-21 ホーム画面の整理・ボタンの色をそろえる ===== */
+.btn-red, .btn-gold, .btn-green, .btn-blue, .btn-purple { border: none; border-radius: 10px; color: #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+.btn-red { background: linear-gradient(#d33a3a, #a01f2a) !important; }
+.btn-gold { background: linear-gradient(#e0a800, #a87400) !important; }
+.btn-green { background: linear-gradient(#3a9a4a, #22662e) !important; }
+.btn-blue { background: linear-gradient(#3a76c4, #24508c) !important; }
+.btn-purple { background: linear-gradient(#9a40a8, #6a2478) !important; }
+.btn-big {
+    margin: 16px 0 6px; width: 260px; padding: 16px 20px; font-size: 1.35rem; letter-spacing: 2px;
+    border: none; border-radius: 14px; color: #fff;
+    background: linear-gradient(#ff5a4a, #c0262f) !important;
+    box-shadow: 0 5px 0 #7a1219, 0 0 24px rgba(255, 80, 60, 0.35);
+    animation: playPulse 2.4s ease-in-out infinite;
+}
+.btn-big:active { box-shadow: 0 2px 0 #7a1219; transform: translateY(3px); }
+@keyframes playPulse { 0%, 100% { box-shadow: 0 5px 0 #7a1219, 0 0 18px rgba(255, 80, 60, 0.25); } 50% { box-shadow: 0 5px 0 #7a1219, 0 0 30px rgba(255, 80, 60, 0.55); } }
+.home-sub-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; max-width: 300px; }
+.btn-sub { flex: 1 1 130px; padding: 9px 10px; font-size: 0.9rem; }
+.btn-small { padding: 4px 12px; font-size: 0.8rem; border-radius: 6px; }
+.matching-bar { display: flex; align-items: center; gap: 10px; margin: 4px 0; padding: 6px 12px; background: rgba(255, 215, 0, 0.1); border: 1px solid rgba(255, 215, 0, 0.5); border-radius: 8px; color: #ffd700; font-size: 0.9rem; }
+.matching-bar.hidden { display: none; }
+#status-message { margin-top: 12px; min-height: 1.2rem; color: #fbff00; text-align: center; }
+/* サーバーを起こしている表示 */
+.server-status { width: 280px; margin: 4px 0 2px; padding: 8px 10px; border-radius: 8px; background: rgba(60, 130, 255, 0.12); border: 1px solid rgba(90, 160, 255, 0.5); color: #bcd6ff; font-size: 0.78rem; text-align: center; box-sizing: border-box; }
+.server-status.hidden { display: none; }
+.server-status.ok { background: rgba(60, 200, 100, 0.12); border-color: rgba(80, 220, 120, 0.6); color: #a8f0bf; }
+.server-status .ss-bar { height: 5px; margin-top: 6px; background: rgba(255, 255, 255, 0.12); border-radius: 3px; overflow: hidden; }
+.server-status .ss-bar i { display: block; height: 100%; background: linear-gradient(90deg, #4fa3ff, #7ef2ff); transition: width 0.9s linear; }
+/* 遊び方を選ぶ */
+#mode-modal { position: fixed; inset: 0; z-index: 1250; background: rgba(0, 0, 0, 0.65); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+#mode-modal.hidden { display: none; }
+.mode-box { width: min(94vw, 620px); max-height: 92vh; overflow-y: auto; box-sizing: border-box; background: #141a2b; border: 2px solid #4a5a8a; border-radius: 14px; padding: 14px 16px 16px; color: #eee; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); animation: resultIn 0.25s ease-out; }
+.mode-title { display: flex; justify-content: space-between; align-items: center; font-size: 1.2rem; font-weight: bold; color: #ffd700; margin-bottom: 10px; }
+.mode-close { background: none !important; border: none; color: #aaa; font-size: 1.2rem; padding: 2px 8px; }
+.mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mode-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 10px; background: #1d2438; border: 1px solid #34406a; }
+.mode-card button { width: 100%; margin-top: auto; }
+.mode-card .bg-home-btns { width: 100%; margin-top: auto; }
+.mode-name { font-weight: bold; font-size: 1rem; }
+.mode-desc { color: #9aa7c7; font-size: 0.8rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mode-online { border-color: #a33; }
+.mode-cpu { border-color: #a87400; }
+.mode-practice { border-color: #2e7a3a; }
+.mode-board { border-color: #6a4a22; }
+@media (max-width: 520px) { .mode-grid { grid-template-columns: 1fr; } }

@@ -1091,6 +1091,121 @@ const Graphics = {
     }
 };
 
+// 🎨 盤のテーマ（設定の「盤のテーマ」）: 背景・マス目・陣地の色を、先に1枚の絵にしておき、毎回は貼るだけ（前より軽い）
+const BoardTheme = {
+    current: 'classic',
+    _cache: null, _key: '',
+    flakes: null,
+    DEFS: {
+        classic: { bg: ['#0f1524', '#0f1524'], grid: 'rgba(255, 255, 255, 0.3)', mine: 'rgba(70, 150, 255, 0.10)', foe: 'rgba(255, 80, 80, 0.10)' },
+        night:   { bg: ['#060b1f', '#101a3a'], grid: 'rgba(150, 170, 255, 0.24)', mine: 'rgba(70, 150, 255, 0.10)', foe: 'rgba(255, 80, 120, 0.09)', stars: 70, moon: true },
+        snow:    { bg: ['#2c4260', '#41607f'], grid: 'rgba(255, 255, 255, 0.28)', mine: 'rgba(120, 190, 255, 0.10)', foe: 'rgba(255, 120, 140, 0.10)', snowGround: true, flakes: 40 },
+        space:   { bg: ['#04030c', '#120a2a'], grid: 'rgba(180, 140, 255, 0.22)', mine: 'rgba(70, 150, 255, 0.09)', foe: 'rgba(255, 80, 200, 0.08)', stars: 140, nebula: true },
+        meadow:  { bg: ['#1d3a23', '#25482c'], grid: 'rgba(210, 255, 200, 0.2)', mine: 'rgba(90, 170, 255, 0.10)', foe: 'rgba(255, 110, 90, 0.10)', checker: 'rgba(255, 255, 255, 0.035)', grass: true },
+        sunset:  { bg: ['#2a1640', '#7a3a2c'], grid: 'rgba(255, 220, 180, 0.24)', mine: 'rgba(90, 150, 255, 0.10)', foe: 'rgba(255, 90, 60, 0.10)', sun: true }
+    },
+    load() {
+        try { this.current = localStorage.getItem('inamu_board_theme') || 'classic'; } catch (e) {}
+        if (!this.DEFS[this.current]) this.current = 'classic';
+    },
+    set(v) {
+        if (!this.DEFS[v]) return;
+        this.current = v; this._key = '';
+        try { localStorage.setItem('inamu_board_theme', v); } catch (e) {}
+    },
+    // 決まった並びの「でたらめ」（毎回同じ星の位置にする）
+    rand(seed) { let x = seed; return () => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x / 0x7fffffff; }; },
+    image(mineLeft) {
+        const S = Math.max(1, Math.min(3, Math.round(RENDER_SCALE || 1)));
+        const key = this.current + (mineLeft ? 'L' : 'R') + S;
+        if (this._key === key && this._cache) return this._cache;
+        const W = CONFIG.SCREEN_WIDTH, H = CONFIG.GRID_ROWS * CONFIG.TILE_SIZE, tile = CONFIG.TILE_SIZE;
+        const c = this._cache || document.createElement('canvas');
+        c.width = W * S; c.height = H * S;
+        const g = c.getContext('2d');
+        g.setTransform(S, 0, 0, S, 0, 0);
+        const d = this.DEFS[this.current];
+        const grad = g.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, d.bg[0]); grad.addColorStop(1, d.bg[1]);
+        g.fillStyle = grad; g.fillRect(0, 0, W, H);
+        const R = this.rand(7);
+        if (d.nebula) {
+            [[150, 90, '#7a2bd0'], [430, 200, '#2b6ad0']].forEach(([x, y, col]) => {
+                const rg = g.createRadialGradient(x, y, 0, x, y, 170);
+                rg.addColorStop(0, col + '55'); rg.addColorStop(1, col + '00');
+                g.fillStyle = rg; g.fillRect(0, 0, W, H);
+            });
+        }
+        if (d.sun) {
+            const rg = g.createRadialGradient(W / 2, H + 30, 10, W / 2, H + 30, 220);
+            rg.addColorStop(0, 'rgba(255, 190, 90, 0.55)'); rg.addColorStop(1, 'rgba(255, 120, 60, 0)');
+            g.fillStyle = rg; g.fillRect(0, 0, W, H);
+        }
+        if (d.moon) {
+            const rg = g.createRadialGradient(W - 60, 34, 4, W - 60, 34, 60);
+            rg.addColorStop(0, 'rgba(230, 235, 255, 0.35)'); rg.addColorStop(1, 'rgba(200, 210, 255, 0)');
+            g.fillStyle = rg; g.fillRect(0, 0, W, H);
+        }
+        for (let i = 0; i < (d.stars || 0); i++) {
+            const x = R() * W, y = R() * H, b = R();
+            g.fillStyle = b > 0.85 ? '#ffe9a8' : b > 0.7 ? '#a8d8ff' : '#ffffff';
+            g.globalAlpha = 0.25 + b * 0.6;
+            g.fillRect(x, y, b > 0.9 ? 2 : 1, b > 0.9 ? 2 : 1);
+        }
+        g.globalAlpha = 1;
+        if (d.checker) {
+            g.fillStyle = d.checker;
+            for (let x = 0; x < CONFIG.GRID_COLS; x++) for (let y = 0; y < CONFIG.GRID_ROWS; y++) if ((x + y) % 2) g.fillRect(x * tile, y * tile, tile, tile);
+        }
+        if (d.grass) {
+            g.strokeStyle = 'rgba(140, 220, 120, 0.35)'; g.lineWidth = 1;
+            g.beginPath();
+            for (let i = 0; i < 160; i++) { const x = R() * W, y = R() * H; g.moveTo(x, y); g.lineTo(x - 1, y - 3); g.moveTo(x + 1, y); g.lineTo(x + 2, y - 3); }
+            g.stroke();
+        }
+        if (d.snowGround) {
+            g.fillStyle = 'rgba(255, 255, 255, 0.18)';
+            for (let i = 0; i < 220; i++) g.fillRect(R() * W, R() * H, 1.5, 1.5);
+        }
+        // 陣地の色分け（自分の陣地=青、相手の陣地=赤）
+        const half = (CONFIG.GRID_COLS / 2) * tile;
+        g.fillStyle = mineLeft ? d.mine : d.foe; g.fillRect(0, 0, half, H);
+        g.fillStyle = mineLeft ? d.foe : d.mine; g.fillRect(half, 0, half, H);
+        // マス目
+        g.strokeStyle = d.grid; g.lineWidth = 1;
+        g.beginPath();
+        for (let i = 0; i <= CONFIG.GRID_COLS; i++) { g.moveTo(i * tile, 0); g.lineTo(i * tile, H); }
+        for (let j = 0; j <= CONFIG.GRID_ROWS; j++) { g.moveTo(0, j * tile); g.lineTo(W, j * tile); }
+        g.stroke();
+        this._cache = c; this._key = key;
+        return c;
+    },
+    // 動くもの（雪がふる・星がまたたく）。画質「低」では描かない
+    drawAnim(c) {
+        const d = this.DEFS[this.current];
+        if (Graphics.light || !(d.flakes || d.stars)) return;
+        const W = CONFIG.SCREEN_WIDTH, H = CONFIG.GRID_ROWS * CONFIG.TILE_SIZE;
+        if (d.flakes) {
+            if (!this.flakes) { const R = this.rand(11); this.flakes = Array.from({ length: d.flakes }, () => [R() * W, R() * H, 0.3 + R() * 0.6, R() * 6]); }
+            c.fillStyle = 'rgba(255, 255, 255, 0.45)'; // 米粒の弾とまちがえないように、うすく小さく
+            for (const f of this.flakes) {
+                f[1] += f[2]; f[0] += Math.sin((f[1] + f[3] * 40) / 30) * 0.3;
+                if (f[1] > H) { f[1] = -2; f[0] = Math.random() * W; }
+                c.fillRect(f[0], f[1], 1.5, 1.5);
+            }
+        } else if (d.stars) {
+            const t = performance.now() / 600;
+            c.fillStyle = '#ffffff';
+            for (let i = 0; i < 6; i++) {
+                const x = ((i * 97 + 31) % 18) * 32 + 16, y = ((i * 53 + 17) % 9) * 32 + 8;
+                c.globalAlpha = Math.max(0, Math.sin(t + i * 1.7)) * 0.8;
+                c.fillRect(x - 0.5, y - 2, 1, 4); c.fillRect(x - 2, y - 0.5, 4, 1);
+            }
+            c.globalAlpha = 1;
+        }
+    }
+};
+
 // 弾の絵を、向き32通りぶん先に描いておく（毎回は描かずに貼るだけにする: 稲の弾がたくさんでも軽い）
 const BulletSprites = {
     N: 32,
@@ -2105,6 +2220,14 @@ function init() {
         });
     }
 
+    // 🎨 盤のテーマ
+    BoardTheme.load();
+    const themeSel = document.getElementById('board-theme');
+    if (themeSel) {
+        themeSel.value = BoardTheme.current;
+        themeSel.addEventListener('change', () => BoardTheme.set(themeSel.value));
+    }
+
     // 🖥 画質
     Graphics.load();
     const qSel = document.getElementById('quality-select');
@@ -2164,6 +2287,22 @@ function setupEventListeners() {
             }
         };
     }
+
+    // ⚔ 「対戦する」→ 遊び方を選ぶ画面
+    const modeModal = document.getElementById('mode-modal');
+    const closeMode = () => { if (modeModal) modeModal.classList.add('hidden'); };
+    const btnPlay = document.getElementById('btn-play');
+    if (btnPlay && modeModal) btnPlay.onclick = () => { savePlayerName(); modeModal.classList.remove('hidden'); };
+    const btnModeClose = document.getElementById('btn-mode-close');
+    if (btnModeClose) btnModeClose.onclick = closeMode;
+    if (modeModal) modeModal.addEventListener('click', e => { if (e.target === modeModal) closeMode(); });
+    // 遊び方を選んだら閉じる
+    ['btn-find-match', 'btn-bot-match', 'btn-practice', 'btn-chess', 'btn-shogi'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.addEventListener('click', closeMode);
+    });
+    const btnCancelMatch = document.getElementById('btn-cancel-match');
+    if (btnCancelMatch) btnCancelMatch.onclick = () => { if (gameState.isMatching) cancelMatch(); };
 
     // 🤖 CPU対戦（強化Bot）ボタン
     const btnBotMatch = document.getElementById('btn-bot-match');
@@ -2856,6 +2995,8 @@ function formatElapsed(ms) {
 }
 function showMatchElapsed() {
     const el = document.getElementById('match-elapsed');
+    const bar = document.getElementById('matching-bar');
+    if (bar) bar.classList.toggle('hidden', !gameState.isMatching);
     if (!gameState.isMatching) {
         if (el) el.textContent = '';
         const b = document.getElementById('btn-find-match');
@@ -3015,6 +3156,42 @@ function escapeHtml(str) {
     });
 }
 
+// 🔌 サーバーにつながるまでの表示（Render の無料プランは、しばらく誰も遊ばないとサーバーが眠り、起きるまで30秒ほどかかる）
+const ServerStatus = {
+    since: 0,
+    timer: null,
+    retry: false,
+    shownAt: 0,
+    connecting(retry) {
+        if (!this.since) this.since = Date.now();
+        this.retry = !!retry;
+        if (!this.timer) this.timer = setInterval(() => this.render(), 1000);
+        this.render();
+    },
+    render() {
+        const el = document.getElementById('server-status');
+        if (!el || !this.since) return;
+        const sec = Math.floor((Date.now() - this.since) / 1000);
+        if (sec < 2 && !this.retry) return; // すぐつながるときは出さない
+        if (!this.shownAt) this.shownAt = Date.now();
+        el.classList.remove('hidden', 'ok');
+        const msg = this.retry ? '🔌 サーバーとの接続が切れました。つなぎ直しています…' : '☕ サーバーを起こしています…';
+        const note = sec >= 5 ? '<br>しばらく誰も遊んでいないと、はじめは30秒ほどかかります。CPU対戦・練習場は今すぐ遊べます。' : '';
+        el.innerHTML = `${msg} <b>${sec}秒</b>${note}<div class="ss-bar"><i style="width:${Math.min(100, sec / 35 * 100)}%"></i></div>`;
+    },
+    connected() {
+        const el = document.getElementById('server-status');
+        const wasShown = !!this.shownAt;
+        this.since = 0; this.shownAt = 0; this.retry = false;
+        clearInterval(this.timer); this.timer = null;
+        if (!el) return;
+        if (!wasShown) { el.classList.add('hidden'); return; }
+        el.classList.add('ok');
+        el.textContent = '🟢 サーバーにつながりました！';
+        setTimeout(() => { if (!this.since) el.classList.add('hidden'); }, 1800);
+    }
+};
+
 function connectToServer() {
     let host = window.location.host;
     let protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -3025,8 +3202,11 @@ function connectToServer() {
 
     try {
         socket = new WebSocket(`${protocol}//${host}`);
+        ServerStatus.connecting(!!connectToServer.everOpened);
 
         socket.onopen = () => {
+            connectToServer.everOpened = true;
+            ServerStatus.connected();
             sendRegisterPlayerName();
             if (gameState.isMatching) {
                 sendFindMatch();
@@ -6797,33 +6977,10 @@ function draw() {
     ctx.scale(Camera.zoom, Camera.zoom);
     ctx.translate(-W / 2 + Camera.x, -H / 2 + Camera.y);
 
-    // 陣地の色分け（自分の陣地=薄い青、相手の陣地=薄い赤）
-    {
-        const half = (CONFIG.GRID_COLS / 2) * CONFIG.TILE_SIZE;
-        const h = CONFIG.GRID_ROWS * CONFIG.TILE_SIZE;
-        const mineLeft = gameState.playerSide === 'left';
-        ctx.fillStyle = mineLeft ? 'rgba(70, 150, 255, 0.10)' : 'rgba(255, 80, 80, 0.10)';
-        ctx.fillRect(0, 0, half, h);
-        ctx.fillStyle = mineLeft ? 'rgba(255, 80, 80, 0.10)' : 'rgba(70, 150, 255, 0.10)';
-        ctx.fillRect(half, 0, half, h);
-    }
-
-    // グリッド描画 (網目をわかりやすく)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
-    ctx.lineWidth = 1;
+    // 盤の背景・陣地の色・マス目（テーマごとに先に描いた絵を貼るだけ）
+    ctx.drawImage(BoardTheme.image(gameState.playerSide === 'left'), 0, 0, CONFIG.SCREEN_WIDTH, CONFIG.GRID_ROWS * CONFIG.TILE_SIZE);
+    BoardTheme.drawAnim(ctx);
     const tile = CONFIG.TILE_SIZE;
-
-    // 軽量化: 線をまとめて1回で描く
-    ctx.beginPath();
-    for (let i = 0; i <= CONFIG.GRID_COLS; i++) {
-        ctx.moveTo(i * tile, 0);
-        ctx.lineTo(tile * i, CONFIG.GRID_ROWS * tile);
-    }
-    for (let j = 0; j <= CONFIG.GRID_ROWS; j++) {
-        ctx.moveTo(0, j * tile);
-        ctx.lineTo(CONFIG.SCREEN_WIDTH, j * tile);
-    }
-    ctx.stroke();
 
     // 🌋 フィールドギミックの描画 (炭酸ファウンテン・黄金稲穂・ポータル)
     FieldGimmickManager.draw(ctx);
