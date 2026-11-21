@@ -1,0 +1,47 @@
+// ===============================================================
+// 📲 サービスワーカー（2026-11-21）
+//   - 1度開いた画面とファイルをこの端末に覚えておく
+//   - ふだんはサーバーから新しいものを取る。4秒たっても返事がない（サーバーが眠っている）
+//     ・オフラインのときは、覚えておいたものをすぐ出す → CPU対戦・練習場はすぐ遊べる
+//   - __VERSION__ はサーバー（server.js）が、ファイルの中身から作った番号に置きかえて配る
+// ===============================================================
+const VERSION = '__VERSION__';
+const CACHE = 'inamu-' + VERSION;
+const ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'boardgames-engine.js', 'boardgames.js'];
+const CORE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']
+    .concat(ASSETS.map(f => '/' + f + '?v=' + VERSION));
+const TIMEOUT_MS = 4000;
+
+self.addEventListener('install', e => {
+    e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => {}).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+    e.waitUntil(caches.keys()
+        .then(keys => Promise.all(keys.filter(k => k.startsWith('inamu-') && k !== CACHE).map(k => caches.delete(k))))
+        .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', e => {
+    const req = e.request;
+    if (req.method !== 'GET') return;
+    const url = new URL(req.url);
+    if (url.origin !== self.location.origin) return;              // フォントなど、ほかのサイトのものはさわらない
+    if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return; // レートなどは毎回サーバーへ
+    e.respondWith(networkFirst(req));
+});
+
+async function networkFirst(req) {
+    const cache = await caches.open(CACHE);
+    const net = fetch(req).then(res => {
+        if (res && res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => {});
+        return res;
+    });
+    try {
+        const res = await Promise.race([net, new Promise(r => setTimeout(r, TIMEOUT_MS, null))]);
+        if (res) return res;
+    } catch (e) { /* オフライン */ }
+    const cached = (await cache.match(req)) || (req.mode === 'navigate' ? await cache.match('/') : null);
+    if (cached) return cached;
+    return net; // 覚えたものもないときは、サーバーの返事を待つ
+}

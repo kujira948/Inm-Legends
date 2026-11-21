@@ -2,6 +2,8 @@ const express = require('express');
 const http = require('http');
 const WebSocket = require('ws');
 const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
 const BoardGamesServer = require('./boardgames-server'); // ♟ ☗ 将棋・チェス
 const compression = require('compression'); // 送るファイルを圧縮（軽量化）
 
@@ -87,7 +89,29 @@ app.get('/api/ranking', (req, res) => {
 // 静的ファイルの配信 (clientフォルダ)
 // ===============================================================
 app.use(compression());
-app.use(express.static(path.join(__dirname, '../client')));
+
+// 📲 版の番号（クライアントのファイルの中身から作る）。更新するたびに変わる
+//   index.html の中の main.js などに ?v=番号 を付けて配る → 古いファイルと新しいファイルがまざらない
+//   sw.js（サービスワーカー）にも同じ番号を入れて配る → 更新すると、端末に覚えたファイルも入れかわる
+const CLIENT_DIR = path.join(__dirname, '../client');
+const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'boardgames-engine.js', 'boardgames.js'];
+const readClient = f => { try { return fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8'); } catch (e) { return ''; } };
+const CLIENT_VERSION = crypto.createHash('sha1')
+    .update(VERSIONED_ASSETS.concat(['index.html', 'sw.js', 'manifest.webmanifest']).map(readClient).join('\n'))
+    .digest('hex').slice(0, 10);
+let INDEX_HTML = readClient('index.html');
+for (const f of VERSIONED_ASSETS) INDEX_HTML = INDEX_HTML.split(`"${f}"`).join(`"${f}?v=${CLIENT_VERSION}"`);
+INDEX_HTML = INDEX_HTML.replace('<head>', `<head>\n    <meta name="app-version" content="${CLIENT_VERSION}">`);
+const SW_JS = readClient('sw.js').split('__VERSION__').join(CLIENT_VERSION);
+app.get(['/', '/index.html'], (req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.type('html').send(INDEX_HTML);
+});
+app.get('/sw.js', (req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.type('application/javascript').send(SW_JS);
+});
+app.use(express.static(CLIENT_DIR));
 
 // ===============================================================
 // マッチメイキング & ルーム管理
@@ -183,7 +207,7 @@ wss.on('connection', (ws) => {
     connectedPlayers.set(ws, { id: playerId, name: ws.playerName });
 
     // 自分のID（一覧で「あなた」を見分ける用）と、全体チャットの履歴を送る
-    ws.send(JSON.stringify({ type: 'welcome', playerId }));
+    ws.send(JSON.stringify({ type: 'welcome', playerId, version: CLIENT_VERSION }));
     ws.send(JSON.stringify({ type: 'lobby_chat_history', messages: Store.getChat().slice(-CHAT_SEND_ON_JOIN) }));
 
     broadcastOnlinePlayers();
@@ -532,5 +556,6 @@ server.listen(port, '0.0.0.0', () => {
         console.log('  ☁️  クラウド環境で動作中');
     }
     console.log(`  💾 データの保存先: ${Store.mode() === 'mongo' ? 'MongoDB' : 'ファイル'}`);
+    console.log(`  📲 版: ${CLIENT_VERSION}`);
 });
 });

@@ -2297,6 +2297,7 @@ function init() {
 
     connectToServer(); // 起動時に自動接続してホスト・他プレイヤー名を取得
     Reconnect.watch();
+    AppInstall.init();
     gameLoop();
 }
 
@@ -3187,6 +3188,48 @@ function escapeHtml(str) {
     });
 }
 
+// 📲 アプリとして入れる・新しい版に入れかえる（2026-11-21）
+const AppInstall = {
+    prompt: null,
+    myVersion() { const m = document.querySelector('meta[name="app-version"]'); return m ? m.content : ''; },
+    init() {
+        // サービスワーカー: 1度開いたファイルを覚えて、サーバーが眠っていてもすぐ画面を出す
+        if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+        const btn = document.getElementById('btn-install-app');
+        window.addEventListener('beforeinstallprompt', e => {
+            e.preventDefault();
+            this.prompt = e;
+            if (btn) btn.classList.remove('hidden');
+        });
+        window.addEventListener('appinstalled', () => { if (btn) btn.classList.add('hidden'); this.prompt = null; });
+        if (btn) btn.addEventListener('click', async () => {
+            if (!this.prompt) return;
+            this.prompt.prompt();
+            try { await this.prompt.userChoice; } catch (e) {}
+            this.prompt = null;
+            btn.classList.add('hidden');
+        });
+    },
+    // サーバーの版と、いま開いている画面の版がちがう（覚えていた古い画面を出した）→ 試合中でなければ読みこみ直す
+    checkVersion(serverVersion) {
+        const mine = this.myVersion();
+        if (!serverVersion || !mine || serverVersion === mine) return;
+        let tried = '';
+        try { tried = sessionStorage.getItem('inamu_reload_for') || ''; } catch (e) {}
+        if (tried === serverVersion) return; // 1回読みこみ直してもだめなら、もうしない
+        const go = () => {
+            try { sessionStorage.setItem('inamu_reload_for', serverVersion); } catch (e) {}
+            location.reload();
+        };
+        // 試合中・将棋やチェスの途中は、終わるまで待つ
+        const busy = () => gameState.isPlaying || (window.BoardGames && BoardGames.isOpen());
+        if (!busy()) go();
+        else { clearInterval(this._pending); this._pending = setInterval(() => { if (!busy()) { clearInterval(this._pending); go(); } }, 2000); }
+    }
+};
+
 // 🔌 試合中に通信が切れたとき（2026-11-21）
 //   自分が切れた: 試合を止めて、すぐつなぎ直し、同じ部屋に rejoin で戻る
 //   相手が切れた: 試合を止めて30秒待つ（戻ってこなければ、サーバーから opponent_disconnected が届いて勝ち）
@@ -3352,6 +3395,7 @@ function handleServerMessage(data) {
             break;
         case 'welcome':
             myPlayerId = data.playerId;
+            AppInstall.checkVersion(data.version);
             break;
         case 'hb': // サーバーからの「つながっているよ」の合図
             break;

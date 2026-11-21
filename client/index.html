@@ -5,6 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>いなむーレジェンズ</title>
+    <!-- 📲 アプリとして入れる（ホーム画面・デスクトップに追加） -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#0f1524">
+    <link rel="icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
     <!-- ゲーム全体のフォント（ドット絵風の日本語フォント DotGothic16） -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -101,6 +106,7 @@
 
         <!-- 各種ナビゲーションボタン -->
         <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 5px;">
+            <button id="btn-install-app" class="sidebar-action-btn hidden">📲 アプリとして入れる</button>
             <button id="btn-sidebar-tutorial" class="sidebar-action-btn">📖 はじめてガイド</button>
             <button id="btn-sidebar-help" class="sidebar-action-btn">操作方法</button>
             <button id="btn-sidebar-encyclopedia" class="sidebar-action-btn">いなむー図鑑</button>
@@ -343,6 +349,7 @@
                 <p><strong>ユニットのHP</strong>: 各ユニットにも個別のHPがあり、HPが0になると消滅する。</p>
                 <p><strong>ダメージ表示</strong>: 弾が当たると、その場所にダメージの数字が出る。左上のメニューの「表示設定」でOFFにできる。</p>
                 <p><strong>音とエフェクト</strong>: ユニットごとに、撃つ音・置いた音・やられた音と光り方がちがう。当たった音は、稲・木・鉄・魔法の盾・コーラ・ソーダで変わる。大きなダメージを受けると画面がゆれる（左上のメニューの「画面のゆれ」でOFFにできる）。HPが2割を切ると心臓の音が鳴る。</p>
+                <p><strong>アプリとして入れる</strong>: 左上のメニューの「📲 アプリとして入れる」（出ていないときは、ブラウザのアドレスバーの右にある「インストール」のマーク）で、パソコンやChromebookにアプリのように入れられる。1度開くとファイルを覚えるので、次からはサーバーが起きるのを待たずに画面が出て、CPU対戦・練習場はすぐ遊べる（インターネットがなくても遊べる）。</p>
                 <p><strong>通信が切れたとき</strong>: オンライン対戦の途中で通信が切れても、30秒以内につながれば続きから遊べる（その間は試合が止まる）。30秒たっても戻らなかった人の負けになる。</p>
                 <p><strong>イベント戦</strong>: 「⚔ 対戦する」→「🎉 イベント戦」。毎週月曜日に変わるルール（マナ2倍・最初からサドンデス・稲の大安売り・タフな本体・コーラ祭り）で、オンラインかCPUと対戦する。レートは変わらない。</p>
                 <p><strong>ボスラッシュ</strong>: 「⚔ 対戦する」→「👑 ボスラッシュ」。易しい〜無限のCPU 10人と続けて戦う。本体のHPは次の試合に引きつがれ、勝つと35%回復する。何人抜けたかが記録に残る。</p>
