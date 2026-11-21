@@ -38,6 +38,7 @@ R8-main/
 │   ├── index.html              # ゲーム画面・UI・モーダル（デッキ編成、図鑑、プレビュー）
 │   ├── sfx.js                  # 音（SoundManager・ユニットごとの音）とエフェクト（Fx・画面のゆれ）。main.js より先に読む
 │   ├── main.js                 # メインゲームロジック（描画、更新、当たり判定、通信、Bot、合成）
+│   ├── progress.js             # 実績・今日のミッション・称号・ボスラッシュ・イベント戦のボタン。main.js のあとに読む
 │   ├── boardgames-engine.js    # 将棋・チェスのルール（2〜4人）・CPU。ブラウザとサーバーの両方で使う
 │   ├── boardgames.js           # 将棋・チェスの画面（設定・盤・持ち駒・オンライン）
 │   └── styles.css              # レトロモダンなゲームUIデザイン・アニメーション
@@ -207,6 +208,18 @@ R8-main/
 - **弾どうしの衝突**: `resolveBulletCollisions()`（毎フレーム、弾の移動の前）。敵どうしのすべての弾（コーラも）がぶつかると、攻撃力の大きい方が残り、消えた弾の攻撃力の分だけ減ります。同じなら両方消えます。24pxのマス目に分けて近くの弾だけ調べ、1フレームの動きの間でいちばん近づいた距離で判定します（すれちがいも当たる）。氷結・重力・竜巻返しの弾はそれぞれの能力で消すので対象外。ゲイザーは70%でかわします。
 - **盾の装甲**: `SHIELD_ARMOR`（木盾5・鉄盾8・魔力盾6、重ね合成でLvごとに+2）。弾が当たるたびにダメージから引きます（最低1）。盾の能力を合成で受け継いだユニットにも付きます。毒の霧・電撃チェーンなど弾以外のダメージには効きません。
 - **コスト**: すべてのユニットのコストを `UNIT_COST_RATE`（1.2倍）、合成1回に `EXTRACTION_MANA_COST`（4マナ）。マナが足りないと `getExtractionBlockReason()` が「合成には4マナ必要です！」を返します。
+
+### ③-16 実績・ミッション・週替わりルール・ボスラッシュ（2026-11-21）
+- **記録（`client/progress.js` の `Progress`）**: 自分の端末だけに保存（`inamu_stats` / `inamu_achievements` / `inamu_missions`）。サーバーには送りません。練習場は数えません。`endGame()` が `Progress.matchEnd({ mode, event, win, level, sec, dealt, taken, placed, merges, throws, kills, minHp, sudden, boss })` を呼びます（`gameState.stats` の placed/merges/throws/kills/minHp は試合中に数える。参加者側の kills は、弱っていたユニットが消えたときに数える）。
+  - **実績** `ACHIEVEMENTS`（26個）。条件は記録 `S` か、今の試合 `m` で判定。起動時は通知なしで確認します（前からの記録で満たしている分）。
+  - **今日のミッション** `MISSION_POOL` から、日本時間の日付で決まる3つ（毎日0時に変わる）。
+  - **称号**: ⭐ = クリアしたミッション数 ＋ 実績×2。`TITLES`（見習い〜伝説）。ホームの `#progress-summary` と「📅 ミッション」「🏅 実績」（`#progress-modal`）。解除すると画面の上に `#achieve-toasts` でお知らせ。
+  - `const` で作ったものは `window.○○` にならないので、main.js からは `typeof Progress !== 'undefined'` で確かめて呼びます。
+- **週替わりルール（イベント戦）**: `WEEKLY_RULES` / `WEEKLY_RULE_ORDER`（main.js）と、server.js の `WEEKLY_RULE_ORDER` は**同じ順番**にすること。日本時間の月曜日で切りかわります（`currentWeeklyRule()`）。
+  - マナ2倍（`update` のマナ回復）、最初からサドンデス（`suddenDeathMul` で3分たったことにする）、稲の大安売り・コーラ祭り（`summonCost` で半額。下の欄のコスト表示も `summonCost`）、タフな本体（`startGame` でHP4000、CPUのバフ時も2倍）。`ruleIs(id)` で判定。`gameState.matchRule` に入れてから `startGame()`。
+  - CPU: `startBotMatch({ rule })`。オンライン: `startMatchmaking({ event: true })` → `find_match { mode: 'event' }` → サーバーの `event` の待ち行列。部屋ができると `created/joined` に `rule` が付きます。イベント戦は `matchRecords` を作らないので、**レートは変わりません**。`GET /api/event` で今週のルール。
+- **ボスラッシュ（`BossRush`）**: CPU 易しい(1)〜無限(10)の10人と続けて戦う。`startBotMatch({ boss: n, level: n })`。勝つと本体HPを次へ引きつぎ（最大HPの35%回復）、結果画面の「もう一度」が「👑 次のボスへ」になります。負けるか全員に勝つと終わり、`bossBest`（何人抜き）を記録。
+- `startBotMatch(opts)` の `opts` は `gameState.lastBotOpts` に残り、結果画面の「もう一度」で同じ条件になります。
 
 ### ③-15 ホーム画面の整理・サーバー接続の表示・盤のテーマ（2026-11-21）
 - **ホーム画面**: 中央は「⚔ 対戦する」（`#btn-play`）・デッキ編成・図鑑だけ。「対戦する」を押すと `#mode-modal`（遊び方を選ぶ）が開き、オンライン対戦（`#btn-find-match`）・CPU対戦（`#cpu-difficulty` と `#btn-bot-match`）・練習場（`#btn-practice`）・チェス／将棋（`#btn-chess` / `#btn-shogi`）を選びます。ボタンのIDは前と同じなので、今までの処理はそのまま動きます。選ぶと画面は閉じます。

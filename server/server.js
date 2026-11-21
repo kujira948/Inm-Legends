@@ -70,6 +70,9 @@ app.post('/api/userdata', (req, res) => {
     res.json({ ok: true, data: { elo: d.elo, deck: d.deck, discoveredChimeras: d.discoveredChimeras, name: d.name } });
 });
 
+// 今週のイベント戦のルール
+app.get('/api/event', (req, res) => res.json({ rule: currentWeeklyRule() }));
+
 // ランキング上位20件（レート戦をしたことがある人だけ）
 app.get('/api/ranking', (req, res) => {
     const ranking = Array.from(Store.users.values())
@@ -90,7 +93,14 @@ app.use(express.static(path.join(__dirname, '../client')));
 // マッチメイキング & ルーム管理
 // ===============================================================
 const rooms = new Map();
-const matchmakingQueues = { rated: [], unrated: [] };
+const matchmakingQueues = { rated: [], unrated: [], event: [] };
+
+// 🎉 週替わりルール（イベント戦）。client/main.js の WEEKLY_RULE_ORDER と同じ順番にしておくこと
+const WEEKLY_RULE_ORDER = ['mana2', 'sudden', 'rice_half', 'big_hp', 'cola_half'];
+function currentWeeklyRule(now = Date.now()) {
+    const days = Math.floor((now + 9 * 3600 * 1000) / 86400000);
+    return WEEKLY_RULE_ORDER[Math.floor((days + 3) / 7) % WEEKLY_RULE_ORDER.length];
+}
 
 const hostPlayerName = process.env.HOST_NAME || 'いなむーレジェンズ サーバー';
 let connectedPlayers = new Map(); // ws -> { id, name }
@@ -100,7 +110,7 @@ function playerStatus(ws) {
     if (ws.roomId && rooms.has(ws.roomId)) return 'playing';
     if (BoardGamesServer.isInBgRoom(ws)) return 'playing';
     if (BoardGamesServer.isInBgQueue(ws)) return 'waiting';
-    if (matchmakingQueues.rated.includes(ws) || matchmakingQueues.unrated.includes(ws)) return 'waiting';
+    if (matchmakingQueues.rated.includes(ws) || matchmakingQueues.unrated.includes(ws) || matchmakingQueues.event.includes(ws)) return 'waiting';
     return 'idle';
 }
 
@@ -129,7 +139,7 @@ function broadcastOnlinePlayers() {
             players: playersList,
             waiting: {
                 rated: matchmakingQueues.rated.filter(isOpen).length,
-                unrated: matchmakingQueues.unrated.filter(isOpen).length
+                unrated: matchmakingQueues.unrated.filter(isOpen).length + matchmakingQueues.event.filter(isOpen).length
             }
         });
         wss.clients.forEach(client => {
@@ -219,8 +229,10 @@ wss.on('connection', (ws) => {
                     removeFromQueues(ws);
                     BoardGamesServer.removeFromBgQueues(ws);
 
-                    ws.isRated = true; // オンライン対戦はすべてレート戦（ノーマル戦は廃止）
-                    const queueKey = ws.isRated ? 'rated' : 'unrated';
+                    // ふつうのオンライン対戦はすべてレート戦。イベント戦（週替わりルール）はレートが変わらない
+                    const isEvent = data.mode === 'event';
+                    ws.isRated = !isEvent;
+                    const queueKey = isEvent ? 'event' : 'rated';
                     const queue = matchmakingQueues[queueKey];
 
                     // 切断済み・自分自身は対戦相手にしない
@@ -241,19 +253,22 @@ wss.on('connection', (ws) => {
 
                         opponent.roomId = roomId;
                         ws.roomId = roomId;
-                        createMatchRecord(roomId, opponent, ws);
+                        if (!isEvent) createMatchRecord(roomId, opponent, ws);
+                        const rule = isEvent ? currentWeeklyRule() : undefined;
 
                         opponent.send(JSON.stringify({
                             type: 'created',
                             roomId,
                             side: 'left',
-                            opponentName: ws.playerName
+                            opponentName: ws.playerName,
+                            rule
                         }));
                         ws.send(JSON.stringify({
                             type: 'joined',
                             roomId,
                             side: 'right',
-                            opponentName: opponent.playerName
+                            opponentName: opponent.playerName,
+                            rule
                         }));
 
                         console.log(`Matched: ${roomId} (${queueKey}) - ${opponent.playerName} vs ${ws.playerName}`);
@@ -338,6 +353,7 @@ function leaveCurrentRoom(ws) {
 function removeFromQueues(ws) {
     matchmakingQueues.rated = matchmakingQueues.rated.filter(p => p !== ws);
     matchmakingQueues.unrated = matchmakingQueues.unrated.filter(p => p !== ws);
+    matchmakingQueues.event = matchmakingQueues.event.filter(p => p !== ws);
 }
 
 // ===============================================================

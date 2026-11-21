@@ -23,6 +23,7 @@ jobs:
         node --check server/server.js
         node --check client/sfx.js
         node --check client/main.js
+        node --check client/progress.js
         node --check client/boardgames-engine.js
         node --check client/boardgames.js
         node --check server/boardgames-server.js

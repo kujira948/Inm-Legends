@@ -170,7 +170,10 @@
             <div class="home-sub-btns">
                 <button id="btn-deck-builder" class="btn-sub btn-blue">🃏 デッキ編成</button>
                 <button id="btn-encyclopedia" class="btn-sub btn-purple">📖 いなむー図鑑</button>
+                <button id="btn-missions" class="btn-sub btn-teal">📅 ミッション</button>
+                <button id="btn-achievements" class="btn-sub btn-orange">🏅 実績</button>
             </div>
+            <div id="progress-summary" class="progress-summary"></div>
             <div id="status-message"></div>
             </div>
         </div>
@@ -339,6 +342,9 @@
                 <p><strong>ユニットのHP</strong>: 各ユニットにも個別のHPがあり、HPが0になると消滅する。</p>
                 <p><strong>ダメージ表示</strong>: 弾が当たると、その場所にダメージの数字が出る。左上のメニューの「表示設定」でOFFにできる。</p>
                 <p><strong>音とエフェクト</strong>: ユニットごとに、撃つ音・置いた音・やられた音と光り方がちがう。当たった音は、稲・木・鉄・魔法の盾・コーラ・ソーダで変わる。大きなダメージを受けると画面がゆれる（左上のメニューの「画面のゆれ」でOFFにできる）。HPが2割を切ると心臓の音が鳴る。</p>
+                <p><strong>イベント戦</strong>: 「⚔ 対戦する」→「🎉 イベント戦」。毎週月曜日に変わるルール（マナ2倍・最初からサドンデス・稲の大安売り・タフな本体・コーラ祭り）で、オンラインかCPUと対戦する。レートは変わらない。</p>
+                <p><strong>ボスラッシュ</strong>: 「⚔ 対戦する」→「👑 ボスラッシュ」。易しい〜無限のCPU 10人と続けて戦う。本体のHPは次の試合に引きつがれ、勝つと35%回復する。何人抜けたかが記録に残る。</p>
+                <p><strong>ミッション・実績・称号</strong>: ホームの「📅 ミッション」「🏅 実績」。ミッションは毎日3つ（1つクリアで⭐1）、実績は26個（1つで⭐2）。⭐が増えると称号（見習い→駆け出し→一人前→腕利き→達人→名人→伝説）が上がる。記録はこの端末だけに保存され、練習場の試合は数えない。</p>
                 <p><strong>盤のテーマ</strong>: 左上のメニューの「表示設定」で、盤の見た目を標準・夜・雪・宇宙・草原・夕焼けから選べる。</p>
                 <p><strong>画質</strong>: 左上のメニューの「画質・軽さ」で、自動・高・中・低を選べる。動きが重いときは「低」にすると軽くなる。「自動」は重いと気づいたら自分で画質を下げる。</p>
                 <p><strong>左右配置エリア</strong>: 自分が配置できるのは自陣のみ（左プレイヤーは左半分、右プレイヤーは右半分）。</p>
@@ -424,6 +430,21 @@
                     </div>
                     <button id="btn-bot-match" class="btn-gold">CPUと対戦</button>
                 </div>
+                <div class="mode-card mode-event">
+                    <div class="mode-name">🎉 イベント戦</div>
+                    <div class="mode-desc" id="event-rule-info">今週のルール</div>
+                    <div class="mode-desc">週替わりのルールで対戦（レートは変わらない）</div>
+                    <div class="mode-btn-row">
+                        <button id="btn-event-online" class="btn-red">🌐 オンライン</button>
+                        <button id="btn-event-cpu" class="btn-gold">🤖 CPU</button>
+                    </div>
+                </div>
+                <div class="mode-card mode-boss">
+                    <div class="mode-name">👑 ボスラッシュ</div>
+                    <div class="mode-desc">易しい〜無限の10人と続けて戦う。HPは引きつぎ、勝つと35%回復</div>
+                    <div class="mode-desc" id="boss-best">最高: 0人抜き</div>
+                    <button id="btn-boss-rush" class="btn-purple">挑戦する</button>
+                </div>
                 <div class="mode-card mode-practice">
                     <div class="mode-name">🧪 練習場</div>
                     <div class="mode-desc">ユニットや合成を自由に試せる</div>
@@ -438,6 +459,19 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- 🏅 実績・📅 ミッション -->
+    <div id="progress-modal" class="hidden">
+        <div class="mode-box progress-box">
+            <div class="mode-title">🎖 記録<button id="btn-progress-close" class="mode-close" aria-label="閉じる">✕</button></div>
+            <div id="progress-head"></div>
+            <div class="progress-tabs">
+                <button class="progress-tab" data-tab="missions">📅 今日のミッション</button>
+                <button class="progress-tab" data-tab="ach">🏅 実績</button>
+            </div>
+            <div id="progress-body"></div>
         </div>
     </div>
 
@@ -458,6 +492,7 @@
 
     <script src="sfx.js"></script>
     <script src="main.js"></script>
+    <script src="progress.js"></script>
     <script src="boardgames-engine.js"></script>
     <script src="boardgames.js"></script>
 </body>

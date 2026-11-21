@@ -1705,9 +1705,28 @@ function cpuBuff(side) {
     return (BOT_LEVELS[lv] && BOT_LEVELS[lv].buff) || null;
 }
 // 召喚コスト（CPUのバフで安くなる）
+// 🎉 週替わりルール（イベント戦）。月曜日（日本時間）に切りかわる。サーバー（server.js）と同じ順番にしておくこと
+const WEEKLY_RULES = {
+    mana2: { name: 'マナ2倍', desc: 'マナが2倍の速さでたまる' },
+    sudden: { name: '最初からサドンデス', desc: '最初から本体へのダメージが2倍（1分ごとにもっと増える）' },
+    rice_half: { name: '稲の大安売り', desc: '稲と盾のコストが半分' },
+    big_hp: { name: 'タフな本体', desc: '本体のHPが2倍（4000）' },
+    cola_half: { name: 'コーラ祭り', desc: 'コーラのコストが半分' }
+};
+const WEEKLY_RULE_ORDER = ['mana2', 'sudden', 'rice_half', 'big_hp', 'cola_half'];
+function currentWeeklyRule(now = Date.now()) {
+    const days = Math.floor((now + 9 * 3600 * 1000) / 86400000); // 日本時間で何日目か（1970年1月1日は木曜日）
+    const week = Math.floor((days + 3) / 7);                       // 月曜日で切りかわる
+    return WEEKLY_RULE_ORDER[week % WEEKLY_RULE_ORDER.length];
+}
+function ruleIs(id) { return gameState.matchRule === id && !gameState.isPractice; }
+
 function summonCost(unitDef, side) {
     const b = cpuBuff(side);
-    return b ? Math.max(1, Math.round(unitDef.cost * b.costMul)) : unitDef.cost;
+    let cost = b ? unitDef.cost * b.costMul : unitDef.cost;
+    // 週替わりルール: コスト半分
+    if ((ruleIs('rice_half') && unitDef.type === 'rice') || (ruleIs('cola_half') && unitDef.type === 'cola')) cost *= 0.5;
+    return Math.max(1, Math.round(cost));
 }
 
 const botPickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -2094,7 +2113,13 @@ const BotAI = {
     }
 };
 
-function startBotMatch() {
+// opts: { rule: 週替わりルール, boss: ボスラッシュの何人目か, level: 難易度 }
+function startBotMatch(opts = {}) {
+    if (!opts || typeof opts !== 'object' || opts instanceof Event) opts = {};
+    gameState.lastBotOpts = opts;
+    gameState.matchRule = opts.rule || null;
+    gameState.bossStage = opts.boss || 0;
+    gameState.isEventMatch = !!opts.rule;
     if (socket) {
         try { socket.send(JSON.stringify({ type: 'cancel_match' })); } catch (e) {}
     }
@@ -2105,7 +2130,7 @@ function startBotMatch() {
     setTimeout(showMatchElapsed, 0); // 経過時間の表示を消す
 
     const difficultyEl = document.getElementById('cpu-difficulty');
-    const difficulty = difficultyEl ? parseInt(difficultyEl.value) : 2;
+    const difficulty = opts.level || (difficultyEl ? parseInt(difficultyEl.value) : 2);
     gameState.cpuDifficulty = difficulty;
     BotAI.reset();
 
@@ -2140,10 +2165,12 @@ function startBotMatch() {
     // 鬼より上の難易度: CPU本体のHPもバフ
     const buff = cpuBuff();
     if (buff) {
-        gameState.players.right.maxHp = buff.bodyHp;
-        gameState.players.right.hp = buff.bodyHp;
+        gameState.players.right.maxHp = buff.bodyHp * (ruleIs('big_hp') ? 2 : 1);
+        gameState.players.right.hp = gameState.players.right.maxHp;
     }
     statusMsg.innerText = `CPU対戦開始！ 難易度: ${diffNames[difficulty]}`;
+    // 👑 ボスラッシュ: 名前と、前の試合から引き継いだ本体のHP
+    if (opts.boss && typeof BossRush !== 'undefined') BossRush.onStart(opts.boss);
 }
 
 // 初期化
@@ -2297,7 +2324,7 @@ function setupEventListeners() {
     if (btnModeClose) btnModeClose.onclick = closeMode;
     if (modeModal) modeModal.addEventListener('click', e => { if (e.target === modeModal) closeMode(); });
     // 遊び方を選んだら閉じる
-    ['btn-find-match', 'btn-bot-match', 'btn-practice', 'btn-chess', 'btn-shogi'].forEach(id => {
+    ['btn-find-match', 'btn-bot-match', 'btn-practice', 'btn-chess', 'btn-shogi', 'btn-event-online', 'btn-event-cpu', 'btn-boss-rush'].forEach(id => {
         const b = document.getElementById(id);
         if (b) b.addEventListener('click', closeMode);
     });
@@ -2508,6 +2535,7 @@ function setupEventListeners() {
             gameState.isMatching = false;
 
             gameState.isPractice = true;
+            gameState.matchRule = null; gameState.isEventMatch = false; gameState.bossStage = 0;
             gameState.playerSide = 'left';
             savePlayerName();
             gameState.players.left.name = localStorage.getItem('inamu_player_name') || 'Player 1';
@@ -2823,7 +2851,7 @@ function updateUnitUI() {
             <span style="position: absolute; top: 1px; left: 3px; font-size: 0.55rem; color: #0df; font-weight: bold;">${shortcutKey}</span>
             ${imgHtml}
             <div style="font-size: 0.45rem; line-height: 1; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px;">${displayName}</div>
-            <div style="font-size: 0.55rem; color: #fb0;">${u.cost}</div>
+            <div style="font-size: 0.55rem; color: #fb0;">${summonCost(u, gameState.playerSide)}</div>
         `;
         div.onclick = () => {
             gameState.selectedUnit = key;
@@ -2940,7 +2968,7 @@ function attemptSummon(row, col) {
     if (!unitType) return;
     const side = placeSide;
 
-    if (gameState.players[side].mana >= unitType.cost) {
+    if (gameState.players[side].mana >= summonCost(unitType, side)) {
         if (gameState.stats) gameState.stats.placed++;
         // オンラインの参加者: ホストの返事を待たずに、置いた場所にうすい影をすぐ出す
         if (!isLocalAuthority()) {
@@ -2969,11 +2997,12 @@ function attemptSummon(row, col) {
     }
 }
 
-function startMatchmaking() {
+function startMatchmaking(opts) {
     gameState.isMatching = true;
+    gameState.wantEvent = !!(opts && opts.event);
     const btnFindMatch = document.getElementById('btn-find-match');
     if (btnFindMatch) btnFindMatch.innerText = 'キャンセル';
-    statusMsg.innerText = 'レート戦の相手を探しています...';
+    statusMsg.innerText = gameState.wantEvent ? `イベント戦（${WEEKLY_RULES[currentWeeklyRule()].name}）の相手を探しています...` : 'レート戦の相手を探しています...';
 
     // 🕒 マッチングの経過時間を表示（相手が見つかるかキャンセルするまで待つ。CPUとは自動で対戦しない）
     if (gameState.matchTimeoutTimer) clearInterval(gameState.matchTimeoutTimer);
@@ -3012,7 +3041,8 @@ function showMatchElapsed() {
 function sendFindMatch() {
     socket.send(JSON.stringify({
         type: 'find_match',
-        isRated: gameState.isRated
+        isRated: !gameState.wantEvent,
+        mode: gameState.wantEvent ? 'event' : 'rated'
     }));
 }
 
@@ -3281,6 +3311,9 @@ function handleServerMessage(data) {
             break;
         case 'created':
             if (gameState.matchTimeoutTimer) { clearInterval(gameState.matchTimeoutTimer); gameState.matchTimeoutTimer = null; }
+            gameState.matchRule = WEEKLY_RULES[data.rule] ? data.rule : null; // イベント戦のルール（サーバーが決める）
+            gameState.isEventMatch = !!gameState.matchRule;
+            gameState.bossStage = 0;
             gameState.isMatching = false;
             showMatchElapsed();
             gameState.isHost = true;
@@ -3294,6 +3327,9 @@ function handleServerMessage(data) {
             break;
         case 'joined':
             if (gameState.matchTimeoutTimer) { clearInterval(gameState.matchTimeoutTimer); gameState.matchTimeoutTimer = null; }
+            gameState.matchRule = WEEKLY_RULES[data.rule] ? data.rule : null; // イベント戦のルール（サーバーが決める）
+            gameState.isEventMatch = !!gameState.matchRule;
+            gameState.bossStage = 0;
             gameState.isMatching = false;
             showMatchElapsed();
             gameState.isHost = false;
@@ -3553,6 +3589,16 @@ function startGame() {
         gameState.players.right.maxHp = 2000;
     }
     gameState.players.right.mana = 100;
+    // 週替わりルール「タフな本体」
+    if (ruleIs('big_hp')) {
+        ['left', 'right'].forEach(sd => { gameState.players[sd].hp = 4000; gameState.players[sd].maxHp = 4000; });
+    }
+    gameState.stats.kills = 0; gameState.stats.throws = 0; gameState.stats.minHp = 1;
+    if (gameState.matchRule && !gameState.isPractice && WEEKLY_RULES[gameState.matchRule]) {
+        const ruleName = WEEKLY_RULES[gameState.matchRule].name;
+        setTimeout(() => showBattleBanner(`🎉 イベント戦: ${ruleName}`), 300);
+    }
+    updateUnitUI();
     gameState.prepTimer = 450; // 15秒 (30FPS * 15)
     gameState.selectedCola = null;
     gameState.spaceFireCooldown = 0;
@@ -3592,6 +3638,7 @@ function attemptFireCola(autoAim = false) {
 
     // クールダウンをセット (30フレーム = 1秒)
     gameState.spaceFireCooldown = 30;
+    if (gameState.stats && gameState.units.some(u => u.side === gameState.playerSide && u.type === 'cola' && !u.fired)) gameState.stats.throws = (gameState.stats.throws || 0) + 1;
 
     if (gameState.isPractice || gameState.isBotMatch) {
         processFireColaTargetAll(tx, ty, gameState.playerSide);
@@ -3900,7 +3947,10 @@ const NetSync = {
         }
         const removeUnit = (uid, u) => {
             // 発射したコーラ・合成の素材以外で、弱っていたユニットが消えた → やられた
-            if (u._shown && !u.fired && u.hp < (u.maxHp || u.hp) * 0.6) Particles.debris(u.x, u.y, u.type);
+            if (u._shown && !u.fired && u.hp < (u.maxHp || u.hp) * 0.6) {
+                Particles.debris(u.x, u.y, u.type);
+                if (gameState.stats && u.side !== gameState.playerSide) gameState.stats.kills = (gameState.stats.kills || 0) + 1;
+            }
             this.unitCache.delete(uid);
         };
         const alive = s.k ? new Set() : null;
@@ -4093,6 +4143,7 @@ function update() {
         gameState.matchFrames = (gameState.matchFrames || 0) + 1;
         // 自分のHPが2割を切ったら、心臓の音でピンチを知らせる（練習場はなし）
         const meP = gameState.players[gameState.playerSide];
+        if (gameState.stats && meP && meP.maxHp) gameState.stats.minHp = Math.min(gameState.stats.minHp === undefined ? 1 : gameState.stats.minHp, Math.max(0, meP.hp) / meP.maxHp);
         if (!gameState.isPractice && meP && meP.hp > 0 && meP.hp < (meP.maxHp || 2000) * 0.2 && gameState.matchFrames % 45 === 0) {
             SoundManager.sfx('ui', 'heart', { gap: 0 });
         }
@@ -4108,9 +4159,10 @@ function update() {
     gameState.manaTimer += 1 / CONFIG.FPS;
     if (gameState.manaTimer >= 0.4) { // 0.4秒に1回復（従来の2.5倍）
         gameState.manaTimer = 0;
-        gameState.players.left.mana = Math.min(100, gameState.players.left.mana + 1);
+        const mm = ruleIs('mana2') ? 2 : 1; // 週替わりルール: マナ2倍
+        gameState.players.left.mana = Math.min(100, gameState.players.left.mana + mm);
         const rb = cpuBuff('right');
-        gameState.players.right.mana = Math.min(100, gameState.players.right.mana + (rb ? rb.manaRate : 1));
+        gameState.players.right.mana = Math.min(100, gameState.players.right.mana + (rb ? rb.manaRate : 1) * mm);
     }
     if (gameState.players.left.throwTimer > 0) gameState.players.left.throwTimer--;
     if (gameState.players.right.throwTimer > 0) gameState.players.right.throwTimer--;
@@ -4513,7 +4565,10 @@ function update() {
         if (u.hp <= 0 && !u.markedForDestruction) {
             u.markedForDestruction = true;
             // やられた音とエフェクト（投げたコーラ・合成の素材は鳴らさない）
-            if (!u.fired && !u.consumed) emitUnitFx('death', u);
+            if (!u.fired && !u.consumed) {
+                emitUnitFx('death', u);
+                if (gameState.stats && u.side !== gameState.playerSide) gameState.stats.kills = (gameState.stats.kills || 0) + 1;
+            }
             if (!u.fired) Particles.debris(u.x, u.y, u.type);
         }
     });
@@ -4985,6 +5040,7 @@ function handleExtractionClick(row, col) {
                 side: gameState.playerSide
             }));
         }
+        if (gameState.stats) gameState.stats.merges = (gameState.stats.merges || 0) + 1;
 
         gameState.extractionSelections = [];
         return;
@@ -5838,7 +5894,8 @@ function applyPlayerDamage(side, dmg, b) {
 const SUDDEN_DEATH_FRAMES = 180 * 30;
 function suddenDeathMul() {
     if (gameState.isPractice || !gameState.isPlaying) return 1;
-    const f = gameState.matchFrames || 0;
+    // 週替わりルール「最初からサドンデス」: 最初から3分たったことにする
+    const f = (gameState.matchFrames || 0) + (ruleIs('sudden') ? SUDDEN_DEATH_FRAMES : 0);
     if (f < SUDDEN_DEATH_FRAMES) return 1;
     return Math.min(6, 2 + Math.floor((f - SUDDEN_DEATH_FRAMES) / (60 * 30)));
 }
@@ -6273,6 +6330,7 @@ function processFinalFusion(target, src, side, isMine) {
     target.extractionHistory = [];
 
     showSecretEvolutionCutin('？？？', kiwami ? 'FINAL EVOLUTION ・ 極' : 'FINAL EVOLUTION');
+    if (isMine && typeof Progress !== 'undefined' && !gameState.isPractice) Progress.bump('finals', 1);
     statusMsg.innerText = isMine ? (kiwami ? '最終進化！「？？？・極」が誕生した……' : '最終進化！「？？？」が誕生した……') : '⚠ 相手が最終形態「？？？」を誕生させた……';
 
     gameState.summoningEffects.push({
@@ -6858,6 +6916,7 @@ function isLocalAuthority() {
 }
 
 function attemptFireColaTarget(cola, tx, ty) {
+    if (gameState.stats) gameState.stats.throws = (gameState.stats.throws || 0) + 1;
     // オンラインの参加者: 投げたコーラはホストの返事を待たずにすぐ消して見せる
     if (!isLocalAuthority()) { cola.localFiredAt = performance.now(); Fx.unit('throw', fxVoice(cola), cola.x, cola.y, cola.side); }
     // 練習場・CPU戦・ホストは自分で発射する（以前はサーバーに送るだけで、CPU戦では何も起きなかった）
@@ -6901,6 +6960,30 @@ function endGame(winner) {
     menuOverlay.classList.remove('hidden');
     gameUI.classList.add('hidden');
     if (!gameState.isPractice) showResultScreen(winner, wasOnline, wasBot);
+    // 🏅 実績・📅 ミッションの記録（練習場は数えない）／👑 ボスラッシュの次へ
+    if (!gameState.isPractice && typeof Progress !== 'undefined') {
+        const me = gameState.playerSide, foe = me === 'left' ? 'right' : 'left', P = gameState.players;
+        try {
+            Progress.matchEnd({
+                mode: wasBot ? (gameState.bossStage ? 'boss' : 'cpu') : 'online',
+                event: !!gameState.isEventMatch,
+                win: winner === me,
+                level: wasBot ? gameState.cpuDifficulty : 0,
+                sec: Math.floor((gameState.matchFrames || 0) / CONFIG.FPS),
+                dealt: Math.max(0, Math.round((P[foe].maxHp || 2000) - Math.max(0, P[foe].hp))),
+                taken: Math.max(0, Math.round((P[me].maxHp || 2000) - Math.max(0, P[me].hp))),
+                hpLeft: Math.max(0, P[me].hp), maxHp: P[me].maxHp || 2000,
+                placed: (gameState.stats && gameState.stats.placed) || 0,
+                merges: (gameState.stats && gameState.stats.merges) || 0,
+                throws: (gameState.stats && gameState.stats.throws) || 0,
+                kills: (gameState.stats && gameState.stats.kills) || 0,
+                minHp: gameState.stats && gameState.stats.minHp !== undefined ? gameState.stats.minHp : 1,
+                sudden: (gameState.matchFrames || 0) >= SUDDEN_DEATH_FRAMES || gameState.matchRule === 'sudden',
+                boss: gameState.bossStage || 0
+            });
+        } catch (e) { console.error(e); }
+    }
+    if (wasBot && gameState.bossStage && typeof BossRush !== 'undefined') BossRush.onEnd(winner === gameState.playerSide);
     gameState.isBotMatch = false;
     gameState.isPractice = false;
     const dpsPanel = document.getElementById('dps-panel');
@@ -6928,7 +7011,8 @@ function showResultScreen(winner, wasOnline, wasBot) {
         ['受けたダメージ', taken.toLocaleString()],
         ['置いたユニット', `${(gameState.stats && gameState.stats.placed) || 0}体`]
     ];
-    if (wasOnline) rows.push(['レート', '計算中…']);
+    if (gameState.isEventMatch && WEEKLY_RULES[gameState.matchRule]) rows.push(['イベント戦', WEEKLY_RULES[gameState.matchRule].name]);
+    if (wasOnline) rows.push(['レート', gameState.isEventMatch ? '変わらない（イベント戦）' : '計算中…']);
     const list = document.getElementById('result-stats');
     list.innerHTML = '';
     rows.forEach(([k, v]) => {
@@ -6942,7 +7026,9 @@ function showResultScreen(winner, wasOnline, wasBot) {
     });
     const again = document.getElementById('btn-result-again');
     again.textContent = wasBot ? '🔁 もう一度（同じ難易度）' : '🔁 もう一度さがす';
-    again.onclick = () => { box.classList.add('hidden'); if (wasBot) startBotMatch(); else startMatchmaking(); };
+    const lastOpts = gameState.lastBotOpts || {};
+    const wasEvent = !!gameState.isEventMatch;
+    again.onclick = () => { box.classList.add('hidden'); if (wasBot) startBotMatch(lastOpts); else startMatchmaking(wasEvent ? { event: true } : undefined); };
     document.getElementById('btn-result-home').onclick = () => box.classList.add('hidden');
     box.classList.remove('hidden');
 }
