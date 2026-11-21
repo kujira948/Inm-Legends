@@ -46,6 +46,21 @@
         </div>
 
         <div class="sidebar-section">
+            <div class="sidebar-title">画質・軽さ</div>
+            <div style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem;">
+                <label for="quality-select" style="color: #ddd;">画質:</label>
+                <select id="quality-select" class="settings-select">
+                    <option value="auto">自動（おすすめ）</option>
+                    <option value="high">高（きれい）</option>
+                    <option value="mid">中</option>
+                    <option value="low">低（いちばん軽い）</option>
+                </select>
+                <span id="quality-auto-note" style="color: #8cf; font-size: 0.7rem;"></span>
+            </div>
+            <div style="color: #888; font-size: 0.7rem; margin-top: 4px;">重いときは「低」にすると、盤を小さく描いて引きのばし、光る効果やパーティクルを減らします。「自動」は重いと気づいたら自分で下げます。</div>
+        </div>
+
+        <div class="sidebar-section">
             <div class="sidebar-title">表示設定</div>
             <div style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem;">
                 <input type="checkbox" id="check-damage-numbers" checked style="cursor: pointer;">
@@ -327,6 +342,7 @@
                 <p><strong>HP</strong>: 各プレイヤーの初期HPは2000。敵の弾が自プレイヤーに命中するとHP減少。</p>
                 <p><strong>ユニットのHP</strong>: 各ユニットにも個別のHPがあり、HPが0になると消滅する。</p>
                 <p><strong>ダメージ表示</strong>: 弾が当たると、その場所にダメージの数字が出る。左上のメニューの「表示設定」でOFFにできる。</p>
+                <p><strong>画質</strong>: 左上のメニューの「画質・軽さ」で、自動・高・中・低を選べる。動きが重いときは「低」にすると軽くなる。「自動」は重いと気づいたら自分で画質を下げる。</p>
                 <p><strong>左右配置エリア</strong>: 自分が配置できるのは自陣のみ（左プレイヤーは左半分、右プレイヤーは右半分）。</p>
 
                 <h3 style="color:#95d5b2;">🧪 練習場</h3>

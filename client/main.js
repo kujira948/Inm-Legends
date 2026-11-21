@@ -1155,12 +1155,114 @@ ctx.imageSmoothingEnabled = false;
 // （576×288の小さい絵を引き伸ばすと、拡大率によってドットの太さがそろわず画質が上下していた）
 // ゲーム内の座標は今までどおり 576×288 のまま。描くときだけ RENDER_SCALE 倍する
 let RENDER_SCALE = 1;
+// ===============================================================
+// 🖥 画質（設定の「画質」）: 自動 / 高 / 中 / 低
+//   低: 盤を元の大きさ（576×288）で描いて画面いっぱいに引きのばす（描く点の数が約4分の1）＋光る効果を減らす
+//   自動: 最初は「高」。試合中に1秒に25回より少なくしか描けなかったら、自動で1段ずつ下げる
+// ===============================================================
+const Graphics = {
+    setting: 'auto', // 'auto' | 'high' | 'mid' | 'low'
+    autoLevel: 'high',
+    light: false,    // 光る効果・パーティクルを減らす
+    load() {
+        try { this.setting = localStorage.getItem('inamu_quality') || 'auto'; } catch (e) {}
+        try { this.autoLevel = localStorage.getItem('inamu_quality_auto') || 'high'; } catch (e) {}
+        if (!['auto', 'high', 'mid', 'low'].includes(this.setting)) this.setting = 'auto';
+        if (!['high', 'mid', 'low'].includes(this.autoLevel)) this.autoLevel = 'high';
+        this.apply();
+    },
+    level() { return this.setting === 'auto' ? this.autoLevel : this.setting; },
+    set(v) {
+        this.setting = v;
+        try { localStorage.setItem('inamu_quality', v); } catch (e) {}
+        if (v === 'auto') { this.autoLevel = 'high'; try { localStorage.setItem('inamu_quality_auto', 'high'); } catch (e) {} }
+        this.apply();
+    },
+    apply() {
+        this.light = this.level() === 'low';
+        Particles.MAX = this.light ? 120 : 400;
+        document.body.classList.toggle('gfx-low', this.light);
+        const lbl = document.getElementById('quality-auto-note');
+        if (lbl) lbl.textContent = this.setting === 'auto' ? `（いま: ${({ high: '高', mid: '中', low: '低' })[this.autoLevel]}）` : '';
+    },
+    maxScale() { const l = this.level(); return l === 'low' ? 1 : l === 'mid' ? 1.5 : 6; },
+    // 自動: 試合中の描けた回数を数える
+    _t0: 0, _n: 0,
+    tick(now) {
+        if (this.setting !== 'auto' || this.autoLevel === 'low') return;
+        if (!gameState.isPlaying || document.hidden) { this._t0 = 0; return; }
+        if (!this._t0) { this._t0 = now; this._n = 0; return; }
+        this._n++;
+        const dt = now - this._t0;
+        if (dt < 5000) return;
+        const fps = this._n * 1000 / dt;
+        this._t0 = now; this._n = 0;
+        if (fps < 25) {
+            this.autoLevel = this.autoLevel === 'high' ? 'mid' : 'low';
+            try { localStorage.setItem('inamu_quality_auto', this.autoLevel); } catch (e) {}
+            this.apply();
+            if (typeof showBattleBanner === 'function') showBattleBanner(`🖥 動きが重いので、画質を「${this.autoLevel === 'mid' ? '中' : '低'}」にしました`);
+        }
+    }
+};
+
+// 弾の絵を、向き32通りぶん先に描いておく（毎回は描かずに貼るだけにする: 稲の弾がたくさんでも軽い）
+const BulletSprites = {
+    N: 32,
+    SCALE: 2,
+    cache: new Map(),
+    kindOf(b) {
+        const a = b.action;
+        return a === 'laser' || a === 'poison' || a === 'frost' || a === 'sniper' ? a : 'rice';
+    },
+    get(kind, ang) {
+        let i = Math.round(ang / (Math.PI * 2) * this.N) % this.N;
+        if (i < 0) i += this.N;
+        const key = kind + i;
+        let c = this.cache.get(key);
+        if (!c) {
+            c = document.createElement('canvas');
+            c.width = c.height = 24 * this.SCALE;
+            const g = c.getContext('2d');
+            g.scale(this.SCALE, this.SCALE);
+            g.translate(12, 12);
+            g.rotate(i / this.N * Math.PI * 2);
+            this.paint(g, kind);
+            this.cache.set(key, c);
+        }
+        return c;
+    },
+    paint(g, kind) {
+        if (kind === 'laser') {
+            // ルクス ライス: 高速シアンレーザー光線
+            g.fillStyle = '#0ff'; g.fillRect(-10, -1.5, 20, 3);
+            g.fillStyle = '#fff'; g.fillRect(-6, -0.5, 12, 1);
+        } else if (kind === 'poison') {
+            // ギフト ライス: 紫色の毒胞子
+            g.fillStyle = '#9b59b6'; g.beginPath(); g.arc(0, 0, 4, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#2ecc71'; g.fillRect(-1, -1, 2, 2);
+        } else if (kind === 'frost') {
+            // フロスト ライス: 水色の氷結晶
+            g.fillStyle = '#74b9ff'; g.beginPath(); g.arc(0, 0, 4, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#fff'; g.fillRect(-3, -0.5, 6, 1); g.fillRect(-0.5, -3, 1, 6);
+        } else if (kind === 'sniper') {
+            // プレツィザ ライス: 赤い徹甲狙撃弾
+            g.fillStyle = '#ff7675'; g.fillRect(-8, -1.5, 16, 3);
+            g.fillStyle = '#fdcb6e'; g.fillRect(4, -1, 3, 2);
+        } else {
+            // 通常の米粒
+            g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, 0, 4, 2, 0, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#ddd'; g.beginPath(); g.ellipse(0, 1, 3, 1, 0, 0, Math.PI * 2); g.fill();
+        }
+    }
+};
+
 function fitCanvasResolution() {
     const rect = canvas.getBoundingClientRect();
     if (rect.width < 1) return; // 非表示中
     // 軽量化: スマホの細かい画面（3倍など）でも2倍までにする（描くマスの数が約半分になる）
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const scale = Math.max(1, Math.min(6, (rect.width * dpr) / CONFIG.SCREEN_WIDTH));
+    const scale = Math.max(1, Math.min(Graphics.maxScale(), (rect.width * dpr) / CONFIG.SCREEN_WIDTH));
     const w = Math.round(CONFIG.SCREEN_WIDTH * scale);
     const h = Math.round(CONFIG.SCREEN_HEIGHT * scale);
     if (canvas.width !== w || canvas.height !== h) {
@@ -1536,6 +1638,7 @@ let gameState = {
 
 // オブジェクトプール (弾用)
 const bulletPool = [];
+let bulletNidSeq = 0;
 
 // ネットワーク
 let socket = null;
@@ -2100,12 +2203,21 @@ function init() {
     // 練習場の設定パネル
     Sandbox.bindUI();
 
+    // 🖥 画質
+    Graphics.load();
+    const qSel = document.getElementById('quality-select');
+    if (qSel) {
+        qSel.value = Graphics.setting;
+        qSel.addEventListener('change', () => { Graphics.set(qSel.value); fitCanvasResolution(); });
+    }
+
     // パーティクルのON/OFF設定（最初はON）
     const checkParticles = document.getElementById('check-particles');
     if (checkParticles) {
         checkParticles.checked = Particles.enabled();
         checkParticles.addEventListener('change', () => {
             try { localStorage.setItem('inamu_particles', checkParticles.checked ? '1' : '0'); } catch (e) {}
+            Particles._on = checkParticles.checked;
         });
     }
     layoutGameScreen();
@@ -2116,6 +2228,7 @@ function init() {
         checkDamage.checked = DamageNumbers.enabled();
         checkDamage.addEventListener('change', () => {
             try { localStorage.setItem('inamu_damage_numbers', checkDamage.checked ? '1' : '0'); } catch (e) {}
+            DamageNumbers._on = checkDamage.checked;
         });
     }
 
@@ -3125,6 +3238,9 @@ function handleServerMessage(data) {
                 processFireColaTargetAll(data.tx, data.ty, data.side);
             } else if (data.action === 'extraction_process') {
                 processExtraction(data.targetCol, data.targetRow, data.srcCol, data.srcRow, data.side);
+            } else if (data.action === 'need_key') {
+                // 参加者が盤面の情報を取りこぼした → 次は全部送る
+                if (gameState.isHost) NetSync.forceKey = true;
             } else if (data.action === 'game_over') {
                 endGame(data.winner);
             } else if (data.action === 'opponent_disconnected') {
@@ -3478,7 +3594,8 @@ const NetSync = {
     DYNAMIC_KEYS: new Set([
         'hp', 'x', 'y', 'charge', 'fired', 'hasBubbleShield',
         'lastFire', 'aiFireTimer', 'healTick', 'bubbleTick', 'woodRegenTick',
-        'reflectHits', 'hasBeenHitBy', 'markedForDestruction', 'woodBursted'
+        'reflectHits', 'hasBeenHitBy', 'markedForDestruction', 'woodBursted',
+        '_shown', 'fxBits' // 参加者側だけで使う（全情報の上書きで消さない）
     ]),
 
     frame: 0,
@@ -3492,6 +3609,40 @@ const NetSync = {
         this.sentUnitSig.clear();
         this.unitCache.clear();
         this.seenEvolution.clear();
+        this.sentUnitDyn.clear();
+        this.sentBullets.clear();
+        this.bulletMap.clear();
+        this.forceKey = false;
+        this.lastSeq = -1;
+        this.hostFrame = 0;
+    },
+
+    // ---- 軽量化（2026-11-21）: 変わったところだけ送る ----
+    // 弾: まっすぐ飛ぶ弾は参加者の画面でも同じように動かせるので、
+    //     「生まれたとき・向きや速さが変わったとき・予想の位置から3px以上ずれたとき」だけ送り、消えた弾は番号だけ送る
+    // ユニット: HP・位置などが変わったユニットだけ送り、いなくなったユニットは番号だけ送る
+    // キーフレーム（約2秒ごと）では全部送り直すので、もし取りこぼしても元に戻る
+    sentUnitDyn: new Map(), // ホスト用: uid → 最後に送った変わる値（文字列）
+    sentBullets: new Set(), // ホスト用: 参加者に送ってある弾の番号
+    bulletMap: new Map(),   // 参加者用: 弾の番号 → 弾
+    forceKey: false,        // ホスト用: 次はキーフレームにする（参加者が取りこぼしたとき）
+    lastSeq: -1,            // 参加者用: 最後に受け取った番号（飛んだら取りこぼし）
+    hostFrame: 0,           // 参加者用: いまホストは何フレーム目か（弾の位置の計算に使う）
+    bulletMul(b) { return CONFIG.BULLET_SPEED_RATE * (b.action === 'bounce' ? 1.6 : 1); },
+
+    // 参加者: 毎フレーム、弾を「最後に届いた位置＋速さ×たったフレーム数」に動かす
+    guestStep() {
+        this.hostFrame++;
+        const W = CONFIG.SCREEN_WIDTH, H = CONFIG.SCREEN_HEIGHT;
+        let gone = false;
+        for (const b of gameState.bullets) {
+            const df = this.hostFrame - b.f0, m = this.bulletMul(b);
+            b.x = b.x0 + b.vx * m * df; b.y = b.y0 + b.vy * m * df;
+            if (b.x < -60 || b.x > W + 60 || b.y < -60 || b.y > H + 60) { b.gone = true; gone = true; }
+        }
+        if (gone) {
+            gameState.bullets = gameState.bullets.filter(b => { if (b.gone) this.bulletMap.delete(b.nid); return !b.gone; });
+        }
     },
 
     // 参加者用: シークレット・最終形態の誕生に気づいたら、図鑑登録とカットインを行う
@@ -3549,20 +3700,43 @@ const NetSync = {
                 uf.push(JSON.parse(sig));
                 this.sentUnitSig.set(u.uid, sig);
             }
-            ud.push([u.uid, this.r1(u.hp), this.r1(u.x), this.r1(u.y), this.r2(u.charge), u.fired ? 1 : 0, u.hasBubbleShield ? 1 : 0, SecretSkills.statusBits(u)]);
+            const dyn = [u.uid, this.r1(u.hp), this.r1(u.x), this.r1(u.y), this.r2(u.charge), u.fired ? 1 : 0, u.hasBubbleShield ? 1 : 0, SecretSkills.statusBits(u)];
+            const dsig = dyn.join(',');
+            if (keyframe || this.sentUnitDyn.get(u.uid) !== dsig) { ud.push(dyn); this.sentUnitDyn.set(u.uid, dsig); }
         }
         for (const uid of this.sentUnitSig.keys()) {
             if (!alive.has(uid)) this.sentUnitSig.delete(uid);
         }
+        const ux = [];
+        for (const uid of this.sentUnitDyn.keys()) {
+            if (!alive.has(uid)) { ux.push(uid); this.sentUnitDyn.delete(uid); }
+        }
 
-        // 弾: 描画に必要な [x, y, vx, vy, 見た目, 種類] だけ
-        // 弾: [x, y, vx, vy, 見た目の番号]（位置は整数、速さは小数1けた。見た目がふつうなら番号は省く）
-        const b = gameState.bullets.map(bl => {
-            const a = [Math.round(bl.x), Math.round(bl.y), this.r1(bl.vx), this.r1(bl.vy)];
+        // 弾: [番号, x, y, vx, vy, 見た目の番号]（見た目がふつうなら最後は省く）。変わった弾だけ
+        const fr = this.frame;
+        const b = [], nowSent = new Set();
+        for (const bl of gameState.bullets) {
             const code = netBulletCode(bl);
-            if (code !== 0) a.push(code);
-            return a;
-        });
+            const codeKey = typeof code === 'number' ? code : JSON.stringify(code);
+            let need = keyframe || !(bl._nf >= 0) || bl._nc !== codeKey;
+            if (!need) {
+                // 参加者の画面では、いまこの位置にあるはず
+                const df = fr - bl._nf, m = CONFIG.BULLET_SPEED_RATE * (bl.action === 'bounce' ? 1.6 : 1);
+                const px = bl._nx + bl._nvx * m * df, py = bl._ny + bl._nvy * m * df;
+                need = Math.abs(px - bl.x) > 3 || Math.abs(py - bl.y) > 3 ||
+                    Math.abs(bl._nvx - bl.vx) > 0.06 || Math.abs(bl._nvy - bl.vy) > 0.06;
+            }
+            if (need) {
+                const a = [bl.nid, Math.round(bl.x), Math.round(bl.y), this.r2(bl.vx), this.r2(bl.vy)];
+                if (code !== 0) a.push(code);
+                b.push(a);
+                bl._nf = fr; bl._nx = a[1]; bl._ny = a[2]; bl._nvx = a[3]; bl._nvy = a[4]; bl._nc = codeKey;
+            }
+            nowSent.add(bl.nid);
+        }
+        const bx = [];
+        for (const nid of this.sentBullets) if (!nowSent.has(nid)) bx.push(nid);
+        this.sentBullets = nowSent;
 
         // 召喚・吸収エフェクト: unitDef は参加者側で typeKey から復元する
         const e = gameState.summoningEffects.map(ef => {
@@ -3574,7 +3748,19 @@ const NetSync = {
         // ダメージ数字（参加者の画面にも出す）
         const d = DamageNumbers.takePending();
 
-        return { p, ud, uf, b, e, d, fx: BattleFx.pack() };
+        const out = { q: this.sendCount, fr, p, ud, uf, b, e, d, fx: BattleFx.pack() };
+        if (keyframe) out.k = 1;
+        if (ux.length) out.ux = ux;
+        if (bx.length) out.bx = bx;
+        return out;
+    },
+
+    _keyReqAt: 0,
+    requestKeyframe() {
+        const now = performance.now();
+        if (now - this._keyReqAt < 1000) return;
+        this._keyReqAt = now;
+        if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'signal', action: 'need_key' }));
     },
 
     // ホスト: ゲームループから毎フレーム呼ぶ
@@ -3584,7 +3770,8 @@ const NetSync = {
         if (this.frame % this.SEND_EVERY !== 0 && !this.urgent) return;
         this.urgent = false;
         if (socket.bufferedAmount > this.MAX_BUFFERED) return; // 回線が詰まっているときは見送る
-        const keyframe = this.sendCount % this.KEYFRAME_EVERY === 0;
+        const keyframe = this.sendCount % this.KEYFRAME_EVERY === 0 || this.forceKey;
+        this.forceKey = false;
         socket.send(JSON.stringify({ type: 'signal', action: 'state', s: this.buildPacket(keyframe) }));
         this.sendCount++;
     },
@@ -3614,29 +3801,48 @@ const NetSync = {
                 Particles.summon(full.x, full.y, full.side);
             }
         }
-        const units = [];
-        const alive = new Set();
+        // 取りこぼし（サーバーが混んでいて間引かれた）に気づいたら、ホストに全部送り直してもらう
+        if (typeof s.q === 'number') {
+            if (!s.k && this.lastSeq >= 0 && s.q !== this.lastSeq + 1) this.requestKeyframe();
+            this.lastSeq = s.q;
+        }
+        const removeUnit = (uid, u) => {
+            // 発射したコーラ・合成の素材以外で、弱っていたユニットが消えた → やられた
+            if (u._shown && !u.fired && u.hp < (u.maxHp || u.hp) * 0.6) Particles.debris(u.x, u.y, u.type);
+            this.unitCache.delete(uid);
+        };
+        const alive = s.k ? new Set() : null;
         for (const d of (s.ud || [])) {
             const u = this.unitCache.get(d[0]);
             if (!u) continue; // 全情報がまだ届いていない（次のキーフレームで届く）
             u.hp = d[1]; u.x = d[2]; u.y = d[3]; u.charge = d[4];
             u.fired = !!d[5]; u.hasBubbleShield = !!d[6]; u.fxBits = d[7] || 0;
-            units.push(u);
+            u._shown = true;
             this.noticeEvolution(u);
-            alive.add(d[0]);
+            if (alive) alive.add(d[0]);
         }
-        for (const [uid, u] of this.unitCache) {
-            if (alive.has(uid)) continue;
-            // 発射したコーラ・合成の素材以外で、弱っていたユニットが消えた → やられた
-            if (!u.fired && u.hp < (u.maxHp || u.hp) * 0.6) Particles.debris(u.x, u.y, u.type);
-            this.unitCache.delete(uid);
-        }
-        gameState.units = units;
+        for (const uid of (s.ux || [])) { const u = this.unitCache.get(uid); if (u) removeUnit(uid, u); }
+        if (alive) for (const [uid, u] of this.unitCache) if (!alive.has(uid)) removeUnit(uid, u);
+        gameState.units = [];
+        for (const u of this.unitCache.values()) if (u._shown) gameState.units.push(u);
 
-        gameState.bullets = (s.b || []).map(a => {
-            const v = netBulletDecode(a[4]);
-            return { x: a[0], y: a[1], vx: a[2], vy: a[3], spriteKey: v.spriteKey, action: v.action };
-        });
+        // 弾
+        if (typeof s.fr === 'number') this.hostFrame = s.fr;
+        if (s.k) this.bulletMap.clear();
+        for (const nid of (s.bx || [])) this.bulletMap.delete(nid);
+        for (const a of (s.b || [])) {
+            const v = netBulletDecode(a[5]);
+            let bl = this.bulletMap.get(a[0]);
+            if (!bl) { bl = { nid: a[0] }; this.bulletMap.set(a[0], bl); }
+            bl.x = bl.x0 = a[1]; bl.y = bl.y0 = a[2]; bl.vx = a[3]; bl.vy = a[4]; bl.f0 = this.hostFrame;
+            bl.spriteKey = v.spriteKey; bl.action = v.action;
+        }
+        gameState.bullets = [...this.bulletMap.values()];
+        // 今のフレームの位置にそろえる
+        for (const bl of gameState.bullets) {
+            const df = this.hostFrame - bl.f0, m = this.bulletMul(bl);
+            bl.x = bl.x0 + bl.vx * m * df; bl.y = bl.y0 + bl.vy * m * df;
+        }
 
         BattleFx.unpack(s.fx);
         (s.d || []).forEach(a => DamageNumbers.spawn(a[0], a[1], a[2], a[3] === 1 ? 'player' : 'unit', a[4]));
@@ -3701,6 +3907,7 @@ function gameLoop(timestamp = 0) {
         const boardHidden = !gameState.isPlaying && (gameUI.classList.contains('hidden') || (window.BoardGames && BoardGames.isOpen()));
         if (!boardHidden) draw();
         DPSManager.tick();
+        Graphics.tick(timestamp);
 
         // オンライン対戦のホストだけ、盤面を相手へ送る
         if (gameState.isPlaying && gameState.isHost && !gameState.isBotMatch && !gameState.isPractice &&
@@ -4132,12 +4339,8 @@ function update() {
             }
         }
     } else {
-        // 参加者側: ホストから届くのは15回/秒なので、間のフレームは弾を見た目だけ進めて滑らかにする
-        // （当たり判定はホストが行い、次に届いたデータで正しい位置に上書きされる）
-        for (const b of gameState.bullets) {
-            const speedMult = (b.action === 'bounce' ? 1.6 : 1.0) * CONFIG.BULLET_SPEED_RATE;
-            b.x += b.vx * speedMult; b.y += b.vy * speedMult;
-        }
+        // 参加者側: 弾は自分の画面で動かす（当たり判定はホストが行い、ずれたら送り直される）
+        NetSync.guestStep();
     }
     for (let i = gameState.summoningEffects.length - 1; i >= 0; i--) {
         const ef = gameState.summoningEffects[i];
@@ -4280,7 +4483,7 @@ function fireUnit(u) {
 }
 
 function spawnBullet(x, y, vx, vy, side, extra = {}) {
-    const b = bulletPool.pop() || { x, y, vx, vy, side };
+    const b = bulletPool.pop() || { x, y, vx, vy, side, nid: 0, _nf: -1 };
     b.hp = 1; b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.side = side;
     b.uid = Math.random().toString(36).substr(2, 9); // バグ修正: 貫通判定のためにuidを付与
     // リセット
@@ -4291,6 +4494,7 @@ function spawnBullet(x, y, vx, vy, side, extra = {}) {
     b.isCola = false; b.chain = false; b.evadedFrom = undefined; b.mistSlowed = false; b.geyserTimer = 0; b.headAng = undefined;
     b.sk = undefined; b.fu = undefined; b.owner = undefined; b.ghost = false; b.lockon = false; b.reflectLeft = 0; b.frostLeft = 0; b.reflectedBy = undefined; b.mirage = false;
     b.actions = undefined; b.alv = undefined; b.kw = undefined; b.spreadPow = undefined; b.geyserSpd = undefined;
+    b.nid = ++bulletNidSeq; b._nf = -1; // オンライン用の番号と、送ったフレーム（-1 = まだ送っていない）
     Object.assign(b, { x, y, vx, vy, side, ...extra });
     // 弾が遅くなった分、寿命(フレーム数)を延ばして届く距離は今までと同じにする
     if (extra.lifetime !== undefined) b.lifetime = Math.round(extra.lifetime / CONFIG.BULLET_SPEED_RATE);
@@ -4767,7 +4971,7 @@ const BattleFx = {
             c.globalAlpha = Math.min(1, life / 6);
             c.strokeStyle = '#bff6ff';
             c.shadowColor = '#4fd8ff';
-            c.shadowBlur = 8;
+            c.shadowBlur = Graphics.light ? 0 : 8;
             c.lineWidth = 2;
             c.beginPath();
             c.moveTo(x1, y1);
@@ -5440,7 +5644,7 @@ const SecretSkills = {
             c.save();
             c.globalAlpha = Math.min(1, w[4] / 6);
             c.strokeStyle = w[5] || '#7df9ff';
-            c.shadowColor = w[5] || '#7df9ff'; c.shadowBlur = 10;
+            c.shadowColor = w[5] || '#7df9ff'; c.shadowBlur = Graphics.light ? 0 : 10;
             c.lineWidth = 4;
             c.beginPath(); c.moveTo(w[0], w[1]); c.lineTo(w[2], w[3]); c.stroke();
             c.restore();
@@ -5647,11 +5851,14 @@ function sandboxSecretDef(chimeraKey) {
 const Particles = {
     list: [],
     MAX: 400,
+    _on: null,
     enabled() {
-        try { return localStorage.getItem('inamu_particles') !== '0'; } catch (e) { return true; }
+        if (this._on === null) { try { this._on = localStorage.getItem('inamu_particles') !== '0'; } catch (e) { this._on = true; } }
+        return this._on;
     },
     add(p) {
         if (!this.enabled()) return;
+        if (Graphics.light && !p.ring && Math.random() < 0.5) return; // 画質「低」: 粒を半分に
         this.list.push(p);
         if (this.list.length > this.MAX) this.list.splice(0, this.list.length - this.MAX);
     },
@@ -5734,8 +5941,10 @@ const DamageNumbers = {
     pending: [], // オンラインのホスト: 参加者に送る分
     LIFE: 36,    // 表示する長さ（フレーム）
 
+    _on: null,
     enabled() {
-        try { return localStorage.getItem('inamu_damage_numbers') !== '0'; } catch (e) { return true; }
+        if (this._on === null) { try { this._on = localStorage.getItem('inamu_damage_numbers') !== '0'; } catch (e) { this._on = true; } }
+        return this._on;
     },
 
     // 計算する側（ホスト・CPU戦・練習場）がダメージを与えたときに呼ぶ
@@ -5817,7 +6026,7 @@ const DamageNumbers = {
             // 光（大ダメージだけ）
             if (st.glow) {
                 c.shadowColor = st.glow;
-                c.shadowBlur = 8;
+                c.shadowBlur = Graphics.light ? 0 : 8;
             }
             // 太い黒の縁取り
             c.lineJoin = 'round';
@@ -6790,49 +6999,8 @@ function draw() {
             ctx.drawImage(ASSETS[b.spriteKey], -16, -16); // 32x32画像
             ctx.restore();
         } else {
-            // 特殊弾丸および米粒のドット絵を描画する
-            ctx.save();
-            ctx.translate(b.x, b.y);
-            ctx.rotate(Math.atan2(b.vy, b.vx));
-
-            if (b.action === 'laser') {
-                // ルクス ライス: 高速シアンレーザー光線
-                ctx.fillStyle = '#0ff';
-                ctx.fillRect(-10, -1.5, 20, 3);
-                ctx.fillStyle = '#fff';
-                ctx.fillRect(-6, -0.5, 12, 1);
-            } else if (b.action === 'poison') {
-                // ギフト ライス: 紫色の毒胞子
-                ctx.fillStyle = '#9b59b6';
-                ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#2ecc71';
-                ctx.fillRect(-1, -1, 2, 2);
-            } else if (b.action === 'frost') {
-                // フロスト ライス: 水色の氷結晶
-                ctx.fillStyle = '#74b9ff';
-                ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#fff';
-                ctx.fillRect(-3, -0.5, 6, 1); ctx.fillRect(-0.5, -3, 1, 6);
-            } else if (b.action === 'sniper') {
-                // プレツィザ ライス: 赤い徹甲狙撃弾
-                ctx.fillStyle = '#ff7675';
-                ctx.fillRect(-8, -1.5, 16, 3);
-                ctx.fillStyle = '#fdcb6e';
-                ctx.fillRect(4, -1, 3, 2);
-            } else {
-                // 通常の米粒
-                ctx.fillStyle = '#fff';
-                ctx.beginPath();
-                ctx.ellipse(0, 0, 4, 2, 0, 0, Math.PI * 2);
-                ctx.fill();
-
-                ctx.fillStyle = '#ddd';
-                ctx.beginPath();
-                ctx.ellipse(0, 1, 3, 1, 0, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            ctx.restore();
+            // 特殊弾丸および米粒: 先に描いておいた絵を貼るだけ（軽い）
+            ctx.drawImage(BulletSprites.get(BulletSprites.kindOf(b), Math.atan2(b.vy, b.vx)), b.x - 12, b.y - 12, 24, 24);
         }
     });
 

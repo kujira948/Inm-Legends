@@ -1203,3 +1203,6 @@ body { height: 100vh; height: 100dvh; }
     /* 移動ボタンは盤の下の空いた場所に横並び（下の欄に重ならない） */
     #mobile-controls { flex-direction: row; bottom: calc(var(--bbh, 140px) + 14px); left: 50%; transform: translateX(-50%); gap: 40px; }
 }
+
+/* 設定のセレクト */
+.settings-select { background: #1b2033; color: #fff; border: 1px solid #446; border-radius: 4px; padding: 3px 6px; font-size: 0.8rem; cursor: pointer; }
