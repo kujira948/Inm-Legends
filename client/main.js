@@ -142,122 +142,7 @@ const CloudSyncManager = {
     }
 };
 
-const SoundManager = {
-    ctx: null,
-    masterGain: null,
-    volume: 0.8,
-    muted: false,
-    init() {
-        if (this.ctx) return;
-        try {
-            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-            this.masterGain = this.ctx.createGain();
-            this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
-            this.masterGain.connect(this.ctx.destination);
-        } catch (e) {}
-    },
-    setVolume(val) {
-        this.volume = Math.max(0, Math.min(1, val));
-        if (this.masterGain && this.ctx) {
-            this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
-        }
-    },
-    setMute(mute) {
-        this.muted = !!mute;
-        if (this.masterGain && this.ctx) {
-            this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
-        }
-    },
-    resume() {
-        if (this.ctx && this.ctx.state === 'suspended') {
-            try { this.ctx.resume(); } catch (e) {}
-        }
-    },
-    // 鳴らしてよいか: 音が止まっている（まだ画面を押していない・裏のタブ）ときは作らない（作った音がたまってメモリが増え続けていた）
-    //   同じ音は0.05秒に1回まで（弾がたくさん出たときに音を作りすぎて重くなるのを防ぐ）
-    _last: {},
-    can(name) {
-        if (!this.ctx || this.muted || this.ctx.state !== 'running') return false;
-        if (name === 'victory') return true;
-        const now = performance.now();
-        if (now - (this._last[name] || 0) < 50) return false;
-        this._last[name] = now;
-        return true;
-    },
-    getDest() {
-        this.init();
-        return this.masterGain || (this.ctx ? this.ctx.destination : null);
-    },
-    playSummon() {
-        this.init(); this.resume();
-        if (!this.can('summon')) return;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(440, this.ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(880, this.ctx.currentTime + 0.1);
-        gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
-        osc.connect(gain); gain.connect(this.getDest());
-        osc.start(); osc.stop(this.ctx.currentTime + 0.1);
-    },
-    playFire() {
-        this.init(); this.resume();
-        if (!this.can('fire')) return;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(150, this.ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + 0.1);
-        gain.gain.setValueAtTime(0.05, this.ctx.currentTime);
-        gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.1);
-        osc.connect(gain); gain.connect(this.getDest());
-        osc.start(); osc.stop(this.ctx.currentTime + 0.1);
-    },
-    playHit() {
-        this.init(); this.resume();
-        if (!this.can('hit')) return;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'square';
-        osc.frequency.setValueAtTime(1200, this.ctx.currentTime);
-        gain.gain.setValueAtTime(0.03, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.05);
-        osc.connect(gain); gain.connect(this.getDest());
-        osc.start(); osc.stop(this.ctx.currentTime + 0.05);
-    },
-    playExplosion() {
-        this.init(); this.resume();
-        if (!this.can('explosion')) return;
-        const bufferSize = this.ctx.sampleRate * 0.3;
-        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-        const noise = this.ctx.createBufferSource();
-        noise.buffer = buffer;
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = 'lowpass'; filter.frequency.setValueAtTime(600, this.ctx.currentTime);
-        const gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
-        noise.connect(filter); filter.connect(gain); gain.connect(this.getDest());
-        noise.start(); noise.stop(this.ctx.currentTime + 0.3);
-    },
-    playVictory() {
-        this.init(); this.resume();
-        if (!this.can('victory')) return;
-        [440, 554, 659, 880].forEach((f, i) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.frequency.setValueAtTime(f, this.ctx.currentTime + i * 0.1);
-            gain.gain.setValueAtTime(0, this.ctx.currentTime + i * 0.1);
-            gain.gain.linearRampToValueAtTime(0.1, this.ctx.currentTime + i * 0.1 + 0.05);
-            gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + i * 0.1 + 0.3);
-            osc.connect(gain); gain.connect(this.getDest());
-            osc.start(this.ctx.currentTime + i * 0.1); osc.stop(this.ctx.currentTime + i * 0.1 + 0.3);
-        });
-    }
-};
+// 🔊 SoundManager（音）と Fx（ユニットごとのエフェクト）は sfx.js にあります
 
 // アセット (プログラム生成)
 const ASSETS = {};
@@ -2203,6 +2088,23 @@ function init() {
     // 練習場の設定パネル
     Sandbox.bindUI();
 
+    // 🔊✨ 音とエフェクト
+    Fx.families = Object.fromEntries(Object.entries(SECRET_SKILL_DEFS).map(([k, d]) => [k, d.family]));
+    Fx.isLight = () => Graphics.light;
+    // ボタンを押したときの音
+    document.addEventListener('click', e => {
+        const t = e.target && e.target.closest ? e.target.closest('button, .unit-card, .deck-card') : null;
+        if (t && !t.disabled) SoundManager.sfx('ui', 'click', { gap: 40 });
+    }, true);
+    const checkShake = document.getElementById('check-shake');
+    if (checkShake) {
+        checkShake.checked = Fx.shakeOn();
+        checkShake.addEventListener('change', () => {
+            try { localStorage.setItem('inamu_shake', checkShake.checked ? '1' : '0'); } catch (e) {}
+            Fx._shake = checkShake.checked;
+        });
+    }
+
     // 🖥 画質
     Graphics.load();
     const qSel = document.getElementById('quality-select');
@@ -2902,7 +2804,10 @@ function attemptSummon(row, col) {
     if (gameState.players[side].mana >= unitType.cost) {
         if (gameState.stats) gameState.stats.placed++;
         // オンラインの参加者: ホストの返事を待たずに、置いた場所にうすい影をすぐ出す
-        if (!isLocalAuthority()) LocalGhosts.add(col, row, gameState.selectedUnit);
+        if (!isLocalAuthority()) {
+            LocalGhosts.add(col, row, gameState.selectedUnit);
+            Fx.event('toss', side === 'left' ? 16 : CONFIG.SCREEN_WIDTH - 16, gameState.players[side].y + 16);
+        }
         if (gameState.isPractice) {
             processSummon({ unitId: unitType.id, row, col, side });
             return;
@@ -3268,7 +3173,7 @@ function processSummon(data) {
     // どこから来た召喚でも、同じマスには置かない（CPU・通信・練習場すべて。マナも減らない）
     if (isCellOccupied(data.col, data.row)) return;
 
-    SoundManager.playSummon();
+    emitEventFx('toss', data.side === 'left' ? 16 : CONFIG.SCREEN_WIDTH - 16, (gameState.players[data.side].y || 0) + 16, data.side);
 
     // マナ消費（CPUのバフでコストが下がることがある）
     gameState.players[data.side].mana -= summonCost(unitDef, data.side);
@@ -3334,6 +3239,7 @@ function finalizeSummon(effect) {
     }
     gameState.units.push(unit);
     Particles.summon(unit.x, unit.y, unit.side);
+    emitUnitFx('summon', unit);
 }
 
 function processFireCola(side) {
@@ -3436,6 +3342,8 @@ function startGame() {
     gameState.suddenLevel = 1;
     gameState.stats = { placed: 0, merges: 0 };
     LocalGhosts.reset();
+    Fx.reset();
+    SoundManager.sfx('ui', 'start', { gap: 0, important: true });
     hideUnitPreview();
     // 結果画面・はじめてガイドが開いたままなら閉じる（オンラインで相手が見つかったときなど。盤を押せなくなるのを防ぐ）
     ['result-screen', 'tutorial-modal'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
@@ -3615,7 +3523,10 @@ const NetSync = {
         this.forceKey = false;
         this.lastSeq = -1;
         this.hostFrame = 0;
+        this.fxOut = [];
     },
+    fxOut: [], // ホスト用: 参加者に送る音・エフェクトの出来事 [種類, 声, x, y, 陣営]
+    pushFx(a) { if (this.fxOut.length < 40) this.fxOut.push(a); },
 
     // ---- 軽量化（2026-11-21）: 変わったところだけ送る ----
     // 弾: まっすぐ飛ぶ弾は参加者の画面でも同じように動かせるので、
@@ -3752,6 +3663,7 @@ const NetSync = {
         if (keyframe) out.k = 1;
         if (ux.length) out.ux = ux;
         if (bx.length) out.bx = bx;
+        if (this.fxOut.length) { out.sx = this.fxOut; this.fxOut = []; }
         return out;
     },
 
@@ -3845,6 +3757,14 @@ const NetSync = {
         }
 
         BattleFx.unpack(s.fx);
+        // 音とエフェクト（自分が置いた・投げたものは、自分の画面ですでに鳴らしている）
+        for (const a of (s.sx || [])) {
+            const name = FX_NAMES[a[0]], side = a[4] ? 'right' : 'left';
+            if (!name) continue;
+            if ((name === 'toss' || name === 'throw') && side === gameState.playerSide) continue;
+            if (name === 'toss' || name === 'boom' || name === 'merge') Fx.event(name, a[2], a[3]);
+            else Fx.unit(name, FX_VOICES[a[1]] || 'RICE_BASIC', a[2], a[3], side);
+        }
         (s.d || []).forEach(a => DamageNumbers.spawn(a[0], a[1], a[2], a[3] === 1 ? 'player' : 'unit', a[4]));
 
         gameState.summoningEffects = (s.e || []).map(ef => (
@@ -3852,6 +3772,43 @@ const NetSync = {
         ));
     }
 };
+
+// 🔊✨ ユニットの音とエフェクト。オンラインのホストは、同じものを参加者にも届ける（NetSync の sx）
+const FX_VOICES = [...Object.keys(UNIT_TYPES), ...Object.keys(SECRET_CHIMERAS).map(k => 'S/' + k), 'FINAL'];
+const FX_VOICE_INDEX = new Map(FX_VOICES.map((k, i) => [k, i]));
+const FX_CODES = { fire: 1, summon: 2, death: 3, throw: 4, toss: 5, boom: 6, merge: 7 };
+const FX_NAMES = Object.fromEntries(Object.entries(FX_CODES).map(([k, v]) => [v, k]));
+let _chimeraKeyById = null;
+// ユニットの「声」: ふつうは typeKey、シークレットは 'S/キー'、？？？は 'FINAL'
+function fxVoice(u) {
+    if (!u) return 'RICE_BASIC';
+    if (u.isFinalForm) return 'FINAL';
+    if (u.isSecretChimera) {
+        if (!_chimeraKeyById) {
+            _chimeraKeyById = new Map();
+            for (const [k, c] of Object.entries(SECRET_CHIMERAS)) _chimeraKeyById.set(c.id, k);
+        }
+        const k = _chimeraKeyById.get(u.chimeraId);
+        if (k) return 'S/' + k;
+    }
+    return u.typeKey || 'RICE_BASIC';
+}
+function isOnlineHost() { return gameState.isHost && !gameState.isBotMatch && !gameState.isPractice; }
+function emitUnitFx(kind, u, x, y) {
+    const key = fxVoice(u);
+    x = x === undefined ? u.x : x; y = y === undefined ? u.y : y;
+    Fx.unit(kind, key, x, y, u.side);
+    if (isOnlineHost()) NetSync.pushFx([FX_CODES[kind], FX_VOICE_INDEX.get(key) || 0, Math.round(x), Math.round(y), u.side === 'right' ? 1 : 0]);
+}
+function emitEventFx(name, x, y, side) {
+    Fx.event(name, x, y);
+    if (isOnlineHost()) NetSync.pushFx([FX_CODES[name], 0, Math.round(x || 0), Math.round(y || 0), side === 'right' ? 1 : 0]);
+}
+// 当たったユニットの材質（当たった音を変える）
+function unitMaterialByUid(uid) {
+    const u = isLocalAuthority() ? gameState.units.find(x => x.uid === uid) : NetSync.unitCache.get(uid);
+    return u ? Fx.material(fxVoice(u)) : 'rice';
+}
 
 // 👻 先回り表示: 参加者が置いたユニットを、ホストの返事が来るまでうすく見せる（通信の待ち時間を感じにくくする）
 const LocalGhosts = {
@@ -3947,14 +3904,24 @@ function update() {
     FieldGimmickManager.update();
 
     // 準備時間のカウントダウン
-    if (gameState.prepTimer > 0) gameState.prepTimer--;
-    else {
+    if (gameState.prepTimer > 0) {
+        gameState.prepTimer--;
+        const pt = gameState.prepTimer;
+        if (pt === 90 || pt === 60 || pt === 30) SoundManager.sfx('ui', 'count', { gap: 0 });
+        else if (pt === 0) SoundManager.sfx('ui', 'go', { gap: 0 });
+    } else {
         gameState.matchFrames = (gameState.matchFrames || 0) + 1;
+        // 自分のHPが2割を切ったら、心臓の音でピンチを知らせる（練習場はなし）
+        const meP = gameState.players[gameState.playerSide];
+        if (!gameState.isPractice && meP && meP.hp > 0 && meP.hp < (meP.maxHp || 2000) * 0.2 && gameState.matchFrames % 45 === 0) {
+            SoundManager.sfx('ui', 'heart', { gap: 0 });
+        }
         // ⚡ サドンデス: 3分を過ぎると本体へのダメージが2倍、そのあと1分ごとに+1倍（練習場はなし）
         const lv = suddenDeathMul();
         if (lv !== (gameState.suddenLevel || 1)) {
             gameState.suddenLevel = lv;
             showBattleBanner(lv === 2 ? '⚡ サドンデス！ 本体へのダメージ×2' : `⚡ サドンデス ×${lv}`);
+            SoundManager.sfx('ui', 'alarm', { gap: 0, important: true });
         }
     }
 
@@ -4204,7 +4171,6 @@ function update() {
                     const pd = applyPlayerDamage('left', b.power || 5, b);
                     SecretSkills.onHitPlayer(b, 'left', b.x, b.y, pd);
                     if (bAct(b, 'poison')) PoisonMist.spawn(b.x, b.y, b.side, bLv(b, 'poison'));
-                    SoundManager.playHit();
                     if (!b.hitPlayers) b.hitPlayers = [];
                     b.hitPlayers.push('left');
                     hitPlayer = true;
@@ -4215,7 +4181,6 @@ function update() {
                     const pd = applyPlayerDamage('right', b.power || 5, b);
                     SecretSkills.onHitPlayer(b, 'right', b.x, b.y, pd);
                     if (bAct(b, 'poison')) PoisonMist.spawn(b.x, b.y, b.side, bLv(b, 'poison'));
-                    SoundManager.playHit();
                     if (!b.hitPlayers) b.hitPlayers = [];
                     b.hitPlayers.push('right');
                     hitPlayer = true;
@@ -4294,7 +4259,6 @@ function update() {
                             });
                         }
 
-                        SoundManager.playHit();
                         hitUnit = true;
                         if (b.pierceCount !== undefined) {
                             if (!b.hitTargets) b.hitTargets = [];
@@ -4368,7 +4332,8 @@ function update() {
     gameState.units.forEach(u => {
         if (u.hp <= 0 && !u.markedForDestruction) {
             u.markedForDestruction = true;
-            SoundManager.playExplosion();
+            // やられた音とエフェクト（投げたコーラ・合成の素材は鳴らさない）
+            if (!u.fired && !u.consumed) emitUnitFx('death', u);
             if (!u.fired) Particles.debris(u.x, u.y, u.type);
         }
     });
@@ -4395,7 +4360,7 @@ function update() {
 
 function fireUnit(u) {
     if (gameState.prepTimer > 0) return; // 準備時間は撃たない
-    SoundManager.playFire();
+    emitUnitFx('fire', u);
     const unitDef = UNIT_TYPES[u.typeKey];
     if (!unitDef) return;
     let spd = 2.0;
@@ -4510,7 +4475,7 @@ function processFireColaTarget(cx, cy, tx, ty, side) {
 
 function fireColaTarget(u, tx, ty) {
     if (gameState.prepTimer > 0) return; // 準備期間中は不可
-    SoundManager.playFire();
+    emitUnitFx('throw', u);
     let spd = 6.0;
     // 零式コーラは超高速初速
     if (u.action === 'zero') spd = 9.0;
@@ -4859,7 +4824,7 @@ function showSecretEvolutionCutin(name, title = 'SECRET EVOLUTION') {
     const titleEl = document.getElementById('cutin-evolution-title');
     if (titleEl) titleEl.textContent = title;
     cutin.classList.remove('hidden');
-    SoundManager.playVictory();
+    Fx.event(/FINAL/.test(title) ? 'final' : 'secret');
     setTimeout(() => {
         cutin.classList.add('hidden');
     }, 2500);
@@ -5365,7 +5330,7 @@ const SecretSkills = {
             if (f.type === 'meteor') {
                 areaDamage(f.x, f.y, f.r || 36, f.power, f.side);
                 BattleFx.sparks.push([f.x, f.y, 12]);
-                SoundManager.playExplosion();
+                emitEventFx('boom', f.x, f.y, f.side);
             } else if (f.type === 'seed') {
                 const ns = f.n || 8;
                 for (let k = 0; k < ns; k++) {
@@ -5473,7 +5438,7 @@ const SecretSkills = {
         const ex = foe === 'left' ? 0 : CONFIG.SCREEN_WIDTH;
         this.beams.push([u.x, rowY, ex, rowY, avalanche ? 16 : 8, avalanche ? '#e0f7ff' : '#7df9ff']);
         if (this.beams.length > 60) this.beams.splice(0, this.beams.length - 60);
-        SoundManager.playFire();
+        emitUnitFx('fire', u);
     },
 
     // ---------- 敵の弾がユニットに当たる直前 ----------
@@ -5965,6 +5930,7 @@ const DamageNumbers = {
 
     spawn(x, y, amount, kind, key) {
         Particles.hit(x, y + 10, amount, kind);
+        Fx.onDamage(x, y, amount, kind, kind === 'player' ? null : unitMaterialByUid(key), kind === 'player' && key === 'P_' + gameState.playerSide);
         // 同じ相手に続けて当たったときは、数字をまとめて足していく（画面が数字だらけにならないように）
         const recent = this.list.find(n => n.key === key && n.life > this.LIFE - 12);
         if (recent) {
@@ -6126,7 +6092,6 @@ function processFinalFusion(target, src, side, isMine) {
     target.sourceNames = [];
     target.extractionHistory = [];
 
-    SoundManager.playSummon();
     showSecretEvolutionCutin('？？？', kiwami ? 'FINAL EVOLUTION ・ 極' : 'FINAL EVOLUTION');
     statusMsg.innerText = isMine ? (kiwami ? '最終進化！「？？？・極」が誕生した……' : '最終進化！「？？？」が誕生した……') : '⚠ 相手が最終形態「？？？」を誕生させた……';
 
@@ -6135,7 +6100,7 @@ function processFinalFusion(target, src, side, isMine) {
         startX: src.x, startY: src.y, targetX: target.x, targetY: target.y,
         progress: 0, duration: 18
     });
-    src.hp = 0; // 素材消費（消滅）
+    src.consumed = true; src.hp = 0; // 素材消費（消滅）
 }
 
 // 最終形態の見た目: うごめく黒い靄
@@ -6294,7 +6259,7 @@ function processExtraction(targetCol, targetRow, srcCol, srcRow, side) {
         return;
     }
 
-    SoundManager.playSummon();
+    emitEventFx('merge', target.x, target.y, side);
 
     // 融合データ初期化
     if (!target.extractionCount) target.extractionCount = 0;
@@ -6459,7 +6424,7 @@ function processExtraction(targetCol, targetRow, srcCol, srcRow, side) {
         duration: 18
     });
 
-    src.hp = 0; // 素材消費（消滅）
+    src.consumed = true; src.hp = 0; // 素材消費（消滅）
 }
 
 // 合成ユニットの弾に乗せる能力（レベル込み）
@@ -6510,7 +6475,7 @@ function fireExtractionUnit(u) {
     if ((laser || sniper) && !fts.includes('single')) fts.push('single');
     if (fts.length === 0) return; // マナを作るだけ（世界樹の回復は固有スキル「生命の樹」で行う）
 
-    SoundManager.playFire();
+    emitUnitFx('fire', u);
     const from = gameState.bullets.length;
     const spd = 2.5;
     const { ext, powerMul, speedMul } = mergedBulletExt(u);
@@ -6714,7 +6679,7 @@ function isLocalAuthority() {
 
 function attemptFireColaTarget(cola, tx, ty) {
     // オンラインの参加者: 投げたコーラはホストの返事を待たずにすぐ消して見せる
-    if (!isLocalAuthority()) { cola.localFiredAt = performance.now(); }
+    if (!isLocalAuthority()) { cola.localFiredAt = performance.now(); Fx.unit('throw', fxVoice(cola), cola.x, cola.y, cola.side); }
     // 練習場・CPU戦・ホストは自分で発射する（以前はサーバーに送るだけで、CPU戦では何も起きなかった）
     if (isLocalAuthority()) processFireColaTarget(cola.x, cola.y, tx, ty, gameState.playerSide);
     if (gameState.isPractice || gameState.isBotMatch) return;
@@ -6745,7 +6710,8 @@ function endGame(winner) {
     const btnFindMatch = document.getElementById('btn-find-match');
     if (btnFindMatch) btnFindMatch.innerText = '対戦相手を探す';
 
-    SoundManager.playVictory();
+    // 勝ったときと負けたときで、ちがう音
+    SoundManager.sfx('ui', winner === gameState.playerSide ? 'win' : 'lose', { gap: 0, important: true });
     const winnerName = (gameState.players[winner] && gameState.players[winner].name)
         ? gameState.players[winner].name
         : (winner === 'left' ? 'P1' : 'P2');
@@ -6822,6 +6788,9 @@ function draw() {
     ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
 
     ctx.save();
+    // 💥 大きなダメージ・爆発で画面がゆれる
+    const shk = Fx.shakeOffset();
+    if (shk[0] || shk[1]) ctx.translate(shk[0], shk[1]);
     // 📷 カメラの拡大・縮小＆位置移動をキャンバス全体に適用
     const W = CONFIG.SCREEN_WIDTH, H = CONFIG.SCREEN_HEIGHT;
     ctx.translate(W / 2, H / 2);
@@ -6992,6 +6961,12 @@ function draw() {
     // 弾描画
     gameState.bullets.forEach(b => {
         if (b.spriteKey && ASSETS[b.spriteKey]) {
+            // 残像（画質「低」では出さない）
+            if (!Graphics.light) {
+                ctx.strokeStyle = 'rgba(255, 190, 140, 0.35)';
+                ctx.lineWidth = 5; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(b.x - b.vx * 5, b.y - b.vy * 5); ctx.lineTo(b.x, b.y); ctx.stroke();
+            }
             // コーラ自身が飛んでいく演出（回転しながら）
             ctx.save();
             ctx.translate(b.x, b.y);
@@ -7016,10 +6991,20 @@ function draw() {
     // ✨ パーティクル
     Particles.draw(ctx);
 
+    // ✨ ユニットごとのエフェクト（撃った・置いた・やられた・合成）
+    Fx.draw(ctx);
+
     // 💥 ダメージ数字
     DamageNumbers.draw(ctx);
 
     ctx.restore();
+    // 自分が大きなダメージを受けたときの赤いふち・シークレット誕生の光（画面全体）
+    if (Fx.hurt || Fx.flash) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        Fx.drawScreen(ctx, canvas.width, canvas.height);
+        ctx.restore();
+    }
 
     // UI 更新 (バー描画用)
     updateStatusBars();

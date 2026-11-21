@@ -72,6 +72,11 @@
                 <label for="check-particles" style="cursor: pointer; color: #ddd; font-size: 0.8rem;">パーティクルを表示</label>
             </div>
             <div style="color: #888; font-size: 0.7rem; margin-top: 4px;">当たったときの火花・置いたときの光・やられたときの破片を出します。</div>
+            <div style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; margin-top: 8px;">
+                <input type="checkbox" id="check-shake" checked style="cursor: pointer;">
+                <label for="check-shake" style="cursor: pointer; color: #ddd; font-size: 0.8rem;">画面のゆれ</label>
+            </div>
+            <div style="color: #888; font-size: 0.7rem; margin-top: 4px;">大きなダメージや爆発で画面がゆれます。酔いやすい人はOFFにしてください。</div>
         </div>
 
         <div class="sidebar-section">
@@ -342,6 +347,7 @@
                 <p><strong>HP</strong>: 各プレイヤーの初期HPは2000。敵の弾が自プレイヤーに命中するとHP減少。</p>
                 <p><strong>ユニットのHP</strong>: 各ユニットにも個別のHPがあり、HPが0になると消滅する。</p>
                 <p><strong>ダメージ表示</strong>: 弾が当たると、その場所にダメージの数字が出る。左上のメニューの「表示設定」でOFFにできる。</p>
+                <p><strong>音とエフェクト</strong>: ユニットごとに、撃つ音・置いた音・やられた音と光り方がちがう。当たった音は、稲・木・鉄・魔法の盾・コーラ・ソーダで変わる。大きなダメージを受けると画面がゆれる（左上のメニューの「画面のゆれ」でOFFにできる）。HPが2割を切ると心臓の音が鳴る。</p>
                 <p><strong>画質</strong>: 左上のメニューの「画質・軽さ」で、自動・高・中・低を選べる。動きが重いときは「低」にすると軽くなる。「自動」は重いと気づいたら自分で画質を下げる。</p>
                 <p><strong>左右配置エリア</strong>: 自分が配置できるのは自陣のみ（左プレイヤーは左半分、右プレイヤーは右半分）。</p>
 
@@ -413,6 +419,7 @@
         </div>
     </div>
 
+    <script src="sfx.js"></script>
     <script src="main.js"></script>
     <script src="boardgames-engine.js"></script>
     <script src="boardgames.js"></script>

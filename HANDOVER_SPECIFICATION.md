@@ -36,6 +36,7 @@ R8-main/
 │
 ├── client/                     # クライアント側（ブラウザで動くフロントエンド）
 │   ├── index.html              # ゲーム画面・UI・モーダル（デッキ編成、図鑑、プレビュー）
+│   ├── sfx.js                  # 音（SoundManager・ユニットごとの音）とエフェクト（Fx・画面のゆれ）。main.js より先に読む
 │   ├── main.js                 # メインゲームロジック（描画、更新、当たり判定、通信、Bot、合成）
 │   ├── boardgames-engine.js    # 将棋・チェスのルール（2〜4人）・CPU。ブラウザとサーバーの両方で使う
 │   ├── boardgames.js           # 将棋・チェスの画面（設定・盤・持ち駒・オンライン）
@@ -96,7 +97,7 @@ R8-main/
 - **オンライン一覧**: サーバーの `online_players_update` に、各プレイヤーの `elo`（`register_player` で送られたトークンからサーバーが調べる。トークン自体は他の人に送らない）と `status`（`idle`待機中 / `waiting`対戦待ち / `playing`対戦中）、`waiting: { rated, unrated }`（対戦待ちの人数。今はすべて rated。画面には合計を出す）が入っています。何度も変化しても0.2秒にまとめて1回送ります。接続直後に `welcome`（自分のID）が届き、一覧で「（あなた）」を見分けます。
 - **ランキング**: `/api/ranking` の上位10人。レート戦をしたことがある人（`ratedGames` > 0）だけが出ます。
 - **全体チャット**: `lobby_chat` を送るとサーバーが全員に配り、`server/chat_history.json` に新しい500件まで保存します。接続時に最新100件を `lobby_chat_history` で送ります。1回50文字まで・同じ人は2秒に1回まで（超えると `lobby_chat_error`）。名前・本文は `textContent` で表示します（`innerHTML` で表示しないこと）。
-  - **保存先（`server/store.js`）**: 環境変数 `MONGODB_URI` があれば MongoDB Atlas（DB名は `MONGODB_DB`、なければ `inamu`。コレクション `users` に1人1件 `_id`=トークン、`meta` の `_id:'lobby_chat'` にチャット）。なければ `server/userdata.json` / `server/chat_history.json`。起動時に全部メモリに読み込み、変わった分を2秒ごとにまとめて保存します。止めるとき（SIGTERM）にも保存します。設定手順は README の「💾」。
+  - **保存先（`server/store.js`）**: 環境変数 `MONGODB_URI` があれば MongoDB Atlas（DB名は `MONGODB_DB`、なければ `inamu`。コレクション `users` に1人1件 `_id`=トークン、`meta` の `_id:'lobby_chat'` にチャット）。なければ `server/userdata.json` / `server/chat_history.json`。起動時に全部メモリに読み込み、変わった分を1秒ごとにまとめて保存します。止めるとき（SIGTERM）にも保存します。設定手順は README の「💾」。
 - **レート（ずる対策・2026-11-21）**: レートは**サーバーが計算**します。`POST /api/userdata` ではレートを変えられません（名前・デッキ・図鑑だけ）。
   - 試合が終わると、両方の端末が `match_result {winner}` を送ります（`endGame()` で `leave_room` の直前）。サーバーは部屋を作るときに `matchRecords` に記録を作り、両方の報告が同じならイロレーティング（K=32、最低1）で計算して、両方に `rating_update {elo, delta}` を送ります。結果画面の「レート」欄（`#result-rating`）に `+16 → 1016` のように出ます。
   - 報告が食いちがったら動かしません。報告する前に部屋を出た・切断した人は負け（残った人の報告で計算）。同じトークンどうしは動かしません。
@@ -206,6 +207,16 @@ R8-main/
 - **弾どうしの衝突**: `resolveBulletCollisions()`（毎フレーム、弾の移動の前）。敵どうしのすべての弾（コーラも）がぶつかると、攻撃力の大きい方が残り、消えた弾の攻撃力の分だけ減ります。同じなら両方消えます。24pxのマス目に分けて近くの弾だけ調べ、1フレームの動きの間でいちばん近づいた距離で判定します（すれちがいも当たる）。氷結・重力・竜巻返しの弾はそれぞれの能力で消すので対象外。ゲイザーは70%でかわします。
 - **盾の装甲**: `SHIELD_ARMOR`（木盾5・鉄盾8・魔力盾6、重ね合成でLvごとに+2）。弾が当たるたびにダメージから引きます（最低1）。盾の能力を合成で受け継いだユニットにも付きます。毒の霧・電撃チェーンなど弾以外のダメージには効きません。
 - **コスト**: すべてのユニットのコストを `UNIT_COST_RATE`（1.2倍）、合成1回に `EXTRACTION_MANA_COST`（4マナ）。マナが足りないと `getExtractionBlockReason()` が「合成には4マナ必要です！」を返します。
+
+### ③-14 音とエフェクト（2026-11-21）
+- **`client/sfx.js`**: 音はファイルを使わず Web Audio で作ります（`SOUND_RECIPES`。部品 `T`=音程のある音、`N`=ノイズ）。グループは `fire`（撃つ）/ `summon`（置いた）/ `throw`（コーラを投げた）/ `death`（やられた・材質ごと）/ `hit`（当たった・材質ごと）/ `event`（合成・シークレット・爆発など）/ `ui`（ボタン・カウントダウン・勝ち負け・サドンデス・ピンチの心臓の音）。
+  - `SoundManager.sfx(group, key, { pan, pitch, gap, important })`。同じ音は `gap` ミリ秒に1回まで、同時に鳴る音は28まで（`MAX_VOICES`）。左右の位置で音が左右から聞こえます（`StereoPanner`）。
+  - 前からある `playSummon/playFire/playHit/playExplosion/playVictory` もそのまま使えます。
+- **ユニットの「声」**: `fxVoice(u)`（main.js）が `typeKey`、シークレットは `'S/キー'`（系統ごとの音＋キーから決まる高さ）、？？？は `'FINAL'` を返します。`Fx.material()` は rice / wood / iron / magic / cola / soda / secret。
+- **出す場所（main.js）**: `emitUnitFx(kind, u)`（置いた=`finalizeSummon`、撃った=`fireUnit`/`fireExtractionUnit`/レールガン、投げた=`fireColaTarget`、やられた=ユニットが消えるとき。合成の素材 `consumed` と投げたコーラは鳴らさない）、`emitEventFx(name, x, y)`（`toss` 置くために投げた、`merge` 合成、`boom` 隕石の爆発）。当たった音は `DamageNumbers.spawn` から `Fx.onDamage` を呼ぶので、ホストでも参加者でも鳴ります。
+- **オンライン**: ホストは `NetSync.pushFx([種類, 声の番号, x, y, 陣営])` で出来事をためて、盤面の情報の `sx` で送ります（1回40件まで）。参加者は自分が置いた・投げたものは自分の画面ですぐ鳴らし、ホストから届いた同じものは鳴らしません。
+- **エフェクト（`Fx`）**: ユニットごとの色と形（`FX_STYLES`: spark/ring/flash/beam/cross/snow/bubbles/zap/star/implode/square）で、撃った・置いた・やられたときに小さく光ります。画質「低」では撃つたびの光は出しません。合成は「合成！」の文字と金の輪、シークレット・？？？誕生は画面が白く光ってゆれます。
+- **当たった感じ**: 本体に12以上のダメージで画面がゆれ（`Fx.shake`、メニューの「画面のゆれ」でOFF）、自分が大きなダメージを受けると画面のふちが赤く光ります（`Fx.drawScreen`）。コーラの弾には残像が付きます（画質「低」以外）。
 
 ### ③-13 稲の弾の軽量化・画質の設定（2026-11-21）
 - **通信は変わったところだけ（`NetSync.buildPacket` / `apply`）**: 弾は `spawnBullet` で番号 `nid` を付け、「生まれたとき・速さや向きが変わったとき・参加者の画面での予想位置（最後に送った位置＋速さ×たったフレーム数）から3px以上ずれたとき」だけ `[nid,x,y,vx,vy,見た目]` を送り、消えた弾は `bx`（番号）だけ送ります。ユニットの変わる値（`ud`）も変わったものだけ、いなくなったユニットは `ux`。`k:1` のキーフレーム（30回に1回）は全部送り直します。

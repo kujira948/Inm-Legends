@@ -11,7 +11,7 @@ const path = require('path');
 
 const USER_FILE = path.join(__dirname, 'userdata.json');
 const CHAT_FILE = path.join(__dirname, 'chat_history.json');
-const FLUSH_MS = 2000;
+const FLUSH_MS = 1000;
 
 const users = new Map();      // token -> データ
 const dirtyUsers = new Set(); // 保存が必要な token
