@@ -90,13 +90,23 @@ AIによって制作された、キメラ合成・デッキ編成・リアルタ
 
 GitHub Codespaces でも起動できます（`.devcontainer` の設定で自動起動します）。
 
+### ✅ 自動テスト
+
+```bash
+npm test
+```
+
+サーバー（レートの計算・ずる対策・再接続・イベント戦）と、ブラウザ（CPU戦・オンライン対戦・音・ボスラッシュ・実績など）のテストが動きます（約40秒）。ブラウザのテストには Chrome か Edge が要ります（場所は環境変数 `CHROME_PATH` でも指定できます。`SKIP_BROWSER=1` でとばせます）。
+GitHub に push すると、GitHub Actions でも毎回自動で動きます（リポジトリの「Actions」タブで結果が見られます）。
+
 ---
 
 ## 📁 フォルダ構成
 
 ```
-client/   ブラウザで動くゲーム本体（index.html / main.js / styles.css）
-server/   マッチング・部屋管理・ユーザーデータ保存のサーバー（server.js）
+client/   ブラウザで動くゲーム本体（index.html / main.js / sfx.js / progress.js / styles.css / sw.js）
+server/   マッチング・部屋管理・レート計算・データ保存のサーバー（server.js / store.js）
+tests/    自動テスト（npm test）
 ```
 
 開発の詳しい仕組みは [HANDOVER_SPECIFICATION.md](HANDOVER_SPECIFICATION.md) を見てください。

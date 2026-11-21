@@ -28,3 +28,7 @@ jobs:
         node --check client/boardgames.js
         node --check server/boardgames-server.js
         node --check server/store.js
+        node --check tests/run.js
+    - name: Tests (server + browser)
+      run: npm test
+      timeout-minutes: 10

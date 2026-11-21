@@ -9,8 +9,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const USER_FILE = path.join(__dirname, 'userdata.json');
-const CHAT_FILE = path.join(__dirname, 'chat_history.json');
+// ファイルに保存するときの場所（テストでは DATA_DIR で使い捨てのフォルダにする）
+const DATA_DIR = process.env.DATA_DIR || __dirname;
+const USER_FILE = path.join(DATA_DIR, 'userdata.json');
+const CHAT_FILE = path.join(DATA_DIR, 'chat_history.json');
 const FLUSH_MS = 1000;
 
 const users = new Map();      // token -> データ
