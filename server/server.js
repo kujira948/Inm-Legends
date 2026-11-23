@@ -9,6 +9,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const BoardGamesServer = require('./boardgames-server'); // ♟ ☗ 将棋・チェス
 const Lobby = require('./lobby'); // 🏠 部屋（作る・一覧から入る・開始）
+const MahjongServer = require('./mahjong-server'); // 🀄 麻雀
 const compression = require('compression'); // 送るファイルを圧縮（軽量化）
 
 const app = express();
@@ -98,7 +99,7 @@ app.use(compression());
 //   index.html の中の main.js などに ?v=番号 を付けて配る → 古いファイルと新しいファイルがまざらない
 //   sw.js（サービスワーカー）にも同じ番号を入れて配る → 更新すると、端末に覚えたファイルも入れかわる
 const CLIENT_DIR = path.join(__dirname, '../client');
-const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js'];
+const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js'];
 const readClient = f => { try { return fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8'); } catch (e) { return ''; } };
 const CLIENT_VERSION = crypto.createHash('sha1')
     .update(VERSIONED_ASSETS.concat(['index.html', 'sw.js', 'manifest.webmanifest']).map(readClient).join('\n'))
@@ -136,7 +137,7 @@ let connectedPlayers = new Map(); // ws -> { id, name }
 // 各プレイヤーのいまの状態（対戦中 / 対戦待ち / 待機中）
 function playerStatus(ws) {
     if (ws.roomId && rooms.has(ws.roomId)) return 'playing';
-    if (BoardGamesServer.isInBgRoom(ws)) return 'playing';
+    if (BoardGamesServer.isInBgRoom(ws) || MahjongServer.isInMjRoom(ws)) return 'playing';
     if (Lobby.isInLobbyRoom(ws)) return 'waiting';
     if (matchmakingQueues.rated.includes(ws) || matchmakingQueues.unrated.includes(ws) || matchmakingQueues.event.includes(ws)) return 'waiting';
     return 'idle';
@@ -230,6 +231,13 @@ wss.on('connection', (ws) => {
             // 🏠 部屋（いなむー・チェス・将棋・麻雀）
             if (typeof data.type === 'string' && data.type.startsWith('lobby_') && data.type !== 'lobby_chat') {
                 Lobby.handle(ws, data, leaveEverything);
+                broadcastOnlinePlayers();
+                return;
+            }
+
+            // 🀄 麻雀
+            if (typeof data.type === 'string' && data.type.startsWith('mj_')) {
+                MahjongServer.handle(ws, data);
                 broadcastOnlinePlayers();
                 return;
             }
@@ -328,6 +336,7 @@ wss.on('connection', (ws) => {
         connectedPlayers.delete(ws);
         removeFromQueues(ws);
         BoardGamesServer.onClose(ws);
+        MahjongServer.onClose(ws);
         Lobby.onClose(ws);
         // 試合中に切れたときは、すぐ負けにせず30秒待つ（つなぎ直せば続きから）
         if (!startReconnectWait(ws)) leaveCurrentRoom(ws);
@@ -459,6 +468,7 @@ function leaveEverything(ws) {
     removeFromQueues(ws);
     leaveCurrentRoom(ws);
     BoardGamesServer.handle(ws, { type: 'bg_leave' });
+    MahjongServer.handle(ws, { type: 'mj_leave' });
 }
 
 // 🏠 部屋で遊べるもの
@@ -475,6 +485,7 @@ Lobby.register('inamu', {
 });
 Lobby.register('chess', { validate: BoardGamesServer.validateChess, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('shogi', { validate: BoardGamesServer.validateShogi, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
+Lobby.register('mahjong', { validate: MahjongServer.validate, start: (m, st) => { MahjongServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 
 function removeFromQueues(ws) {
     matchmakingQueues.rated = matchmakingQueues.rated.filter(p => p !== ws);

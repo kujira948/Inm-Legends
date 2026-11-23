@@ -122,6 +122,31 @@ module.exports = async function serverTest() {
             A.send(JSON.stringify({ type: 'bg_leave' })); B2.send(JSON.stringify({ type: 'bg_leave' }));
             await sleep(100);
         }
+        // 🀄 麻雀4人の部屋に人間2人 → 手牌は自分の分だけ届く・CPUが打つ・抜けた人の席はCPU
+        {
+            A.send(JSON.stringify({ type: 'lobby_create', game: 'mahjong', settings: { n: 4, length: 'east', level: 2 } })); await sleep(150);
+            B2.send(JSON.stringify({ type: 'lobby_watch', game: 'mahjong' })); await sleep(100);
+            B2.send(JSON.stringify({ type: 'lobby_join', id: last(B2, 'lobby_list').rooms[0].id })); await sleep(150);
+            A.send(JSON.stringify({ type: 'lobby_start' })); await sleep(300);
+            const ma = last(A, 'mj_start'), mb = last(B2, 'mj_start');
+            ok(ma && mb && ma.cpu.filter(Boolean).length === 2 && ma.seat !== mb.seat, '麻雀4人の部屋: 人間2人＋CPU2人で始まる');
+            const va = last(A, 'mj_view').view;
+            const others = va.hands.filter((h, s) => s !== ma.seat);
+            ok(Array.isArray(va.hands[ma.seat]) && va.hands[ma.seat].length >= 13 && others.every(h => typeof h === 'number'), '自分の手牌だけが見え、ほかの人は枚数だけ');
+            // 2人とも、自分の番ならツモ切り・鳴きはスキップ。しばらく進める
+            const wall0 = va.wallLeft;
+            const play = (ws, seat) => { const v = (last(ws, 'mj_view') || {}).view; if (!v || !v.options || v.result) return;
+                if (v.react) ws.send(JSON.stringify({ type: 'mj_act', action: { type: 'pass' } }));
+                else ws.send(JSON.stringify({ type: 'mj_act', action: { type: 'discard', tile: v.options.discard.includes(v.drawn) ? v.drawn : v.options.discard[0] } })); };
+            for (let i = 0; i < 40; i++) { play(A, ma.seat); play(B2, mb.seat); await sleep(250); const v = last(A, 'mj_view').view; if (v.result || wall0 - v.wallLeft >= 12) break; }
+            const v2 = last(A, 'mj_view').view;
+            ok(v2.result || wall0 - v2.wallLeft >= 8, `CPUと人間で打ち進められる（山 ${wall0} → ${v2.wallLeft}）`);
+            const leaked = A.msgs.filter(x => x.type === 'mj_view').some(x => x.events.some(e => e.e === 'draw' && e.seat !== ma.seat && e.t !== undefined));
+            ok(!leaked, 'ほかの人がひいた牌は届かない');
+            B2.send(JSON.stringify({ type: 'mj_leave' })); await sleep(300);
+            ok(last(A, 'mj_view').cpu[mb.seat] === true, '抜けた人の席はCPUが打つ');
+            A.send(JSON.stringify({ type: 'mj_leave' })); await sleep(100);
+        }
         const rk = await (await fetch(base + '/api/ranking')).json();
         ok(rk.length >= 2 && rk[0].elo >= rk[1].elo, 'ランキングが高い順');
         // 画面とサービスワーカーに版の番号

@@ -1,0 +1,692 @@
+// =====================================================================
+// 🀄 麻雀の画面（2人・3人・4人）
+//   対戦方法: オンライン（部屋。空いた席はCPU。手牌はサーバーだけが知っている）／CPUと対戦／同じ画面で交代（目かくしつき）
+//   ルールは mahjong-engine.js（MahjongEngine）。牌の絵はこのファイルで描く
+// =====================================================================
+(function () {
+    'use strict';
+    const M = window.MahjongEngine;
+    const CPU_JP = ['', 'よわい', 'ふつう', 'つよい'];
+    const WIND = ['東', '南', '西', '北'];
+    const snd = (g, k, o) => { try { if (window.SoundManager) SoundManager.sfx(g, k, o || {}); } catch (e) {} };
+
+    // ---------------- 牌の絵（キャンバスで描いて画像にする） ----------------
+    const Art = {
+        cache: {},
+        W: 120, H: 160,
+        url(t, side) {
+            const key = t === 'back' ? 'back' : (t >> 2) + (M.isRedTile(t, { red: true }) ? 'r' : '');
+            const k2 = key + (side ? 's' : '');
+            if (this.cache[k2]) return this.cache[k2];
+            const face = this.draw(key);
+            if (!side) return (this.cache[k2] = face.toDataURL());
+            const c = document.createElement('canvas');
+            c.width = this.H; c.height = this.W;
+            const x = c.getContext('2d');
+            x.translate(this.H, 0); x.rotate(Math.PI / 2);
+            x.drawImage(face, 0, 0);
+            return (this.cache[k2] = c.toDataURL());
+        },
+        draw(key) {
+            const c = document.createElement('canvas');
+            c.width = this.W; c.height = this.H;
+            const x = c.getContext('2d');
+            const W = this.W, H = this.H;
+            const rr = (px, py, w, h, r) => { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); };
+            if (key === 'back') {
+                rr(3, 3, W - 6, H - 6, 12); x.fillStyle = '#e9e2cf'; x.fill();
+                rr(9, 9, W - 18, H - 18, 9); x.fillStyle = '#1f7a4d'; x.fill();
+                x.strokeStyle = 'rgba(255,255,255,0.25)'; x.lineWidth = 3; rr(18, 18, W - 36, H - 36, 6); x.stroke();
+                return c;
+            }
+            // 面
+            rr(3, 3, W - 6, H - 6, 12); x.fillStyle = '#cfc6ad'; x.fill();
+            rr(3, 3, W - 6, H - 12, 12); x.fillStyle = '#fbf8ef'; x.fill();
+            x.strokeStyle = '#a99f86'; x.lineWidth = 2; rr(3, 3, W - 6, H - 6, 12); x.stroke();
+            const red = key.endsWith('r');
+            const k = parseInt(key, 10);
+            const BLUE = '#1f5fa8', RED = '#c62828', GREEN = '#1e8449', BLACK = '#1d1d1d';
+            const IX = 16, IY = 16, IW = W - 32, IH = H - 40;
+            const px = u => IX + u * IW, py = v => IY + v * IH;
+            const text = (s, cx, cy, size, color, weight) => { x.fillStyle = color; x.font = `${weight || 'bold'} ${size}px "Hiragino Mincho ProN","Yu Mincho","MS Mincho",serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, cx, cy); };
+            if (k < 9) {
+                const nums = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
+                text(nums[k], W / 2, py(0.25), 50, red ? RED : BLACK);
+                text('萬', W / 2, py(0.74), 54, RED);
+            } else if (k < 18) {
+                const n = k - 9 + 1;
+                const circ = (u, v, r, col) => {
+                    const cx = px(u), cy = py(v);
+                    x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fillStyle = col; x.fill();
+                    x.beginPath(); x.arc(cx, cy, r * 0.72, 0, Math.PI * 2); x.fillStyle = '#fbf8ef'; x.fill();
+                    x.beginPath(); x.arc(cx, cy, r * 0.5, 0, Math.PI * 2); x.fillStyle = col; x.fill();
+                    x.beginPath(); x.arc(cx, cy, r * 0.2, 0, Math.PI * 2); x.fillStyle = '#fbf8ef'; x.fill();
+                };
+                const R = red ? RED : null;
+                const L = {
+                    1: [[0.5, 0.5, 40, R || RED]],
+                    2: [[0.5, 0.26, 21, R || GREEN], [0.5, 0.74, 21, R || BLUE]],
+                    3: [[0.2, 0.17, 16, R || BLUE], [0.5, 0.5, 16, R || RED], [0.8, 0.83, 16, R || GREEN]],
+                    4: [[0.27, 0.25, 18, R || BLUE], [0.73, 0.25, 18, R || GREEN], [0.27, 0.75, 18, R || GREEN], [0.73, 0.75, 18, R || BLUE]],
+                    5: [[0.25, 0.2, 15, R || BLUE], [0.75, 0.2, 15, R || GREEN], [0.5, 0.5, 15, RED], [0.25, 0.8, 15, R || GREEN], [0.75, 0.8, 15, R || BLUE]],
+                    6: [[0.27, 0.16, 14, R || GREEN], [0.73, 0.16, 14, R || GREEN], [0.27, 0.55, 14, RED], [0.73, 0.55, 14, RED], [0.27, 0.86, 14, RED], [0.73, 0.86, 14, RED]],
+                    7: [[0.2, 0.1, 12, R || GREEN], [0.5, 0.23, 12, R || GREEN], [0.8, 0.36, 12, R || GREEN], [0.27, 0.62, 13, RED], [0.73, 0.62, 13, RED], [0.27, 0.88, 13, RED], [0.73, 0.88, 13, RED]],
+                    8: [0.12, 0.37, 0.63, 0.88].flatMap(v => [[0.27, v, 13, R || BLUE], [0.73, v, 13, R || BLUE]]),
+                    9: [[0.17, BLUE], [0.5, RED], [0.83, GREEN]].flatMap(([v, col]) => [0.18, 0.5, 0.82].map(u => [u, v, 12.5, R || col]))
+                }[n];
+                L.forEach(([u, v, r, col]) => circ(u, v, r, col));
+            } else if (k < 27) {
+                const n = k - 18 + 1;
+                const stick = (u, v, h, col) => {
+                    const w = 13, cx = px(u), cy = py(v), hh = h * IH;
+                    rr(cx - w / 2, cy - hh / 2, w, hh, 5); x.fillStyle = col; x.fill();
+                    x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 2;
+                    x.beginPath(); x.moveTo(cx - w / 2, cy); x.lineTo(cx + w / 2, cy); x.stroke();
+                    x.beginPath(); x.moveTo(cx - w / 2, cy - hh / 3.2); x.lineTo(cx + w / 2, cy - hh / 3.2); x.moveTo(cx - w / 2, cy + hh / 3.2); x.lineTo(cx + w / 2, cy + hh / 3.2); x.stroke();
+                    x.strokeStyle = 'rgba(255,255,255,0.45)'; x.beginPath(); x.moveTo(cx - 2, cy - hh / 2 + 4); x.lineTo(cx - 2, cy + hh / 2 - 4); x.stroke();
+                };
+                const G = red ? RED : GREEN;
+                if (n === 1) {
+                    // 1索: 大きな竹と赤い実
+                    rr(px(0.5) - 11, py(0.12), 22, IH * 0.78, 8); x.fillStyle = GREEN; x.fill();
+                    x.strokeStyle = 'rgba(0,0,0,0.3)'; x.lineWidth = 2;
+                    [0.35, 0.58].forEach(v => { x.beginPath(); x.moveTo(px(0.5) - 11, py(v)); x.lineTo(px(0.5) + 11, py(v)); x.stroke(); });
+                    x.beginPath(); x.arc(px(0.5), py(0.1), 12, 0, Math.PI * 2); x.fillStyle = RED; x.fill();
+                } else {
+                    const L = {
+                        2: [[0.5, 0.26], [0.5, 0.74]],
+                        3: [[0.5, 0.26], [0.3, 0.74], [0.7, 0.74]],
+                        4: [[0.3, 0.26], [0.7, 0.26], [0.3, 0.74], [0.7, 0.74]],
+                        5: [[0.22, 0.26], [0.78, 0.26], [0.5, 0.5, RED], [0.22, 0.74], [0.78, 0.74]],
+                        6: [0.2, 0.5, 0.8].flatMap(u => [[u, 0.26], [u, 0.74]]),
+                        7: [[0.5, 0.15, RED]].concat([0.2, 0.5, 0.8].flatMap(u => [[u, 0.5], [u, 0.84]])),
+                        8: [0.14, 0.38, 0.62, 0.86].flatMap(u => [[u, 0.26], [u, 0.74]]),
+                        9: [0.2, 0.5, 0.8].flatMap(u => [0.17, 0.5, 0.83].map(v => [u, v, u === 0.5 ? RED : null]))
+                    }[n];
+                    const h = n >= 7 ? 0.27 : n === 5 ? 0.33 : 0.4;
+                    L.forEach(([u, v, col]) => stick(u, v, n === 7 && v === 0.15 ? 0.22 : h, col || G));
+                }
+            } else {
+                const ch = ['東', '南', '西', '北', '', '發', '中'][k - 27];
+                if (k === 31) { x.strokeStyle = BLUE; x.lineWidth = 5; rr(px(0.12), py(0.1), IW * 0.76, IH * 0.8, 6); x.stroke(); x.lineWidth = 2; rr(px(0.2), py(0.18), IW * 0.6, IH * 0.64, 4); x.stroke(); }
+                else text(ch, W / 2, py(0.5), 72, k === 32 ? GREEN : k === 33 ? RED : BLACK);
+            }
+            if (red) { x.fillStyle = RED; x.beginPath(); x.arc(W - 20, 20, 6, 0, Math.PI * 2); x.fill(); }
+            return c;
+        },
+        img(t, cls, side) {
+            const im = document.createElement('img');
+            im.className = 'mj-t' + (side ? ' mj-side' : '') + (cls ? ' ' + cls : '');
+            im.src = this.url(t, side);
+            im.alt = t === 'back' ? '' : M.tileName(t, { red: true });
+            im.draggable = false;
+            return im;
+        }
+    };
+
+    // ---------------- 画面 ----------------
+    const MJ = {
+        n: 4, length: 'south', level: 2,
+        mode: null,          // 'online' | 'cpu' | 'local'
+        G: null,             // CPU戦・交代: 対局（全部の情報）
+        sv: null,            // オンライン: サーバーから届いた見える情報
+        seats: [],           // [{ kind: 'me'|'human'|'cpu'|'online', name, level, bot }]
+        viewer: 0,           // いま手牌を見せている席
+        riichiMode: false,
+        lastSeq: 0,
+        cpuTimer: null,
+        coverFor: -1,        // 交代: 目かくしを外した席
+        shownResult: null,
+        el: {},
+        localKinds: ['human', 'cpu', 'cpu', 'cpu'],
+
+        isOpen() { return !!(this.el.root && !this.el.root.hidden); },
+
+        init() {
+            const root = document.createElement('div');
+            root.id = 'mj-root';
+            root.hidden = true;
+            root.innerHTML = `
+                <div id="mj-setup" class="bg-panel">
+                    <h2>🀄 麻雀</h2>
+                    <div class="bg-row"><span class="bg-label">人数</span>
+                        <div class="bg-choice" id="mj-n"><button data-n="2">2人</button><button data-n="3">3人</button><button data-n="4">4人</button></div></div>
+                    <div class="bg-row"><span class="bg-label">長さ</span>
+                        <div class="bg-choice" id="mj-len"><button data-v="east">東風戦（短い）</button><button data-v="south">半荘戦</button></div></div>
+                    <div class="bg-row"><span class="bg-label">CPUの強さ</span>
+                        <div class="bg-choice" id="mj-level"><button data-lv="1">よわい</button><button data-lv="2">ふつう</button><button data-lv="3">つよい</button></div></div>
+                    <div class="bg-rule" id="mj-rule"></div>
+                    <div class="bg-modes">
+                        <div class="bg-mode">
+                            <div class="bg-mode-title">🌐 オンライン（部屋）</div>
+                            <div class="bg-note">部屋を作るか、一覧から入ります。作った人が「開始」を押すと始まり、空いている席にはCPUが入ります。</div>
+                            <div id="mj-lobby"></div>
+                        </div>
+                        <div class="bg-mode">
+                            <button id="mj-btn-cpu" class="bg-big">🤖 CPUと対戦</button>
+                            <div class="bg-note">自分1人と、ほかの席はすべてCPU。</div>
+                        </div>
+                        <div class="bg-mode">
+                            <button id="mj-btn-local" class="bg-big">👥 同じ画面で交代</button>
+                            <div class="bg-note">1台を回して打ちます。番が来た人だけが手牌を見られるように、目かくしの画面が出ます。席ごとにCPUにもできます。</div>
+                            <div id="mj-local-seats"></div>
+                        </div>
+                    </div>
+                    <button id="mj-btn-close" class="bg-back">← ホームにもどる</button>
+                </div>
+                <div id="mj-game" hidden>
+                    <div id="mj-top">
+                        <div id="mj-title"></div>
+                        <div id="mj-round"></div>
+                        <div class="bg-top-btns"><button id="mj-btn-exit">ホームへ</button></div>
+                    </div>
+                    <div id="mj-table">
+                        <div class="mj-seat" data-pos="top"></div>
+                        <div class="mj-seat" data-pos="left"></div>
+                        <div id="mj-center"></div>
+                        <div class="mj-seat" data-pos="right"></div>
+                        <div class="mj-seat" data-pos="bottom"></div>
+                    </div>
+                    <div id="mj-me">
+                        <div id="mj-hand"></div>
+                        <div id="mj-mymelds"></div>
+                    </div>
+                    <div id="mj-actions"></div>
+                    <div id="mj-msg"></div>
+                </div>
+                <div id="mj-cover" hidden><div class="bg-panel"><h3 id="mj-cover-text"></h3><p id="mj-cover-sub"></p><button id="mj-cover-btn" class="bg-big">タップして手牌を見る</button></div></div>
+                <div id="mj-dialog" hidden><div class="bg-panel" id="mj-dialog-body"></div></div>`;
+            document.body.appendChild(root);
+            const $ = id => root.querySelector('#' + id);
+            this.el = { root, setup: $('mj-setup'), game: $('mj-game'), title: $('mj-title'), round: $('mj-round'), table: $('mj-table'), center: $('mj-center'),
+                hand: $('mj-hand'), mymelds: $('mj-mymelds'), actions: $('mj-actions'), msg: $('mj-msg'), cover: $('mj-cover'), coverText: $('mj-cover-text'),
+                coverSub: $('mj-cover-sub'), dialog: $('mj-dialog'), dialogBody: $('mj-dialog-body'), lobby: $('mj-lobby'), localSeats: $('mj-local-seats'), rule: $('mj-rule') };
+            $('mj-n').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.n = +b.dataset.n; this.renderSetup(); } });
+            $('mj-len').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.length = b.dataset.v; this.renderSetup(); } });
+            $('mj-level').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.level = +b.dataset.lv; this.renderSetup(); } });
+            $('mj-btn-cpu').onclick = () => this.startLocal('cpu');
+            $('mj-btn-local').onclick = () => this.startLocal('local');
+            $('mj-btn-close').onclick = () => this.close();
+            $('mj-btn-exit').onclick = () => this.askExit();
+            $('mj-cover-btn').onclick = () => { this.el.cover.hidden = true; this.coverFor = this.viewer; this.render(); };
+            this.el.hand.addEventListener('click', e => { const t = e.target.closest('.mj-t'); if (t && t.dataset.t !== undefined) this.clickTile(+t.dataset.t); });
+            window.addEventListener('resize', () => { if (this.isOpen() && this.curView()) this.render(); });
+            setInterval(() => this.tickDeadline(), 500);
+        },
+        open() {
+            if (!this.el.root) this.init();
+            if (typeof cancelMatch === 'function' && typeof gameState !== 'undefined' && gameState.isMatching) cancelMatch();
+            if (window.BoardGames && BoardGames.isOpen()) BoardGames.close();
+            this.el.root.hidden = false;
+            this.el.setup.hidden = false;
+            this.el.game.hidden = true;
+            this.renderSetup();
+            this.mountLobby();
+        },
+        close() {
+            this.unmountLobby();
+            this.stopCpu();
+            if (this.mode === 'online') this.sendServer({ type: 'mj_leave' });
+            this.G = null; this.sv = null; this.mode = null;
+            if (this.el.root) this.el.root.hidden = true;
+        },
+        mountLobby() { if (window.Lobby) Lobby.mount(this.el.lobby, 'mahjong', { settings: () => ({ n: this.n, length: this.length, level: this.level }) }); },
+        unmountLobby() { if (window.Lobby && Lobby.box === this.el.lobby) Lobby.unmount(); },
+        renderSetup() {
+            const r = this.el.root;
+            r.querySelectorAll('#mj-n button').forEach(b => b.classList.toggle('on', +b.dataset.n === this.n));
+            r.querySelectorAll('#mj-len button').forEach(b => b.classList.toggle('on', b.dataset.v === this.length));
+            r.querySelectorAll('#mj-level button').forEach(b => b.classList.toggle('on', +b.dataset.lv === this.level));
+            this.el.rule.textContent = {
+                4: '4人のリーチ麻雀（136枚・25000点持ち）。赤ドラ3枚。喰いタンあり。',
+                3: '3人麻雀（萬子の2〜8をぬいた108枚・35000点持ち）。チーなし。北は「抜き」でドラになる。ツモは2人から点をもらう（ツモ損）。赤ドラ2枚。',
+                2: '2人麻雀（136枚・25000点持ち）。チーあり。ツモで和了ると、相手がロンと同じ点をはらう。赤ドラ3枚。'
+            }[this.n] + (this.length === 'east' ? '東場だけ（短い）。' : '東場と南場（半荘）。') + 'だれかの点数がマイナスになったら終わり。';
+            const ls = this.el.localSeats;
+            ls.innerHTML = '';
+            for (let i = 0; i < this.n; i++) {
+                const row = document.createElement('div'); row.className = 'bg-seat-row';
+                const lab = document.createElement('span'); lab.textContent = `席${i + 1}`;
+                const sel = document.createElement('select');
+                ['human', 'cpu'].forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = k === 'human' ? '人' : 'CPU'; sel.appendChild(o); });
+                sel.value = this.localKinds[i];
+                sel.onchange = () => { this.localKinds[i] = sel.value; };
+                row.append(lab, sel); ls.appendChild(row);
+            }
+        },
+
+        // ---------------- 対局の開始 ----------------
+        startLocal(mode) {
+            this.unmountLobby();
+            this.mode = mode;
+            const name = (document.getElementById('player-name') || {}).value || 'あなた';
+            this.seats = [];
+            if (mode === 'cpu') {
+                const me = Math.floor(Math.random() * this.n); // 自分の席はくじ引き（親になる順番が変わる）
+                let c = 0;
+                for (let i = 0; i < this.n; i++) this.seats.push(i === me ? { kind: 'me', name } : { kind: 'cpu', name: `CPU${++c}（${CPU_JP[this.level]}）`, level: this.level });
+                this.viewer = me;
+            } else {
+                let h = 0, c = 0;
+                for (let i = 0; i < this.n; i++) this.seats.push(this.localKinds[i] === 'cpu' ? { kind: 'cpu', name: `CPU${++c}（${CPU_JP[this.level]}）`, level: this.level } : { kind: 'human', name: `プレイヤー${++h}` });
+                if (!this.seats.some(s => s.kind === 'human')) { this.seats[0] = { kind: 'human', name: 'プレイヤー1' }; }
+                this.viewer = this.seats.findIndex(s => s.kind === 'human');
+            }
+            this.G = M.newGame({ n: this.n, length: this.length, red: true });
+            this.sv = null;
+            this.privacy = this.mode === 'local' && this.seats.filter(s => s.kind === 'human').length >= 2; // 人が2人以上で交代するときだけ目かくし
+            this.coverFor = this.privacy ? -1 : this.viewer;
+            this.lastSeq = 0; this.shownResult = null; this.riichiMode = false;
+            this.begin();
+            this.step();
+        },
+        begin() {
+            this.el.setup.hidden = true;
+            this.el.game.hidden = false;
+            this.el.dialog.hidden = true;
+            const v = this.curView();
+            this.el.title.textContent = `🀄 麻雀 ${v.n}人` + (this.mode === 'online' ? '（オンライン）' : this.mode === 'cpu' ? '（CPU）' : '（交代）');
+            snd('ui', 'start');
+        },
+        curView() {
+            if (this.mode === 'online') return this.sv;
+            return this.G ? M.view(this.G, this.viewer) : null;
+        },
+
+        // CPU戦・交代: CPUの番を進め、人の番なら待つ（交代は目かくし）
+        step() {
+            if (this.mode === 'online' || !this.G) return;
+            const G = this.G, H = G.H;
+            this.render();
+            if (G.over || H.result) return;
+            const need = M.pendingSeats(G);
+            const cpus = need.filter(s => this.seats[s].kind === 'cpu');
+            const humans = need.filter(s => this.seats[s].kind !== 'cpu');
+            if (cpus.length) {
+                this.stopCpu();
+                const reacting = !!H.react;
+                this.cpuTimer = setTimeout(() => {
+                    this.cpuTimer = null;
+                    if (this.G !== G) return;
+                    for (const s of cpus) {
+                        if (!G.H.need[s] || G.H.result) continue;
+                        const a = M.ai(G, s, this.seats[s].level || 2);
+                        if (!a || !M.act(G, s, a)) M.act(G, s, H.react ? { type: 'pass' } : { type: 'discard', tile: G.H.need[s].discard[0] });
+                    }
+                    this.step();
+                }, reacting ? 250 : 550);
+                if (!humans.length) return;
+            }
+            if (humans.length && this.privacy) {
+                const s = humans[0];
+                if (s !== this.viewer || this.coverFor !== s) { this.viewer = s; this.showCover(s); }
+            }
+            this.render();
+        },
+        showCover(s) {
+            const H = this.G.H;
+            this.el.coverText.textContent = `次は ${this.seats[s].name} さんの番です`;
+            this.el.coverSub.textContent = H.react ? `${M.tileName(H.react.t, this.G.rules)} を鳴いたり和了ったりできます。ほかの人は見ないでください。` : 'ほかの人は画面を見ないでください。';
+            this.el.cover.hidden = false;
+            this.coverFor = -1;
+        },
+        stopCpu() { if (this.cpuTimer) { clearTimeout(this.cpuTimer); this.cpuTimer = null; } },
+
+        // ---------------- 操作 ----------------
+        send(a) {
+            this.riichiMode = false;
+            if (this.mode === 'online') { this.sendServer({ type: 'mj_act', action: a }); this.el.actions.innerHTML = ''; return; }
+            if (!M.act(this.G, this.viewer, a)) { this.say('それはできません。'); snd('ui', 'error'); return; }
+            this.step();
+        },
+        sendServer(o) { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(o)); },
+        clickTile(t) {
+            const v = this.curView();
+            if (!v || !v.options || v.react || (this.privacy && this.coverFor !== this.viewer)) return;
+            const o = v.options;
+            if (this.riichiMode) { if (o.riichi.includes(t)) this.send({ type: 'riichi', tile: t }); return; }
+            if (o.discard.includes(t)) this.send({ type: 'discard', tile: t });
+        },
+        choose(title, items, pick) {
+            const body = this.el.dialogBody;
+            body.innerHTML = '';
+            const h = document.createElement('h3'); h.textContent = title; body.appendChild(h);
+            const row = document.createElement('div'); row.className = 'mj-choices';
+            items.forEach(it => {
+                const b = document.createElement('button'); b.className = 'mj-choice';
+                it.tiles.forEach(t => b.appendChild(Art.img(t, 'mj-s')));
+                b.onclick = () => { this.el.dialog.hidden = true; pick(it); };
+                row.appendChild(b);
+            });
+            body.appendChild(row);
+            const c = document.createElement('button'); c.className = 'bg-back'; c.textContent = 'やめる'; c.onclick = () => { this.el.dialog.hidden = true; };
+            body.appendChild(c);
+            this.el.dialog.hidden = false;
+        },
+        askExit() {
+            const v = this.curView();
+            const playing = v && !v.over;
+            const go = () => {
+                if (this.mode === 'online') this.sendServer({ type: 'mj_leave' });
+                this.stopCpu();
+                this.G = null; this.sv = null; this.mode = null;
+                this.el.game.hidden = true; this.el.dialog.hidden = true; this.el.cover.hidden = true;
+                this.el.setup.hidden = false;
+                this.renderSetup();
+                this.mountLobby();
+            };
+            if (!playing) { go(); return; }
+            const body = this.el.dialogBody;
+            body.innerHTML = '';
+            const p = document.createElement('p'); p.textContent = this.mode === 'online' ? '対局を抜けますか？（あなたの席はCPUが代わりに打ちます）' : '対局をやめますか？';
+            const row = document.createElement('div'); row.className = 'bg-choice';
+            const y = document.createElement('button'); y.textContent = 'はい'; y.onclick = () => { this.el.dialog.hidden = true; go(); };
+            const n = document.createElement('button'); n.textContent = 'いいえ'; n.onclick = () => { this.el.dialog.hidden = true; };
+            row.append(y, n); body.append(p, row);
+            this.el.dialog.hidden = false;
+        },
+        say(t) { this.el.msg.textContent = t || ''; },
+
+        // ---------------- 描く ----------------
+        posOf(s, v) {
+            const rel = (s - v.seat + v.n) % v.n;
+            if (v.n === 2) return rel === 0 ? 'bottom' : 'top';
+            if (v.n === 3) return ['bottom', 'right', 'left'][rel];
+            return ['bottom', 'right', 'top', 'left'][rel];
+        },
+        sizes() {
+            const vw = Math.min(window.innerWidth, 1100);
+            const big = Math.max(24, Math.min(50, (vw - 28) / 15.2));
+            const small = Math.max(15, Math.min(big * 0.64, (vw - 40) / 19.5));
+            this.el.root.style.setProperty('--mj-big', big + 'px');
+            this.el.root.style.setProperty('--mj-small', small + 'px');
+        },
+        render() {
+            const v = this.curView();
+            if (!v || !this.el.root) return;
+            this.sizes();
+            this.playEvents(v);
+            // 交代（目かくし）: 番の人が目かくしを外すまで、また自分の番でないあいだは手牌を見せない
+            const n = v.n, hidden = this.privacy && this.mode === 'local' && !v.result && (this.coverFor !== v.seat || !v.waitingFor.includes(v.seat));
+            this.el.round.textContent = `${WIND[v.wind]}${v.handIdx + 1}局 ${v.honba}本場` + (v.kyoutaku ? `・供託${v.kyoutaku}` : '');
+            // 真ん中: ドラ・残り
+            const C = this.el.center;
+            C.innerHTML = '';
+            const info = document.createElement('div'); info.className = 'mj-info';
+            info.textContent = `残り ${v.wallLeft}枚`;
+            const dora = document.createElement('div'); dora.className = 'mj-dora';
+            const dl = document.createElement('span'); dl.textContent = 'ドラ表示 '; dora.appendChild(dl);
+            v.doraInd.forEach(t => dora.appendChild(Art.img(t, 'mj-s')));
+            C.append(info, dora);
+            // 席
+            this.el.table.querySelectorAll('.mj-seat').forEach(el => { el.innerHTML = ''; el.classList.remove('mj-turn'); el.hidden = true; });
+            for (let s = 0; s < n; s++) {
+                const box = this.el.table.querySelector(`.mj-seat[data-pos="${this.posOf(s, v)}"]`);
+                box.hidden = false;
+                if (v.waitingFor.includes(s) && !v.result) box.classList.add('mj-turn');
+                const head = document.createElement('div'); head.className = 'mj-name';
+                const wind = (s - v.dealer + n) % n;
+                const seat = this.seats[s] || {};
+                head.innerHTML = '';
+                const w = document.createElement('b'); w.className = 'mj-wind' + (wind === 0 ? ' mj-dealer' : ''); w.textContent = WIND[wind];
+                const nm = document.createElement('span'); nm.textContent = (seat.bot ? '🤖' : '') + (seat.name || `席${s + 1}`) + (s === v.seat && this.mode !== 'local' ? '（あなた）' : '');
+                const sc = document.createElement('span'); sc.className = 'mj-score'; sc.textContent = v.scores[s].toLocaleString();
+                head.append(w, nm, sc);
+                if (v.riichi[s]) { const r = document.createElement('span'); r.className = 'mj-riichi'; r.textContent = 'リーチ'; head.appendChild(r); }
+                box.appendChild(head);
+                // 手（ほかの人は裏）
+                if (s !== v.seat) {
+                    const hd = document.createElement('div'); hd.className = 'mj-ohand';
+                    const h = v.hands[s];
+                    if (Array.isArray(h)) h.slice().sort((a, b) => a - b).forEach(t => hd.appendChild(Art.img(t, 'mj-s')));
+                    else for (let i = 0; i < h; i++) hd.appendChild(Art.img('back', 'mj-xs'));
+                    box.appendChild(hd);
+                    const ml = document.createElement('div'); ml.className = 'mj-melds';
+                    this.drawMelds(ml, v, s, 'mj-s');
+                    box.appendChild(ml);
+                }
+                // 捨て牌
+                const pond = document.createElement('div'); pond.className = 'mj-pond';
+                v.discards[s].forEach(d => pond.appendChild(Art.img(d.t, 'mj-s' + (d.taken ? ' mj-taken' : '') + (d.tsumogiri ? ' mj-tg' : ''), d.riichi)));
+                if (v.react && v.react.from === s && !v.react.chankan && pond.lastChild) pond.lastChild.classList.add('mj-last');
+                box.appendChild(pond);
+                if (this.popFor && this.popFor.seat === s && Date.now() - this.popFor.at < 1300) {
+                    const p = document.createElement('div'); p.className = 'mj-pop'; p.textContent = this.popFor.text; box.appendChild(p);
+                }
+            }
+            // 自分の手
+            const H = this.el.hand;
+            H.innerHTML = '';
+            const mine = Array.isArray(v.hands[v.seat]) ? v.hands[v.seat] : [];
+            const o = v.options && !v.react && !hidden ? v.options : null;
+            if (hidden) { mine.forEach(() => H.appendChild(Art.img('back', 'mj-b'))); }
+            else {
+                const drawn = v.drawn !== null && mine.includes(v.drawn) ? v.drawn : null;
+                const sorted = mine.filter(t => t !== drawn).sort((a, b) => a - b);
+                const put = (t, extra) => {
+                    let cls = 'mj-b' + (extra || '');
+                    if (o) {
+                        const okList = this.riichiMode ? o.riichi : o.discard;
+                        cls += okList.includes(t) ? ' mj-can' : ' mj-cannot';
+                    }
+                    const im = Art.img(t, cls);
+                    im.dataset.t = t;
+                    H.appendChild(im);
+                };
+                sorted.forEach(t => put(t));
+                if (drawn !== null) put(drawn, ' mj-drawn');
+            }
+            const MM = this.el.mymelds;
+            MM.innerHTML = '';
+            this.drawMelds(MM, v, v.seat, 'mj-m');
+            this.renderActions(v, hidden);
+            // 結果
+            if (v.result && this.shownResult !== this.resultKey(v)) { this.shownResult = this.resultKey(v); setTimeout(() => this.showResult(), 700); }
+        },
+        resultKey(v) { return `${v.wind}-${v.handIdx}-${v.honba}-${v.scores.join(',')}`; },
+        drawMelds(el, v, s, cls) {
+            for (const t of v.kita[s]) el.appendChild(Art.img(t, cls));
+            for (const m of v.melds[s]) {
+                const g = document.createElement('span'); g.className = 'mj-meld';
+                if (m.type === 'ankan') m.tiles.forEach((t, i) => g.appendChild(Art.img(i === 0 || i === 3 ? 'back' : t, cls)));
+                else m.tiles.forEach(t => g.appendChild(Art.img(t, cls, t === m.called)));
+                el.appendChild(g);
+            }
+        },
+        renderActions(v, hidden) {
+            const A = this.el.actions;
+            A.innerHTML = '';
+            const o = v.options;
+            const btn = (text, cls, fn) => { const b = document.createElement('button'); b.className = 'mj-act ' + (cls || ''); b.textContent = text; b.onclick = fn; A.appendChild(b); return b; };
+            let msg = '';
+            if (v.result || v.over) { this.say(''); return; }
+            if (!o || hidden) {
+                const t = v.waitingFor.filter(s => s !== v.seat);
+                msg = t.length ? `${t.map(s => (this.seats[s] || {}).name || `席${s + 1}`).join('・')} が考えています…` : '';
+            } else if (v.react) {
+                msg = `${M.tileName(v.react.t, v.rules)} が${v.react.chankan ? '加槓されました' : '捨てられました'}`;
+                if (o.ron) btn('ロン', 'mj-win', () => this.send({ type: 'ron' }));
+                if (o.pon) btn('ポン', '', () => this.send({ type: 'pon' }));
+                if (o.chi && o.chi.length) btn('チー', '', () => o.chi.length === 1 ? this.send({ type: 'chi', tiles: o.chi[0] }) : this.choose('どれでチーしますか？', o.chi.map(p => ({ tiles: p.concat([v.react.t]).sort((a, b) => a - b), p })), it => this.send({ type: 'chi', tiles: it.p })));
+                if (o.kan) btn('カン', '', () => this.send({ type: 'kan' }));
+                btn('スキップ', 'mj-pass', () => this.send({ type: 'pass' }));
+            } else {
+                msg = this.riichiMode ? '立直: 捨てる牌を選んでください' : 'あなたの番です。捨てる牌を選んでください';
+                if (o.tsumo) btn('ツモ', 'mj-win', () => this.send({ type: 'tsumo' }));
+                if (o.riichi.length) btn(this.riichiMode ? '立直やめる' : 'リーチ', 'mj-riichi-btn', () => { this.riichiMode = !this.riichiMode; this.render(); });
+                const kans = o.ankan.map(k => ({ tiles: (v.hands[v.seat] || []).filter(t => t >> 2 === k), a: { type: 'ankan', kind: k } }))
+                    .concat(o.kakan.map(t => ({ tiles: [t], a: { type: 'kakan', tile: t } })));
+                if (kans.length) btn('カン', '', () => kans.length === 1 ? this.send(kans[0].a) : this.choose('どれをカンしますか？', kans, it => this.send(it.a)));
+                if (o.kita) btn('抜き', '', () => this.send({ type: 'kita' }));
+                if (o.kyuushu) btn('九種九牌（流す）', 'mj-pass', () => this.send({ type: 'kyuushu' }));
+            }
+            if (!hidden && v.myWaits && v.myWaits.length) msg += `　待ち: ${v.myWaits.map(k => M.KIND_NAME[k]).join('・')}` + (v.furiten ? '（フリテン）' : '');
+            if (this.deadline) msg += `　⏱${Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000))}`;
+            this.say(msg);
+        },
+        tickDeadline() {
+            if (!this.isOpen() || this.mode !== 'online' || !this.deadline || !this.sv || !this.sv.options) return;
+            const m = this.el.msg.textContent.replace(/　⏱\d+$/, '');
+            this.el.msg.textContent = m + `　⏱${Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000))}`;
+        },
+        // 新しい出来事（音・「ポン！」の吹き出し）
+        playEvents(v) {
+            const evs = this.mode === 'online' ? (this.pendingEvents || []) : this.G.events.filter(e => e.q > this.lastSeq);
+            this.pendingEvents = [];
+            for (const e of evs) {
+                if (e.q <= this.lastSeq) continue;
+                this.lastSeq = e.q;
+                if (e.e === 'discard') snd('mj', 'tile');
+                else if (e.e === 'draw' && e.seat === v.seat) snd('mj', 'draw');
+                else if (e.e === 'call') { snd('mj', 'call'); this.popFor = { seat: e.seat, text: { pon: 'ポン！', chi: 'チー！', minkan: 'カン！', ankan: 'カン！', kakan: 'カン！', kita: '抜き！' }[e.call], at: Date.now() }; }
+                else if (e.e === 'riichi') { snd('mj', 'riichi'); this.popFor = { seat: e.seat, text: 'リーチ！', at: Date.now() }; }
+                else if (e.e === 'dora') snd('mj', 'dora');
+                else if (e.e === 'start') { this.shownResult = null; this.el.dialog.hidden = true; }
+            }
+            if (this.popFor && Date.now() - this.popFor.at < 1300) { clearTimeout(this.popTimer); this.popTimer = setTimeout(() => { if (this.isOpen()) this.render(); }, 1350); }
+        },
+
+        // ---------------- 局の結果 ----------------
+        name(s) { return (this.seats[s] || {}).name || `席${s + 1}`; },
+        showResult() {
+            const v = this.curView();
+            if (!v || !v.result) return;
+            const R = v.result, body = this.el.dialogBody;
+            body.innerHTML = '';
+            const h = document.createElement('h3');
+            const add = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; body.appendChild(e); return e; };
+            if (R.type === 'agari') {
+                const myWin = R.wins.some(w => w.seat === v.seat);
+                const iDealtIn = R.wins.some(w => w.from === v.seat);
+                h.textContent = R.wins.map(w => `${this.name(w.seat)} ${w.tsumo ? 'ツモ' : 'ロン'}！`).join(' / ');
+                body.appendChild(h);
+                snd('ui', myWin && this.mode !== 'local' ? 'win' : iDealtIn && this.mode !== 'local' ? 'lose' : 'achieve');
+                for (const w of R.wins) {
+                    const box = add('div', 'mj-win-box');
+                    if (!w.tsumo) box.appendChild(Object.assign(document.createElement('div'), { className: 'mj-from', textContent: `${this.name(w.from)} から` }));
+                    const tl = document.createElement('div'); tl.className = 'mj-win-tiles';
+                    const hand = (R.hands[w.seat] || []).slice();
+                    if (w.tsumo) hand.splice(hand.indexOf(w.winTile), 1);
+                    hand.sort((a, b) => a - b).forEach(t => tl.appendChild(Art.img(t, 'mj-m')));
+                    tl.appendChild(Art.img(w.winTile, 'mj-m mj-wintile'));
+                    const ml = document.createElement('span'); ml.className = 'mj-win-melds';
+                    this.drawMelds(ml, v, w.seat, 'mj-m');
+                    tl.appendChild(ml);
+                    box.appendChild(tl);
+                    const yl = document.createElement('div'); yl.className = 'mj-yaku';
+                    w.yaku.forEach(([nm, hn]) => { const r = document.createElement('div'); r.innerHTML = ''; const a = document.createElement('span'); a.textContent = nm; const b = document.createElement('b'); b.textContent = typeof hn === 'number' ? `${hn}翻` : hn; r.append(a, b); yl.appendChild(r); });
+                    box.appendChild(yl);
+                    const total = document.createElement('div'); total.className = 'mj-total';
+                    total.textContent = w.yakuman ? `役満${w.yakuman > 1 ? '×' + w.yakuman : ''}　${w.points.toLocaleString()}点` : `${w.han}翻${w.han < 5 ? w.fu + '符' : ''}${limitName(w.base)}　${w.points.toLocaleString()}点`;
+                    box.appendChild(total);
+                }
+                const di = add('div', 'mj-dora');
+                di.appendChild(Object.assign(document.createElement('span'), { textContent: 'ドラ表示 ' }));
+                (R.doraInd || []).forEach(t => di.appendChild(Art.img(t, 'mj-s')));
+                if (R.ura && R.ura.length) { di.appendChild(Object.assign(document.createElement('span'), { textContent: '　裏ドラ表示 ' })); R.ura.forEach(t => di.appendChild(Art.img(t, 'mj-s'))); }
+            } else {
+                h.textContent = R.reason === '流局' ? '流局' : `途中流局（${R.reason}）`;
+                body.appendChild(h);
+                snd('ui', 'close');
+                if (R.nagashi && R.nagashi.length) add('p', '', `流し満貫: ${R.nagashi.map(s => this.name(s)).join('・')}`);
+                if (R.reason === '流局') add('p', '', R.tenpai.length ? `テンパイ: ${R.tenpai.map(s => this.name(s)).join('・')}` : '全員ノーテン');
+                for (const s of R.tenpai || []) {
+                    const tl = add('div', 'mj-win-tiles');
+                    tl.appendChild(Object.assign(document.createElement('span'), { className: 'mj-from', textContent: this.name(s) + ' ' }));
+                    (R.hands[s] || []).forEach(t => tl.appendChild(Art.img(t, 'mj-s')));
+                }
+            }
+            // 点数の動き
+            const tb = add('div', 'mj-deltas');
+            for (let s = 0; s < v.n; s++) {
+                const d = R.deltas[s];
+                const r = document.createElement('div');
+                const a = document.createElement('span'); a.textContent = this.name(s) + (s === v.seat && this.mode !== 'local' ? '（あなた）' : '');
+                const b = document.createElement('b'); b.textContent = `${R.scores[s].toLocaleString()}点`;
+                const c = document.createElement('span'); c.className = d > 0 ? 'mj-plus' : d < 0 ? 'mj-minus' : ''; c.textContent = d ? `（${d > 0 ? '+' : ''}${d.toLocaleString()}）` : '';
+                r.append(a, b, c); tb.appendChild(r);
+            }
+            const row = add('div', 'bg-choice');
+            if (v.over) {
+                const fin = document.createElement('button'); fin.textContent = '最終結果へ'; fin.onclick = () => this.showFinal(); row.appendChild(fin);
+            } else {
+                const nx = document.createElement('button'); nx.textContent = '次の局へ';
+                nx.onclick = () => {
+                    if (this.mode === 'online') { this.sendServer({ type: 'mj_next' }); nx.disabled = true; nx.textContent = 'ほかの人を待っています…'; return; }
+                    this.el.dialog.hidden = true;
+                    M.nextHand(this.G);
+                    this.coverFor = this.privacy ? -1 : this.viewer;
+                    this.step();
+                };
+                row.appendChild(nx);
+                const lk = document.createElement('button'); lk.textContent = '盤を見る';
+                lk.onclick = () => { this.el.dialog.hidden = true; const again = document.createElement('button'); again.textContent = '結果をもう一度'; again.className = 'mj-act'; again.onclick = () => this.showResult(); this.el.actions.innerHTML = ''; this.el.actions.appendChild(again); };
+                row.appendChild(lk);
+            }
+            this.el.dialog.hidden = false;
+        },
+        showFinal() {
+            const v = this.curView();
+            const F = v.final, body = this.el.dialogBody;
+            body.innerHTML = '';
+            const h = document.createElement('h3');
+            const meFirst = this.mode !== 'local' && F.rank[0] === v.seat;
+            h.textContent = meFirst ? '🏆 あなたが1位！' : '対局終了';
+            body.appendChild(h);
+            if (meFirst) snd('ui', 'win');
+            const tb = document.createElement('div'); tb.className = 'mj-deltas';
+            F.rank.forEach((s, i) => {
+                const r = document.createElement('div');
+                const a = document.createElement('span'); a.textContent = `${i + 1}位 ${this.name(s)}${s === v.seat && this.mode !== 'local' ? '（あなた）' : ''}`;
+                const b = document.createElement('b'); b.textContent = `${F.scores[s].toLocaleString()}点`;
+                r.append(a, b); tb.appendChild(r);
+            });
+            body.appendChild(tb);
+            const row = document.createElement('div'); row.className = 'bg-choice';
+            const again = document.createElement('button'); again.textContent = 'もう一度';
+            again.onclick = () => { this.el.dialog.hidden = true; if (this.mode === 'online') this.askExit(); else this.startLocal(this.mode); };
+            const home = document.createElement('button'); home.textContent = '設定にもどる';
+            home.onclick = () => { this.el.dialog.hidden = true; this.askExit(); };
+            row.append(again, home); body.appendChild(row);
+            this.el.dialog.hidden = false;
+        },
+
+        // ---------------- オンライン（サーバーからのメッセージ） ----------------
+        onServer(d) {
+            switch (d.type) {
+                case 'mj_start':
+                    if (!this.el.root) this.init();
+                    if (window.Lobby) { Lobby.started(); this.unmountLobby(); }
+                    this.el.root.hidden = false;
+                    this.mode = 'online';
+                    this.G = null;
+                    this.seats = d.names.map((nm, i) => ({ kind: 'online', name: nm, bot: !!(d.cpu && d.cpu[i]) }));
+                    this.sv = null; this.lastSeq = 0; this.shownResult = null; this.riichiMode = false; this.deadline = 0;
+                    break;
+                case 'mj_view':
+                    if (this.mode !== 'online') return;
+                    {
+                        const first = !this.sv;
+                        this.sv = d.view;
+                        if (d.cpu) this.seats.forEach((s, i) => { s.bot = !!d.cpu[i]; });
+                        this.pendingEvents = (this.pendingEvents || []).concat(d.events || []);
+                        this.deadline = d.deadline ? Date.now() + d.deadline : 0;
+                        if (first) this.begin();
+                        if (this.sv.options === null) this.riichiMode = false;
+                        this.render();
+                        if (this.sv.over && !this.sv.result) this.showFinal();
+                    }
+                    break;
+                case 'mj_error':
+                    this.say(d.reason || 'できませんでした。');
+                    snd('ui', 'error');
+                    if (this.sv) this.render();
+                    break;
+            }
+        }
+    };
+    function limitName(base) { return base >= 8000 ? '・数え役満' : base >= 6000 ? '・三倍満' : base >= 4000 ? '・倍満' : base >= 3000 ? '・跳満' : base >= 2000 ? '・満貫' : ''; }
+
+    window.Mahjong = MJ;
+    window.MahjongArt = Art;
+})();

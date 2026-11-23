@@ -88,6 +88,37 @@ module.exports = async function browserTest() {
         const H2 = (await A(`gameState.isHost`)) ? A : B;
         await H2(`gameState.prepTimer = 0; gameState.players.right.hp = 0; 1`); await sleep(1500);
         ok((await A(`(document.getElementById('result-rating') || {}).textContent`) || '').includes('部屋'), '部屋の対戦の結果は「レートは変わらない」');
+        // 🀄 麻雀: CPU戦（自分もCPUの考え方で打って、局の結果 → 次の局）
+        await A(`document.getElementById('result-screen').classList.add('hidden'); Mahjong.open(); document.getElementById('mj-btn-cpu').click(); 1`);
+        await A(`window.__mj = setInterval(() => { const v = Mahjong.curView(); if (!v || v.result) return; if (v.options) { MahjongEngine.act(Mahjong.G, Mahjong.viewer, MahjongEngine.ai(Mahjong.G, Mahjong.viewer, 3)); Mahjong.step(); } }, 60); 1`);
+        let mjRes = false;
+        for (let i = 0; i < 120 && !mjRes; i++) { await sleep(500); mjRes = await A(`!!(Mahjong.curView().result && !document.getElementById('mj-dialog').hidden)`); }
+        await A(`clearInterval(__mj); 1`);
+        ok(mjRes && (await A(`document.getElementById('mj-dialog-body').textContent`)).includes('点'), '麻雀: CPU戦で局が終わると結果（役・点数）が出る');
+        const hand1 = await A(`Mahjong.G.H.result ? Mahjong.G.wind * 10 + Mahjong.G.handIdx + Mahjong.G.honba * 100 : -1`);
+        await A(`[...document.querySelectorAll('#mj-dialog-body button')].find(b => b.textContent === '次の局へ' || b.textContent === '最終結果へ').click(); 1`); await sleep(400);
+        ok(await A(`!Mahjong.G.H.result || Mahjong.G.over`) && hand1 >= 0, '麻雀: 「次の局へ」で次の局が始まる');
+        // 同じ画面で交代（人2人）: 番の人以外は目かくし
+        await A(`Mahjong.askExit(); [...document.querySelectorAll('#mj-dialog-body button')].forEach(b => { if (b.textContent === 'はい') b.click(); }); Mahjong.localKinds = ['human', 'human', 'cpu', 'cpu']; Mahjong.n = 4; document.getElementById('mj-btn-local').click(); 1`);
+        await sleep(300);
+        const cov = await A(`({ cover: !document.getElementById('mj-cover').hidden, text: document.getElementById('mj-cover-text').textContent, hidden: [...document.querySelectorAll('#mj-hand img')].every(i => i.alt === '') })`);
+        ok(cov.cover && cov.text.includes('プレイヤー') && cov.hidden, '麻雀の交代: 番の人が来るまで目かくし・手牌は見えない');
+        await A(`document.getElementById('mj-cover-btn').click(); 1`);
+        ok(await A(`[...document.querySelectorAll('#mj-hand img')].some(i => i.alt !== '')`), '麻雀の交代: 目かくしを外すと手牌が見える');
+        await A(`Mahjong.close(); 1`);
+        // 🀄 オンライン: 2人麻雀の部屋 → 開始
+        await A(`Mahjong.open(); document.querySelector('#mj-n button[data-n="2"]').click(); document.querySelector('#mj-len button[data-v="east"]').click(); document.querySelector('#mj-lobby .lb-create').click(); 1`);
+        await B(`Mahjong.open(); 1`); await sleep(600);
+        await B(`document.querySelector('#mj-lobby .lb-join').click(); 1`); await sleep(400);
+        await A(`document.querySelector('#mj-lobby .lb-start').click(); 1`); await sleep(1200);
+        const on = await A(`({ mode: Mahjong.mode, mine: document.querySelectorAll('#mj-hand img').length, backs: document.querySelectorAll('.mj-ohand img').length })`);
+        ok(on.mode === 'online' && on.mine >= 13 && on.backs >= 13 && await B(`Mahjong.mode === 'online'`), `麻雀オンライン（2人）: 始まって、自分の手牌と相手の裏が出る（${on.mine}枚 / 裏${on.backs}枚）`);
+        // 番の人が牌をクリックして捨てる
+        const P1 = (await A(`!!(Mahjong.sv.options && !Mahjong.sv.react)`)) ? A : B;
+        const before3 = await P1(`Mahjong.sv.discards[Mahjong.sv.seat].length`);
+        await P1(`document.querySelector('#mj-hand .mj-can').click(); 1`); await sleep(600);
+        ok(await P1(`Mahjong.sv.discards[Mahjong.sv.seat].length`) === before3 + 1, '麻雀オンライン: 牌をクリックすると捨てられる');
+        await A(`Mahjong.close(); 1`); await B(`Mahjong.close(); 1`);
         ok(br.errors.length === 0, 'ブラウザでエラーが出ない ' + JSON.stringify(br.errors.slice(0, 3)));
     } finally {
         br.close();

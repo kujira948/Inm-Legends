@@ -728,7 +728,7 @@
         });
         endHand(G, { type: 'agari', wins, deltas, renchan: seats.includes(G.dealer) });
     }
-    function pickScore(sc) { return { han: sc.han, fu: sc.fu, yaku: sc.yaku, yakuman: sc.yakuman }; }
+    function pickScore(sc) { return { han: sc.han, fu: sc.fu, yaku: sc.yaku, yakuman: sc.yakuman, base: sc.base }; }
 
     function exhaustiveDraw(G) {
         const H = G.H, n = G.n;
@@ -800,9 +800,17 @@
         return true;
     }
 
+    // まだ決めていない人（鳴きの返事をした人は入らない）
+    function pendingSeats(G) {
+        const H = G.H;
+        if (!H || H.result) return [];
+        return Object.keys(H.need).map(Number).filter(s => !(H.react && H.react.answers[s]));
+    }
+
     // ---------------- 見せる情報（その席の人に見えるものだけ） ----------------
     function view(G, seat) {
         const H = G.H, n = G.n;
+        const pend = pendingSeats(G);
         const shown = !!H.result;
         return {
             rules: G.rules, n, seat, scores: G.scores.slice(), wind: G.wind, handIdx: G.handIdx, dealer: G.dealer, honba: G.honba, kyoutaku: G.kyoutaku,
@@ -810,8 +818,8 @@
             hands: H.hands.map((h, s) => s === seat || shown ? h.slice() : h.length),
             melds: H.melds.map(m => m.map(x => ({ type: x.type, tiles: x.tiles.slice(), from: x.from, called: x.called }))),
             discards: H.discards.map(d => d.map(x => ({ ...x }))), kita: H.kita.map(k => k.slice()),
-            riichi: H.riichi.map(r => r.on), waitingFor: Object.keys(H.need).map(Number),
-            options: H.need[seat] ? JSON.parse(JSON.stringify(H.need[seat])) : null, react: H.react ? { from: H.react.from, t: H.react.t, chankan: H.react.chankan } : null,
+            riichi: H.riichi.map(r => r.on), waitingFor: pend,
+            options: pend.includes(seat) ? JSON.parse(JSON.stringify(H.need[seat])) : null, react: H.react ? { from: H.react.from, t: H.react.t, chankan: H.react.chankan } : null,
             result: H.result ? JSON.parse(JSON.stringify(H.result)) : null,
             over: G.over, final: G.final ? JSON.parse(JSON.stringify(G.final)) : null,
             furiten: !H.result && H.hands[seat].length % 3 === 1 && handWaits(G, seat).length > 0 && isFuriten(G, seat),
@@ -998,7 +1006,7 @@
     const api = {
         KIND_NAME, WIND_JP, kindOf, isRedTile, isYaochu, tileName, doraNext, countsOf,
         shanten, waitsOf, scoreHand, decompositions,
-        newGame, act, nextHand, view, ai, rankOf, defaultRules, seatWind
+        newGame, act, nextHand, view, ai, rankOf, defaultRules, seatWind, pendingSeats
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.MahjongEngine = api;
