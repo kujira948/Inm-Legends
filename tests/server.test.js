@@ -64,6 +64,64 @@ module.exports = async function serverTest() {
         A.send(JSON.stringify({ type: 'leave_room' })); B2.send(JSON.stringify({ type: 'leave_room' }));
         await sleep(300);
         ok(await elo(tA) === before, 'イベント戦ではレートが変わらない');
+        // 🏠 部屋: 作る → 一覧に出る → 入る → 作った人が開始（いなむー・レートは変わらない）
+        {
+            const before2 = await elo(tA);
+            B2.send(JSON.stringify({ type: 'lobby_watch', game: 'inamu' })); await sleep(100);
+            A.send(JSON.stringify({ type: 'lobby_create', game: 'inamu', settings: { rule: 'normal' } })); await sleep(200);
+            const lst = last(B2, 'lobby_list');
+            ok(lst && lst.rooms.length === 1 && lst.rooms[0].count === 1, '部屋を作ると一覧に出る');
+            A.send(JSON.stringify({ type: 'lobby_start' })); await sleep(150);
+            ok(/あと1人/.test((last(A, 'lobby_error') || {}).reason || ''), 'いなむーの部屋は2人そろうまで開始できない');
+            B2.send(JSON.stringify({ type: 'lobby_join', id: lst.rooms[0].id })); await sleep(200);
+            ok((last(A, 'lobby_room') || {}).room.members.length === 2, '一覧から選んで部屋に入れる');
+            B2.send(JSON.stringify({ type: 'lobby_start' })); await sleep(150);
+            ok(/作った人だけ/.test((last(B2, 'lobby_error') || {}).reason || ''), '開始できるのは作った人だけ');
+            A.send(JSON.stringify({ type: 'lobby_start' })); await sleep(250);
+            const ca = last(A, 'created'), cb = last(B2, 'joined');
+            ok(ca && cb && ca.room && ca.roomId === cb.roomId && last(B2, 'lobby_list').rooms.length === 0, '開始すると対戦が始まり、部屋は一覧から消える');
+            A.send(JSON.stringify({ type: 'match_result', winner: 'left' })); B2.send(JSON.stringify({ type: 'match_result', winner: 'left' }));
+            A.send(JSON.stringify({ type: 'leave_room' })); B2.send(JSON.stringify({ type: 'leave_room' }));
+            await sleep(300);
+            ok(await elo(tA) === before2, '部屋の対戦ではレートが変わらない');
+            // 作った人が抜けると部屋はなくなる
+            A.send(JSON.stringify({ type: 'lobby_create', game: 'inamu', settings: {} })); await sleep(150);
+            B2.send(JSON.stringify({ type: 'lobby_join', id: last(B2, 'lobby_list').rooms[0].id })); await sleep(150);
+            A.send(JSON.stringify({ type: 'lobby_leave' })); await sleep(150);
+            const lr = last(B2, 'lobby_room');
+            ok(lr && lr.room === null && /抜けた/.test(lr.reason || '') && last(B2, 'lobby_list').rooms.length === 0, '作った人が抜けると部屋がなくなる');
+            B2.send(JSON.stringify({ type: 'lobby_watch', game: null }));
+        }
+        // ♟ チェス3人の部屋に人間2人 → 開始すると残りの席はCPUで、サーバーが指す
+        {
+            A.send(JSON.stringify({ type: 'lobby_create', game: 'chess', settings: { n: 3, level: 1, tc: { main: 0, mode: 'none', extra: 0 } } })); await sleep(150);
+            B2.send(JSON.stringify({ type: 'lobby_watch', game: 'chess' })); await sleep(100);
+            B2.send(JSON.stringify({ type: 'lobby_join', id: last(B2, 'lobby_list').rooms[0].id })); await sleep(150);
+            A.send(JSON.stringify({ type: 'lobby_start' })); await sleep(250);
+            const sa = last(A, 'bg_start'), sb = last(B2, 'bg_start');
+            ok(sa && sb && sa.n === 3 && sa.cpu.filter(Boolean).length === 1 && sa.seat !== sb.seat && !sa.cpu[sa.seat] && !sa.cpu[sb.seat], 'チェス3人の部屋: 人間2人＋CPU1人で始まる');
+            const cpuSeat = sa.cpu.indexOf(true);
+            // 人間の番は人間が指す（ここではかんたんに: 先頭の合法手）。CPUの番が来たらサーバーが指すのを待つ
+            const E = require('../client/boardgames-engine.js');
+            let st = E.create('chess', 3), cpuMoved = false;
+            const wsOf = seat => seat === sa.seat ? A : B2;
+            for (let k = 0; k < 9 && st.winner === null; k++) {
+                if (st.turn === cpuSeat) {
+                    const n0 = A.msgs.filter(x => x.type === 'bg_move').length;
+                    for (let w = 0; w < 30 && A.msgs.filter(x => x.type === 'bg_move').length === n0; w++) await sleep(100);
+                    const mv = A.msgs.filter(x => x.type === 'bg_move').pop();
+                    if (mv && mv.seat === cpuSeat) { cpuMoved = true; st = E.play(st, E.findLegal(st, mv.move)); }
+                    else break;
+                } else {
+                    const m = E.legalMoves(st)[0];
+                    wsOf(st.turn).send(JSON.stringify({ type: 'bg_move', move: m })); await sleep(120);
+                    st = E.play(st, E.findLegal(st, m));
+                }
+            }
+            ok(cpuMoved, 'CPUの席はサーバーが指す');
+            A.send(JSON.stringify({ type: 'bg_leave' })); B2.send(JSON.stringify({ type: 'bg_leave' }));
+            await sleep(100);
+        }
         const rk = await (await fetch(base + '/api/ranking')).json();
         ok(rk.length >= 2 && rk[0].elo >= rk[1].elo, 'ランキングが高い順');
         // 画面とサービスワーカーに版の番号

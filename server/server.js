@@ -8,6 +8,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const BoardGamesServer = require('./boardgames-server'); // ♟ ☗ 将棋・チェス
+const Lobby = require('./lobby'); // 🏠 部屋（作る・一覧から入る・開始）
 const compression = require('compression'); // 送るファイルを圧縮（軽量化）
 
 const app = express();
@@ -97,7 +98,7 @@ app.use(compression());
 //   index.html の中の main.js などに ?v=番号 を付けて配る → 古いファイルと新しいファイルがまざらない
 //   sw.js（サービスワーカー）にも同じ番号を入れて配る → 更新すると、端末に覚えたファイルも入れかわる
 const CLIENT_DIR = path.join(__dirname, '../client');
-const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'boardgames-engine.js', 'boardgames.js'];
+const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js'];
 const readClient = f => { try { return fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8'); } catch (e) { return ''; } };
 const CLIENT_VERSION = crypto.createHash('sha1')
     .update(VERSIONED_ASSETS.concat(['index.html', 'sw.js', 'manifest.webmanifest']).map(readClient).join('\n'))
@@ -136,7 +137,7 @@ let connectedPlayers = new Map(); // ws -> { id, name }
 function playerStatus(ws) {
     if (ws.roomId && rooms.has(ws.roomId)) return 'playing';
     if (BoardGamesServer.isInBgRoom(ws)) return 'playing';
-    if (BoardGamesServer.isInBgQueue(ws)) return 'waiting';
+    if (Lobby.isInLobbyRoom(ws)) return 'waiting';
     if (matchmakingQueues.rated.includes(ws) || matchmakingQueues.unrated.includes(ws) || matchmakingQueues.event.includes(ws)) return 'waiting';
     return 'idle';
 }
@@ -226,6 +227,13 @@ wss.on('connection', (ws) => {
             }
             const data = JSON.parse(text);
 
+            // 🏠 部屋（いなむー・チェス・将棋・麻雀）
+            if (typeof data.type === 'string' && data.type.startsWith('lobby_') && data.type !== 'lobby_chat') {
+                Lobby.handle(ws, data, leaveEverything);
+                broadcastOnlinePlayers();
+                return;
+            }
+
             // ♟ ☗ 将棋・チェス
             if (typeof data.type === 'string' && data.type.startsWith('bg_')) {
                 BoardGamesServer.handle(ws, data);
@@ -254,7 +262,7 @@ wss.on('connection', (ws) => {
                     // 前の試合の部屋が残っていれば片付け、二重登録も防ぐ
                     leaveCurrentRoom(ws);
                     removeFromQueues(ws);
-                    BoardGamesServer.removeFromBgQueues(ws);
+                    Lobby.leave(ws);
 
                     // ふつうのオンライン対戦はすべてレート戦。イベント戦（週替わりルール）はレートが変わらない
                     const isEvent = data.mode === 'event';
@@ -273,32 +281,7 @@ wss.on('connection', (ws) => {
                     }
 
                     if (opponent) {
-                        const roomId = Math.floor(100000 + Math.random() * 900000).toString();
-
-                        const roomData = { players: [opponent, ws], host: opponent };
-                        rooms.set(roomId, roomData);
-
-                        opponent.roomId = roomId;
-                        ws.roomId = roomId;
-                        if (!isEvent) createMatchRecord(roomId, opponent, ws);
-                        const rule = isEvent ? currentWeeklyRule() : undefined;
-
-                        opponent.send(JSON.stringify({
-                            type: 'created',
-                            roomId,
-                            side: 'left',
-                            opponentName: ws.playerName,
-                            rule
-                        }));
-                        ws.send(JSON.stringify({
-                            type: 'joined',
-                            roomId,
-                            side: 'right',
-                            opponentName: opponent.playerName,
-                            rule
-                        }));
-
-                        console.log(`Matched: ${roomId} (${queueKey}) - ${opponent.playerName} vs ${ws.playerName}`);
+                        startInamuMatch(opponent, ws, { rated: !isEvent, rule: isEvent ? currentWeeklyRule() : undefined });
                     } else {
                         queue.push(ws);
                         ws.send(JSON.stringify({ type: 'matching_started' }));
@@ -345,6 +328,7 @@ wss.on('connection', (ws) => {
         connectedPlayers.delete(ws);
         removeFromQueues(ws);
         BoardGamesServer.onClose(ws);
+        Lobby.onClose(ws);
         // 試合中に切れたときは、すぐ負けにせず30秒待つ（つなぎ直せば続きから）
         if (!startReconnectWait(ws)) leaveCurrentRoom(ws);
         broadcastOnlinePlayers();
@@ -455,6 +439,42 @@ function leaveCurrentRoom(ws) {
         }
     });
 }
+
+// いなむーの対戦を始める（自動マッチングと部屋の両方から）。a が左（ホスト）、b が右
+//   rated: レート戦なら true（試合の記録を作る）／ rule: 週替わりルール（イベント戦） ／ room: 部屋の対戦
+function startInamuMatch(a, b, { rated = false, rule, room = false } = {}) {
+    const roomId = Math.floor(100000 + Math.random() * 900000).toString();
+    rooms.set(roomId, { players: [a, b], host: a });
+    a.roomId = roomId;
+    b.roomId = roomId;
+    a.isRated = b.isRated = rated;
+    if (rated) createMatchRecord(roomId, a, b);
+    a.send(JSON.stringify({ type: 'created', roomId, side: 'left', opponentName: b.playerName, rule, room }));
+    b.send(JSON.stringify({ type: 'joined', roomId, side: 'right', opponentName: a.playerName, rule, room }));
+    console.log(`Matched: ${roomId} (${room ? 'room' : rated ? 'rated' : 'event'}) - ${a.playerName} vs ${b.playerName}`);
+}
+
+// 部屋に入る前に: 自動マッチングの待ち行列・前の試合・将棋やチェスの対局から外す
+function leaveEverything(ws) {
+    removeFromQueues(ws);
+    leaveCurrentRoom(ws);
+    BoardGamesServer.handle(ws, { type: 'bg_leave' });
+}
+
+// 🏠 部屋で遊べるもの
+Lobby.register('inamu', {
+    validate(st) {
+        const rule = st.rule === 'event' ? 'event' : 'normal';
+        return { settings: { rule }, max: 2, min: 2, desc: rule === 'event' ? 'いなむー 1対1・今週のイベントルール' : 'いなむー 1対1・ふつうのルール' };
+    },
+    start(members, settings) {
+        const [a, b] = members;
+        startInamuMatch(a, b, { rated: false, rule: settings.rule === 'event' ? currentWeeklyRule() : undefined, room: true });
+        broadcastOnlinePlayers();
+    }
+});
+Lobby.register('chess', { validate: BoardGamesServer.validateChess, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
+Lobby.register('shogi', { validate: BoardGamesServer.validateShogi, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 
 function removeFromQueues(ws) {
     matchmakingQueues.rated = matchmakingQueues.rated.filter(p => p !== ws);

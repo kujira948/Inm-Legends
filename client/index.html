@@ -421,6 +421,11 @@
                     <div class="mode-desc">ほかの人と対戦（すべてレート戦）</div>
                     <button id="btn-find-match" class="btn-red">対戦相手を探す</button>
                 </div>
+                <div class="mode-card mode-room">
+                    <div class="mode-name">🏠 部屋で対戦</div>
+                    <div class="mode-desc">部屋を作るか、一覧から選んで友だちと対戦（レートは変わらない）</div>
+                    <button id="btn-room" class="btn-red">部屋の一覧へ</button>
+                </div>
                 <div class="mode-card mode-cpu">
                     <div class="mode-name">🤖 CPU対戦</div>
                     <div class="mode-desc">難易度:
@@ -471,6 +476,21 @@
         </div>
     </div>
 
+    <!-- 🏠 いなむーの部屋（作る・一覧から入る） -->
+    <div id="room-modal" class="hidden">
+        <div class="mode-box room-box">
+            <div class="mode-title">🏠 部屋で対戦<button id="btn-room-close" class="mode-close" aria-label="閉じる">✕</button></div>
+            <div class="room-rule-row">ルール:
+                <select id="room-rule" class="settings-select">
+                    <option value="normal">ふつう</option>
+                    <option value="event">今週のイベントルール</option>
+                </select>
+            </div>
+            <div class="room-note">1対1。作った人が「開始」を押すと始まります。部屋の対戦ではレートは変わりません。</div>
+            <div id="room-lobby"></div>
+        </div>
+    </div>
+
     <!-- 🏅 実績・📅 ミッション -->
     <div id="progress-modal" class="hidden">
         <div class="mode-box progress-box">
@@ -502,6 +522,7 @@
     <script src="sfx.js"></script>
     <script src="main.js"></script>
     <script src="progress.js"></script>
+    <script src="lobby.js"></script>
     <script src="boardgames-engine.js"></script>
     <script src="boardgames.js"></script>
 </body>

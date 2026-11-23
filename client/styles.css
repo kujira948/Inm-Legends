@@ -1296,3 +1296,33 @@ body { height: 100vh; height: 100dvh; }
 #pause-overlay.hidden { display: none; }
 
 .sidebar-action-btn.hidden { display: none; }
+
+/* 🏠 部屋（lobby.js）: 部屋を作る・一覧・入っている部屋 */
+#room-modal { position: fixed; inset: 0; z-index: 1260; background: rgba(0, 0, 0, 0.65); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+#room-modal.hidden { display: none; }
+.room-box { width: min(94vw, 520px); }
+.room-rule-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.room-note { font-size: 0.78rem; color: #aaa; margin-bottom: 10px; }
+.mode-room { border-color: #c0392b; }
+.bg-mode-title { font-weight: bold; color: #eee; margin-bottom: 2px; }
+.lb-create { width: 100%; padding: 9px; font-weight: bold; background: #2d6a4f; border: none; color: #fff; border-radius: 6px; cursor: pointer; font-family: inherit; margin-top: 8px; }
+.lb-head { font-size: 0.8rem; color: #aaa; margin: 10px 0 4px; }
+.lb-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.lb-none { font-size: 0.8rem; color: #888; padding: 10px; text-align: center; background: #15181f; border-radius: 6px; }
+.lb-item { display: flex; align-items: center; gap: 8px; background: #15181f; border: 1px solid #333a48; border-radius: 8px; padding: 7px 9px; }
+.lb-info { flex: 1; min-width: 0; }
+.lb-item-title { font-size: 0.88rem; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-desc { font-size: 0.74rem; color: #aaa; }
+.lb-join { flex: none; background: #b58900; border: none; color: #fff; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-family: inherit; font-weight: bold; }
+.lb-join:disabled { background: #444; color: #999; cursor: default; }
+.lb-room { background: #15181f; border: 1px solid #b58900; border-radius: 8px; padding: 10px; margin-top: 8px; }
+.lb-room-title { font-weight: bold; color: #ffd700; }
+.lb-members { display: flex; flex-direction: column; gap: 3px; margin: 8px 0; }
+.lb-member { font-size: 0.85rem; background: #222833; border-radius: 5px; padding: 4px 8px; }
+.lb-empty { color: #888; font-style: italic; }
+.lb-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lb-start { flex: 1; min-width: 10em; background: #2d6a4f; border: none; color: #fff; padding: 8px; border-radius: 6px; cursor: pointer; font-family: inherit; font-weight: bold; }
+.lb-start:disabled { background: #3a3f4b; color: #aaa; cursor: default; }
+.lb-leave { background: #444; border: none; color: #eee; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-family: inherit; }
+.lb-wait { flex: 1; font-size: 0.8rem; color: #ffd700; }
+.lb-note { font-size: 0.8rem; color: #ffb3b3; margin-top: 6px; }

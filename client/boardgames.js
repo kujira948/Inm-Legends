@@ -1,6 +1,6 @@
 // =====================================================================
 // ♟ ☗ 将棋・チェスの画面（2人・3人・4人）
-//   対戦方法: オンライン（人数がそろうまで待つ）／CPUと対戦／同じ画面で交代
+//   対戦方法: オンライン（部屋を作る・一覧から入る。作った人が開始、空いた席はCPU）／CPUと対戦／同じ画面で交代
 //   ルールは boardgames-engine.js（BoardEngine）
 // =====================================================================
 (function () {
@@ -23,7 +23,6 @@
         sel: null,           // 選んだ駒 { x, y } または { hand: 'P' }
         targets: [],         // 選んだ駒の指せる手
         cpuTimer: null,
-        online: { matching: false, startedAt: 0, timer: null, room: null, need: 0, count: 0 },
         el: {},
 
         isOpen() { return !!(this.el.root && !this.el.root.hidden); },
@@ -51,19 +50,20 @@
                             <button data-m="increment" data-v="2">加算+2秒</button><button data-m="increment" data-v="5">加算+5秒</button><button data-m="increment" data-v="10">加算+10秒</button>
                         </div></div>
                     <div class="bg-note" id="bg-tc-note"></div>
+                    <div class="bg-row"><span class="bg-label">CPUの強さ</span>
+                        <div class="bg-choice" id="bg-cpu-level">
+                            <button data-lv="1">よわい</button><button data-lv="2">ふつう</button><button data-lv="3">つよい</button>
+                        </div></div>
                     <div class="bg-rule" id="bg-rule"></div>
                     <div class="bg-modes">
                         <div class="bg-mode">
-                            <button id="bg-btn-online" class="bg-big">🌐 オンラインで対戦</button>
-                            <div class="bg-note">同じ人数・同じ時間の決まりを選んだ人がそろうと始まります。</div>
-                            <div id="bg-online-status" class="bg-status"></div>
+                            <div class="bg-mode-title">🌐 オンライン（部屋）</div>
+                            <div class="bg-note">部屋を作るか、一覧から入ります。作った人が「開始」を押すと始まり、空いている席にはCPUが入ります。</div>
+                            <div id="bg-lobby"></div>
                         </div>
                         <div class="bg-mode">
                             <button id="bg-btn-cpu" class="bg-big">🤖 CPUと対戦</button>
-                            <div class="bg-row"><span class="bg-label">CPUの強さ</span>
-                                <div class="bg-choice" id="bg-cpu-level">
-                                    <button data-lv="1">よわい</button><button data-lv="2">ふつう</button><button data-lv="3">つよい</button>
-                                </div></div>
+                            <div class="bg-note">自分1人と、ほかの席はすべてCPU。</div>
                         </div>
                         <div class="bg-mode">
                             <button id="bg-btn-local" class="bg-big">👥 同じ画面で交代</button>
@@ -92,7 +92,7 @@
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('bg-setup'), game: $('bg-game'), board: $('bg-board'), wrap: $('bg-board-wrap'), turn: $('bg-turn'), title: $('bg-title'),
                 players: $('bg-players'), hands: $('bg-hands'), msg: $('bg-msg'), dialog: $('bg-dialog'), dialogBody: $('bg-dialog-body'),
-                onlineStatus: $('bg-online-status'), localSeats: $('bg-local-seats'), rule: $('bg-rule') };
+                lobby: $('bg-lobby'), localSeats: $('bg-local-seats'), rule: $('bg-rule') };
             this.cpuLevel = 2;
             this.tc = { main: 0, mode: 'none', extra: 0 };
             $('bg-tc-main').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; this.tc = E.normalizeTc({ ...this.tc, main: +b.dataset.v }); this.renderSetup(); });
@@ -100,7 +100,6 @@
             this.clockTimer = setInterval(() => this.tickClock(), 250);
             $('bg-n').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; this.n = +b.dataset.n; this.renderSetup(); });
             $('bg-cpu-level').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; this.cpuLevel = +b.dataset.lv; this.renderSetup(); });
-            $('bg-btn-online').onclick = () => this.online.matching ? this.cancelOnline() : this.findOnline();
             $('bg-btn-cpu').onclick = () => this.startLocal('cpu');
             $('bg-btn-local').onclick = () => this.startLocal('local');
             $('bg-btn-close').onclick = () => this.close();
@@ -120,9 +119,15 @@
             this.el.setup.hidden = false;
             this.el.game.hidden = true;
             this.renderSetup();
+            this.mountLobby();
         },
+        // オンラインの部屋の一覧（設定画面にいる間だけ）
+        mountLobby() {
+            if (window.Lobby) Lobby.mount(this.el.lobby, this.game, { settings: () => ({ n: this.n, tc: this.tc, level: this.cpuLevel }) });
+        },
+        unmountLobby() { if (window.Lobby && Lobby.box === this.el.lobby) Lobby.unmount(); },
         close() {
-            this.cancelOnline();
+            this.unmountLobby();
             this.stopCpu();
             this.state = null;
             this.mode = null;
@@ -160,7 +165,6 @@
                 row.append(lab, sel);
                 ls.appendChild(row);
             }
-            this.renderOnlineStatus();
         },
         seatLabel(i, n) {
             n = n || this.n;
@@ -175,7 +179,7 @@
 
         // ---------------- 対局の開始 ----------------
         startLocal(mode) {
-            this.cancelOnline();
+            this.unmountLobby();
             this.mode = mode;
             const name = (document.getElementById('player-name') || {}).value || 'あなた';
             this.seats = [];
@@ -274,7 +278,7 @@
                 const seat = this.seats[i] || {};
                 nm.textContent = `${this.seatLabel(i, s.n)} ${seat.name || ''}${(this.mode !== 'local' && i === this.mySeat) ? '（あなた）' : ''}${!s.alive[i] && s.n > 2 ? ' ✖脱落' : ''}`;
                 d.append(dot, nm);
-                if (this.clock && seat.kind !== 'cpu') {
+                if (this.clock && seat.kind !== 'cpu' && !seat.bot) {
                     const ck = document.createElement('span');
                     ck.className = 'bg-clock';
                     ck.dataset.seat = i;
@@ -320,7 +324,7 @@
                 const who = this.seats[s.turn] || {};
                 t = `${this.who(s.turn, s.n)} の番`;
                 if (this.isMyTurn()) t = '▶ あなたの番です' + (this.mode === 'local' ? `（${this.seatLabel(s.turn, s.n)}）` : '');
-                if (who.kind === 'cpu') t += ' 🤖 考え中…';
+                if (who.kind === 'cpu' || who.bot) t += ' 🤖 考え中…';
                 if (s.n === 2 && E.inCheck(s, s.turn)) t += s.game === 'chess' ? '　⚠ チェック！' : '　⚠ 王手！';
             }
             this.el.turn.textContent = t;
@@ -503,6 +507,7 @@
                 this.el.setup.hidden = false;
                 this.mode = null;
                 this.renderSetup();
+                this.mountLobby();
             };
             if (playing) this.confirm(this.mode === 'online' ? '対局を抜けますか？（投了あつかいになります）' : '対局をやめますか？', go); else go();
         },
@@ -517,7 +522,7 @@
             const p = document.createElement('p'); p.textContent = s.reason || '';
             const row = document.createElement('div'); row.className = 'bg-choice';
             const again = document.createElement('button'); again.textContent = 'もう一度';
-            again.onclick = () => { this.el.dialog.hidden = true; if (this.mode === 'online') { this.askExit(); this.findOnline(); } else this.startLocal(this.mode); };
+            again.onclick = () => { this.el.dialog.hidden = true; if (this.mode === 'online') this.askExit(); else this.startLocal(this.mode); };
             const ok = document.createElement('button'); ok.textContent = '盤を見る';
             ok.onclick = () => { this.el.dialog.hidden = true; };
             row.append(again, ok);
@@ -527,58 +532,17 @@
         },
 
         // ---------------- オンライン ----------------
-        findOnline() {
-            if (!socket || socket.readyState !== WebSocket.OPEN) {
-                if (typeof connectToServer === 'function') connectToServer();
-                this.online.status = 'サーバーにつないでいます…もう一度押してください。';
-                this.renderOnlineStatus();
-                return;
-            }
-            if (typeof savePlayerName === 'function') { try { savePlayerName(); sendRegisterPlayerName(); } catch (e) {} }
-            this.online.matching = true;
-            this.online.startedAt = Date.now();
-            this.online.count = 1; this.online.need = this.n;
-            socket.send(JSON.stringify({ type: 'bg_find', game: this.game, players: this.n, tc: this.tc }));
-            clearInterval(this.online.timer);
-            this.online.timer = setInterval(() => this.renderOnlineStatus(), 1000);
-            this.renderOnlineStatus();
-        },
-        cancelOnline() {
-            if (!this.online.matching) return;
-            this.online.matching = false;
-            clearInterval(this.online.timer);
-            if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'bg_cancel' }));
-            this.renderOnlineStatus();
-        },
-        renderOnlineStatus() {
-            const btn = this.el.root && this.el.root.querySelector('#bg-btn-online');
-            if (!btn) return;
-            if (this.online.matching) {
-                const t = typeof formatElapsed === 'function' ? formatElapsed(Date.now() - this.online.startedAt) : '';
-                btn.textContent = `キャンセル（${t}）`;
-                this.el.onlineStatus.textContent = `⏳ マッチング中… ${t}　（${this.online.count}/${this.online.need}人）`;
-            } else {
-                btn.textContent = '🌐 オンラインで対戦';
-                this.el.onlineStatus.textContent = this.online.status || '';
-                this.online.status = '';
-            }
-        },
         // サーバーからのメッセージ（main.js の handleServerMessage から呼ばれる）
         onServer(d) {
             switch (d.type) {
-                case 'bg_queue':
-                    this.online.count = d.count; this.online.need = d.need;
-                    this.renderOnlineStatus();
-                    break;
                 case 'bg_start': {
-                    this.online.matching = false;
-                    clearInterval(this.online.timer);
                     if (!this.el.root) this.init();
+                    if (window.Lobby) { Lobby.started(); this.unmountLobby(); }
                     this.el.root.hidden = false;
                     this.game = d.game; this.n = d.n;
                     this.mode = 'online';
                     this.mySeat = d.seat;
-                    this.seats = d.names.map((nm, i) => ({ kind: 'online', name: nm }));
+                    this.seats = d.names.map((nm, i) => ({ kind: 'online', name: nm, bot: !!(d.cpu && d.cpu[i]) })); // bot: サーバーが指すCPU
                     this.tc = E.normalizeTc(d.tc);
                     this.begin(E.create(d.game, d.n), d.clock ? { left: d.clock.left.slice(), seat: d.clock.seat, turnStart: Date.now() } : null);
                     this.say(`対局開始！ あなたは ${this.seatLabel(d.seat, d.n)} です。`);

@@ -2120,6 +2120,7 @@ function startBotMatch(opts = {}) {
     gameState.matchRule = opts.rule || null;
     gameState.bossStage = opts.boss || 0;
     gameState.isEventMatch = !!opts.rule;
+    gameState.isRoomMatch = false;
     if (socket) {
         try { socket.send(JSON.stringify({ type: 'cancel_match' })); } catch (e) {}
     }
@@ -2326,12 +2327,18 @@ function setupEventListeners() {
     if (btnModeClose) btnModeClose.onclick = closeMode;
     if (modeModal) modeModal.addEventListener('click', e => { if (e.target === modeModal) closeMode(); });
     // 遊び方を選んだら閉じる
-    ['btn-find-match', 'btn-bot-match', 'btn-practice', 'btn-chess', 'btn-shogi', 'btn-event-online', 'btn-event-cpu', 'btn-boss-rush'].forEach(id => {
+    ['btn-find-match', 'btn-bot-match', 'btn-practice', 'btn-chess', 'btn-shogi', 'btn-mahjong', 'btn-event-online', 'btn-event-cpu', 'btn-boss-rush', 'btn-room'].forEach(id => {
         const b = document.getElementById(id);
         if (b) b.addEventListener('click', closeMode);
     });
     const btnCancelMatch = document.getElementById('btn-cancel-match');
     if (btnCancelMatch) btnCancelMatch.onclick = () => { if (gameState.isMatching) cancelMatch(); };
+
+    // 🏠 部屋で対戦（作る・一覧から入る）
+    const btnRoom = document.getElementById('btn-room');
+    if (btnRoom) btnRoom.onclick = () => RoomUI.open();
+    const btnRoomClose = document.getElementById('btn-room-close');
+    if (btnRoomClose) btnRoomClose.onclick = () => RoomUI.close();
 
     // 🤖 CPU対戦（強化Bot）ボタン
     const btnBotMatch = document.getElementById('btn-bot-match');
@@ -2537,7 +2544,7 @@ function setupEventListeners() {
             gameState.isMatching = false;
 
             gameState.isPractice = true;
-            gameState.matchRule = null; gameState.isEventMatch = false; gameState.bossStage = 0;
+            gameState.matchRule = null; gameState.isEventMatch = false; gameState.bossStage = 0; gameState.isRoomMatch = false;
             gameState.playerSide = 'left';
             savePlayerName();
             gameState.players.left.name = localStorage.getItem('inamu_player_name') || 'Player 1';
@@ -2999,7 +3006,33 @@ function attemptSummon(row, col) {
     }
 }
 
+// 🏠 いなむーの部屋の画面（部屋の一覧は lobby.js）
+const RoomUI = {
+    el() { return document.getElementById('room-modal'); },
+    open() {
+        const m = this.el();
+        if (!m) return;
+        if (gameState.isMatching) cancelMatch();
+        if (window.BoardGames && BoardGames.isOpen()) BoardGames.close();
+        if (window.Mahjong && Mahjong.isOpen()) Mahjong.close();
+        m.classList.remove('hidden');
+        if (window.Lobby) Lobby.mount(document.getElementById('room-lobby'), 'inamu', { settings: () => ({ rule: (document.getElementById('room-rule') || {}).value || 'normal' }) });
+    },
+    close() {
+        const m = this.el();
+        if (m) m.classList.add('hidden');
+        if (window.Lobby && Lobby.game === 'inamu') Lobby.unmount();
+    },
+    isOpen() { const m = this.el(); return !!(m && !m.classList.contains('hidden')); },
+    // 試合が始まった（部屋はなくなる）
+    started() {
+        if (window.Lobby && Lobby.game === 'inamu') Lobby.started();
+        this.close();
+    }
+};
+
 function startMatchmaking(opts) {
+    if (RoomUI.isOpen()) RoomUI.close();
     gameState.isMatching = true;
     gameState.wantEvent = !!(opts && opts.event);
     const btnFindMatch = document.getElementById('btn-find-match');
@@ -3395,6 +3428,11 @@ function connectToServer() {
 }
 
 function handleServerMessage(data) {
+    // 🏠 部屋（lobby.js）
+    if (data.type === 'lobby_list' || data.type === 'lobby_room' || data.type === 'lobby_error') {
+        if (window.Lobby) Lobby.onServer(data);
+        return;
+    }
     // ♟ ☗ 将棋・チェス（boardgames.js）
     if (typeof data.type === 'string' && data.type.startsWith('bg_')) {
         if (window.BoardGames) BoardGames.onServer(data);
@@ -3407,6 +3445,8 @@ function handleServerMessage(data) {
         case 'welcome':
             myPlayerId = data.playerId;
             AppInstall.checkVersion(data.version);
+            // つなぎ直したとき: サーバーでは前の部屋から出ているので、一覧をもう一度受け取る
+            if (window.Lobby && Lobby.box) { if (Lobby.room) { Lobby.room = null; Lobby.note = '通信が切れたので、部屋から出ました。'; } Lobby.sendMsg({ type: 'lobby_watch', game: Lobby.game }); Lobby.render(); }
             break;
         case 'moved': // サーバーが新しいURLへ引っこした
             AppInstall.moveTo(data.url);
@@ -3452,6 +3492,8 @@ function handleServerMessage(data) {
             break;
         case 'created':
             if (gameState.matchTimeoutTimer) { clearInterval(gameState.matchTimeoutTimer); gameState.matchTimeoutTimer = null; }
+            gameState.isRoomMatch = !!data.room; // 部屋の対戦（レートは変わらない）
+            if (data.room) RoomUI.started();
             gameState.matchRule = WEEKLY_RULES[data.rule] ? data.rule : null; // イベント戦のルール（サーバーが決める）
             gameState.isEventMatch = !!gameState.matchRule;
             gameState.bossStage = 0;
@@ -3468,6 +3510,8 @@ function handleServerMessage(data) {
             break;
         case 'joined':
             if (gameState.matchTimeoutTimer) { clearInterval(gameState.matchTimeoutTimer); gameState.matchTimeoutTimer = null; }
+            gameState.isRoomMatch = !!data.room; // 部屋の対戦（レートは変わらない）
+            if (data.room) RoomUI.started();
             gameState.matchRule = WEEKLY_RULES[data.rule] ? data.rule : null; // イベント戦のルール（サーバーが決める）
             gameState.isEventMatch = !!gameState.matchRule;
             gameState.bossStage = 0;
@@ -7158,7 +7202,7 @@ function showResultScreen(winner, wasOnline, wasBot) {
         ['置いたユニット', `${(gameState.stats && gameState.stats.placed) || 0}体`]
     ];
     if (gameState.isEventMatch && WEEKLY_RULES[gameState.matchRule]) rows.push(['イベント戦', WEEKLY_RULES[gameState.matchRule].name]);
-    if (wasOnline) rows.push(['レート', gameState.isEventMatch ? '変わらない（イベント戦）' : '計算中…']);
+    if (wasOnline) rows.push(['レート', gameState.isRoomMatch ? '変わらない（部屋の対戦）' : gameState.isEventMatch ? '変わらない（イベント戦）' : '計算中…']);
     const list = document.getElementById('result-stats');
     list.innerHTML = '';
     rows.forEach(([k, v]) => {
@@ -7171,10 +7215,11 @@ function showResultScreen(winner, wasOnline, wasBot) {
         list.appendChild(r);
     });
     const again = document.getElementById('btn-result-again');
-    again.textContent = wasBot ? '🔁 もう一度（同じ難易度）' : '🔁 もう一度さがす';
+    const wasRoom = !wasBot && !!gameState.isRoomMatch;
+    again.textContent = wasBot ? '🔁 もう一度（同じ難易度）' : wasRoom ? '🏠 部屋の一覧へ' : '🔁 もう一度さがす';
     const lastOpts = gameState.lastBotOpts || {};
     const wasEvent = !!gameState.isEventMatch;
-    again.onclick = () => { box.classList.add('hidden'); if (wasBot) startBotMatch(lastOpts); else startMatchmaking(wasEvent ? { event: true } : undefined); };
+    again.onclick = () => { box.classList.add('hidden'); if (wasBot) startBotMatch(lastOpts); else if (wasRoom) RoomUI.open(); else startMatchmaking(wasEvent ? { event: true } : undefined); };
     document.getElementById('btn-result-home').onclick = () => box.classList.add('hidden');
     box.classList.remove('hidden');
 }

@@ -68,6 +68,26 @@ module.exports = async function browserTest() {
         await sleep(500);
         const ea = await A(`document.getElementById('result-rating') && document.getElementById('result-rating').textContent`);
         ok(typeof ea === 'string' && /→/.test(ea), 'サーバーが計算したレートが結果画面に出る ' + ea);
+        // 🏠 部屋: チェス3人の部屋を作る → もう1人が一覧から入る → 開始（空いた席はCPU）
+        await A(`document.getElementById('result-screen').classList.add('hidden'); BoardGames.open('chess'); document.querySelector('#bg-n button[data-n="3"]').click(); document.querySelector('#bg-lobby .lb-create').click(); 1`);
+        await B(`document.getElementById('result-screen').classList.add('hidden'); BoardGames.open('chess'); 1`);
+        await sleep(600);
+        ok(await B(`document.querySelectorAll('#bg-lobby .lb-item').length === 1`), '部屋の一覧に、作られた部屋が出る');
+        await B(`document.querySelector('#bg-lobby .lb-join').click(); 1`); await sleep(500);
+        ok(await A(`document.querySelectorAll('#bg-lobby .lb-member:not(.lb-empty)').length === 2 && !document.querySelector('#bg-lobby .lb-start').disabled`), '入ってきた人が部屋に出て、開始できる');
+        await A(`document.querySelector('#bg-lobby .lb-start').click(); 1`); await sleep(800);
+        ok(await A(`BoardGames.mode === 'online' && BoardGames.state.n === 3 && BoardGames.seats.filter(s => s.bot).length === 1`) && await B(`BoardGames.mode === 'online'`), '開始するとチェス3人（人間2人＋CPU）が始まる');
+        await A(`BoardGames.askExit(); document.querySelector('#bg-dialog button').click(); BoardGames.close(); 1`);
+        await B(`BoardGames.askExit(); document.querySelector('#bg-dialog button').click(); BoardGames.close(); 1`);
+        // 🏠 いなむーの部屋
+        await A(`RoomUI.open(); document.querySelector('#room-lobby .lb-create').click(); 1`);
+        await B(`RoomUI.open(); 1`); await sleep(600);
+        await B(`document.querySelector('#room-lobby .lb-join').click(); 1`); await sleep(500);
+        await A(`document.querySelector('#room-lobby .lb-start').click(); 1`); await sleep(1500);
+        ok(await A(`gameState.isPlaying && gameState.isRoomMatch && !RoomUI.isOpen()`) && await B(`gameState.isPlaying && gameState.isRoomMatch`), 'いなむーの部屋で対戦が始まる');
+        const H2 = (await A(`gameState.isHost`)) ? A : B;
+        await H2(`gameState.prepTimer = 0; gameState.players.right.hp = 0; 1`); await sleep(1500);
+        ok((await A(`(document.getElementById('result-rating') || {}).textContent`) || '').includes('部屋'), '部屋の対戦の結果は「レートは変わらない」');
         ok(br.errors.length === 0, 'ブラウザでエラーが出ない ' + JSON.stringify(br.errors.slice(0, 3)));
     } finally {
         br.close();

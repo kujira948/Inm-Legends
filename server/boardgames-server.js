@@ -1,57 +1,95 @@
 // =====================================================================
 // ♟ ☗ 将棋・チェスのオンライン対戦（2人・3人・4人）
-//   同じゲーム・同じ人数を選んだ人がそろったら部屋を作る。
+//   部屋（server/lobby.js）で作った人が「開始」を押すと startRoom() が呼ばれる。
+//   人間が足りない席はCPUで、サーバーが代わりに指す（席はくじ引き）。
 //   手はサーバーがルール（client/boardgames-engine.js）で確かめてから、部屋の全員に配る。
 // =====================================================================
 const WebSocket = require('ws');
 const E = require('../client/boardgames-engine.js');
 
 const GAMES = ['chess', 'shogi'];
-const queues = new Map();   // 'chess:4' -> [ws, ...]
-const rooms = new Map();    // roomId -> { game, n, players: [ws], names, state }
+const GAME_JP = { chess: 'チェス', shogi: '将棋' };
+const rooms = new Map();    // roomId -> { game, n, players: [ws|null], cpu: [bool], level, names, state, tc, clock, timer, cpuTimer }
 
 const send = (ws, o) => { if (ws && ws.readyState === WebSocket.OPEN) { try { ws.send(JSON.stringify(o)); } catch (e) {} } };
 
-function removeFromBgQueues(ws) {
-    for (const [key, q] of queues) {
-        const i = q.indexOf(ws);
-        if (i >= 0) { q.splice(i, 1); notifyQueue(key); }
-    }
-}
-function notifyQueue(key) {
-    const q = queues.get(key) || [];
-    const need = +key.split(':')[1];
-    q.forEach(ws => send(ws, { type: 'bg_queue', count: q.length, need }));
-}
-function isInBgQueue(ws) { for (const q of queues.values()) if (q.includes(ws)) return true; return false; }
 function isInBgRoom(ws) { return !!(ws.bgRoom && rooms.has(ws.bgRoom)); }
 
-function find(ws, data) {
-    const game = GAMES.includes(data.game) ? data.game : null;
-    const n = [2, 3, 4].includes(+data.players) ? +data.players : null;
-    if (!game || !n) return send(ws, { type: 'bg_error', reason: 'ゲームか人数がおかしいです。' });
-    leave(ws, '退出');
-    removeFromBgQueues(ws);
-    // 同じゲーム・人数・時間の決まりを選んだ人どうしでマッチング
-    const tc = E.normalizeTc(data.tc);
-    const key = [game, n, tc.main, tc.mode, tc.extra].join(':');
-    if (!queues.has(key)) queues.set(key, []);
-    const q = queues.get(key).filter(p => p.readyState === WebSocket.OPEN && p !== ws);
-    q.push(ws);
-    queues.set(key, q);
-    if (q.length >= n) {
-        const players = q.splice(0, n);
-        const roomId = 'bg' + Math.random().toString(36).slice(2, 9);
-        const room = { game, n, players, names: players.map(p => p.playerName || 'プレイヤー'), state: E.create(game, n), tc, clock: null, timer: null };
-        if (E.clockOn(tc)) room.clock = E.clockCreate(tc, n, Date.now());
-        rooms.set(roomId, room);
-        players.forEach((p, seat) => {
-            p.bgRoom = roomId; p.bgSeat = seat;
-            send(p, { type: 'bg_start', roomId, game, n, seat, names: room.names, tc, clock: clockMsg(room) });
-        });
-        schedule(roomId);
-    }
-    notifyQueue(key);
+const CPU_JP = ['', 'よわい', 'ふつう', 'つよい'];
+const CPU_DELAY_MS = 500;
+
+function tcText(tc) {
+    if (!E.clockOn(tc)) return '時間制限なし';
+    const m = tc.main ? (tc.main >= 60 ? tc.main / 60 + '分' : tc.main + '秒') : '持ち時間なし';
+    return m + (tc.mode === 'byoyomi' ? `＋秒読み${tc.extra}秒` : tc.mode === 'increment' ? `＋加算${tc.extra}秒` : '');
+}
+
+// 部屋の設定を確かめる（lobby.js から呼ぶ）。settings: { game, n, tc, level }
+function makeValidator(game) {
+    return function validate(st) {
+        const n = [2, 3, 4].includes(+st.n) ? +st.n : null;
+        if (!n) return null;
+        const level = Math.max(1, Math.min(3, Math.floor(+st.level) || 2));
+        const tc = E.normalizeTc(st.tc);
+        return { settings: { game, n, tc, level }, max: n, min: 2,
+            desc: `${GAME_JP[game]} ${n}人・${tcText(tc)}・空いた席はCPU（${CPU_JP[level]}）` };
+    };
+}
+
+// 部屋の開始: 集まった人を席に（くじ引き）、残りはCPU
+function startRoom(people, settings) {
+    const { game, n, tc, level } = settings;
+    people.forEach(p => leave(p, '退出'));
+    const order = [...Array(n).keys()].sort(() => Math.random() - 0.5);
+    const players = new Array(n).fill(null);
+    people.slice(0, n).forEach((p, i) => { players[order[i]] = p; });
+    const cpu = players.map(p => !p);
+    const roomId = 'bg' + Math.random().toString(36).slice(2, 9);
+    const room = { game, n, players, cpu, level, names: players.map(p => p ? (p.playerName || 'プレイヤー') : `CPU（${CPU_JP[level]}）`),
+        state: E.create(game, n), tc, clock: null, timer: null, cpuTimer: null };
+    if (E.clockOn(tc)) room.clock = E.clockCreate(tc, n, Date.now());
+    rooms.set(roomId, room);
+    players.forEach((p, seat) => {
+        if (!p) return;
+        p.bgRoom = roomId; p.bgSeat = seat;
+        send(p, { type: 'bg_start', roomId, game, n, seat, names: room.names, cpu, tc, clock: clockMsg(room) });
+    });
+    schedule(roomId);
+}
+
+// 手をすすめて全員に配る（人もCPUも）
+function applyMove(roomId, seat, legal, now) {
+    const room = rooms.get(roomId);
+    room.state = E.play(room.state, legal);
+    if (room.clock) room.clock = E.clockAfterMove(room.tc, room.clock, room.state.turn, now);
+    room.players.forEach(p => send(p, { type: 'bg_move', seat, move: legal, clock: clockMsg(room) }));
+    schedule(roomId);
+    cleanupIfOver(roomId);
+}
+
+// CPUの番: 少し待ってからサーバーが指す（CPUの考える時間は時計に数えない）
+function runCpu(roomId) {
+    const room = rooms.get(roomId);
+    if (!room || room.state.winner !== null || !room.cpu[room.state.turn]) return;
+    const s = room.state;
+    room.cpuTimer = setTimeout(() => {
+        room.cpuTimer = null;
+        if (rooms.get(roomId) !== room || room.state !== s || s.winner !== null) return;
+        const seat = s.turn;
+        const ai = E.aiMove(s, room.level);
+        const m = ai ? E.findLegal(s, ai) : null;
+        const now = Date.now();
+        if (room.clock) room.clock = { ...room.clock, turnStart: now };
+        if (!m) {
+            room.state = E.resign(s, seat, '指せる手がない');
+            if (room.clock) room.clock = E.clockSwitch(room.clock, room.state.turn, now);
+            room.players.forEach(p => send(p, { type: 'bg_resign', seat, reason: '指せる手がない', clock: clockMsg(room) }));
+            schedule(roomId);
+            cleanupIfOver(roomId);
+            return;
+        }
+        applyMove(roomId, seat, m, now);
+    }, CPU_DELAY_MS);
 }
 
 function move(ws, data) {
@@ -66,11 +104,7 @@ function move(ws, data) {
     const m = data && data.move;
     const legal = m && typeof m === 'object' ? E.findLegal(s, m) : null;
     if (!legal) return send(ws, { type: 'bg_error', reason: 'その手は指せません。' });
-    room.state = E.play(s, legal);
-    if (room.clock) room.clock = E.clockAfterMove(room.tc, room.clock, room.state.turn, now);
-    room.players.forEach(p => send(p, { type: 'bg_move', seat: ws.bgSeat, move: legal, clock: clockMsg(room) }));
-    schedule(ws.bgRoom);
-    cleanupIfOver(ws.bgRoom);
+    applyMove(ws.bgRoom, ws.bgSeat, legal, now);
 }
 
 // 投了・退出・切断: 2人なら相手の勝ち、3・4人ならその人だけ脱落
@@ -92,7 +126,7 @@ function leave(ws, reason) {
     const room = rooms.get(ws.bgRoom);
     if (room) {
         room.players = room.players.map(p => p === ws ? null : p);
-        if (room.players.every(p => !p || p.bgRoom !== ws.bgRoom)) { if (room.timer) clearTimeout(room.timer); rooms.delete(ws.bgRoom); }
+        if (room.players.every(p => !p || p.bgRoom !== ws.bgRoom)) { stopTimers(room); rooms.delete(ws.bgRoom); }
     }
     ws.bgRoom = null; ws.bgSeat = null;
 }
@@ -100,9 +134,13 @@ function leave(ws, reason) {
 function cleanupIfOver(roomId) {
     const room = rooms.get(roomId);
     if (!room) return;
-    if (room.state.winner !== null && room.timer) { clearTimeout(room.timer); room.timer = null; }
+    if (room.state.winner !== null) stopTimers(room);
     if (room.state.winner === null) return;
     if (!room.players.some(p => p && p.readyState === WebSocket.OPEN && p.bgRoom === roomId)) rooms.delete(roomId);
+}
+function stopTimers(room) {
+    if (room.timer) { clearTimeout(room.timer); room.timer = null; }
+    if (room.cpuTimer) { clearTimeout(room.cpuTimer); room.cpuTimer = null; }
 }
 
 // ⏱ 時計: 送る形（残りの持ち時間と、今の番の席。番の始まりは受け取った時刻とする）
@@ -111,8 +149,10 @@ function clockMsg(room) { return room.clock ? { left: room.clock.left, seat: roo
 function schedule(roomId) {
     const room = rooms.get(roomId);
     if (!room) return;
-    if (room.timer) { clearTimeout(room.timer); room.timer = null; }
-    if (!room.clock || room.state.winner !== null) return;
+    stopTimers(room);
+    if (room.state.winner !== null) return;
+    if (room.cpu && room.cpu[room.state.turn]) { runCpu(roomId); return; } // CPUは時間切れにならない
+    if (!room.clock) return;
     const delay = Math.max(0, E.clockDeadline(room.tc, room.clock) - Date.now()) + 30;
     room.timer = setTimeout(() => flag(roomId), delay);
 }
@@ -134,8 +174,6 @@ function flag(roomId) {
 // server.js の message から呼ぶ。ボードゲームのメッセージなら true
 function handle(ws, data) {
     switch (data.type) {
-        case 'bg_find': find(ws, data); return true;
-        case 'bg_cancel': removeFromBgQueues(ws); return true;
         case 'bg_move': move(ws, data); return true;
         case 'bg_resign': resign(ws, '投了'); return true;
         case 'bg_leave': leave(ws, '退出'); return true;
@@ -143,8 +181,7 @@ function handle(ws, data) {
     return false;
 }
 function onClose(ws) {
-    removeFromBgQueues(ws);
     leave(ws, '切断');
 }
 
-module.exports = { handle, onClose, isInBgQueue, isInBgRoom, removeFromBgQueues, _rooms: rooms, _queues: queues };
+module.exports = { handle, onClose, isInBgRoom, startRoom, validateChess: makeValidator('chess'), validateShogi: makeValidator('shogi'), _rooms: rooms };
