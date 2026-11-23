@@ -41,15 +41,20 @@ R8-main/
 │   ├── sfx.js                  # 音（SoundManager・ユニットごとの音）とエフェクト（Fx・画面のゆれ）。main.js より先に読む
 │   ├── main.js                 # メインゲームロジック（描画、更新、当たり判定、通信、Bot、合成）
 │   ├── progress.js             # 実績・今日のミッション・称号・ボスラッシュ・イベント戦のボタン。main.js のあとに読む
+│   ├── lobby.js                # 🏠 部屋の一覧の画面（作る・入る・開始）。いなむー・チェス・将棋・麻雀で共通
 │   ├── boardgames-engine.js    # 将棋・チェスのルール（2〜4人）・CPU。ブラウザとサーバーの両方で使う
 │   ├── boardgames.js           # 将棋・チェスの画面（設定・盤・持ち駒・オンライン）
+│   ├── mahjong-engine.js       # 🀄 麻雀のルール（2〜4人）・点数・CPU。ブラウザとサーバーの両方で使う
+│   ├── mahjong.js              # 🀄 麻雀の画面（牌の絵・卓・ボタン・結果・CPU戦・交代・オンライン）
 │   └── styles.css              # レトロモダンなゲームUIデザイン・アニメーション
 │
 ├── server/                     # サーバー側（Node.js / Express / WebSocket）
 │   ├── server.js               # マッチング、ルーム管理、通信の中継、レート計算、全体チャット
+│   ├── lobby.js                # 🏠 部屋（作る・一覧・入る・開始）。遊びごとに register() で設定の確かめ方と始め方を登録
+│   ├── mahjong-server.js       # 🀄 麻雀のオンライン（全部の牌はサーバーだけが持ち、見えるものだけ送る・CPU・時間制限）
 │   ├── store.js                # データの保存先（MONGODB_URI があれば MongoDB、なければ userdata.json / chat_history.json）
 │   ├── moved.js                # 引っこし案内（MOVED_TO があると server.js の代わりに動く: 301 で新URLへ・片づけ用 sw.js・WebSocket に moved を送る）
-│   └── boardgames-server.js    # 将棋・チェスのマッチング・部屋・手の確認（ルールは client/boardgames-engine.js を require）
+│   └── boardgames-server.js    # 将棋・チェスの対局・手の確認・CPUの席（ルールは client/boardgames-engine.js を require）
 │
 ├── tests/                      # 自動テスト（npm test）: run.js・server.test.js・browser.test.js・lib.js
 ├── docs/
@@ -227,7 +232,7 @@ R8-main/
   - **確かめ方**: 2人チェスはパーフト（初期局面4手先 197,281、Kiwipete など有名な局面）、2人将棋はパーフト（4手先 719,731）がすべて正解です。
 - **画面** `client/boardgames.js`（`BoardGames`）: ホームの「♟ チェス」「☗ 将棋」→ 設定画面（人数・オンライン／CPUと対戦／同じ画面で交代）→ 盤（DOMのマス目。オンラインは自分の席が下に来るようにまわす）。将棋の駒は持ち主の向きに回転、3・4人は持ち主の色の線を付けます。
 - **時間制限**: 時間の決まり `tc = { main: 持ち時間秒(0/60/180/300/600/1800), mode: 'none'|'byoyomi'|'increment', extra: 秒(秒読み10/30/60・加算2/5/10) }` は `normalizeTc()` で正しい値にそろえます。時計 `clock = { left: [席ごとの残りms], turnStart, seat }` の計算（`clockCreate` / `clockDeadline` / `clockView` / `clockAfterMove` / `clockSwitch`）はエンジンにあり、サーバーとブラウザで同じものを使います。秒読みは持ち時間を使い切ったあと毎手 `extra` 秒、加算は指すたびに `extra` 秒増えます。オンラインはサーバーが時計を持ち、`schedule()` のタイマーで時間切れを決めて `bg_resign`（reason: 時間切れ）を配ります。手・投了のメッセージには `clock: { left, seat }` が付き、各画面は受け取った時刻を番の始まりとして表示します。CPU戦・交代はブラウザが時計を持ち、CPUの番は時計を止めます。マッチングの待ち行列は「ゲーム・人数・時間の決まり」ごとです。
-- **オンライン** `server/boardgames-server.js`: `bg_find {game, players}` で待ち行列に入り（`bg_queue` で人数を知らせる）、そろうと `bg_start {seat, names}`。`bg_move` はサーバーが番と合法手を確かめてから全員に配り、各画面は届いた手で盤を進めます（自分の手もサーバーから届いてから反映）。`bg_resign`・`bg_leave`・切断はその人の投了（3・4人は脱落だけ）。`bg_` で始まるメッセージは `server.js` と `main.js` の `handleServerMessage()` から渡します。
+- **オンライン** `server/boardgames-server.js`: 部屋（③-19）で作った人が開始すると `startRoom()` が呼ばれ、`bg_start {seat, names, cpu}`（席はくじ引き、`cpu[席]` が true の席はサーバーが `aiMove()` で指す。CPUの時間は数えない）。`bg_move` はサーバーが番と合法手を確かめてから全員に配り、各画面は届いた手で盤を進めます（自分の手もサーバーから届いてから反映）。`bg_resign`・`bg_leave`・切断はその人の投了（3・4人は脱落だけ）。`bg_` で始まるメッセージは `server.js` と `main.js` の `handleServerMessage()` から渡します。
 
 ### ③-10 軽量化・デバッグ（2026-11-17）
 - **読み込み**: `server.js` で `compression` を使い、送るファイルを gzip 圧縮（約457KB → 約124KB）。
@@ -300,6 +305,22 @@ R8-main/
 - **版の番号**: サーバーが起動時に、クライアントのファイルの中身から番号（`CLIENT_VERSION`、sha1の先頭10文字）を作り、`/` と `/index.html` を配るときに `main.js?v=番号` のように付け、`<meta name="app-version">` を入れます。`/sw.js` の `__VERSION__` も同じ番号に置きかえて配るので、更新するとサービスワーカーも入れかわり、古い覚えたものは消えます。
   - 接続すると `welcome` に `version` が入っていて、画面の版とちがえば（覚えていた古い画面を出した）、試合中・将棋やチェスの途中でなければ1回だけ読みこみ直します（`AppInstall.checkVersion`）。
   - **注意**: クライアントに新しいファイルを足して index.html で読むときは、server.js の `VERSIONED_ASSETS` と sw.js の `ASSETS` にも足してください。
+
+### ③-19 部屋で対戦（2026-11-24）
+- だれかが部屋を作り、ほかの人は一覧から選んで入り、作った人が「開始」を押すと始まる。いなむー・チェス・将棋・麻雀で共通。部屋の対戦ではレートは変わらない（いなむーは試合の記録 `createMatchRecord` を作らない）。いなむーのレート戦（`find_match` の自動マッチング）とイベント戦はそのまま。
+- **サーバー** `server/lobby.js`: `lobby_watch {game}`（一覧を受け取る）・`lobby_create {game, settings}`・`lobby_join {id}`・`lobby_leave`・`lobby_start`（作った人だけ。`min` 人そろっていないと `lobby_error`）。返すのは `lobby_list {game, rooms}` と `lobby_room {room|null, reason}`。作った人が抜けると部屋はなくなる。遊びごとに `Lobby.register(game, { validate(settings) → { settings, max, min, desc }, start(members, settings) })`（`server.js` の下のほう）。部屋に入る前に `leaveEverything()` で待ち行列・前の試合・対局から外す。
+- いなむー: `{ rule: 'normal'|'event' }`、2人そろって開始（`startInamuMatch(a, b, { room: true })`。`created`/`joined` に `room: true` → `gameState.isRoomMatch`）。チェス・将棋: `{ n, tc, level }`、2人以上で開始・空いた席はCPU。麻雀: `{ n, length, level }`、2人以上で開始・空いた席はCPU。
+- **画面** `client/lobby.js`（`Lobby.mount(箱, game, { settings: () => 今の設定 })`）。いなむーは `#room-modal`（`RoomUI`、main.js）、チェス・将棋は設定画面の `#bg-lobby`、麻雀は `#mj-lobby`。つなぎ直したとき（`welcome`）は一覧をもう一度受け取る。
+
+### ③-20 麻雀（2026-11-24）
+- **ルール** `client/mahjong-engine.js`（`MahjongEngine`。ブラウザとサーバーで同じもの）: 牌は0〜135（種類 = 牌>>2。0-8萬・9-17筒・18-26索・27-30東南西北・31-33白發中。赤ドラは5の1枚目 `牌&3===0`）。4人: 136枚・25000点。3人: 萬子2〜8をぬいた108枚・35000点・チーなし・北抜き（抜きドラ）・ツモ損。2人: 136枚・25000点・チーあり・ツモは相手がロンと同じ点を払う。東風戦／半荘戦。だれかがマイナスで終わり、オーラスは親がトップなら終わり。
+- **流れ**: `newGame(rules, rng)` → `G.H.need`（席 → 選べること）を見て `act(G, 席, 行動)`。自分の番 `{discard, riichi, tsumo, ankan, kakan, kita, kyuushu}`、捨て牌への返事 `{ron, pon, kan, chi}`（全員の返事がそろったら ロン → ポン・カン → チー の順に決める。ダブロンあり、4人で3人ロンは三家和）。局が終わると `H.result`（和了: 役・翻・符・点・手牌、流局: テンパイ・流し満貫）、`nextHand(G)` で次。`view(G, 席)` はその席に見えるものだけ（ほかの人の手は枚数）。`pendingSeats(G)` はまだ決めていない席。
+- **役**: 立直・ダブル立直・一発・門前ツモ・平和・断幺九（喰いタンあり）・一盃口・二盃口・役牌（白發中・自風・場風）・海底・河底・嶺上・槍槓・三色同順・一気通貫・混全帯・純全帯・対々和・三暗刻・三色同刻・三槓子・小三元・混老頭・七対子・混一色・清一色。役満: 国士無双・四暗刻・大三元・小四喜・大四喜・字一色・緑一色・清老頭・九蓮宝燈・四槓子・天和・地和（ダブル役満はなし、重なれば足す）。ドラ・裏ドラ・カンドラ（カンしたらすぐめくる）・赤ドラ・抜きドラ。符は門前ロン+10・ツモ+2・刻子/槓子・役牌の雀頭・待ち（嵌張・辺張・単騎+2）、七対子25符、鳴いた平和形のロンは30符。満貫〜数え役満。分け方をすべて調べて一番高いものにする。
+- **決まり**: フリテン（自分の捨て牌・見のがし・立直後の見のがし）、喰い替えの禁止（同じ牌・スジ）、立直は門前・1000点以上・山が人数ぶん以上、立直後の暗槓は待ちが変わらないときだけ。途中流局: 九種九牌・四風連打・四家立直・四槓散了・三家和。流局のテンパイ料は合計 1000×(人数-1)。
+- **CPU** `ai(G, 席, 強さ)`: 向聴数（`shanten()`、萬筒索字ごとに覚えておいて速くする）と受け入れ枚数で切る牌を決める。役牌はポン、ふつう以上は役がありそうで向聴数が進むときだけ鳴く。立直されて手が遠いときはオリ（現物・スジ・字牌の見え方で危なさを数える）。つよいは3副露の相手も警戒し、ドラ・赤を大事にする。テンパイしたら立直。
+- **画面** `client/mahjong.js`（`Mahjong`）: 牌の絵は `Art`（キャンバスで描いて画像にして覚える。横向きは回転した画像）。卓は上・左・右・下の席と真ん中（残り枚数・ドラ表示）、自分の手は下。CPU戦・交代は画面の中で `G` を持ち、`step()` がCPUの番を進める。交代で人が2人以上のときは、番の人が来るたびに目かくし（`#mj-cover`）。
+- **オンライン** `server/mahjong-server.js`: 全部の牌はサーバーだけ。`mj_view {view, events, deadline, cpu}` をそれぞれに送る（ほかの人がひいた牌は events からも消す）。`mj_act {action}`・`mj_next`（結果を見終わった）・`mj_leave`。考える時間は自分の番25秒・鳴き10秒・結果25秒（過ぎるとツモ切り・スキップ・次の局）。抜けた・切れた人の席はCPU。人がいなくなったら部屋を消す。
+- **テスト**: `tests/mahjong.test.js`（向聴数・待ち・有名な手の点数・CPUどうしで30半荘を打って牌の数と点数の合計が合うか）、`server.test.js`（麻雀の部屋・手牌が漏れない・抜けたらCPU）、`browser.test.js`（CPU戦の結果・交代の目かくし・2人オンライン）。
 
 ### ④ シールド系＆マナ回復系の独自特殊能力
 単なる耐久や回復量の大小ではなく、独自の固有スキルを持ちます：
