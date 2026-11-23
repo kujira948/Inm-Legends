@@ -6,6 +6,7 @@ const { failCount } = require('./lib');
 (async () => {
     const started = Date.now();
     try {
+        require('./mahjong.test')();
         await require('./server.test')();
         if (!process.env.SKIP_BROWSER) await require('./browser.test')();
     } catch (e) {
