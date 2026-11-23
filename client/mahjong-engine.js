@@ -1006,7 +1006,8 @@
     const api = {
         KIND_NAME, WIND_JP, kindOf, isRedTile, isYaochu, tileName, doraNext, countsOf,
         shanten, waitsOf, scoreHand, decompositions,
-        newGame, act, nextHand, view, ai, rankOf, defaultRules, seatWind, pendingSeats
+        newGame, act, nextHand, view, ai, rankOf, defaultRules, seatWind, pendingSeats,
+        _refresh: G => setActNeed(G) // テスト用: 手を書きかえたあと、今の番の人の選べることを作り直す
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.MahjongEngine = api;
