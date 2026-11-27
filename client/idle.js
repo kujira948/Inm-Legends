@@ -114,7 +114,7 @@
             const root = document.createElement('div');
             root.id = 'if-root'; root.className = 'mg-root'; root.hidden = true;
             root.innerHTML = `
-                <div class="mg-top"><div class="mg-title">🌾 いなむー農園</div><div class="bg-top-btns"><button id="if-btn-help">📖 遊び方</button><button id="if-btn-close">ホームへ</button></div></div>
+                <div class="mg-top"><div class="mg-title">🌾 いなむー農園</div><div class="bg-top-btns"><button id="if-btn-help" title="遊び方">ℹ</button><button id="if-btn-close" title="ホームへ">🏠</button></div></div>
                 <div id="if-scene-wrap"><canvas id="if-scene"></canvas>
                     <div id="if-hud"><div id="if-rice"></div><div id="if-rps"></div></div>
                     <div id="if-season"></div><div id="if-boost"></div>

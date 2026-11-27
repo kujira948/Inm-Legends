@@ -43,37 +43,37 @@
         inamu: { icon: '🥤', name: 'いなむーレジェンズ', rated: true },
         shogi: {
             icon: '☗', name: '将棋', sub: '2人の正式ルール、3人・4人の十字の盤', color: '#c8a96b',
-            buttons: [['⚡ すぐCPUと対戦（2人・ふつう）', 'btn-gold', () => openBoard('shogi', () => { BoardGames.n = 2; BoardGames.startLocal('cpu'); })],
-                ['▶ 人数・時間を決めて遊ぶ', 'btn-green', () => openBoard('shogi')],
-                ['🌐 部屋で対戦（オンライン）', 'btn-red', () => { openBoard('shogi'); scrollLobby('#bg-lobby'); }],
-                ['👥 同じ画面で交代', 'btn-blue', () => { openBoard('shogi'); scrollLobby('#bg-local-seats'); }]],
+            buttons: [['⚡ すぐCPUと対戦', 'btn-gold', () => openBoard('shogi', () => { BoardGames.n = 2; BoardGames.startLocal('cpu'); })],
+                ['⚙ 決めて遊ぶ', 'btn-green', () => openBoard('shogi')],
+                ['🌐 部屋で対戦', 'btn-red', () => { openBoard('shogi'); scrollLobby('#bg-lobby'); }],
+                ['👥 交代で遊ぶ', 'btn-blue', () => { openBoard('shogi'); scrollLobby('#bg-local-seats'); }]],
             howto: '9×9の盤で、相手の王（玉）を詰ませたら勝ち。取った駒は自分の持ち駒として打てる。相手の陣地（奥の3段）に入ると成れる。3人・4人は十字形の盤で、王を取られた人は脱落、最後に残った人の勝ち。駒を押すと動ける場所に印が出る。',
             records: () => boardRecords('shogi')
         },
         chess: {
             icon: '♟', name: 'チェス', sub: '2人の正式ルール、3人・4人の十字の盤', color: '#81b64c',
-            buttons: [['⚡ すぐCPUと対戦（2人・ふつう）', 'btn-gold', () => openBoard('chess', () => { BoardGames.n = 2; BoardGames.startLocal('cpu'); })],
-                ['▶ 人数・時間を決めて遊ぶ', 'btn-green', () => openBoard('chess')],
-                ['🌐 部屋で対戦（オンライン）', 'btn-red', () => { openBoard('chess'); scrollLobby('#bg-lobby'); }],
-                ['👥 同じ画面で交代', 'btn-blue', () => { openBoard('chess'); scrollLobby('#bg-local-seats'); }]],
+            buttons: [['⚡ すぐCPUと対戦', 'btn-gold', () => openBoard('chess', () => { BoardGames.n = 2; BoardGames.startLocal('cpu'); })],
+                ['⚙ 決めて遊ぶ', 'btn-green', () => openBoard('chess')],
+                ['🌐 部屋で対戦', 'btn-red', () => { openBoard('chess'); scrollLobby('#bg-lobby'); }],
+                ['👥 交代で遊ぶ', 'btn-blue', () => { openBoard('chess'); scrollLobby('#bg-local-seats'); }]],
             howto: '8×8の盤で、相手のキングをチェックメイトしたら勝ち。キャスリング・アンパッサン・プロモーションあり。3人・4人は十字形の盤で、キングを取られた人は脱落。駒を押すと動ける場所に点が出る。',
             records: () => boardRecords('chess')
         },
         mahjong: {
             icon: '🀄', name: '麻雀', sub: '4人・3人・2人のリーチ麻雀', color: '#2f9e57',
-            buttons: [['⚡ すぐCPUと対戦（4人・東風戦）', 'btn-gold', () => { if (window.Mahjong) { Mahjong.open(); Mahjong.n = 4; Mahjong.length = 'east'; Mahjong.startLocal('cpu'); } }],
-                ['▶ 人数・長さを決めて遊ぶ', 'btn-green', () => window.Mahjong && Mahjong.open()],
-                ['🌐 部屋で対戦（オンライン）', 'btn-red', () => { if (window.Mahjong) { Mahjong.open(); scrollLobby('#mj-lobby'); } }],
-                ['👥 同じ画面で交代', 'btn-blue', () => { if (window.Mahjong) { Mahjong.open(); scrollLobby('#mj-local-seats'); } }]],
+            buttons: [['⚡ すぐCPUと対戦', 'btn-gold', () => { if (window.Mahjong) { Mahjong.open(); Mahjong.n = 4; Mahjong.length = 'east'; Mahjong.startLocal('cpu'); } }],
+                ['⚙ 決めて遊ぶ', 'btn-green', () => window.Mahjong && Mahjong.open()],
+                ['🌐 部屋で対戦', 'btn-red', () => { if (window.Mahjong) { Mahjong.open(); scrollLobby('#mj-lobby'); } }],
+                ['👥 交代で遊ぶ', 'btn-blue', () => { if (window.Mahjong) { Mahjong.open(); scrollLobby('#mj-local-seats'); } }]],
             howto: '4面子1雀頭をそろえて和了る、日本のリーチ麻雀。役がないと和了れない。自分の番に手牌を押して捨てる（スマホは2回タップ）。ロン・ポン・チー・カン・リーチは出てくるボタンで。赤ドラ・喰いタンあり。',
             records: () => { const r = Records.get('mahjong'); return [['対局', `${r.played}回`], ['1位', `${r.top || 0}回`], ['平均順位', r.played ? (r.rankSum / r.played).toFixed(2) + '位' : '－']]; }
         },
         reversi: {
             icon: '⚫', name: 'リバーシ', sub: 'はさんでひっくり返す、8×8の陣取り', color: '#1f7a45',
-            buttons: [['⚡ すぐCPUと対戦（ふつう）', 'btn-gold', () => { if (window.Reversi) { Reversi.open(); Reversi.startLocal('cpu'); } }],
-                ['▶ 強さ・色を決めて遊ぶ', 'btn-green', () => window.Reversi && Reversi.open()],
-                ['🌐 部屋で対戦（オンライン）', 'btn-red', () => { if (window.Reversi) { Reversi.open(); scrollLobby('#rv-lobby'); } }],
-                ['👥 同じ画面で交代', 'btn-blue', () => { if (window.Reversi) { Reversi.open(); Reversi.startLocal('local'); } }]],
+            buttons: [['⚡ すぐCPUと対戦', 'btn-gold', () => { if (window.Reversi) { Reversi.open(); Reversi.startLocal('cpu'); } }],
+                ['⚙ 決めて遊ぶ', 'btn-green', () => window.Reversi && Reversi.open()],
+                ['🌐 部屋で対戦', 'btn-red', () => { if (window.Reversi) { Reversi.open(); scrollLobby('#rv-lobby'); } }],
+                ['👥 交代で遊ぶ', 'btn-blue', () => { if (window.Reversi) { Reversi.open(); Reversi.startLocal('local'); } }]],
             howto: '相手の石を自分の石ではさむと、自分の色になる。打てるところがなければパス。2人とも打てなくなったら、石の多いほうの勝ち。角を取ると強い。',
             records: () => boardRecords('reversi')
         },
@@ -91,17 +91,17 @@
         },
         block: {
             icon: '🟦', name: 'ブロック', sub: 'ブロックを並べて消す、落ちものパズル', color: '#5fd8ff',
-            buttons: [['⏱ 40ライン（タイムアタック）', 'btn-gold', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('40l'); } }],
+            buttons: [['⏱ 40ライン', 'btn-gold', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('40l'); } }],
                 ['🤖 CPUと対戦', 'btn-green', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('cpu'); } }],
-                ['🌐 部屋で対戦（2〜4人）', 'btn-red', () => { if (window.BlockGame) { BlockGame.open(); scrollLobby('#bk-lobby'); } }],
-                ['⚙ 設定・強さを変える', 'btn-blue', () => window.BlockGame && BlockGame.open()]],
+                ['🌐 部屋で対戦', 'btn-red', () => { if (window.BlockGame) { BlockGame.open(); scrollLobby('#bk-lobby'); } }],
+                ['⚙ 設定', 'btn-blue', () => window.BlockGame && BlockGame.open()]],
             howto: '← → 移動、↓ ゆっくり、スペース 一気に落とす、↑/X 右回転、Z 左回転、A 180°、C/Shift ホールド（スマホは画面のボタン）。横1列そろえると消える。2列以上・Tスピン・RENで相手におじゃまラインを送れる。',
             records: () => { const b = +(localStorage.getItem('inamu_block_40l') || 0); const r = Records.get('block'); return [['40ライン 自己ベスト', b ? fmtTime(b) : '－'], ['対戦', `${r.played}回`], ['勝ち', `${r.wins}回`]]; }
         },
         rhythm: {
             icon: '🎵', name: 'リズム', sub: '音楽のない音ゲー。拍の音でリズムをとる', color: '#c08bff',
             buttons: [['▶ 曲をえらぶ', 'btn-gold', () => window.RhythmGame && RhythmGame.open()],
-                ['🎲 ランダム譜面（NORMAL）', 'btn-green', () => { if (window.RhythmGame) { RhythmGame.open(); RhythmGame.songIdx = 3; RhythmGame.diff = 1; RhythmGame.start(); } }]],
+                ['🎲 ランダム', 'btn-green', () => { if (window.RhythmGame) { RhythmGame.open(); RhythmGame.songIdx = 3; RhythmGame.diff = 1; RhythmGame.start(); } }]],
             howto: '上から来るノーツが下の線に重なった瞬間に押す。キーボードは D F J K、スマホはレーンをタップ。長押しノーツは終わりまで押し続ける。ピンクの矢印（フリック）は押すだけでもOK。',
             records: () => { const b = read('inamu_rhythm_best', {}); const ks = Object.keys(b); const best = ks.reduce((m, k) => Math.max(m, b[k].score), 0); return [['遊んだ譜面', `${ks.length}つ`], ['最高スコア', best ? best.toLocaleString() : '－'], ['FULL COMBO', `${ks.filter(k => b[k].fc).length}つ`], ['ALL PERFECT', `${ks.filter(k => b[k].ap).length}つ`]]; }
         }
@@ -201,7 +201,7 @@
             if (status && !status.classList.contains('hidden')) { const s = document.createElement('div'); s.className = 'server-status'; s.textContent = status.textContent; H.appendChild(s); }
             const btns = document.createElement('div'); btns.className = 'hub-btns';
             (G.buttons || []).forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.className = 'btn-big hub-btn ' + cls + (G.tut && label.startsWith('🎓') && window.Coach && !Coach.done(G.tut) ? ' hub-new' : ''); b.textContent = label; b.onclick = fn; btns.appendChild(b); });
-            const how = document.createElement('button'); how.className = 'btn-sub hub-how'; how.textContent = '📖 遊び方';
+            const how = document.createElement('button'); how.className = 'btn-sub hub-how'; how.textContent = 'ℹ 遊び方';
             how.onclick = () => Hub.popup(`📖 ${G.name}の遊び方`, G.howto || '');
             btns.appendChild(how);
             H.append(btns);
@@ -224,6 +224,21 @@
         }
     };
     window.Hub = Hub;
+
+    // ℹ 長いルールの文（.bg-rule）は、ボタンを押したときだけ出す。ボタンの絵（data-sprite）はユニットの絵を使う
+    function tidy() {
+        document.querySelectorAll('.bg-rule:not([data-tidy])').forEach(r => {
+            r.dataset.tidy = '1';
+            const b = document.createElement('button'); b.className = 'rule-toggle'; b.textContent = 'ℹ ルール';
+            b.onclick = () => { r.classList.toggle('open'); b.classList.toggle('on'); };
+            r.parentNode.insertBefore(b, r);
+        });
+        if (typeof ASSETS !== 'undefined') document.querySelectorAll('img[data-sprite]:not([src])').forEach(im => { const s = ASSETS[im.dataset.sprite]; if (s) im.src = s.toDataURL(); });
+    }
+    // ページが変わったら少し待ってから1回だけ（試合中など、変化が多いときに重くならないように）
+    let tidyTimer = 0;
+    new MutationObserver(() => { if (!tidyTimer) tidyTimer = setTimeout(() => { tidyTimer = 0; tidy(); }, 500); }).observe(document.body, { childList: true, subtree: true });
+    setTimeout(tidy, 500);
 
     // ---------------- 🏠 部屋の一覧（全部のゲーム） ----------------
     window.GAME_ICONS = { inamu: '🥤', chess: '♟', shogi: '☗', mahjong: '🀄', reversi: '⚫', block: '🟦' };

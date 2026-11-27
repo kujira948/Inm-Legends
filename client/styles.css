@@ -1948,3 +1948,12 @@ button.bk-mode { cursor: pointer; }
 @keyframes coachHL { 50% { outline-color: rgba(255, 215, 0, 0.25); box-shadow: 0 0 18px rgba(255, 215, 0, 0.7); } }
 .hub-new { position: relative; }
 .hub-new::after { content: 'NEW'; position: absolute; top: -8px; right: -6px; background: #e74c3c; color: #fff; font-size: 0.65rem; font-weight: bold; border-radius: 8px; padding: 1px 6px; }
+
+/* ✨ 文字を減らす: 説明はℹで開く・モードの説明文はかくす・ボタンの絵 */
+.bg-rule { display: none; }
+.bg-rule.open { display: block; }
+.rule-toggle { background: rgba(255, 255, 255, 0.06); color: #9fb0d0; border: 1px solid #3a4565; border-radius: 14px; padding: 3px 12px; font-size: 0.8rem; margin: 4px 0; }
+.rule-toggle.on { color: #ffd700; border-color: #b58900; }
+.bg-mode > .bg-note { display: none; }
+.act-ic { width: 1.4em; height: 1.4em; image-rendering: pixelated; vertical-align: middle; margin-right: 2px; }
+.bg-top-btns button { min-width: 2.6em; }

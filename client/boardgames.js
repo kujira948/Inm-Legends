@@ -66,20 +66,20 @@
                             <div class="bg-note">自分1人と、ほかの席はすべてCPU。</div>
                         </div>
                         <div class="bg-mode">
-                            <button id="bg-btn-local" class="bg-big">👥 同じ画面で交代</button>
+                            <button id="bg-btn-local" class="bg-big">👥 交代で遊ぶ</button>
                             <div class="bg-note">1台の画面を回して指します。席ごとにCPUにもできます。</div>
                             <div id="bg-local-seats"></div>
                         </div>
                     </div>
-                    <button id="bg-btn-close" class="bg-back">← ホームにもどる</button>
+                    <button id="bg-btn-close" class="bg-back">🏠 ホーム</button>
                 </div>
                 <div id="bg-game" hidden>
                     <div id="bg-top">
                         <div id="bg-title"></div>
                         <div id="bg-turn"></div>
                         <div class="bg-top-btns">
-                            <button id="bg-btn-resign">投了</button>
-                            <button id="bg-btn-exit">ホームへ</button>
+                            <button id="bg-btn-resign" title="投了する">🏳 投了</button>
+                            <button id="bg-btn-exit" title="やめる">🚪</button>
                         </div>
                     </div>
                     <div id="bg-players"></div>

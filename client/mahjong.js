@@ -167,18 +167,18 @@
                             <div class="bg-note">自分1人と、ほかの席はすべてCPU。</div>
                         </div>
                         <div class="bg-mode">
-                            <button id="mj-btn-local" class="bg-big">👥 同じ画面で交代</button>
+                            <button id="mj-btn-local" class="bg-big">👥 交代で遊ぶ</button>
                             <div class="bg-note">1台を回して打ちます。番が来た人だけが手牌を見られるように、目かくしの画面が出ます。席ごとにCPUにもできます。</div>
                             <div id="mj-local-seats"></div>
                         </div>
                     </div>
-                    <button id="mj-btn-close" class="bg-back">← ホームにもどる</button>
+                    <button id="mj-btn-close" class="bg-back">🏠 ホーム</button>
                 </div>
                 <div id="mj-game" hidden>
                     <div id="mj-top">
                         <div id="mj-title"></div>
                         <div id="mj-round"></div>
-                        <div class="bg-top-btns"><button id="mj-btn-exit">ホームへ</button></div>
+                        <div class="bg-top-btns"><button id="mj-btn-exit" title="やめる">🚪</button></div>
                     </div>
                     <div id="mj-stage">
                         <div id="mj-board">

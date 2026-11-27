@@ -196,11 +196,11 @@
                     <div class="td-section">難しさ</div>
                     <div class="bg-choice" id="td-diffs"></div>
                     <button id="td-btn-start" class="bg-big td-start">▶ 出陣！</button>
-                    <div class="bg-choice td-sub"><button id="td-btn-ach">🏅 実績</button><button id="td-btn-help">📖 遊び方</button><button id="td-btn-close">← ホームへ</button></div>
+                    <div class="bg-choice td-sub"><button id="td-btn-ach">🏅 実績</button><button id="td-btn-help">ℹ 遊び方</button><button id="td-btn-close">🏠 ホーム</button></div>
                 </div>
                 <div id="td-game" hidden>
                     <div class="mg-top"><div class="mg-title" id="td-hud"></div>
-                        <div class="bg-top-btns"><button id="td-btn-wave">▶ 次のウェーブ</button><button id="td-btn-speed">×1</button><button id="td-btn-pause">⏸</button><button id="td-btn-exit">やめる</button></div></div>
+                        <div class="bg-top-btns"><button id="td-btn-wave" title="次のウェーブ">▶ 次</button><button id="td-btn-speed" title="速さ">×1</button><button id="td-btn-pause" title="一時停止">⏸</button><button id="td-btn-exit" title="やめる">🚪</button></div></div>
                     <div id="td-next"></div>
                     <div id="td-wrap"><canvas id="td-canvas"></canvas><div id="td-banner"></div></div>
                     <div id="td-skills"></div>

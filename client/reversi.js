@@ -30,12 +30,12 @@
                             <div class="bg-note">部屋を作るか、一覧から入ります。2人そろって、作った人が「開始」を押すと始まります（色はくじ引き）。</div>
                             <div id="rv-lobby"></div></div>
                         <div class="bg-mode"><button id="rv-btn-cpu" class="bg-big">🤖 CPUと対戦</button></div>
-                        <div class="bg-mode"><button id="rv-btn-local" class="bg-big">👥 同じ画面で交代</button></div>
+                        <div class="bg-mode"><button id="rv-btn-local" class="bg-big">👥 交代で遊ぶ</button></div>
                     </div>
-                    <button id="rv-btn-close" class="bg-back">← ホームにもどる</button>
+                    <button id="rv-btn-close" class="bg-back">🏠 ホーム</button>
                 </div>
                 <div id="rv-game" hidden>
-                    <div class="mg-top"><div class="mg-title" id="rv-title">⚫ リバーシ</div><div class="bg-top-btns"><button id="rv-btn-resign">投了</button><button id="rv-btn-exit">ホームへ</button></div></div>
+                    <div class="mg-top"><div class="mg-title" id="rv-title">⚫ リバーシ</div><div class="bg-top-btns"><button id="rv-btn-resign" title="投了する">🏳 投了</button><button id="rv-btn-exit" title="やめる">🚪</button></div></div>
                     <div id="rv-score"></div>
                     <div id="rv-board"></div>
                     <div id="rv-msg" class="mg-msg"></div>

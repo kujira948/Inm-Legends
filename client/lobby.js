@@ -85,27 +85,27 @@
                     st.disabled = r.members.length < r.min;
                     st.onclick = () => this.start();
                     row.appendChild(st);
-                    const cl = el('button', 'lb-leave', '部屋を閉じる'); cl.onclick = () => this.leave(); row.appendChild(cl);
+                    const cl = el('button', 'lb-leave', '✖ 閉じる'); cl.onclick = () => this.leave(); row.appendChild(cl);
                 } else {
-                    row.appendChild(el('div', 'lb-wait', '⏳ 部屋を作った人が開始するのを待っています…'));
-                    const lv = el('button', 'lb-leave', '部屋を出る'); lv.onclick = () => this.leave(); row.appendChild(lv);
+                    row.appendChild(el('div', 'lb-wait', '⏳ 開始を待っています…'));
+                    const lv = el('button', 'lb-leave', '🚪 出る'); lv.onclick = () => this.leave(); row.appendChild(lv);
                 }
                 panel.appendChild(row);
                 box.appendChild(panel);
             } else {
                 if (this.opts.onCreate) { const mk = el('button', 'lb-create', '＋ 部屋を作る'); mk.onclick = () => this.opts.onCreate(); box.appendChild(mk); }
-                else { const mk = el('button', 'lb-create', '＋ 部屋を作る（上の設定で）'); mk.onclick = () => this.create(); box.appendChild(mk); }
-                const head = el('div', 'lb-head', `入れる部屋（${this.list.length}）`);
+                else { const mk = el('button', 'lb-create', '＋ 部屋を作る'); mk.onclick = () => this.create(); box.appendChild(mk); }
+                const head = el('div', 'lb-head', `🏠 ${this.list.length}`);
                 box.appendChild(head);
                 const ul = el('div', 'lb-list');
-                if (!this.list.length) ul.appendChild(el('div', 'lb-none', 'まだ部屋がありません。部屋を作って、友だちに入ってもらいましょう。'));
+                if (!this.list.length) ul.appendChild(el('div', 'lb-none', 'まだ部屋はありません'));
                 this.list.forEach(x => {
                     const it = el('div', 'lb-item');
                     const info = el('div', 'lb-info');
                     info.appendChild(el('div', 'lb-item-title', `${(window.GAME_ICONS && GAME_ICONS[x.game]) || '🏠'} ${x.host} の部屋　👥 ${x.count}/${x.max}`));
                     info.appendChild(el('div', 'lb-desc', x.desc));
                     it.appendChild(info);
-                    const jb = el('button', 'lb-join', x.count >= x.max ? '満員' : '入る');
+                    const jb = el('button', 'lb-join', x.count >= x.max ? '満員' : '▶ 入る');
                     jb.disabled = x.count >= x.max;
                     jb.onclick = () => this.join(x.id);
                     it.appendChild(jb);

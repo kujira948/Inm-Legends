@@ -76,10 +76,10 @@
                     <div class="bg-row"><span class="bg-label">ノーツの速さ</span><div class="bg-choice"><button id="rh-spd-down">－</button><b id="rh-spd"></b><button id="rh-spd-up">＋</button></div></div>
                     <div class="bg-row"><span class="bg-label">タイミング調整</span><div class="bg-choice"><button id="rh-off-down">早く</button><b id="rh-off"></b><button id="rh-off-up">遅く</button></div></div>
                     <button id="rh-btn-start" class="bg-big">▶ スタート</button>
-                    <button id="rh-btn-close" class="bg-back">← ホームにもどる</button>
+                    <button id="rh-btn-close" class="bg-back">🏠 ホーム</button>
                 </div>
                 <div id="rh-game" hidden>
-                    <div class="mg-top"><div class="mg-title" id="rh-title"></div><div class="bg-top-btns"><button id="rh-btn-exit">やめる</button></div></div>
+                    <div class="mg-top"><div class="mg-title" id="rh-title"></div><div class="bg-top-btns"><button id="rh-btn-exit" title="やめる">🚪</button></div></div>
                     <canvas id="rh-canvas"></canvas>
                 </div>
                 <div id="rh-dialog" class="mg-dialog" hidden><div class="bg-panel" id="rh-dialog-body"></div></div>`;

@@ -5351,10 +5351,10 @@ function toggleExtractionMode() {
     const btn = document.getElementById('btn-toggle-fusion-mode');
     if (gameState.extractionMode) {
         statusMsg.innerText = "【合成モードON】合体させたい2つのユニットを順番にクリックしてください！（空いているマスを押すと合成モードを終えてユニットを置きます）";
-        if (btn) { btn.style.background = '#0aa'; btn.innerText = 'キャンセル(E)'; }
+        if (btn) { btn.style.background = '#0aa'; btn.innerText = '✖ やめる'; }
     } else {
         statusMsg.innerText = "";
-        if (btn) { btn.style.background = '#066'; btn.innerText = '合成(E)'; }
+        if (btn) { btn.style.background = '#066'; btn.innerText = '🔀 合成'; }
     }
 }
 
