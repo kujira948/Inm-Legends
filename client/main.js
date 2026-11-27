@@ -2178,6 +2178,9 @@ function startBotMatch(opts = {}) {
 function init() {
     const savedName = localStorage.getItem('inamu_player_name');
     if (savedName) document.getElementById('player-name').value = savedName;
+    if (NameGate.needed()) NameGate.open();
+    const offBox = document.getElementById('offline-box');
+    if (offBox) offBox.addEventListener('toggle', () => { if (offBox.open) requestOfflinePlayers(); });
 
     const nameInput = document.getElementById('player-name');
     if (nameInput) {
@@ -2814,10 +2817,71 @@ function applyChatVisibility() {
 }
 
 function savePlayerName() {
-    const nameInput = document.getElementById('player-name').value || 'いなむー';
+    const raw = (document.getElementById('player-name').value || '').trim();
+    const nameInput = raw || 'いなむー';
+    // 名前を決める画面が出ているときは、ちゃんとした名前が入るまで保存しない
+    if (!raw && NameGate.isOpen()) return;
     localStorage.setItem('inamu_player_name', nameInput);
     gameState.players[gameState.playerSide].name = nameInput;
+    if (raw && NameGate.isOpen()) NameGate.close();
 }
+
+// ✏ 名前がまだないときは、決めるまで先に進めない
+const NameGate = {
+    el() { return document.getElementById('name-modal'); },
+    isOpen() { const m = this.el(); return !!(m && !m.classList.contains('hidden')); },
+    needed() { try { return !(localStorage.getItem('inamu_player_name') || '').trim(); } catch (e) { return false; } },
+    open() {
+        const m = this.el();
+        if (!m) return;
+        m.classList.remove('hidden');
+        const inp = document.getElementById('name-modal-input');
+        const ok = document.getElementById('name-modal-ok');
+        const note = document.getElementById('name-modal-note');
+        const submit = () => {
+            const v = (inp.value || '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
+            if (!v) { note.textContent = '名前を入れてください。'; inp.focus(); return; }
+            if (v.length > 10) { note.textContent = '10文字までにしてください。'; return; }
+            document.getElementById('player-name').value = v;
+            savePlayerName();
+            this.close();
+            try { sendRegisterPlayerName(); } catch (e) {}
+            CloudSyncManager.save({ name: v }).then(() => CloudSyncManager.updateRankingDisplay()).catch(() => {});
+        };
+        ok.onclick = submit;
+        inp.onkeydown = e => { if (e.key === 'Enter') submit(); };
+        setTimeout(() => inp.focus(), 50);
+    },
+    close() { const m = this.el(); if (m) m.classList.add('hidden'); }
+};
+
+// 👀 いま何をしているか（オンラインの一覧に出る）。2秒ごとに見て、変わったらサーバーへ
+const Presence = {
+    last: '',
+    current() {
+        try {
+            if (gameState.isPlaying) return gameState.isPractice ? 'practice' : gameState.bossStage ? 'boss' : gameState.isBotMatch ? 'cpu' : 'home';
+            if (window.BoardGames && BoardGames.isOpen()) return `${BoardGames.game}-${BoardGames.mode || 'menu'}`.replace('-online', '-menu');
+            if (window.Mahjong && Mahjong.isOpen()) return `mahjong-${Mahjong.mode || 'menu'}`.replace('-online', '-menu');
+            for (const [name, key] of [['Reversi', 'reversi'], ['BlockGame', 'block'], ['TowerDefense', 'td'], ['IdleFarm', 'idle'], ['RhythmGame', 'rhythm']]) {
+                const g = window[name];
+                if (g && g.isOpen && g.isOpen()) return g.activityKey ? g.activityKey() : key;
+            }
+            const deck = document.getElementById('deck-modal');
+            if (deck && !deck.classList.contains('hidden')) return 'deck';
+            const ency = document.getElementById('encyclopedia-modal');
+            if (ency && !ency.classList.contains('hidden')) return 'ency';
+        } catch (e) {}
+        return 'home';
+    },
+    tick() {
+        const a = this.current();
+        if (a === this.last || !socket || socket.readyState !== WebSocket.OPEN) return;
+        this.last = a;
+        socket.send(JSON.stringify({ type: 'presence', activity: a }));
+    }
+};
+setInterval(() => Presence.tick(), 2000);
 
 function updateUnitUI() {
     const selector = document.getElementById('unit-selector');
@@ -3150,7 +3214,8 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
                 const badge = document.createElement('span');
                 const st = PLAYER_STATUS_LABEL[p.status] ? p.status : 'idle';
                 badge.className = 'status-badge status-' + st;
-                badge.textContent = PLAYER_STATUS_LABEL[st];
+                badge.textContent = p.activity || PLAYER_STATUS_LABEL[st]; // いま何をしているか（例: 麻雀（オンライン））
+                badge.title = PLAYER_STATUS_LABEL[st];
                 const elo = document.createElement('span');
                 elo.className = 'elo';
                 elo.textContent = typeof p.elo === 'number' ? p.elo : '-';
@@ -3167,6 +3232,55 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
     }
 }
 
+// ⚪ オフラインの人（一度でも来たことがある全員）。ホームを見ているときに30秒ごとにもらう
+function relTime(ms, now) {
+    if (!ms) return '不明';
+    const d = Math.max(0, (now || Date.now()) - ms), m = Math.floor(d / 60000);
+    if (m < 1) return 'さっき';
+    if (m < 60) return `${m}分前`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}時間前`;
+    const day = Math.floor(h / 24);
+    if (day < 30) return `${day}日前`;
+    if (day < 365) return `${Math.floor(day / 30)}か月前`;
+    return `${Math.floor(day / 365)}年前`;
+}
+function updateOfflinePlayersUI(players, now) {
+    const list = document.getElementById('offline-players-list');
+    const count = document.getElementById('offline-count');
+    if (count) count.textContent = players.length;
+    if (!list) return;
+    list.innerHTML = '';
+    if (!players.length) { list.innerHTML = '<li class="home-empty">いません</li>'; return; }
+    const frag = document.createDocumentFragment();
+    players.forEach(p => {
+        const li = document.createElement('li');
+        li.className = 'home-list-row offline';
+        const name = document.createElement('span'); name.className = 'name'; name.textContent = p.name;
+        const right = document.createElement('span'); right.style.display = 'flex'; right.style.gap = '5px'; right.style.alignItems = 'center';
+        const seen = document.createElement('span'); seen.className = 'status-badge status-offline'; seen.textContent = relTime(p.lastSeen, now);
+        const elo = document.createElement('span'); elo.className = 'elo'; elo.textContent = p.elo;
+        right.append(seen, elo); li.append(name, right); frag.appendChild(li);
+    });
+    list.appendChild(frag);
+}
+function requestOfflinePlayers() {
+    if (socket && socket.readyState === WebSocket.OPEN && !menuOverlay.classList.contains('hidden')) socket.send(JSON.stringify({ type: 'get_offline' }));
+}
+setInterval(requestOfflinePlayers, 30000);
+
+// 📢 大きな通知（お知らせ・開発者用コマンドの結果）
+function bigNotice(text, cls, ms) {
+    let box = document.getElementById('chat-toasts');
+    if (!box) { box = document.createElement('div'); box.id = 'chat-toasts'; document.body.appendChild(box); }
+    const t = document.createElement('div');
+    t.className = 'chat-toast ' + (cls || '');
+    t.textContent = text;
+    box.appendChild(t);
+    while (box.children.length > 4) box.removeChild(box.firstChild);
+    setTimeout(() => { t.classList.add('hide'); setTimeout(() => t.remove(), 400); }, ms || 6000);
+}
+
 // 全体チャットに1件追加（名前・文字は「ただの文字」として表示）
 function appendLobbyChatMessage(m) {
     const box = document.getElementById('lobby-chat-messages');
@@ -3174,7 +3288,7 @@ function appendLobbyChatMessage(m) {
     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
     const row = document.createElement('div');
     const myName = (document.getElementById('player-name') || {}).value || '';
-    row.className = 'lobby-chat-msg' + (m.name && m.name === myName.trim() ? ' me' : '');
+    row.className = 'lobby-chat-msg' + (m.name && m.name === myName.trim() ? ' me' : '') + (m.announce ? ' announce' : '');
     const time = document.createElement('span');
     time.className = 'lobby-chat-time';
     const d = new Date(m.time || Date.now());
@@ -3201,8 +3315,9 @@ function showLobbyChatNote(text) {
 function sendLobbyChat() {
     const input = document.getElementById('lobby-chat-input');
     if (!input || !isChatEnabled()) return;
-    const text = input.value.trim();
+    let text = input.value.trim();
     if (!text) return;
+    if (!/^\/admin(\s|$)/i.test(text) && text.length > 50) { text = text.slice(0, 50); }
     if (!socket || socket.readyState !== WebSocket.OPEN) {
         showLobbyChatNote('サーバーにつながっていません。');
         return;
@@ -3453,6 +3568,7 @@ function handleServerMessage(data) {
         case 'welcome':
             myPlayerId = data.playerId;
             AppInstall.checkVersion(data.version);
+            Presence.last = ''; setTimeout(() => { Presence.tick(); requestOfflinePlayers(); }, 300);
             // つなぎ直したとき: サーバーでは前の部屋から出ているので、一覧をもう一度受け取る
             if (window.Lobby && Lobby.box) { if (Lobby.room) { Lobby.room = null; Lobby.note = '通信が切れたので、部屋から出ました。'; } Lobby.sendMsg({ type: 'lobby_watch', game: Lobby.game }); Lobby.render(); }
             break;
@@ -3485,6 +3601,24 @@ function handleServerMessage(data) {
             if (box) box.scrollTop = box.scrollHeight;
             break;
         }
+        case 'offline_players':
+            updateOfflinePlayersUI(Array.isArray(data.players) ? data.players : [], data.now);
+            break;
+        case 'announcement': // 📢 開発者からのお知らせ（チャットを切っていても出す）
+            bigNotice('📢 ' + String(data.text || ''), 'announce', 10000);
+            try { if (window.SoundManager) SoundManager.sfx('ui', 'achieve', { gap: 0, important: true }); } catch (e) {}
+            break;
+        case 'admin_result':
+            bigNotice('🔑 ' + String(data.text || ''), data.ok ? 'announce' : '', 6000);
+            showLobbyChatNote(String(data.text || ''));
+            break;
+        case 'admin_unlock': // 🔑 図鑑のシークレットを全部開放（打った本人だけ）
+            try {
+                const disc = JSON.parse(localStorage.getItem('inamu_discovered_chimeras') || '[]');
+                const all = [...new Set(disc.concat(Object.values(SECRET_CHIMERAS).map(c => c.id)))];
+                CloudSyncManager.saveDiscoveredChimeras(all);
+            } catch (e) { console.error(e); }
+            break;
         case 'lobby_chat':
             appendLobbyChatMessage(data.message);
             notifyLobbyChat(data.message);

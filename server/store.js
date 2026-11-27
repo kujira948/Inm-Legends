@@ -19,6 +19,7 @@ const users = new Map();      // token -> データ
 const dirtyUsers = new Set(); // 保存が必要な token
 let chat = [];
 let chatDirty = false;
+const deletedUsers = new Set();
 let mode = 'file';
 let db = null;
 let flushTimer = null;
@@ -68,9 +69,11 @@ async function flush() {
     if (flushing) { schedule(); return; }
     flushing = true;
     const tokens = [...dirtyUsers]; dirtyUsers.clear();
+    const removed = [...deletedUsers]; deletedUsers.clear();
     const hadChat = chatDirty;
     try {
         if (mode === 'mongo') {
+            if (removed.length) await db.collection('users').deleteMany({ _id: { $in: removed } });
             if (tokens.length) {
                 await db.collection('users').bulkWrite(tokens.filter(t => users.has(t)).map(t => ({
                     replaceOne: { filter: { _id: t }, replacement: users.get(t), upsert: true }
@@ -81,7 +84,7 @@ async function flush() {
                 await db.collection('meta').replaceOne({ _id: 'lobby_chat' }, { messages: chat }, { upsert: true });
             }
         } else {
-            if (tokens.length) {
+            if (tokens.length || removed.length) {
                 await fs.promises.writeFile(USER_FILE, JSON.stringify(Object.fromEntries(users), null, 2), 'utf8');
             }
             if (chatDirty) {
@@ -93,6 +96,7 @@ async function flush() {
         console.error('[データ] 保存エラー（あとでもう一度保存します）:', err.message);
         // 失敗した分はもう一度
         tokens.forEach(t => dirtyUsers.add(t));
+        removed.forEach(t => deletedUsers.add(t));
         if (hadChat) chatDirty = true;
         schedule();
     } finally {
@@ -108,6 +112,8 @@ module.exports = {
     getUser: t => users.get(t),
     setUser(t, d) { users.set(t, d); dirtyUsers.add(t); schedule(); },
     markUser(t) { if (users.has(t)) { dirtyUsers.add(t); schedule(); } },
+    // アカウントを消す（開発者用コマンド）
+    deleteUser(t) { if (!users.has(t)) return false; users.delete(t); dirtyUsers.delete(t); deletedUsers.add(t); schedule(); return true; },
     getChat: () => chat,
     setChat(list) { chat = list; chatDirty = true; schedule(); }
 };

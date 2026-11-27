@@ -147,6 +147,10 @@
                 <div class="home-waiting">
                     対戦相手を探している人: <span id="waiting-count">0</span>人
                 </div>
+                <details id="offline-box" class="offline-box">
+                    <summary>⚪ オフライン (<span id="offline-count">0</span>人)</summary>
+                    <ul id="offline-players-list" class="home-list home-offline"></ul>
+                </details>
             </div>
 
             <!-- 下: 全体チャット -->
@@ -154,7 +158,7 @@
                 <div class="home-panel-title">💬 全体チャット</div>
                 <div id="lobby-chat-messages"></div>
                 <div class="lobby-chat-row">
-                    <input type="text" id="lobby-chat-input" placeholder="みんなにメッセージ（50文字まで）" maxlength="50">
+                    <input type="text" id="lobby-chat-input" placeholder="みんなにメッセージ（50文字まで）" maxlength="400">
                     <button id="btn-lobby-chat-send">送信</button>
                 </div>
                 <div id="lobby-chat-note"></div>
@@ -481,6 +485,17 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- ✏ 名前を決める（名前がないときは、決めるまで先に進めない） -->
+    <div id="name-modal" class="hidden">
+        <div class="name-box">
+            <div class="name-title">ようこそ！</div>
+            <div class="name-sub">まず、あなたの名前を決めてください。<br>オンラインの一覧・ランキング・チャットに出ます。</div>
+            <input type="text" id="name-modal-input" maxlength="10" placeholder="名前（10文字まで）" autocomplete="nickname">
+            <div id="name-modal-note" class="name-note"></div>
+            <button id="name-modal-ok" class="btn-gold">決定</button>
         </div>
     </div>
 

@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const BoardGamesServer = require('./boardgames-server'); // ♟ ☗ 将棋・チェス
 const Lobby = require('./lobby'); // 🏠 部屋（作る・一覧から入る・開始）
 const MahjongServer = require('./mahjong-server'); // 🀄 麻雀
+const ExtraGamesServer = require('./extra-games-server'); // 🟦 落ちものパズル・⚫ リバーシ（オンライン）
 const compression = require('compression'); // 送るファイルを圧縮（軽量化）
 
 const app = express();
@@ -143,6 +144,50 @@ function playerStatus(ws) {
     return 'idle';
 }
 
+// いま何をしているか（一覧に出す）。サーバーが知っている対戦は先に、それ以外はブラウザから届いた presence
+const GAME_JP = { chess: 'チェス', shogi: '将棋', mahjong: '麻雀', inamu: 'いなむー', reversi: 'リバーシ', block: '落ちものパズル' };
+const ACTIVITY_JP = {
+    home: 'ホーム', cpu: 'いなむー CPU対戦', boss: 'ボスラッシュ', practice: '練習場', deck: 'デッキ編成', ency: '図鑑を見ている',
+    'chess-menu': 'チェスの準備', 'chess-cpu': 'チェス（CPU）', 'chess-local': 'チェス（交代）',
+    'shogi-menu': '将棋の準備', 'shogi-cpu': '将棋（CPU）', 'shogi-local': '将棋（交代）',
+    'mahjong-menu': '麻雀の準備', 'mahjong-cpu': '麻雀（CPU）', 'mahjong-local': '麻雀（交代）',
+    'reversi-menu': 'リバーシの準備', 'reversi-cpu': 'リバーシ（CPU）', 'reversi-local': 'リバーシ（交代）',
+    'block-menu': '落ちものパズルの準備', 'block-solo': '落ちものパズル（ひとり）', 'block-cpu': '落ちものパズル（CPU）',
+    td: 'タワーディフェンス', idle: '放置ゲーム', rhythm: '音ゲー'
+};
+function playerActivity(ws) {
+    if (ws.roomId && rooms.has(ws.roomId)) return ws.inamuKind === 'room' ? 'いなむー 部屋の対戦' : ws.inamuKind === 'event' ? 'いなむー イベント戦' : 'いなむー レート戦';
+    const bg = ws.bgRoom && BoardGamesServer._rooms.get(ws.bgRoom);
+    if (bg) return `${GAME_JP[bg.game] || bg.game}（オンライン）`;
+    if (MahjongServer.isInMjRoom(ws)) return '麻雀（オンライン）';
+    if (ExtraGamesServer.activity(ws)) return ExtraGamesServer.activity(ws);
+    const lr = ws.lobbyRoom && Lobby._rooms.get(ws.lobbyRoom);
+    if (lr) return `部屋で待っている（${GAME_JP[lr.game] || lr.game}）`;
+    if (matchmakingQueues.rated.includes(ws)) return 'レート戦の相手を探している';
+    if (matchmakingQueues.event.includes(ws)) return 'イベント戦の相手を探している';
+    return ACTIVITY_JP[ws.activity] || 'ホーム';
+}
+// 最後に来た時間と名前をアカウントに残す（オフラインの一覧に使う）
+function touchUser(ws) {
+    if (!ws.userToken) return;
+    const d = getOrCreateUser(ws.userToken);
+    d.name = ws.playerName || d.name;
+    d.lastSeen = Date.now();
+    Store.setUser(ws.userToken, d);
+}
+// オフラインの人（一度でも来たことがある全員）。新しく来た順
+function offlinePlayers() {
+    const online = new Set();
+    for (const ws of connectedPlayers.keys()) if (ws.userToken) online.add(ws.userToken);
+    const out = [];
+    for (const [t, d] of Store.users) {
+        if (online.has(t)) continue;
+        out.push({ name: d.name || 'ゲスト', elo: typeof d.elo === 'number' ? d.elo : START_ELO, lastSeen: d.lastSeen || 0, rated: d.ratedGames || 0 });
+    }
+    out.sort((a, b) => b.lastSeen - a.lastSeen);
+    return out.slice(0, 2000);
+}
+
 function playerElo(ws) {
     const d = ws.userToken ? Store.getUser(ws.userToken) : null;
     return d && typeof d.elo === 'number' ? d.elo : START_ELO;
@@ -159,7 +204,8 @@ function broadcastOnlinePlayers() {
             id: p.id,
             name: p.name || 'ゲスト',
             elo: playerElo(ws),
-            status: playerStatus(ws)
+            status: playerStatus(ws),
+            activity: playerActivity(ws)
         }));
         const isOpen = p => p.readyState === WebSocket.OPEN;
         const updateMsg = JSON.stringify({
@@ -187,6 +233,8 @@ const CHAT_INTERVAL_MS = 2000;   // 同じ人が続けて送れる間隔
 function handleLobbyChat(ws, data) {
     const now = Date.now();
     if (typeof data.text !== 'string') return;
+    // 🔑 開発者用コマンド（チャットには流さない）
+    if (/^\s*\/admin(\s|$)/i.test(data.text)) { Admin.handle(ws, data.text.trim().slice(0, 400)); return; }
     // 改行などの見えない文字は消す
     const text = data.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, CHAT_MAX_LENGTH);
     if (!text) return;
@@ -204,6 +252,71 @@ function handleLobbyChat(ws, data) {
         if (client.readyState === WebSocket.OPEN) client.send(out);
     });
 }
+
+// ===============================================================
+// 🔑 開発者用コマンド（全体チャットに「/admin パスワード コマンド ...」と打つ）
+//   パスワードは環境変数 ADMIN_KEY。コマンドの文字はチャットに流さず、保存もしない
+//   お知らせ <文>  … 全員に大きなお知らせを出す（チャットにも残る）
+//   全開放        … 打った人の図鑑のシークレットを全部見つけたことにする
+//   消去 <名前>   … その名前のアカウント（オフラインの人だけ）を消す
+//   ヘルプ        … 使い方
+// ===============================================================
+const Admin = {
+    fails: new Map(),     // 接続ごとのまちがえた回数
+    globalFails: [],      // 全体のまちがえた時刻（総当たり対策）
+    reply(ws, text, ok) { try { ws.send(JSON.stringify({ type: 'admin_result', text, ok: !!ok })); } catch (e) {} },
+    keyOk(given) {
+        const key = process.env.ADMIN_KEY || '';
+        if (!key || typeof given !== 'string') return false;
+        const a = crypto.createHash('sha256').update(given).digest(), b = crypto.createHash('sha256').update(key).digest();
+        return crypto.timingSafeEqual(a, b);
+    },
+    handle(ws, text) {
+        const now = Date.now();
+        if (!process.env.ADMIN_KEY) { this.reply(ws, '開発者用コマンドは使えません（サーバーに ADMIN_KEY が設定されていません）。'); return; }
+        this.globalFails = this.globalFails.filter(t => now - t < 10 * 60 * 1000);
+        const f = this.fails.get(ws) || { n: 0, until: 0 };
+        if (f.until > now || this.globalFails.length >= 30) { this.reply(ws, 'しばらく使えません。時間をおいてください。'); return; }
+        const parts = text.split(/\s+/);
+        const key = parts[1], cmd = (parts[2] || '').toLowerCase(), rest = parts.slice(3).join(' ').trim();
+        if (!this.keyOk(key)) {
+            f.n++; if (f.n >= 5) { f.until = now + 10 * 60 * 1000; f.n = 0; }
+            this.fails.set(ws, f);
+            this.globalFails.push(now);
+            this.reply(ws, 'パスワードがちがいます。');
+            console.log(`[開発者] パスワードのまちがい（${ws.playerName}）`);
+            return;
+        }
+        this.fails.delete(ws);
+        if (cmd === 'お知らせ' || cmd === 'announce') {
+            const msgText = rest.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200);
+            if (!msgText) { this.reply(ws, '使い方: /admin パスワード お知らせ 文'); return; }
+            const msg = { id: now.toString(36) + 'a', name: '📢 お知らせ', text: msgText, time: now, announce: true };
+            const list = Store.getChat(); list.push(msg); Store.setChat(list.length > CHAT_MAX_SAVED ? list.slice(-CHAT_MAX_SAVED) : list);
+            const out1 = JSON.stringify({ type: 'announcement', text: msgText }), out2 = JSON.stringify({ type: 'lobby_chat', message: msg });
+            wss.clients.forEach(c => { if (c.readyState === WebSocket.OPEN) { c.send(out1); c.send(out2); } });
+            this.reply(ws, `お知らせを ${wss.clients.size} 人に出しました。`, true);
+            console.log(`[開発者] お知らせ: ${msgText}`);
+        } else if (cmd === '全開放' || cmd === 'unlock') {
+            try { ws.send(JSON.stringify({ type: 'admin_unlock' })); } catch (e) {}
+            this.reply(ws, 'あなたの図鑑のシークレットを全部開放しました。', true);
+            console.log(`[開発者] 全開放（${ws.playerName}）`);
+        } else if (cmd === '消去' || cmd === 'delete') {
+            if (!rest) { this.reply(ws, '使い方: /admin パスワード 消去 名前'); return; }
+            const online = new Set(); for (const c of connectedPlayers.keys()) if (c.userToken) online.add(c.userToken);
+            let n = 0, skipped = 0;
+            for (const [t, d] of [...Store.users]) {
+                if ((d.name || 'ゲスト') !== rest) continue;
+                if (online.has(t)) { skipped++; continue; }
+                if (Store.deleteUser(t)) n++;
+            }
+            this.reply(ws, n ? `「${rest}」のアカウントを ${n} 件消しました。` + (skipped ? `（オンラインの ${skipped} 件は消していません）` : '') : `「${rest}」という名前のオフラインのアカウントはありません。` + (skipped ? `（オンラインの人は消せません）` : ''), n > 0);
+            console.log(`[開発者] 消去「${rest}」: ${n}件`);
+        } else {
+            this.reply(ws, '使えるコマンド: お知らせ <文> ／ 全開放 ／ 消去 <名前>', true);
+        }
+    }
+};
 
 wss.on('connection', (ws) => {
     const playerId = 'player_' + Math.random().toString(36).substr(2, 9);
@@ -259,7 +372,16 @@ wss.on('connection', (ws) => {
                         ws.userToken = data.token;
                     }
                     connectedPlayers.set(ws, { id: ws.playerId, name: ws.playerName });
+                    touchUser(ws);
                     broadcastOnlinePlayers();
+                    break;
+
+                case 'presence': // 今していること（ブラウザから）
+                    if (typeof data.activity === 'string' && ACTIVITY_JP[data.activity] && ws.activity !== data.activity) { ws.activity = data.activity; broadcastOnlinePlayers(); }
+                    break;
+
+                case 'get_offline': // オフラインの一覧（ホームを見ているときだけ頼まれる）
+                    ws.send(JSON.stringify({ type: 'offline_players', players: offlinePlayers(), now: Date.now() }));
                     break;
 
                 case 'lobby_chat':
@@ -334,6 +456,7 @@ wss.on('connection', (ws) => {
 
     ws.on('close', () => {
         connectedPlayers.delete(ws);
+        touchUser(ws);
         removeFromQueues(ws);
         BoardGamesServer.onClose(ws);
         MahjongServer.onClose(ws);
@@ -457,6 +580,7 @@ function startInamuMatch(a, b, { rated = false, rule, room = false } = {}) {
     a.roomId = roomId;
     b.roomId = roomId;
     a.isRated = b.isRated = rated;
+    a.inamuKind = b.inamuKind = room ? 'room' : rated ? 'rated' : 'event';
     if (rated) createMatchRecord(roomId, a, b);
     a.send(JSON.stringify({ type: 'created', roomId, side: 'left', opponentName: b.playerName, rule, room }));
     b.send(JSON.stringify({ type: 'joined', roomId, side: 'right', opponentName: a.playerName, rule, room }));

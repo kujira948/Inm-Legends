@@ -7,6 +7,14 @@ module.exports = async function browserTest() {
     const br = await launchBrowser(9871);
     const url = 'http://localhost:3872/';
     try {
+        // ✏ 名前がないときは、決めるまで先に進めない
+        const N0 = await br.open(url, { name: '', keepGate: true });
+        ok(await N0(`!document.getElementById('name-modal').classList.contains('hidden')`), '名前がないと、名前を決める画面が出る');
+        await N0(`document.getElementById('name-modal-ok').click(); 1`);
+        ok(await N0(`!document.getElementById('name-modal').classList.contains('hidden') && document.getElementById('name-modal-note').textContent.length > 0`), '名前が空のままでは進めない');
+        await N0(`document.getElementById('name-modal-input').value = 'Mio'; document.getElementById('name-modal-ok').click(); 1`);
+        ok(await N0(`document.getElementById('name-modal').classList.contains('hidden') && localStorage.getItem('inamu_player_name') === 'Mio'`), '名前を入れると決まって、先に進める');
+        await br.call('Page.navigate', { url: 'about:blank' }, N0.sessionId); // このページはもう使わない（重くならないように）
         const A = await br.open(url, { name: 'Aoi' });
         ok(await A(`document.title`) === 'いなむーレジェンズ', 'ホーム画面が開く');
         ok((await A(`document.getElementById('progress-summary').textContent`)).includes('ミッション'), 'ホームに称号・ミッションが出る');

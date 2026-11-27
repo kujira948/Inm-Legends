@@ -4,7 +4,7 @@ const { sleep, ok, startServer } = require('./lib');
 
 module.exports = async function serverTest() {
     console.log('■ サーバー');
-    const srv = await startServer(3871);
+    const srv = await startServer(3871, { ADMIN_KEY: 'test-admin-key' });
     const base = 'http://localhost:3871';
     const client = (name, token) => new Promise(res => {
         const ws = new WebSocket('ws://localhost:3871');
@@ -146,6 +146,31 @@ module.exports = async function serverTest() {
             B2.send(JSON.stringify({ type: 'mj_leave' })); await sleep(300);
             ok(last(A, 'mj_view').cpu[mb.seat] === true, '抜けた人の席はCPUが打つ');
             A.send(JSON.stringify({ type: 'mj_leave' })); await sleep(100);
+        }
+        // 👀 していること・⚪ オフラインの一覧
+        {
+            A.send(JSON.stringify({ type: 'presence', activity: 'mahjong-cpu' })); await sleep(400);
+            const up = last(B2, 'online_players_update');
+            ok(up && up.players.some(p => p.name === 'A' && p.activity === '麻雀（CPU）'), 'オンラインの一覧に、していることが出る（麻雀（CPU））');
+            const D = await client('Dan', 'ci_D_' + Date.now()); await sleep(150);
+            D.close(); await sleep(250);
+            A.send(JSON.stringify({ type: 'get_offline' })); await sleep(200);
+            const off = last(A, 'offline_players');
+            const dan = off && off.players.find(p => p.name === 'Dan');
+            ok(dan && dan.lastSeen > Date.now() - 60000 && !off.players.some(p => p.name === 'A'), 'オフラインの一覧に、来たことがある人と最後に来た時間が出る（オンラインの人は出ない）');
+            // 🔑 開発者用コマンド
+            const chatBefore = B2.msgs.filter(x => x.type === 'lobby_chat').length;
+            A.send(JSON.stringify({ type: 'lobby_chat', text: '/admin wrong-key お知らせ テスト' })); await sleep(200);
+            ok(/ちがいます/.test((last(A, 'admin_result') || {}).text || '') && B2.msgs.filter(x => x.type === 'lobby_chat').length === chatBefore, '開発者用コマンド: パスワードがちがうと何もしない・チャットにも流れない');
+            A.send(JSON.stringify({ type: 'lobby_chat', text: '/admin test-admin-key お知らせ 明日メンテナンスします' })); await sleep(250);
+            ok((last(B2, 'announcement') || {}).text === '明日メンテナンスします' && !B2.msgs.some(x => x.type === 'lobby_chat' && /test-admin-key/.test(x.message.text)), '開発者用コマンド: 全員にお知らせが届き、パスワードは流れない');
+            A.send(JSON.stringify({ type: 'lobby_chat', text: '/admin test-admin-key 全開放' })); await sleep(200);
+            ok(!!last(A, 'admin_unlock') && !last(B2, 'admin_unlock'), '開発者用コマンド: シークレット全開放は打った人だけ');
+            A.send(JSON.stringify({ type: 'lobby_chat', text: '/admin test-admin-key 消去 Dan' })); await sleep(200);
+            A.send(JSON.stringify({ type: 'get_offline' })); await sleep(200);
+            ok(/1 件/.test((last(A, 'admin_result') || {}).text || '') && !last(A, 'offline_players').players.some(p => p.name === 'Dan'), '開発者用コマンド: 名前を指定してオフラインのアカウントを消せる');
+            A.send(JSON.stringify({ type: 'lobby_chat', text: '/admin test-admin-key 消去 B' })); await sleep(200);
+            ok(/オンライン/.test((last(A, 'admin_result') || {}).text || ''), '開発者用コマンド: オンラインの人は消せない');
         }
         const rk = await (await fetch(base + '/api/ranking')).json();
         ok(rk.length >= 2 && rk[0].elo >= rk[1].elo, 'ランキングが高い順');

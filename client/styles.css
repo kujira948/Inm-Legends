@@ -1494,3 +1494,30 @@ body { height: 100vh; height: 100dvh; }
     clip-path: polygon(50% 0, 88% 18%, 100% 100%, 0 100%, 12% 18%); font-family: "Yuji Syuku", "Yu Mincho", serif; font-weight: normal; font-size: 17px; color: #1b120c; overflow: visible; }
 [data-theme="shogi"] .bg-hand-piece.bg-sel { outline: none; background: linear-gradient(175deg, #c8f0c8, #7fcf8f); }
 .bg-hand-count { font-size: 11px; font-family: system-ui, sans-serif; font-weight: bold; color: #b3001b; margin-left: 1px; }
+
+/* 🔔 通知を大きく（2026-11-28: 前の約2.3倍） */
+#chat-toasts { width: min(96vw, 900px); gap: 10px; }
+.chat-toast { font-size: clamp(1.1rem, 4.2vw, 1.95rem); padding: 14px 26px; border-width: 2px; border-radius: 14px; line-height: 1.35; }
+#achieve-toasts { gap: 10px; width: min(96vw, 900px); }
+.achieve-toast { font-size: clamp(1.15rem, 4.4vw, 2.05rem); padding: 16px 32px; border-width: 2px; border-radius: 16px; text-align: center; }
+/* 📢 開発者からのお知らせ（全員に出る） */
+.chat-toast.announce { background: linear-gradient(135deg, rgba(120, 70, 0, 0.96), rgba(70, 30, 0, 0.96)); border-color: #ffd700; color: #fff6cc; box-shadow: 0 0 28px rgba(255, 215, 0, 0.45); }
+.chat-toast.announce .chat-toast-name { color: #ffd700; }
+
+/* 👀 オンラインの人がしていること・⚪ オフラインの人（2026-11-28） */
+.home-online .status-badge { max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-offline { background: #2a2d33; color: #9aa3ad; }
+.offline-box { margin-top: 8px; font-size: 0.85rem; }
+.offline-box summary { cursor: pointer; color: #9aa3ad; font-weight: bold; padding: 4px 0; }
+.home-offline { max-height: 220px; overflow-y: auto; }
+.home-list-row.offline .name { color: #aab; }
+.lobby-chat-msg.announce { background: rgba(255, 215, 0, 0.12); border-left: 3px solid #ffd700; padding-left: 6px; color: #fff3c4; }
+/* ✏ 名前を決める画面（いちばん上） */
+#name-modal { position: fixed; inset: 0; z-index: 20000; background: rgba(5, 8, 15, 0.92); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#name-modal.hidden { display: none; }
+.name-box { width: min(92vw, 420px); background: #141a2b; border: 2px solid #ffd700; border-radius: 16px; padding: 22px; text-align: center; box-shadow: 0 0 30px rgba(255, 215, 0, 0.25); }
+.name-title { font-size: 1.6rem; font-weight: bold; color: #ffd700; margin-bottom: 8px; }
+.name-sub { font-size: 0.9rem; color: #cfd6e6; margin-bottom: 14px; line-height: 1.5; }
+#name-modal-input { width: 100%; box-sizing: border-box; font-size: 1.3rem; padding: 10px 12px; border-radius: 10px; border: 2px solid #4a5a8a; background: #0d1220; color: #fff; text-align: center; font-family: inherit; }
+.name-note { min-height: 1.3em; color: #ff8a8a; font-size: 0.85rem; margin: 6px 0; }
+#name-modal-ok { width: 100%; font-size: 1.15rem; padding: 10px; }

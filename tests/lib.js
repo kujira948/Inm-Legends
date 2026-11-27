@@ -68,7 +68,7 @@ async function launchBrowser(debugPort) {
     });
     const call = (method, params = {}, sessionId) => new Promise(r => { const i = ++id; pending.set(i, r); cdp.send(JSON.stringify({ id: i, method, params, sessionId })); });
     // 別々の人として開く（localStorage が分かれる）
-    async function open(url, { name = 'Tester', width = 1280, height = 720 } = {}) {
+    async function open(url, { name = 'Tester', width = 1280, height = 720, keepGate = false } = {}) {
         const { result: { browserContextId } } = await call('Target.createBrowserContext');
         const { result: { targetId } } = await call('Target.createTarget', { url: 'about:blank', browserContextId });
         const { result: { sessionId } } = await call('Target.attachToTarget', { targetId, flatten: true });
@@ -83,7 +83,8 @@ async function launchBrowser(debugPort) {
             return r.result && r.result.result ? r.result.result.value : undefined;
         };
         for (let i = 0; i < 60; i++) { if (await ev(`typeof gameState !== 'undefined' && typeof Progress !== 'undefined'`) === true) break; await sleep(250); }
-        await ev(`localStorage.setItem('inamu_tutorial_done', '1'); document.getElementById('tutorial-modal').classList.add('hidden');
+        if (keepGate) await ev(`localStorage.setItem('inamu_tutorial_done', '1'); document.getElementById('tutorial-modal').classList.add('hidden'); 1`);
+        else await ev(`localStorage.setItem('inamu_tutorial_done', '1'); document.getElementById('tutorial-modal').classList.add('hidden');
             document.getElementById('player-name').value = ${JSON.stringify(name)}; savePlayerName(); 1`);
         ev.sessionId = sessionId;
         return ev;
