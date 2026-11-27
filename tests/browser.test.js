@@ -147,7 +147,7 @@ module.exports = async function browserTest() {
         await A(`(() => { const T = TowerDefense, st = T.st; st.pick = 'RICE_BASIC'; const r = T.el.canvas.getBoundingClientRect(); T.clickCanvas({ clientX: r.left + 4.5 * r.width / 16, clientY: r.top + 2.5 * r.height / 9 }); st.pick = null; T.nextWave(true); T.speed = 3; })(); 1`); await sleep(2500);
         ok(await A(`TowerDefense.st.towers.length === 1 && TowerDefense.st.wave === 1 && TowerDefense.st.enemies.length + TowerDefense.st.spawnQ.length >= 0`), 'タワーディフェンス: 塔を置いてウェーブが始まる');
         await A(`TowerDefense.close(); localStorage.removeItem('inamu_idle'); IdleFarm.open(); 1`);
-        await A(`(() => { const r = IdleFarm.el.paddy.getBoundingClientRect(); for (let i = 0; i < 20; i++) IdleFarm.tap({ clientX: r.left + 50, clientY: r.top + 50 }); IdleFarm.buy(0); })(); 1`);
+        await A(`(() => { const r = IdleFarm.el.scene.getBoundingClientRect(); for (let i = 0; i < 20; i++) IdleFarm.tap(r.left + 50, r.top + 50); IdleFarm.buy(0); })(); 1`);
         ok(await A(`IdleFarm.s.owned[0] === 1 && IdleFarm.rps() > 0`), '放置農園: タップしてお米をため、働き手を雇える');
         await A(`IdleFarm.close(); RhythmGame.open(); RhythmGame.songIdx = 0; RhythmGame.diff = 0; RhythmGame.start(); 1`);
         await A(`window.__rh = setInterval(() => { const R = RhythmGame, P = R.play; if (!P) return; const t = R.now(); for (const n of P.notes) if (!n.done && !n.holding && Math.abs(n.t - t) < 0.02) { R.hit(n.lane, n.type === 'flick'); if (n.type === 'hold') setTimeout(() => R.release(n.lane), (n.end - n.t) * 1000 + 30); } }, 8); 1`);

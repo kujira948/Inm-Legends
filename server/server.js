@@ -153,7 +153,7 @@ const ACTIVITY_JP = {
     'mahjong-menu': '麻雀の準備', 'mahjong-cpu': '麻雀（CPU）', 'mahjong-local': '麻雀（交代）',
     'reversi-menu': 'リバーシの準備', 'reversi-cpu': 'リバーシ（CPU）', 'reversi-local': 'リバーシ（交代）',
     'block-menu': '落ちものパズルの準備', 'block-solo': '落ちものパズル（ひとり）', 'block-cpu': '落ちものパズル（CPU）',
-    td: 'タワーディフェンス', idle: '放置ゲーム', rhythm: '音ゲー'
+    td: 'キングディフェンス', idle: 'いなむー農園', rhythm: 'いなむーリズム'
 };
 function playerActivity(ws) {
     if (ws.roomId && rooms.has(ws.roomId)) return ws.inamuKind === 'room' ? 'いなむー 部屋の対戦' : ws.inamuKind === 'event' ? 'いなむー イベント戦' : 'いなむー レート戦';
