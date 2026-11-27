@@ -137,6 +137,7 @@
 
         renderSetup() {
             const r = this.el.root;
+            delete r.dataset.theme;
             r.querySelector('#bg-setup-title').textContent = (this.game === 'chess' ? '♟ ' : '☗ ') + GAME_JP[this.game];
             r.querySelectorAll('#bg-n button').forEach(b => b.classList.toggle('on', +b.dataset.n === this.n));
             r.querySelectorAll('#bg-cpu-level button').forEach(b => b.classList.toggle('on', +b.dataset.lv === this.cpuLevel));
@@ -216,7 +217,8 @@
             const b = this.el.board;
             b.style.setProperty('--cell', cell + 'px');
             b.style.gridTemplateColumns = `repeat(${N}, ${cell}px)`;
-            b.className = 'bg-board-' + s.game;
+            b.className = 'bg-board-' + s.game + (s.n === 2 ? ' bg-two' : '');
+            this.el.root.dataset.theme = s.game; // 盤の見た目（チェス: 緑とクリーム、将棋: 木の盤）
             const tgt = new Map();
             this.targets.forEach(m => tgt.set(m.t[0] + ',' + m.t[1], m));
             const last = s.last;
@@ -240,19 +242,26 @@
                 if (this.sel && !this.sel.hand && this.sel.x === x && this.sel.y === y) d.classList.add('bg-sel');
                 if (last && ((last.f && last.f[0] === x && last.f[1] === y) || (last.t[0] === x && last.t[1] === y))) d.classList.add('bg-last');
                 if (checkK.includes(x + ',' + y)) d.classList.add('bg-check');
+                // チェス2人: 盤のふちに座標（a〜h・1〜8）
+                if (s.game === 'chess' && s.n === 2) {
+                    if (vx === 0) { const c = document.createElement('span'); c.className = 'bg-coord bg-coord-rank'; c.textContent = String(N - y); d.appendChild(c); }
+                    if (vy === N - 1) { const c = document.createElement('span'); c.className = 'bg-coord bg-coord-file'; c.textContent = 'abcdefgh'[x]; d.appendChild(c); }
+                }
+                // 将棋2人: 星（3・6本目の線が交わるところ）
+                if (s.game === 'shogi' && s.n === 2 && (vx === 2 || vx === 5) && (vy === 2 || vy === 5)) { const st = document.createElement('span'); st.className = 'bg-star'; d.appendChild(st); }
                 const p = s.board[y * N + x];
                 if (p) {
                     const pe = document.createElement('div');
                     pe.className = 'bg-piece bg-piece-' + s.game;
-                    pe.textContent = E.label(s, p);
+                    pe.textContent = E.label(s, p) + (s.game === 'chess' ? '\uFE0E' : ''); // ♟ が絵文字にならないように
                     const ang = ((s.rot[p.o] - k + 4) % 4) * 90;
                     if (s.game === 'shogi') {
                         pe.style.transform = `rotate(${ang}deg)`;
                         if (p.pr) pe.classList.add('bg-promoted');
                         if (s.n > 2) pe.style.boxShadow = `inset 0 -4px 0 ${MULTI_COLORS[p.o]}`;
                     } else {
-                        pe.style.color = this.seatColor(p.o);
-                        pe.style.textShadow = s.n === 2 && p.o === 0 ? '0 0 2px #000, 0 0 2px #000' : '0 0 2px #fff';
+                        if (s.n === 2) pe.classList.add(p.o === 0 ? 'bg-cw' : 'bg-cb');
+                        else pe.style.color = this.seatColor(p.o);
                     }
                     d.appendChild(pe);
                 }
@@ -310,7 +319,8 @@
                     const b = document.createElement('button');
                     b.className = 'bg-hand-piece' + (this.sel && this.sel.hand === t && this.sel.seat === i ? ' bg-sel' : '');
                     b.dataset.t = t; b.dataset.seat = i;
-                    b.textContent = E.SHOGI_NAME[t] + (h[t] > 1 ? '×' + h[t] : '');
+                    b.textContent = E.SHOGI_NAME[t];
+                    if (h[t] > 1) { const c = document.createElement('span'); c.className = 'bg-hand-count'; c.textContent = h[t]; b.appendChild(c); }
                     row.appendChild(b);
                 });
                 if (!any) { const e = document.createElement('span'); e.className = 'bg-hand-none'; e.textContent = 'なし'; row.appendChild(e); }

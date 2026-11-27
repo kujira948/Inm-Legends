@@ -1402,3 +1402,58 @@ body { height: 100vh; height: 100dvh; }
     #mj-table { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "top top" "left right" "center center" "bottom bottom"; }
     .mj-name { font-size: 0.72rem; }
 }
+
+/* ===============================================================
+   ♟ チェス（chess.com のような落ちついた緑）・☗ 将棋（木の盤と駒）の見た目（2026-11-28）
+   盤を出している間だけ #bg-root[data-theme] が付く
+   =============================================================== */
+#bg-root[data-theme="chess"] { background: #302e2b; }
+[data-theme="chess"] .bg-player { background: #262421; border-color: #3c3a37; color: #e8e6e3; }
+[data-theme="chess"] .bg-player-turn { border-color: #81b64c; box-shadow: 0 0 6px rgba(129, 182, 76, 0.6); }
+[data-theme="chess"] #bg-title { color: #fff; }
+[data-theme="chess"] .bg-top-btns button { background: #3c3a37; color: #e8e6e3; }
+[data-theme="chess"] #bg-msg { color: #c9e3a5; }
+[data-theme="chess"] #bg-board { border-radius: 4px; overflow: hidden; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+.bg-board-chess .bg-light { background: #ebecd0; }
+.bg-board-chess .bg-dark { background: #739552; }
+.bg-board-chess .bg-last::before, .bg-board-chess .bg-sel::before { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 51, 0.48); pointer-events: none; }
+.bg-board-chess .bg-sel { outline: none; }
+.bg-board-chess .bg-target::after { width: 32%; height: 32%; background: rgba(0, 0, 0, 0.14); }
+.bg-board-chess .bg-target-cap::after { inset: 4%; border: calc(var(--cell) * 0.08) solid rgba(0, 0, 0, 0.14); }
+.bg-board-chess .bg-check::before { background: radial-gradient(circle, rgba(255, 0, 0, 0.85) 0, rgba(231, 0, 0, 0.5) 35%, rgba(169, 0, 0, 0) 75%); }
+.bg-piece-chess { font-size: calc(var(--cell) * 0.82); font-family: "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols2", serif; -webkit-text-stroke: calc(var(--cell) * 0.018) #222; paint-order: stroke fill; }
+.bg-piece-chess.bg-cw { color: #f9f9f9; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35)); }
+.bg-piece-chess.bg-cb { color: #3b3936; -webkit-text-stroke-color: #111; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35)); }
+.bg-coord { position: absolute; font-size: calc(var(--cell) * 0.2); font-weight: bold; line-height: 1; pointer-events: none; font-family: system-ui, sans-serif; }
+.bg-coord-rank { left: 4%; top: 4%; }
+.bg-coord-file { right: 5%; bottom: 3%; }
+.bg-light .bg-coord { color: #739552; }
+.bg-dark .bg-coord { color: #ebecd0; }
+
+#bg-root[data-theme="shogi"] { background: #f3ede2; color: #3d2b1f; }
+[data-theme="shogi"] #bg-title { color: #5c3d2e; }
+[data-theme="shogi"] .bg-player { background: #fffaf4; border-color: #cdbfa9; color: #3d2b1f; }
+[data-theme="shogi"] .bg-player-turn { border-color: #c0392b; box-shadow: 0 0 6px rgba(192, 57, 43, 0.35); }
+[data-theme="shogi"] .bg-top-btns button { background: #fffaf4; color: #5c3d2e; border: 1px solid #cdbfa9; }
+[data-theme="shogi"] #bg-msg { color: #9a3b00; }
+[data-theme="shogi"] .bg-clock { color: #5c3d2e; }
+[data-theme="shogi"] .bg-clock-run { color: #000; }
+.bg-board-shogi.bg-two { background: linear-gradient(160deg, #f3d394 0%, #e6bb6c 55%, #d9a957 100%); border: 3px solid #5c3d2e; box-shadow: 0 0 0 8px #b98a48, 0 10px 24px rgba(60, 35, 15, 0.35); margin: 10px; }
+.bg-board-shogi.bg-two .bg-cell:not(.bg-void) { background: transparent; border: 1px solid rgba(70, 45, 25, 0.85); }
+.bg-board-shogi .bg-cell:not(.bg-void) { border-color: rgba(70, 45, 25, 0.85); }
+.bg-star { position: absolute; right: -4px; bottom: -4px; width: 7px; height: 7px; border-radius: 50%; background: #3a2414; z-index: 2; pointer-events: none; }
+.bg-board-shogi .bg-last::before { background: rgba(255, 140, 0, 0.28); }
+.bg-board-shogi .bg-sel { outline: none; }
+.bg-board-shogi .bg-sel::before { content: ''; position: absolute; inset: 0; background: rgba(46, 160, 67, 0.32); pointer-events: none; }
+.bg-board-shogi .bg-target::after { width: 26%; height: 26%; background: rgba(92, 61, 46, 0.55); }
+.bg-board-shogi .bg-target-cap::after { border-color: rgba(192, 57, 43, 0.75); }
+.bg-piece-shogi { background: linear-gradient(175deg, #fcebc4 0%, #f2d39a 70%, #e3bb75 100%); font-family: "Yuji Syuku", "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: normal; color: #1b120c; font-size: calc(var(--cell) * 0.5); }
+.bg-piece-shogi.bg-promoted { color: #b3001b; }
+[data-theme="shogi"] #bg-hands { gap: 6px; }
+[data-theme="shogi"] .bg-hand-row { background: linear-gradient(#ead3a5, #dcb879); border: 2px solid #b8925a; border-radius: 6px; padding: 4px 8px; min-height: 40px; }
+[data-theme="shogi"] .bg-hand-label { color: #5c3d2e; font-weight: bold; }
+[data-theme="shogi"] .bg-hand-none { color: #8a6a45; }
+[data-theme="shogi"] .bg-hand-piece { position: relative; width: 30px; height: 34px; padding: 4px 0 0; border: none; border-radius: 0; background: linear-gradient(175deg, #fcebc4, #e9c584);
+    clip-path: polygon(50% 0, 88% 18%, 100% 100%, 0 100%, 12% 18%); font-family: "Yuji Syuku", "Yu Mincho", serif; font-weight: normal; font-size: 17px; color: #1b120c; overflow: visible; }
+[data-theme="shogi"] .bg-hand-piece.bg-sel { outline: none; background: linear-gradient(175deg, #c8f0c8, #7fcf8f); }
+.bg-hand-count { font-size: 11px; font-family: system-ui, sans-serif; font-weight: bold; color: #b3001b; margin-left: 1px; }
