@@ -491,16 +491,17 @@
         }
         return best;
     }
-    // level: 1=よわい 2=ふつう 3=つよい
+    // level: 1=とてもよわい 2=よわい 3=ふつう 4=つよい 5=さいきょう
     function aiMove(s, level, rnd) {
+        level = Math.max(1, Math.min(5, level || 3));
         rnd = rnd || Math.random;
         const seat = s.turn;
         const ms = legalMoves(s);
         if (!ms.length) return null;
         if (s.n === 2) {
-            const depth = s.game === 'chess' ? [1, 2, 3][level - 1] : [1, 2, 2][level - 1];
-            const budget = { n: s.game === 'chess' ? 20000 : 4000 };
-            const noise = level === 1 ? 2.5 : level === 2 ? 0.3 : 0.05;
+            const depth = s.game === 'chess' ? [1, 1, 2, 3, 3][level - 1] : [1, 1, 2, 2, 3][level - 1];
+            const budget = { n: s.game === 'chess' ? [20000, 20000, 20000, 30000, 60000][level - 1] : [4000, 4000, 4000, 6000, 9000][level - 1] };
+            const noise = [4, 1.5, 0.3, 0.05, 0.01][level - 1];
             let best = null, bestV = -Infinity;
             const ordered = orderMoves(s, ms);
             for (const m of ordered) {
@@ -517,8 +518,8 @@
             let v = evalFor(t, seat);
             if (t.winner === seat) v = 1e6;
             v += 0.12 * kingPressure(t, seat, m.t);
-            if (level >= 2) v -= danger(t, seat) * (level === 3 ? 0.9 : 0.6);
-            v += (rnd() - 0.5) * (level === 1 ? 3 : level === 2 ? 0.4 : 0.1);
+            v -= danger(t, seat) * [0, 0.3, 0.6, 0.9, 1.1][level - 1];
+            v += (rnd() - 0.5) * [4, 1.2, 0.4, 0.1, 0.03][level - 1];
             if (v > bestV) { bestV = v; best = m; }
         }
         return best;

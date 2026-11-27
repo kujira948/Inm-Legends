@@ -11,7 +11,7 @@ const WebSocket = require('ws');
 const crypto = require('crypto');
 const M = require('../client/mahjong-engine.js');
 
-const CPU_JP = ['', 'よわい', 'ふつう', 'つよい'];
+const CPU_JP = ['', 'とてもよわい', 'よわい', 'ふつう', 'つよい', 'さいきょう'];
 const ACT_MS = 25000;     // 自分の番で考えられる時間
 const REACT_MS = 10000;   // 鳴き・ロンを決める時間
 const NEXT_MS = 25000;    // 局の結果を見る時間（過ぎたら次の局へ）
@@ -27,7 +27,7 @@ function validate(st) {
     const n = [2, 3, 4].includes(+st.n) ? +st.n : null;
     if (!n) return null;
     const length = st.length === 'east' ? 'east' : 'south';
-    const level = Math.max(1, Math.min(3, Math.floor(+st.level) || 2));
+    const level = Math.max(1, Math.min(5, Math.floor(+st.level) || 3));
     return { settings: { n, length, level }, max: n, min: 2, desc: `麻雀 ${n}人・${length === 'east' ? '東風戦' : '半荘戦'}・空いた席はCPU（${CPU_JP[level]}）` };
 }
 

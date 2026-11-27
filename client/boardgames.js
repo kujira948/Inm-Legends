@@ -11,7 +11,7 @@
     const CHESS2_COLORS = ['#f5f5f5', '#222'];
     const MULTI_COLORS = ['#e74c3c', '#3498db', '#f1c40f', '#2ecc71'];
     const MULTI_COLOR_JP = ['赤', '青', '黄', '緑'];
-    const CPU_JP = ['', 'よわい', 'ふつう', 'つよい'];
+    const CPU_JP = ['', 'とてもよわい', 'よわい', 'ふつう', 'つよい', 'さいきょう'];
     const SHOGI_HAND_ORDER = ['R', 'B', 'G', 'S', 'N', 'L', 'P'];
 
     const BG = {
@@ -52,7 +52,7 @@
                     <div class="bg-note" id="bg-tc-note"></div>
                     <div class="bg-row"><span class="bg-label">CPUの強さ</span>
                         <div class="bg-choice" id="bg-cpu-level">
-                            <button data-lv="1">よわい</button><button data-lv="2">ふつう</button><button data-lv="3">つよい</button>
+                            <button data-lv="1">とてもよわい</button><button data-lv="2">よわい</button><button data-lv="3">ふつう</button><button data-lv="4">つよい</button><button data-lv="5">さいきょう</button>
                         </div></div>
                     <div class="bg-rule" id="bg-rule"></div>
                     <div class="bg-modes">
@@ -93,7 +93,7 @@
             this.el = { root, setup: $('bg-setup'), game: $('bg-game'), board: $('bg-board'), wrap: $('bg-board-wrap'), turn: $('bg-turn'), title: $('bg-title'),
                 players: $('bg-players'), hands: $('bg-hands'), handsL: $('bg-hands-l'), handsR: $('bg-hands-r'), msg: $('bg-msg'), dialog: $('bg-dialog'), dialogBody: $('bg-dialog-body'),
                 lobby: $('bg-lobby'), localSeats: $('bg-local-seats'), rule: $('bg-rule') };
-            this.cpuLevel = 2;
+            this.cpuLevel = 3;
             this.tc = { main: 0, mode: 'none', extra: 0 };
             $('bg-tc-main').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; this.tc = E.normalizeTc({ ...this.tc, main: +b.dataset.v }); this.renderSetup(); });
             $('bg-tc-extra').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; this.tc = E.normalizeTc({ ...this.tc, mode: b.dataset.m, extra: +b.dataset.v }); this.renderSetup(); });

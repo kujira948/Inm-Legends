@@ -90,14 +90,17 @@
         rnd = rnd || Math.random;
         const c = color(s.turn), moves = legal(s);
         if (!moves.length) return null;
+        const L5 = Math.max(1, Math.min(5, level || 3));
+        if (L5 === 1) return rnd() < 0.6 ? moves[Math.floor(rnd() * moves.length)] : moves.slice().sort((a, b) => flipsAt(s.board, b, c).length - flipsAt(s.board, a, c).length)[0];
+        level = [0, 1, 1, 2, 3, 3][L5];
         if (level === 1) {
             // ひっくり返す数が多いところ（ときどきでたらめ）
             if (rnd() < 0.3) return moves[Math.floor(rnd() * moves.length)];
             return moves.slice().sort((a, b) => flipsAt(s.board, b, c).length - flipsAt(s.board, a, c).length || rnd() - 0.5)[0];
         }
         const empties = s.board.filter(v => !v).length;
-        const depth = level === 2 ? 2 : empties <= 12 ? 12 : 5;
-        const budget = { n: level === 2 ? 4000 : 60000 };
+        const depth = L5 === 3 ? 2 : L5 === 4 ? (empties <= 10 ? 10 : 4) : (empties <= 14 ? 14 : 6);
+        const budget = { n: L5 === 3 ? 4000 : L5 === 4 ? 40000 : 120000 };
         // ゆらぎ（同じ手ばかりにならない）は正しい値に足す。打ち切った手の値は「これ以下」なので、ゆらぎで逆転しないように窓をずらす
         const amp = level === 2 ? 6 : 0.5;
         let best = moves[0], bestV = -Infinity, bestRaw = -Infinity;

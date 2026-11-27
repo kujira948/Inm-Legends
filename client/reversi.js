@@ -5,11 +5,11 @@
 (function () {
     'use strict';
     const R = window.ReversiEngine;
-    const CPU_JP = ['', 'よわい', 'ふつう', 'つよい'];
+    const CPU_JP = ['', 'とてもよわい', 'よわい', 'ふつう', 'つよい', 'さいきょう'];
     const snd = (g, k, o) => { try { if (window.SoundManager) SoundManager.sfx(g, k, o || {}); } catch (e) {} };
 
     const RV = {
-        level: 2, myColor: 'random',
+        level: 3, myColor: 'random',
         mode: null, state: null, seats: [], mySeat: 0, cpuTimer: null, el: {},
         isOpen() { return !!(this.el.root && !this.el.root.hidden); },
         activityKey() { return 'reversi-' + (this.mode && this.mode !== 'online' ? this.mode : 'menu'); },
@@ -22,7 +22,7 @@
                     <h2>⚫ リバーシ</h2>
                     <div class="bg-rule">8×8の盤。相手の石をはさむと自分の色になる。打てるところがなければパス。最後に石の多いほうの勝ち。</div>
                     <div class="bg-row"><span class="bg-label">CPUの強さ</span>
-                        <div class="bg-choice" id="rv-level"><button data-lv="1">よわい</button><button data-lv="2">ふつう</button><button data-lv="3">つよい</button></div></div>
+                        <div class="bg-choice" id="rv-level"><button data-lv="1">とてもよわい</button><button data-lv="2">よわい</button><button data-lv="3">ふつう</button><button data-lv="4">つよい</button><button data-lv="5">さいきょう</button></div></div>
                     <div class="bg-row"><span class="bg-label">自分の色</span>
                         <div class="bg-choice" id="rv-color"><button data-c="black">⚫ 黒（先手）</button><button data-c="white">⚪ 白（後手）</button><button data-c="random">おまかせ</button></div></div>
                     <div class="bg-modes">

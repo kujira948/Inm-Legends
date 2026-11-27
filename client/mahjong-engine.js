@@ -911,7 +911,8 @@
     function ai(G, seat, level) {
         const H = G.H, o = H.need[seat];
         if (!o) return null;
-        level = level || 2;
+        const L5 = Math.max(1, Math.min(5, level || 3));
+        level = [0, 1, 1, 2, 3, 3][L5];
         const rnd = G.rng;
         if (H.react) {
             if (o.ron) return { type: 'ron' };
@@ -973,7 +974,9 @@
         const minSh = Math.min(...cands.map(x => x.sh));
         const threats = [...Array(G.n).keys()].filter(s => s !== seat && (H.riichi[s].on || (level >= 3 && openCount(H, s) >= 3)));
         // 守る: だれかが立直していて、自分はまだ遠い
-        const defend = level >= 2 && threats.length && (minSh >= 2 || (level >= 3 && minSh >= 1 && H.live.length < 30));
+        const defend = level >= 2 && threats.length && (minSh >= 2 || (level >= 3 && minSh >= 1 && H.live.length < (L5 === 5 ? 45 : 30)));
+        // とてもよわい: ときどき、でたらめに切る
+        if (L5 === 1 && !o.riichi.length && rnd() < 0.35) return { type: 'discard', tile: o.discard[Math.floor(rnd() * o.discard.length)] };
         let best = null, bestScore = -Infinity;
         for (const x of cands) {
             let score;

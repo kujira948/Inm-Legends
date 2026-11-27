@@ -27,8 +27,11 @@
     const DIFFS = [
         { name: 'かんたん', hp: 0.72, mana: 110, lives: 25, reward: 1.15 },
         { name: 'ふつう', hp: 1, mana: 85, lives: 20, reward: 1 },
-        { name: 'むずかしい', hp: 1.45, mana: 75, lives: 15, reward: 0.95 }
+        { name: 'むずかしい', hp: 1.45, mana: 75, lives: 15, reward: 0.95 },
+        { name: '鬼', hp: 2.0, mana: 70, lives: 10, reward: 0.9 },
+        { name: 'とてもかんたん', hp: 0.55, mana: 130, lives: 30, reward: 1.25 }
     ];
+    const DIFF_ORDER = [4, 0, 1, 2, 3]; // 画面に並べる順
     const ENEMY = {
         normal: { name: 'かかし兵', hp: 1, speed: 1.0, armor: 0, reward: 2, size: 0.66 },
         fast: { name: '走りかかし', hp: 0.55, speed: 1.9, armor: 0, reward: 2, size: 0.58 },
@@ -209,7 +212,7 @@
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('td-setup'), game: $('td-game'), canvas: $('td-canvas'), hud: $('td-hud'), next: $('td-next'), bar: $('td-bar'), panel: $('td-panel'), skills: $('td-skills'), msg: $('td-msg'), dialog: $('td-dialog'), dialogBody: $('td-dialog-body'), maps: $('td-maps'), diffs: $('td-diffs'), banner: $('td-banner') };
-            DIFFS.forEach((d, i) => { const b = document.createElement('button'); b.textContent = d.name; b.dataset.i = i; this.el.diffs.appendChild(b); });
+            DIFF_ORDER.forEach(i => { const d = DIFFS[i]; const b = document.createElement('button'); b.textContent = d.name; b.dataset.i = i; this.el.diffs.appendChild(b); });
             this.el.diffs.onclick = e => { const b = e.target.closest('button'); if (b) { this.diff = +b.dataset.i; this.renderSetup(); } };
             this.el.maps.onclick = e => { const b = e.target.closest('.td-map'); if (b) { this.mapIdx = +b.dataset.i; this.renderSetup(); } };
             $('td-btn-start').onclick = () => this.start();
@@ -241,8 +244,8 @@
                 const cv = document.createElement('canvas'); cv.width = 160; cv.height = 90; this.drawPreview(cv, m);
                 const nm = document.createElement('div'); nm.className = 'td-map-name'; nm.textContent = m.name;
                 const st = document.createElement('div'); st.className = 'td-map-stars';
-                st.textContent = DIFFS.map((d, k) => { const r = (s.maps || {})[i + ':' + k]; const n = (r && r.stars) || 0; return '★'.repeat(n) + '☆'.repeat(3 - n); }).join(' ');
-                st.title = 'かんたん／ふつう／むずかしい の★';
+                st.textContent = DIFF_ORDER.map(k => { const r = (s.maps || {})[i + ':' + k]; const n = (r && r.stars) || 0; return '★'.repeat(n) + '☆'.repeat(3 - n); }).join(' ');
+                st.title = 'とてもかんたん／かんたん／ふつう／むずかしい／鬼 の★';
                 b.append(cv, nm, st); M.appendChild(b);
             });
             this.el.diffs.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.i === this.diff));
@@ -582,7 +585,7 @@
             const s = this.save(); s.maps = s.maps || {};
             const k = this.mapIdx + ':' + this.diff, r = s.maps[k] || {};
             r.stars = Math.max(r.stars || 0, stars); r.best = Math.max(r.best || 0, st.wave); s.maps[k] = r; this.writeSave(s);
-            this.unlock('clear'); if (stars === 3) this.unlock('star3'); if (this.diff === 2) this.unlock('hard');
+            this.unlock('clear'); if (stars === 3) this.unlock('star3'); if (this.diff === 2 || this.diff === 3) this.unlock('hard');
             const all = MAPS.every((m, i) => DIFFS.some((d, j) => (s.maps[i + ':' + j] || {}).stars));
             if (all) this.unlock('all_maps');
             snd('clear', { gap: 0 });

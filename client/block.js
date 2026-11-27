@@ -9,7 +9,7 @@
     const W = 10, H = 40, VIS = 20;
     const snd = (g, k, o) => { try { if (window.SoundManager) SoundManager.sfx(g, k, o || {}); } catch (e) {} };
     const send = o => { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(o)); };
-    const CPU_JP = ['', 'よわい', 'ふつう', 'つよい'];
+    const CPU_JP = ['', 'とてもよわい', 'よわい', 'ふつう', 'つよい', 'さいきょう'];
 
     // ---------------- ブロックの形（4×4 の中の位置） ----------------
     const SHAPES = {
@@ -221,13 +221,13 @@
                     for (let yy = 0; yy < H; yy++) if (b[yy].every(v => v)) { lines++; b.splice(yy, 1); b.unshift(new Array(W).fill(0)); }
                     const e = evalBoard(b);
                     let score = -0.51 * e.agg + 0.76 * lines * (lines >= 2 || e.maxH > 10 ? 1.4 : 0.6) - 0.36 * e.holes * 3 - 0.18 * e.bump - (e.maxH > 14 ? 3 : 0);
-                    if (level === 1) score += Math.random() * 4;
+                    if (level <= 2) score += Math.random() * (level === 1 ? 7 : 3);
                     if (!best || score > best.score) best = { score, t, r, x, hold: useHold };
                 }
             }
         };
         tryType(g.cur.t, false);
-        if (g.canHold && level >= 2) tryType(g.hold || g.queue[0], true);
+        if (g.canHold && level >= 3) tryType(g.hold || g.queue[0], true);
         return best;
     }
     function cpuStep(g, level) {
@@ -246,7 +246,7 @@
 
     // ---------------- 画面 ----------------
     const BG = {
-        mode: null, level: 2, games: [], me: null, raf: 0, el: {}, keys: {}, das: 133, arr: 10, sdf: 20,
+        mode: null, level: 3, games: [], me: null, raf: 0, el: {}, keys: {}, das: 133, arr: 10, sdf: 20,
         online: null, opp: {}, names: [],
         isOpen() { return !!(this.el.root && !this.el.root.hidden); },
         activityKey() { return 'block-' + (this.mode === '40l' ? 'solo' : this.mode === 'cpu' ? 'cpu' : 'menu'); },
@@ -260,7 +260,7 @@
                     <div class="bg-modes">
                         <div class="bg-mode"><button id="bk-btn-40" class="bg-big">⏱ 40ライン（ひとりでタイムアタック）</button><div class="bg-note" id="bk-best"></div></div>
                         <div class="bg-mode"><button id="bk-btn-cpu" class="bg-big">🤖 CPUと対戦</button>
-                            <div class="bg-row"><span class="bg-label">CPUの強さ</span><div class="bg-choice" id="bk-level"><button data-lv="1">よわい</button><button data-lv="2">ふつう</button><button data-lv="3">つよい</button></div></div></div>
+                            <div class="bg-row"><span class="bg-label">CPUの強さ</span><div class="bg-choice" id="bk-level"><button data-lv="1">とてもよわい</button><button data-lv="2">よわい</button><button data-lv="3">ふつう</button><button data-lv="4">つよい</button><button data-lv="5">さいきょう</button></div></div></div>
                         <div class="bg-mode"><div class="bg-mode-title">🌐 オンライン（部屋）</div>
                             <div class="bg-row"><span class="bg-label">部屋の人数</span><div class="bg-choice" id="bk-n"><button data-n="2">2人</button><button data-n="3">3人</button><button data-n="4">4人</button></div></div>
                             <div class="bg-note">2人以上そろって、作った人が「開始」を押すと始まります。最後まで残った人の勝ち。</div>
@@ -436,7 +436,7 @@
             this.me.tick(dt, !!this.keys.soft, this.sdf);
             if (this.cpu) {
                 this.cpu.tick(dt, false);
-                const pps = [0, 0.75, 1.5, 2.6][this.level] * (1 + this.elapsed / 240);
+                const pps = [0, 0.5, 0.9, 1.5, 2.3, 3.2][this.level] * (1 + this.elapsed / 240);
                 this.cpuT += dt;
                 if (this.cpuT >= 1 / pps) { this.cpuT = 0; cpuStep(this.cpu, this.level); }
             }

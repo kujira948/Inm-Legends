@@ -6,7 +6,7 @@
 (function () {
     'use strict';
     const M = window.MahjongEngine;
-    const CPU_JP = ['', 'よわい', 'ふつう', 'つよい'];
+    const CPU_JP = ['', 'とてもよわい', 'よわい', 'ふつう', 'つよい', 'さいきょう'];
     const WIND = ['東', '南', '西', '北'];
     const snd = (g, k, o) => { try { if (window.SoundManager) SoundManager.sfx(g, k, o || {}); } catch (e) {} };
 
@@ -126,7 +126,7 @@
 
     // ---------------- 画面 ----------------
     const MJ = {
-        n: 4, length: 'south', level: 2,
+        n: 4, length: 'south', level: 3,
         mode: null,          // 'online' | 'cpu' | 'local'
         G: null,             // CPU戦・交代: 対局（全部の情報）
         sv: null,            // オンライン: サーバーから届いた見える情報
@@ -154,7 +154,7 @@
                     <div class="bg-row"><span class="bg-label">長さ</span>
                         <div class="bg-choice" id="mj-len"><button data-v="east">東風戦（短い）</button><button data-v="south">半荘戦</button></div></div>
                     <div class="bg-row"><span class="bg-label">CPUの強さ</span>
-                        <div class="bg-choice" id="mj-level"><button data-lv="1">よわい</button><button data-lv="2">ふつう</button><button data-lv="3">つよい</button></div></div>
+                        <div class="bg-choice" id="mj-level"><button data-lv="1">とてもよわい</button><button data-lv="2">よわい</button><button data-lv="3">ふつう</button><button data-lv="4">つよい</button><button data-lv="5">さいきょう</button></div></div>
                     <div class="bg-rule" id="mj-rule"></div>
                     <div class="bg-modes">
                         <div class="bg-mode">

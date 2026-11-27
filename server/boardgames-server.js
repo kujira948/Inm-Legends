@@ -15,7 +15,7 @@ const send = (ws, o) => { if (ws && ws.readyState === WebSocket.OPEN) { try { ws
 
 function isInBgRoom(ws) { return !!(ws.bgRoom && rooms.has(ws.bgRoom)); }
 
-const CPU_JP = ['', 'よわい', 'ふつう', 'つよい'];
+const CPU_JP = ['', 'とてもよわい', 'よわい', 'ふつう', 'つよい', 'さいきょう'];
 const CPU_DELAY_MS = 500;
 
 function tcText(tc) {
@@ -29,7 +29,7 @@ function makeValidator(game) {
     return function validate(st) {
         const n = [2, 3, 4].includes(+st.n) ? +st.n : null;
         if (!n) return null;
-        const level = Math.max(1, Math.min(3, Math.floor(+st.level) || 2));
+        const level = Math.max(1, Math.min(5, Math.floor(+st.level) || 3));
         const tc = E.normalizeTc(st.tc);
         return { settings: { game, n, tc, level }, max: n, min: 2,
             desc: `${GAME_JP[game]} ${n}人・${tcText(tc)}・空いた席はCPU（${CPU_JP[level]}）` };
