@@ -100,7 +100,7 @@ app.use(compression());
 //   index.html の中の main.js などに ?v=番号 を付けて配る → 古いファイルと新しいファイルがまざらない
 //   sw.js（サービスワーカー）にも同じ番号を入れて配る → 更新すると、端末に覚えたファイルも入れかわる
 const CLIENT_DIR = path.join(__dirname, '../client');
-const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js'];
+const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'rhythm.js'];
 const readClient = f => { try { return fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8'); } catch (e) { return ''; } };
 const CLIENT_VERSION = crypto.createHash('sha1')
     .update(VERSIONED_ASSETS.concat(['index.html', 'sw.js', 'manifest.webmanifest']).map(readClient).join('\n'))
@@ -138,7 +138,7 @@ let connectedPlayers = new Map(); // ws -> { id, name }
 // 各プレイヤーのいまの状態（対戦中 / 対戦待ち / 待機中）
 function playerStatus(ws) {
     if (ws.roomId && rooms.has(ws.roomId)) return 'playing';
-    if (BoardGamesServer.isInBgRoom(ws) || MahjongServer.isInMjRoom(ws)) return 'playing';
+    if (BoardGamesServer.isInBgRoom(ws) || MahjongServer.isInMjRoom(ws) || ExtraGamesServer.isInRoom(ws)) return 'playing';
     if (Lobby.isInLobbyRoom(ws)) return 'waiting';
     if (matchmakingQueues.rated.includes(ws) || matchmakingQueues.unrated.includes(ws) || matchmakingQueues.event.includes(ws)) return 'waiting';
     return 'idle';
@@ -348,6 +348,13 @@ wss.on('connection', (ws) => {
                 return;
             }
 
+            // 🟦 落ちものパズル・⚫ リバーシ
+            if (typeof data.type === 'string' && data.type.startsWith('xg_')) {
+                ExtraGamesServer.handle(ws, data);
+                if (data.type !== 'xg_state' && data.type !== 'xg_attack') broadcastOnlinePlayers();
+                return;
+            }
+
             // 🀄 麻雀
             if (typeof data.type === 'string' && data.type.startsWith('mj_')) {
                 MahjongServer.handle(ws, data);
@@ -460,6 +467,7 @@ wss.on('connection', (ws) => {
         removeFromQueues(ws);
         BoardGamesServer.onClose(ws);
         MahjongServer.onClose(ws);
+        ExtraGamesServer.onClose(ws);
         Lobby.onClose(ws);
         // 試合中に切れたときは、すぐ負けにせず30秒待つ（つなぎ直せば続きから）
         if (!startReconnectWait(ws)) leaveCurrentRoom(ws);
@@ -593,6 +601,7 @@ function leaveEverything(ws) {
     leaveCurrentRoom(ws);
     BoardGamesServer.handle(ws, { type: 'bg_leave' });
     MahjongServer.handle(ws, { type: 'mj_leave' });
+    ExtraGamesServer.leave(ws);
 }
 
 // 🏠 部屋で遊べるもの
@@ -609,6 +618,8 @@ Lobby.register('inamu', {
 });
 Lobby.register('chess', { validate: BoardGamesServer.validateChess, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('shogi', { validate: BoardGamesServer.validateShogi, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
+Lobby.register('reversi', { validate: ExtraGamesServer.validateReversi, start: m => { ExtraGamesServer.startReversi(m); broadcastOnlinePlayers(); } });
+Lobby.register('block', { validate: ExtraGamesServer.validateBlock, start: m => { ExtraGamesServer.startBlock(m); broadcastOnlinePlayers(); } });
 Lobby.register('mahjong', { validate: MahjongServer.validate, start: (m, st) => { MahjongServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 
 function removeFromQueues(ws) {

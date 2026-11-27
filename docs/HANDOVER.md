@@ -46,12 +46,19 @@ R8-main/
 │   ├── boardgames.js           # 将棋・チェスの画面（設定・盤・持ち駒・オンライン）
 │   ├── mahjong-engine.js       # 🀄 麻雀のルール（2〜4人）・点数・CPU。ブラウザとサーバーの両方で使う
 │   ├── mahjong.js              # 🀄 麻雀の画面（牌の絵・卓・ボタン・結果・CPU戦・交代・オンライン）
+│   ├── reversi-engine.js       # ⚫ リバーシのルール・CPU（ブラウザとサーバー）
+│   ├── reversi.js              # ⚫ リバーシの画面
+│   ├── block.js                # 🟦 いなむーブロック（落ちものパズル。ルール・CPU・画面・オンライン）
+│   ├── td.js                   # 🏰 いなむーディフェンス（タワーディフェンス）
+│   ├── idle.js                 # 🌾 いなむー農園（放置・育成ゲーム）
+│   ├── rhythm.js               # 🎵 いなむーリズム（音楽のない音ゲー）
 │   └── styles.css              # レトロモダンなゲームUIデザイン・アニメーション
 │
 ├── server/                     # サーバー側（Node.js / Express / WebSocket）
 │   ├── server.js               # マッチング、ルーム管理、通信の中継、レート計算、全体チャット
 │   ├── lobby.js                # 🏠 部屋（作る・一覧・入る・開始）。遊びごとに register() で設定の確かめ方と始め方を登録
 │   ├── mahjong-server.js       # 🀄 麻雀のオンライン（全部の牌はサーバーだけが持ち、見えるものだけ送る・CPU・時間制限）
+│   ├── extra-games-server.js   # ⚫ リバーシ・🟦 落ちものパズルのオンライン（xg_ で始まるメッセージ）
 │   ├── store.js                # データの保存先（MONGODB_URI があれば MongoDB、なければ userdata.json / chat_history.json）
 │   ├── moved.js                # 引っこし案内（MOVED_TO があると server.js の代わりに動く: 301 で新URLへ・片づけ用 sw.js・WebSocket に moved を送る）
 │   └── boardgames-server.js    # 将棋・チェスの対局・手の確認・CPUの席（ルールは client/boardgames-engine.js を require）
@@ -321,6 +328,25 @@ R8-main/
 - **画面** `client/mahjong.js`（`Mahjong`）: 牌の絵は `Art`（キャンバスで描いて画像にして覚える。横向きは回転した画像）。卓は上・左・右・下の席と真ん中（残り枚数・ドラ表示）、自分の手は下。CPU戦・交代は画面の中で `G` を持ち、`step()` がCPUの番を進める。交代で人が2人以上のときは、番の人が来るたびに目かくし（`#mj-cover`）。
 - **オンライン** `server/mahjong-server.js`: 全部の牌はサーバーだけ。`mj_view {view, events, deadline, cpu}` をそれぞれに送る（ほかの人がひいた牌は events からも消す）。`mj_act {action}`・`mj_next`（結果を見終わった）・`mj_leave`。考える時間は自分の番25秒・鳴き10秒・結果25秒（過ぎるとツモ切り・スキップ・次の局）。抜けた・切れた人の席はCPU。人がいなくなったら部屋を消す。
 - **テスト**: `tests/mahjong.test.js`（向聴数・待ち・有名な手の点数・CPUどうしで30半荘を打って牌の数と点数の合計が合うか）、`server.test.js`（麻雀の部屋・手牌が漏れない・抜けたらCPU）、`browser.test.js`（CPU戦の結果・交代の目かくし・2人オンライン）。
+
+### ③-21 見た目（チェス・将棋・麻雀）・通知（2026-11-28）
+- `#bg-root[data-theme="chess"|"shogi"]` は盤を出している間だけ付く（`render()` で付け、`renderSetup()` で外す）。チェス: 緑 `#739552` とクリーム `#ebecd0` の盤、最後の手の黄色、座標（`.bg-coord`）、駒は `-webkit-text-stroke` でふちどり（♟ が絵文字にならないよう U+FE0E）。将棋: 木の盤（2人は `.bg-two` で盤全体にグラデーション・星 `.bg-star`）、駒は Google Fonts の「Yuji Syuku」、駒台は木の色。
+- 麻雀の卓（`#mj-stage` > `#mj-board`）: 正方形 `--S` を `rotateX(20deg)` でななめに。辺ごとの `.mj-edge[data-pos]` を回転させて、捨て牌（`.mj-pond`）・山（`.mj-stack`）・立てた手牌（`.mj-stand`）・鳴き（`.mj-smelds`）を置く。真ん中の `#mj-panel` に局・残り枚数・それぞれの風と点数（`.mj-ps`、番の人は赤く光る）。名前は卓の外の `.mj-tag`。
+- 通知（`.chat-toast`・`.achieve-toast`）は前の約2.3倍。
+
+### ③-22 していること・オフラインの一覧・名前・開発者用コマンド（2026-11-28）
+- **していること**: ブラウザが2秒ごとに `presence {activity}` を送る（`Presence.current()`、main.js）。サーバーは `playerActivity()` で、サーバーが知っている対戦（レート戦・部屋・オンラインの対局）を先に、それ以外は `ACTIVITY_JP` の言葉にして `online_players_update` の `activity` に入れる。新しい画面を足したら両方に足すこと。
+- **オフライン**: アカウントに `name`・`lastSeen` を残す（`touchUser()`、接続・名前の登録・切断のとき）。ブラウザはホームを見ているとき30秒ごと・「⚪ オフライン」を開いたときに `get_offline` を送り、`offline_players` で全員（最大2000人、新しく来た順）をもらう。
+- **名前**: 名前（`inamu_player_name`）がないと `#name-modal`（`NameGate`）が出て、決めるまで先に進めない。
+- **開発者用コマンド**: 全体チャットに `/admin パスワード コマンド`（`Admin`、server.js）。パスワードは環境変数 `ADMIN_KEY`（`timingSafeEqual` で比べる・5回まちがえると10分使えない）。コマンドの文字はチャットに流さない。お知らせ（`announcement` → 大きな通知＋チャットに残る）・全開放（`admin_unlock` を打った人だけに送り、ブラウザが図鑑のシークレットを全部入れる）・消去（その名前のオフラインのアカウントを `Store.deleteUser()`）。使い方は docs/DEPLOY.md の7章。
+
+### ③-23 ほかのゲーム（2026-11-28）
+- ホームの「⚔ 対戦する」→「🎮 ほかのゲーム」。どの画面も `.mg-root`（共通の見た目）で、`open()`／`close()`／`isOpen()` を持つ。開くときは `closeOtherGames()`（reversi.js）でほかの画面を閉じる。main.js の `anyGameOpen()` にも名前を足すこと。
+- **⚫ リバーシ**（reversi-engine.js / reversi.js）: CPU は位置の重み＋打てる数のアルファベータ（ふつう2手・つよい5手、残り12マス以下は読み切り）。ゆらぎは正しい値にだけ足す（打ち切った手の値に足すと悪い手を選んでしまうため）。オンラインは部屋（2人）→ `xg_start`、手はサーバーが確かめて `xg_move` を2人に配る。
+- **🟦 いなむーブロック**（block.js）: 10×40（見えるのは20段）、7種類・7個ずつの袋、かべけり、ホールド、ネクスト5、ロックまで0.5秒（15回まで延長）、DAS/ARR（設定は `inamu_block_handling`）。Tスピン（4すみのうち3つ）、REN・B2B・全消しで送るおじゃまライン（`attackOf()`）。来ているおじゃまは消したときに先に相殺。CPU は置ける場所を全部ためして高さ・穴・でこぼこで点をつける。オンラインは部屋（2〜4人）: それぞれの画面で動かし、200msごとに `xg_state`（盤を200文字に）を中継、`xg_attack` はサーバーが生きている相手からランダムに1人へ `xg_garbage`、`xg_dead` で脱落、最後の1人が勝ち。40ラインの自己ベストは `inamu_block_40l`。
+- **🏰 いなむーディフェンス**（td.js）: 16×9のマス、マップ3つ。塔は `UNIT_TYPES` から `towerSpec()` で作る（稲=撃つ・コーラ=爆発・ソーダ=まわりを強く・盾=道に置いて足止め）。絵は `ASSETS`（main.js の `generateSprites()`）。同じユニットを重ねると合成（Lv5まで）。10ウェーブごとにボス、30ウェーブでクリア。最高記録は `inamu_td_best`。
+- **🌾 いなむー農園**（idle.js）: 働き手10種類（値段は1人ごとに1.15倍）、10・25・50…人で2倍の強化、タップの強化、飛んでくるシークレットキメラ（生産7倍30秒か、15分ぶん）。閉じている間は最大8時間・半分の速さ。転生で種もみ（√(この回にとったお米÷1億)）、1つで+10%。保存は `inamu_idle`（5秒ごと・閉じるとき）。
+- **🎵 いなむーリズム**（rhythm.js）: 4レーン（D F J K）。判定 PERFECT ±45ms・GREAT ±90ms・GOOD ±130ms。譜面は `makeChart(曲, 難しさ, seed)` で毎回同じ形をつくる（ランダム譜面は seed を毎回変える）。音は sfx.js の `rh`（拍と叩いた音）。自己ベストは `inamu_rhythm_best`、速さ・タイミング調整は `inamu_rhythm_set`。
 
 ### ④ シールド系＆マナ回復系の独自特殊能力
 単なる耐久や回復量の大小ではなく、独自の固有スキルを持ちます：

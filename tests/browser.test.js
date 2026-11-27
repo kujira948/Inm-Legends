@@ -127,6 +127,24 @@ module.exports = async function browserTest() {
         await P1(`document.querySelector('#mj-hand .mj-can').click(); 1`); await sleep(600);
         ok(await P1(`Mahjong.sv.discards[Mahjong.sv.seat].length`) === before3 + 1, '麻雀オンライン: 牌をクリックすると捨てられる');
         await A(`Mahjong.close(); 1`); await B(`Mahjong.close(); 1`);
+        // 🎮 ほかのゲーム: ひととおり動く
+        await A(`Reversi.open(); Reversi.myColor = 'black'; document.getElementById('rv-btn-cpu').click(); 1`); await sleep(200);
+        await A(`Reversi.click(ReversiEngine.legal(Reversi.state)[0]); 1`); await sleep(1200);
+        ok(await A(`Reversi.state.moves >= 2 && Reversi.state.turn === 0`), 'リバーシ: 打つとCPUが打ち返す');
+        await A(`Reversi.close(); BlockGame.open(); document.getElementById('bk-btn-40').click(); 1`); await sleep(2700);
+        await A(`for (let i = 0; i < 6; i++) BlockGame.press('hard', true); 1`); await sleep(200);
+        ok(await A(`BlockGame.me.pieces === 6 && !BlockGame.me.dead`), '落ちものパズル: 40ラインでブロックを落とせる');
+        await A(`BlockGame.close(); TowerDefense.open(); document.getElementById('td-btn-start').click(); 1`);
+        await A(`(() => { const T = TowerDefense, st = T.st; st.pick = 'RICE_BASIC'; const r = T.el.canvas.getBoundingClientRect(); T.clickCanvas({ clientX: r.left + 4.5 * r.width / 16, clientY: r.top + 2.5 * r.height / 9 }); st.pick = null; T.nextWave(true); T.speed = 3; })(); 1`); await sleep(2500);
+        ok(await A(`TowerDefense.st.towers.length === 1 && TowerDefense.st.wave === 1 && TowerDefense.st.enemies.length + TowerDefense.st.spawnQ.length >= 0`), 'タワーディフェンス: 塔を置いてウェーブが始まる');
+        await A(`TowerDefense.close(); localStorage.removeItem('inamu_idle'); IdleFarm.open(); 1`);
+        await A(`(() => { const r = IdleFarm.el.paddy.getBoundingClientRect(); for (let i = 0; i < 20; i++) IdleFarm.tap({ clientX: r.left + 50, clientY: r.top + 50 }); IdleFarm.buy(0); })(); 1`);
+        ok(await A(`IdleFarm.s.owned[0] === 1 && IdleFarm.rps() > 0`), '放置農園: タップしてお米をため、働き手を雇える');
+        await A(`IdleFarm.close(); RhythmGame.open(); RhythmGame.songIdx = 0; RhythmGame.diff = 0; RhythmGame.start(); 1`);
+        await A(`window.__rh = setInterval(() => { const R = RhythmGame, P = R.play; if (!P) return; const t = R.now(); for (const n of P.notes) if (!n.done && !n.holding && Math.abs(n.t - t) < 0.02) { R.hit(n.lane, n.type === 'flick'); if (n.type === 'hold') setTimeout(() => R.release(n.lane), (n.end - n.t) * 1000 + 30); } }, 8); 1`);
+        await sleep(5000);
+        ok(await A(`RhythmGame.play.judge.perfect > 0 && RhythmGame.play.judge.miss === 0`), '音ゲー: タイミングよく押すと PERFECT になる');
+        await A(`clearInterval(__rh); RhythmGame.close(); 1`);
         ok(br.errors.length === 0, 'ブラウザでエラーが出ない ' + JSON.stringify(br.errors.slice(0, 3)));
     } finally {
         br.close();

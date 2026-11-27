@@ -147,6 +147,42 @@ module.exports = async function serverTest() {
             ok(last(A, 'mj_view').cpu[mb.seat] === true, '抜けた人の席はCPUが打つ');
             A.send(JSON.stringify({ type: 'mj_leave' })); await sleep(100);
         }
+        // ⚫ リバーシの部屋: 手はサーバーが確かめる・投了で決着
+        {
+            const RV = require('../client/reversi-engine.js');
+            A.send(JSON.stringify({ type: 'lobby_create', game: 'reversi', settings: {} })); await sleep(150);
+            B2.send(JSON.stringify({ type: 'lobby_watch', game: 'reversi' })); await sleep(100);
+            B2.send(JSON.stringify({ type: 'lobby_join', id: last(B2, 'lobby_list').rooms[0].id })); await sleep(150);
+            A.send(JSON.stringify({ type: 'lobby_start' })); await sleep(250);
+            const ra = last(A, 'xg_start'), rb = last(B2, 'xg_start');
+            ok(ra && rb && ra.game === 'reversi' && ra.seat !== rb.seat, 'リバーシの部屋: 2人で始まる（色はくじ引き）');
+            const black = ra.seat === 0 ? A : B2, white = black === A ? B2 : A;
+            white.send(JSON.stringify({ type: 'xg_move', move: RV.legal(RV.create())[0] })); await sleep(150);
+            ok(/番ではありません/.test((last(white, 'xg_error') || {}).reason || ''), 'リバーシ: 自分の番でないと打てない');
+            black.send(JSON.stringify({ type: 'xg_move', move: 0 })); await sleep(150);
+            ok(/打てません/.test((last(black, 'xg_error') || {}).reason || ''), 'リバーシ: 打てない場所はことわられる');
+            const mv = RV.legal(RV.create())[0];
+            black.send(JSON.stringify({ type: 'xg_move', move: mv })); await sleep(150);
+            ok((last(white, 'xg_move') || {}).move === mv, 'リバーシ: 打った手が相手に届く');
+            white.send(JSON.stringify({ type: 'xg_resign' })); await sleep(150);
+            ok((last(black, 'xg_end') || {}).winner === (black === A ? ra.seat : rb.seat), 'リバーシ: 投了で相手の勝ち');
+            A.send(JSON.stringify({ type: 'xg_leave' })); B2.send(JSON.stringify({ type: 'xg_leave' })); await sleep(100);
+        }
+        // 🟦 落ちものパズルの部屋: おじゃまラインが届く・最後に残った人の勝ち
+        {
+            A.send(JSON.stringify({ type: 'lobby_create', game: 'block', settings: { n: 2 } })); await sleep(150);
+            B2.send(JSON.stringify({ type: 'lobby_watch', game: 'block' })); await sleep(100);
+            B2.send(JSON.stringify({ type: 'lobby_join', id: last(B2, 'lobby_list').rooms[0].id })); await sleep(150);
+            A.send(JSON.stringify({ type: 'lobby_start' })); await sleep(250);
+            const ba = last(A, 'xg_start'), bb = last(B2, 'xg_start');
+            ok(ba && bb && ba.game === 'block' && ba.seed === bb.seed, '落ちものパズルの部屋: 2人で始まる（同じ順番のブロック）');
+            A.send(JSON.stringify({ type: 'xg_state', b: '.'.repeat(200), lines: 3, sent: 0, pending: 0 })); await sleep(100);
+            A.send(JSON.stringify({ type: 'xg_attack', lines: 4 })); await sleep(150);
+            ok((last(B2, 'xg_garbage') || {}).lines === 4 && (last(B2, 'xg_state') || {}).lines === 3, '落ちものパズル: 盤のようすとおじゃまラインが相手に届く');
+            B2.send(JSON.stringify({ type: 'xg_dead' })); await sleep(150);
+            ok((last(A, 'xg_end') || {}).winner === ba.seat, '落ちものパズル: 最後に残った人の勝ち');
+            A.send(JSON.stringify({ type: 'xg_leave' })); B2.send(JSON.stringify({ type: 'xg_leave' })); await sleep(100);
+        }
         // 👀 していること・⚪ オフラインの一覧
         {
             A.send(JSON.stringify({ type: 'presence', activity: 'mahjong-cpu' })); await sleep(400);

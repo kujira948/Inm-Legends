@@ -115,6 +115,7 @@
             if (!this.el.root) this.init();
             if (typeof cancelMatch === 'function' && gameState && gameState.isMatching) cancelMatch(); // いなむーのマッチングは止める
             if (window.Mahjong && Mahjong.isOpen()) Mahjong.close();
+            if (window.closeOtherGames) closeOtherGames(this);
             this.game = game;
             this.el.root.hidden = false;
             this.el.setup.hidden = false;

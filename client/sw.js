@@ -7,7 +7,7 @@
 // ===============================================================
 const VERSION = '__VERSION__';
 const CACHE = 'inamu-' + VERSION;
-const ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js'];
+const ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'rhythm.js'];
 const CORE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']
     .concat(ASSETS.map(f => '/' + f + '?v=' + VERSION));
 const TIMEOUT_MS = 4000;

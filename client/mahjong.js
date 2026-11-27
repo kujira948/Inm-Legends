@@ -220,6 +220,7 @@
             if (!this.el.root) this.init();
             if (typeof cancelMatch === 'function' && typeof gameState !== 'undefined' && gameState.isMatching) cancelMatch();
             if (window.BoardGames && BoardGames.isOpen()) BoardGames.close();
+            if (window.closeOtherGames) closeOtherGames(this);
             this.el.root.hidden = false;
             this.el.setup.hidden = false;
             this.el.game.hidden = true;

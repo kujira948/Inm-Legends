@@ -2533,6 +2533,12 @@ function setupEventListeners() {
     if (btnChess) btnChess.onclick = () => { if (window.BoardGames) BoardGames.open('chess'); };
     const btnShogi = document.getElementById('btn-shogi');
     if (btnShogi) btnShogi.onclick = () => { if (window.BoardGames) BoardGames.open('shogi'); };
+    // 🎮 ほかのゲーム（リバーシ・落ちものパズル・タワーディフェンス・放置農園・音ゲー）
+    document.querySelectorAll('.mg-home-btns button').forEach(b => b.addEventListener('click', () => {
+        const g = window[b.dataset.game];
+        if (modeModal) modeModal.classList.add('hidden');
+        if (g && g.open) g.open(); else alert('このゲームは準備中です。');
+    }));
     // 🀄 麻雀
     const btnMahjong = document.getElementById('btn-mahjong');
     if (btnMahjong) btnMahjong.onclick = () => { if (window.Mahjong) Mahjong.open(); };
@@ -2778,7 +2784,7 @@ const Tutorial = {
 function lobbyChatVisible() {
     const lobby = document.getElementById('lobby-chat');
     if (!lobby || lobby.style.display === 'none') return false;
-    if ((window.BoardGames && BoardGames.isOpen()) || (window.Mahjong && Mahjong.isOpen())) return false; // 将棋・チェス・麻雀の画面がかぶっている
+    if (anyGameOpen()) return false; // 将棋・チェス・麻雀・ほかのゲームの画面がかぶっている
     return lobby.offsetParent !== null && !document.hidden; // 親ごと隠れていれば見えていない
 }
 function notifyLobbyChat(m) {
@@ -2824,6 +2830,11 @@ function savePlayerName() {
     localStorage.setItem('inamu_player_name', nameInput);
     gameState.players[gameState.playerSide].name = nameInput;
     if (raw && NameGate.isOpen()) NameGate.close();
+}
+
+// チェス・将棋・麻雀・ほかのゲームの画面が開いているか
+function anyGameOpen() {
+    return ['BoardGames', 'Mahjong', 'Reversi', 'BlockGame', 'TowerDefense', 'IdleFarm', 'RhythmGame'].some(n => window[n] && window[n].isOpen && window[n].isOpen());
 }
 
 // ✏ 名前がまだないときは、決めるまで先に進めない
@@ -3368,7 +3379,7 @@ const AppInstall = {
         if (typeof url !== 'string' || !/^https?:\/\//.test(url)) return;
         this._movingTo = url;
         const go = () => { location.href = url.replace(/\/+$/, '') + location.pathname + location.search; };
-        const busy = () => gameState.isPlaying || (window.BoardGames && BoardGames.isOpen()) || (window.Mahjong && Mahjong.isOpen());
+        const busy = () => gameState.isPlaying || anyGameOpen();
         if (!busy()) go();
         else { clearInterval(this._moving); this._moving = setInterval(() => { if (!busy()) { clearInterval(this._moving); go(); } }, 2000); }
     },
@@ -3386,7 +3397,7 @@ const AppInstall = {
             location.reload();
         };
         // 試合中・将棋やチェスの途中は、終わるまで待つ
-        const busy = () => gameState.isPlaying || (window.BoardGames && BoardGames.isOpen()) || (window.Mahjong && Mahjong.isOpen());
+        const busy = () => gameState.isPlaying || anyGameOpen();
         if (!busy()) go();
         else { clearInterval(this._pending); this._pending = setInterval(() => { if (!busy()) { clearInterval(this._pending); go(); } }, 2000); }
     }
@@ -3549,6 +3560,12 @@ function handleServerMessage(data) {
     // 🏠 部屋（lobby.js）
     if (data.type === 'lobby_list' || data.type === 'lobby_room' || data.type === 'lobby_error') {
         if (window.Lobby) Lobby.onServer(data);
+        return;
+    }
+    // ⚫ リバーシ・🟦 落ちものパズル（オンライン）
+    if (typeof data.type === 'string' && data.type.startsWith('xg_')) {
+        if (window.Reversi) Reversi.onServer(data);
+        if (window.BlockGame) BlockGame.onServer(data);
         return;
     }
     // 🀄 麻雀（mahjong.js）
@@ -4421,7 +4438,7 @@ function gameLoop(timestamp = 0) {
         // 試合中だけゲームを進める（試合後に勝敗判定や送信が繰り返されるのを防ぐ）
         if (gameState.isPlaying && !gameState.paused) update(); // 通信が切れて待っている間は止める
         // 軽量化: いなむーの画面が見えていないとき（ホーム画面・将棋やチェスの画面）は盤を描かない
-        const boardHidden = !gameState.isPlaying && (gameUI.classList.contains('hidden') || (window.BoardGames && BoardGames.isOpen()) || (window.Mahjong && Mahjong.isOpen()));
+        const boardHidden = !gameState.isPlaying && (gameUI.classList.contains('hidden') || anyGameOpen());
         if (!boardHidden) draw();
         DPSManager.tick();
         Graphics.tick(timestamp);
@@ -4434,7 +4451,7 @@ function gameLoop(timestamp = 0) {
     }
 
     // 背景アニメーション（将棋・チェスの画面が上にかぶっているときは止める）
-    if (!(window.BoardGames && BoardGames.isOpen()) && !(window.Mahjong && Mahjong.isOpen()) && gameUI.classList.contains('hidden')) { // 試合中も止める（盤が見やすく、軽くなる）
+    if (!anyGameOpen() && gameUI.classList.contains('hidden')) { // 試合中も止める（盤が見やすく、軽くなる）
         bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
         bgParticles.forEach(p => {
             p.update();

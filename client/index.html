@@ -387,6 +387,8 @@
                 <p>「⚔ 対戦する」→「🀄 麻雀」。リーチ麻雀を<strong>4人</strong>（136枚・25000点）、<strong>3人</strong>（萬子の2〜8をぬいた108枚・35000点・チーなし・北抜き）、<strong>2人</strong>（136枚・25000点・ツモは相手がロンと同じ点をはらう）で遊べる。東風戦か半荘戦を選ぶ。赤ドラあり・喰いタンあり。</p>
                 <p><strong>操作</strong>: 自分の番に手牌を押すと捨てる。ツモ・リーチ・カン・抜き・九種九牌、相手の捨て牌にはロン・ポン・チー・カン・スキップのボタンが出る。リーチは「リーチ」を押してから捨てる牌を選ぶ。テンパイすると待ちが下に出る（フリテンも出る）。</p>
                 <p><strong>遊び方</strong>: オンライン（部屋。空いた席や抜けた人の席はCPU。考える時間は自分の番25秒・鳴き10秒）、CPUと対戦（よわい・ふつう・つよい）、同じ画面で交代（人が2人以上なら、番の人だけが手牌を見られるように目かくしが出る）。だれかがマイナスになるか、最後の局が終わると終わり。</p>
+                <h3 style="color:#a29bfe;">🎮 ほかのゲーム</h3>
+                <p>「⚔ 対戦する」→「🎮 ほかのゲーム」から遊べる。<strong>⚫ リバーシ</strong>（CPU・交代・オンライン）、<strong>🟦 いなむーブロック</strong>（落ちものパズル。40ライン・CPU対戦・オンラインで2〜4人のバトル。← → 移動、↓ ゆっくり、スペース 一気に落とす、↑/X 右回転、Z 左回転、A 180°、C/Shift ホールド）、<strong>🏰 いなむーディフェンス</strong>（ユニットを塔にしてかかし軍団を止める。同じユニットを重ねると合成）、<strong>🌾 いなむー農園</strong>（お米をためて働き手を雇う放置ゲーム。閉じていても増える）、<strong>🎵 いなむーリズム</strong>（音楽のない音ゲー。D F J K かレーンをタップ）。</p>
                 <h3 style="color:#ff7675;">🏠 部屋で対戦</h3>
                 <p>いなむー・チェス・将棋・麻雀は、だれかが<strong>部屋を作り</strong>、ほかの人は<strong>部屋の一覧から選んで入る</strong>。作った人が「開始」を押すと始まる（いなむーは2人そろってから。チェス・将棋・麻雀は空いた席にCPUが入る）。部屋の対戦ではレートは変わらない。作った人が抜けると部屋はなくなる。</p>
 
@@ -484,6 +486,17 @@
                         <button id="btn-mahjong">🀄 麻雀</button>
                     </div>
                 </div>
+                <div class="mode-card mode-extra">
+                    <div class="mode-name">🎮 ほかのゲーム</div>
+                    <div class="mode-desc">リバーシ・落ちものパズル・タワーディフェンス・放置農園・音ゲー</div>
+                    <div class="mg-home-btns">
+                        <button data-game="Reversi">⚫ リバーシ</button>
+                        <button data-game="BlockGame">🟦 ブロック</button>
+                        <button data-game="TowerDefense">🏰 ディフェンス</button>
+                        <button data-game="IdleFarm">🌾 農園</button>
+                        <button data-game="RhythmGame">🎵 リズム</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -550,6 +563,12 @@
     <script src="boardgames.js"></script>
     <script src="mahjong-engine.js"></script>
     <script src="mahjong.js"></script>
+    <script src="td.js"></script>
+    <script src="idle.js"></script>
+    <script src="rhythm.js"></script>
+    <script src="block.js"></script>
+    <script src="reversi-engine.js"></script>
+    <script src="reversi.js"></script>
 </body>
 
 </html>
