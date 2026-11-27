@@ -158,6 +158,8 @@
         closeDrawer() { this.drawer.classList.remove('open'); },
         listHTML(box) {
             box.innerHTML = '';
+            const rb = document.createElement('button'); rb.className = 'hub-rooms-btn'; rb.textContent = '🏠 部屋の一覧'; rb.onclick = () => { this.closeDrawer(); RoomsUI.open(); };
+            box.appendChild(rb);
             for (const g of GENRES) {
                 const h = document.createElement('div'); h.className = 'hub-genre'; h.textContent = g.name; box.appendChild(h);
                 for (const id of g.items) {
@@ -222,5 +224,60 @@
         }
     };
     window.Hub = Hub;
+
+    // ---------------- 🏠 部屋の一覧（全部のゲーム） ----------------
+    window.GAME_ICONS = { inamu: '🥤', chess: '♟', shogi: '☗', mahjong: '🀄', reversi: '⚫', block: '🟦' };
+    const ROOM_GAMES = [
+        { id: 'inamu', name: 'いなむー', opts: [['rule', [['normal', '⚔ ふつう'], ['event', '🎉 イベント']]]] },
+        { id: 'shogi', name: '将棋', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
+        { id: 'chess', name: 'チェス', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
+        { id: 'mahjong', name: '麻雀', opts: [['n', [[4, '👥4'], [3, '👥3'], [2, '👥2']]], ['length', [['east', '東風'], ['south', '半荘']]]] },
+        { id: 'reversi', name: 'リバーシ', opts: [] },
+        { id: 'block', name: 'ブロック', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] }
+    ];
+    const RoomsUI = {
+        pick: null, set: {},
+        open() {
+            let m = document.getElementById('rooms-modal');
+            if (!m) {
+                m = document.createElement('div'); m.id = 'rooms-modal'; m.className = 'hub-popup hidden';
+                m.innerHTML = '<div class="hub-popup-box rooms-box"><div class="hub-popup-title"><span>🏠 部屋の一覧</span><button aria-label="閉じる">✕</button></div><div class="hub-popup-body"><div id="rooms-create" class="rooms-create hidden"></div><div id="rooms-lobby"></div></div></div>';
+                document.body.appendChild(m);
+                m.querySelector('.hub-popup-title button').onclick = () => this.close();
+                m.addEventListener('click', e => { if (e.target === m) this.close(); });
+            }
+            m.classList.remove('hidden');
+            this.pick = null; this.renderCreate();
+            if (window.Lobby) Lobby.mount(document.getElementById('rooms-lobby'), '*', { onCreate: () => { this.pick = this.pick ? null : 'shogi'; this.renderCreate(); } });
+        },
+        close() {
+            const m = document.getElementById('rooms-modal');
+            if (m) m.classList.add('hidden');
+            if (window.Lobby && Lobby.game === '*') Lobby.unmount();
+        },
+        isOpen() { const m = document.getElementById('rooms-modal'); return !!(m && !m.classList.contains('hidden')); },
+        renderCreate() {
+            const C = document.getElementById('rooms-create');
+            if (!C) return;
+            C.classList.toggle('hidden', !this.pick);
+            if (!this.pick) return;
+            C.innerHTML = '';
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+            const games = mk('div', 'rooms-games');
+            ROOM_GAMES.forEach(g => { const b = mk('button', 'rooms-game' + (g.id === this.pick ? ' on' : '')); b.append(mk('span', 'rooms-game-ic', GAME_ICONS[g.id]), mk('span', '', g.name)); b.onclick = () => { this.pick = g.id; this.set = {}; this.renderCreate(); }; games.appendChild(b); });
+            C.appendChild(games);
+            const G = ROOM_GAMES.find(g => g.id === this.pick);
+            G.opts.forEach(([key, choices]) => {
+                if (this.set[key] === undefined) this.set[key] = choices[0][0];
+                const row = mk('div', 'bg-choice rooms-opt');
+                choices.forEach(([v, label]) => { const b = mk('button', this.set[key] === v ? 'on' : '', label); b.onclick = () => { this.set[key] = v; this.renderCreate(); }; row.appendChild(b); });
+                C.appendChild(row);
+            });
+            const go = mk('button', 'lb-create', `✅ ${G.name}の部屋を作る`);
+            go.onclick = () => { const st = { ...this.set, level: 3 }; if (this.pick === 'mahjong' && !st.length) st.length = 'east'; Lobby.create(this.pick, st); this.pick = null; this.renderCreate(); };
+            C.appendChild(go);
+        }
+    };
+    window.RoomsUI = RoomsUI;
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => Hub.init()); else Hub.init();
 })();

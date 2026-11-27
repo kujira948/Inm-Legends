@@ -136,6 +136,11 @@ module.exports = async function browserTest() {
         await A(`DM.open(${JSON.stringify(bId)}, 'Ren'); DM.el.input.value = 'やあ'; DM.send(); 1`); await sleep(500);
         ok((await B(`[...DM.convs.values()].map(c => c.msgs.map(m => m.text).join()).join()`)) === 'やあ' && await A(`DM.convs.get(${JSON.stringify(bId)}).msgs[0].me === true`), '個人チャット: オンラインの人にだけ届く');
         await A(`DM.close(); 1`); await B(`DM.close(); 1`);
+        // 🏠 部屋の一覧（全部のゲーム）: 作る → ほかの人の一覧に出る
+        await A(`RoomsUI.open(); document.querySelector('#rooms-lobby .lb-create').click(); [...document.querySelectorAll('.rooms-game')].find(b => b.textContent.includes('リバーシ')).click(); document.querySelector('#rooms-create .lb-create').click(); 1`);
+        await B(`RoomsUI.open(); 1`); await sleep(700);
+        ok((await B(`[...document.querySelectorAll('#rooms-lobby .lb-item-title')].map(e => e.textContent).join()`)).includes('⚫'), '部屋の一覧: 全部のゲームの部屋が、ゲームのマークつきで出る');
+        await A(`Lobby.leave(); RoomsUI.close(); 1`); await B(`RoomsUI.close(); 1`);
         // 🎮 ほかのゲーム: ひととおり動く
         await A(`Reversi.open(); Reversi.myColor = 'black'; document.getElementById('rv-btn-cpu').click(); 1`); await sleep(200);
         await A(`Reversi.click(ReversiEngine.legal(Reversi.state)[0]); 1`); await sleep(1200);

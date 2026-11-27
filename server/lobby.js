@@ -29,14 +29,19 @@ function register(game, def) { games.set(game, def); }
 function roomInfo(room, ws) {
     return { id: room.id, game: room.game, desc: room.desc, members: room.members.map(nameOf), max: room.max, min: room.min, isHost: room.host === ws };
 }
+// game が '*' なら、全部の遊びの部屋
 function listFor(game) {
-    return [...rooms.values()].filter(r => r.game === game)
+    return [...rooms.values()].filter(r => game === '*' || r.game === game)
         .sort((a, b) => b.created - a.created)
-        .map(r => ({ id: r.id, host: nameOf(r.host), members: r.members.map(nameOf), count: r.members.length, max: r.max, desc: r.desc }));
+        .map(r => ({ id: r.id, game: r.game, host: nameOf(r.host), members: r.members.map(nameOf), count: r.members.length, max: r.max, desc: r.desc }));
 }
 function broadcastList(game) {
     const msg = { type: 'lobby_list', game, rooms: listFor(game) };
-    for (const [ws, g] of watchers) if (g === game) send(ws, msg);
+    let all = null;
+    for (const [ws, g] of watchers) {
+        if (g === game) send(ws, msg);
+        else if (g === '*') send(ws, all || (all = { type: 'lobby_list', game: '*', rooms: listFor('*') }));
+    }
 }
 function sendRoom(room) { room.members.forEach(ws => send(ws, { type: 'lobby_room', room: roomInfo(room, ws) })); }
 
@@ -104,7 +109,7 @@ function start(ws) {
 function handle(ws, data, beforeJoin) {
     switch (data.type) {
         case 'lobby_watch':
-            if (games.has(data.game)) { watchers.set(ws, data.game); send(ws, { type: 'lobby_list', game: data.game, rooms: listFor(data.game) }); }
+            if (games.has(data.game) || data.game === '*') { watchers.set(ws, data.game); send(ws, { type: 'lobby_list', game: data.game, rooms: listFor(data.game) }); }
             else watchers.delete(ws);
             return true;
         case 'lobby_create': create(ws, data, beforeJoin); return true;

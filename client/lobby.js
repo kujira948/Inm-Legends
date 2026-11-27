@@ -34,10 +34,10 @@
             this.sendMsg({ type: 'lobby_watch', game: null });
         },
         inRoom() { return !!this.room; },
-        create() {
-            const settings = this.opts.settings ? this.opts.settings() : {};
+        create(game, settings) {
+            settings = settings || (this.opts.settings ? this.opts.settings() : {});
             this.note = '';
-            this.sendMsg({ type: 'lobby_create', game: this.game, settings });
+            this.sendMsg({ type: 'lobby_create', game: game || this.game, settings });
         },
         join(id) { this.note = ''; this.sendMsg({ type: 'lobby_join', id }); },
         leave() { this.sendMsg({ type: 'lobby_leave' }); this.room = null; this.render(); },
@@ -51,7 +51,7 @@
                     this.list = d.rooms || [];
                     break;
                 case 'lobby_room':
-                    this.room = d.room && d.room.game === this.game ? d.room : null;
+                    this.room = d.room && (d.room.game === this.game || this.game === '*') ? d.room : null;
                     if (d.reason) this.note = d.reason;
                     break;
                 case 'lobby_error':
@@ -61,7 +61,7 @@
             this.render();
         },
         // 試合が始まった（部屋はなくなる）
-        started() { this.room = null; this.note = ''; this.render(); },
+        started() { this.room = null; this.note = ''; this.render(); if (this.game === '*' && window.RoomsUI) RoomsUI.close(); },
 
         render() {
             const box = this.box;
@@ -93,9 +93,8 @@
                 panel.appendChild(row);
                 box.appendChild(panel);
             } else {
-                const mk = el('button', 'lb-create', '＋ 部屋を作る（上の設定で）');
-                mk.onclick = () => this.create();
-                box.appendChild(mk);
+                if (this.opts.onCreate) { const mk = el('button', 'lb-create', '＋ 部屋を作る'); mk.onclick = () => this.opts.onCreate(); box.appendChild(mk); }
+                else { const mk = el('button', 'lb-create', '＋ 部屋を作る（上の設定で）'); mk.onclick = () => this.create(); box.appendChild(mk); }
                 const head = el('div', 'lb-head', `入れる部屋（${this.list.length}）`);
                 box.appendChild(head);
                 const ul = el('div', 'lb-list');
@@ -103,7 +102,7 @@
                 this.list.forEach(x => {
                     const it = el('div', 'lb-item');
                     const info = el('div', 'lb-info');
-                    info.appendChild(el('div', 'lb-item-title', `🏠 ${x.host} の部屋　${x.count}/${x.max}人`));
+                    info.appendChild(el('div', 'lb-item-title', `${(window.GAME_ICONS && GAME_ICONS[x.game]) || '🏠'} ${x.host} の部屋　👥 ${x.count}/${x.max}`));
                     info.appendChild(el('div', 'lb-desc', x.desc));
                     it.appendChild(info);
                     const jb = el('button', 'lb-join', x.count >= x.max ? '満員' : '入る');

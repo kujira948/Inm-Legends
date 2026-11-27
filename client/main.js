@@ -3108,7 +3108,7 @@ const RoomUI = {
     isOpen() { const m = this.el(); return !!(m && !m.classList.contains('hidden')); },
     // 試合が始まった（部屋はなくなる）
     started() {
-        if (window.Lobby && Lobby.game === 'inamu') Lobby.started();
+        if (window.Lobby && (Lobby.game === 'inamu' || Lobby.game === '*')) Lobby.started();
         this.close();
     }
 };
