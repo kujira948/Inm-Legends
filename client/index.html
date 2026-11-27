@@ -147,10 +147,8 @@
                 <div class="home-waiting">
                     対戦相手を探している人: <span id="waiting-count">0</span>人
                 </div>
-                <details id="offline-box" class="offline-box">
-                    <summary>⚪ オフライン (<span id="offline-count">0</span>人)</summary>
-                    <ul id="offline-players-list" class="home-list home-offline"></ul>
-                </details>
+                <button id="btn-offline" class="offline-open">⚪ オフライン (<span id="offline-count">0</span>人)</button>
+                <ul id="offline-players-list" class="home-list home-offline hidden"></ul>
             </div>
 
             <!-- 下: 全体チャット -->
@@ -388,7 +386,7 @@
                 <p><strong>操作</strong>: 自分の番に手牌を押すと捨てる。ツモ・リーチ・カン・抜き・九種九牌、相手の捨て牌にはロン・ポン・チー・カン・スキップのボタンが出る。リーチは「リーチ」を押してから捨てる牌を選ぶ。テンパイすると待ちが下に出る（フリテンも出る）。</p>
                 <p><strong>遊び方</strong>: オンライン（部屋。空いた席や抜けた人の席はCPU。考える時間は自分の番25秒・鳴き10秒）、CPUと対戦（よわい・ふつう・つよい）、同じ画面で交代（人が2人以上なら、番の人だけが手牌を見られるように目かくしが出る）。だれかがマイナスになるか、最後の局が終わると終わり。</p>
                 <h3 style="color:#a29bfe;">🎮 ほかのゲーム</h3>
-                <p>「⚔ 対戦する」→「🎮 ほかのゲーム」から遊べる。<strong>⚫ リバーシ</strong>（CPU・交代・オンライン）、<strong>🟦 いなむーブロック</strong>（落ちものパズル。40ライン・CPU対戦・オンラインで2〜4人のバトル。← → 移動、↓ ゆっくり、スペース 一気に落とす、↑/X 右回転、Z 左回転、A 180°、C/Shift ホールド）、<strong>🏰 いなむーディフェンス</strong>（ユニットを塔にしてかかし軍団を止める。同じユニットを重ねると合成）、<strong>🌾 いなむー農園</strong>（お米をためて働き手を雇う放置ゲーム。閉じていても増える）、<strong>🎵 いなむーリズム</strong>（音楽のない音ゲー。D F J K かレーンをタップ）。</p>
+                <p>「⚔ 対戦する」→「🎮 ほかのゲーム」から遊べる。<strong>⚫ リバーシ</strong>（CPU・交代・オンライン）、<strong>🟦 ブロック</strong>（落ちものパズル。40ライン・CPU対戦・オンラインで2〜4人のバトル。← → 移動、↓ ゆっくり、スペース 一気に落とす、↑/X 右回転、Z 左回転、A 180°、C/Shift ホールド）、<strong>🏰 いなむーディフェンス</strong>（ユニットを塔にしてかかし軍団を止める。同じユニットを重ねると合成）、<strong>🌾 いなむー農園</strong>（お米をためて働き手を雇う放置ゲーム。閉じていても増える）、<strong>🎵 リズム</strong>（音楽のない音ゲー。D F J K かレーンをタップ）。</p>
                 <h3 style="color:#ff7675;">🏠 部屋で対戦</h3>
                 <p>いなむー・チェス・将棋・麻雀は、だれかが<strong>部屋を作り</strong>、ほかの人は<strong>部屋の一覧から選んで入る</strong>。作った人が「開始」を押すと始まる（いなむーは2人そろってから。チェス・将棋・麻雀は空いた席にCPUが入る）。部屋の対戦ではレートは変わらない。作った人が抜けると部屋はなくなる。</p>
 

@@ -2179,8 +2179,13 @@ function init() {
     const savedName = localStorage.getItem('inamu_player_name');
     if (savedName) document.getElementById('player-name').value = savedName;
     if (NameGate.needed()) NameGate.open();
-    const offBox = document.getElementById('offline-box');
-    if (offBox) offBox.addEventListener('toggle', () => { if (offBox.open) requestOfflinePlayers(); });
+    // ⚪ オフラインの一覧は別の画面（ホームの箱がのびないように）
+    const btnOff = document.getElementById('btn-offline');
+    if (btnOff) btnOff.onclick = () => {
+        requestOfflinePlayers();
+        const list = document.getElementById('offline-players-list');
+        if (window.Hub && list) { list.classList.remove('hidden'); Hub.popup('⚪ オフラインの人', '', list); }
+    };
 
     const nameInput = document.getElementById('player-name');
     if (nameInput) {
@@ -2526,7 +2531,6 @@ function setupEventListeners() {
 
     // 📖 はじめてガイド（はじめて開いたときに1回だけ出す。メニューからいつでも見られる）
     Tutorial.bind();
-    try { if (localStorage.getItem('inamu_tutorial_done') !== '1') setTimeout(() => Tutorial.open(), 700); } catch (e) {}
 
     // ♟ ☗ 将棋・チェス
     const btnChess = document.getElementById('btn-chess');

@@ -83,7 +83,7 @@
                         </div>
                     </div>
                     <div id="bg-players"></div>
-                    <div id="bg-board-wrap"><div id="bg-board"></div></div>
+                    <div id="bg-arena"><div id="bg-hands-l" class="bg-hands-side"></div><div id="bg-board-wrap"><div id="bg-board"></div></div><div id="bg-hands-r" class="bg-hands-side"></div></div>
                     <div id="bg-hands"></div>
                     <div id="bg-msg"></div>
                 </div>
@@ -91,7 +91,7 @@
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('bg-setup'), game: $('bg-game'), board: $('bg-board'), wrap: $('bg-board-wrap'), turn: $('bg-turn'), title: $('bg-title'),
-                players: $('bg-players'), hands: $('bg-hands'), msg: $('bg-msg'), dialog: $('bg-dialog'), dialogBody: $('bg-dialog-body'),
+                players: $('bg-players'), hands: $('bg-hands'), handsL: $('bg-hands-l'), handsR: $('bg-hands-r'), msg: $('bg-msg'), dialog: $('bg-dialog'), dialogBody: $('bg-dialog-body'),
                 lobby: $('bg-lobby'), localSeats: $('bg-local-seats'), rule: $('bg-rule') };
             this.cpuLevel = 2;
             this.tc = { main: 0, mode: 'none', extra: 0 };
@@ -106,8 +106,8 @@
             $('bg-btn-resign').onclick = () => this.askResign();
             $('bg-btn-exit').onclick = () => this.askExit();
             this.el.board.addEventListener('click', e => { const c = e.target.closest('.bg-cell'); if (c) this.clickCell(+c.dataset.x, +c.dataset.y); });
-            this.el.hands.addEventListener('click', e => { const h = e.target.closest('.bg-hand-piece'); if (h) this.clickHand(h.dataset.t, +h.dataset.seat); });
-            window.addEventListener('resize', () => { if (this.isOpen() && this.state) this.render(); });
+            this.el.game.addEventListener('click', e => { const h = e.target.closest('.bg-hand-piece'); if (h) this.clickHand(h.dataset.t, +h.dataset.seat); });
+            window.addEventListener('resize', () => { if (this.isOpen() && this.state) { this.layout(); this.render(); } });
             this.localKinds = ['human', 'human', 'human', 'human'];
         },
 
@@ -200,6 +200,7 @@
             this.sel = null; this.targets = [];
             this.el.setup.hidden = true;
             this.el.game.hidden = false;
+            this.cell = 0;
             this.el.title.textContent = `${this.game === 'chess' ? '♟' : '☗'} ${GAME_JP[this.game]} ${this.n}人` + (this.mode === 'online' ? '（オンライン）' : this.mode === 'cpu' ? '（CPU）' : '（交代）') + (E.clockOn(this.tc) ? ` ⏱${tcText(this.tc)}` : '');
             this.render();
             this.afterMove();
@@ -212,9 +213,8 @@
         },
         render() {
             const s = this.state, N = s.N, k = this.viewRot();
-            const top = this.el.game.querySelector('#bg-top').offsetHeight + this.el.players.offsetHeight + this.el.hands.offsetHeight + this.el.msg.offsetHeight + 24;
-            const avail = Math.min(window.innerWidth - 24, Math.max(200, window.innerHeight - top - 8));
-            const cell = Math.max(18, Math.floor(avail / N));
+            // マスの大きさは、始めたときと画面の大きさが変わったときだけ計算する（タッチや文字で盤がガタつかないように）
+            const cell = this.cell || this.layout();
             const b = this.el.board;
             b.style.setProperty('--cell', cell + 'px');
             b.style.gridTemplateColumns = `repeat(${N}, ${cell}px)`;
@@ -298,15 +298,39 @@
                 P.appendChild(d);
             }
         },
+        // 盤の大きさ（画面に収まるように）。将棋は横が広ければ持ち駒の台を盤の左右に置く
+        layout() {
+            const s = this.state;
+            if (!s) return 20;
+            const vw = window.innerWidth, vh = window.innerHeight;
+            const shogi = s.game === 'shogi';
+            const wide = shogi && vw >= 640;
+            this.wideHands = wide;
+            const sideW = wide ? Math.round(Math.min(190, Math.max(110, vw * 0.17))) : 0;
+            this.el.game.style.setProperty('--side', sideW + 'px');
+            const topH = this.el.game.querySelector('#bg-top').offsetHeight + Math.max(this.el.players.offsetHeight, s.n > 2 ? 80 : 40);
+            const handsH = shogi && !wide ? s.n * 52 + 8 : 0;
+            const frame = shogi && s.n === 2 ? 40 : 8;
+            const availH = vh - topH - 52 - handsH - frame - 24;
+            const availW = vw - 24 - (wide ? sideW * 2 + 28 : 0) - frame;
+            this.cell = Math.max(16, Math.floor(Math.min(availW, availH) / s.N));
+            this.el.game.style.setProperty('--hp', Math.max(30, Math.min(56, Math.round(this.cell * 0.92))) + 'px');
+            return this.cell;
+        },
         renderHands() {
-            const s = this.state, H = this.el.hands;
-            H.innerHTML = '';
-            if (s.game !== 'shogi') { H.hidden = true; return; }
-            H.hidden = false;
+            const s = this.state, H = this.el.hands, L = this.el.handsL, R = this.el.handsR;
+            H.innerHTML = ''; L.innerHTML = ''; R.innerHTML = '';
+            if (s.game !== 'shogi') { H.hidden = true; L.hidden = R.hidden = true; return; }
+            const wide = this.wideHands;
+            H.hidden = wide; L.hidden = R.hidden = !wide;
+            const k = this.viewRot();
             for (let i = 0; i < s.n; i++) {
                 if (!s.alive[i]) continue;
                 const row = document.createElement('div');
-                row.className = 'bg-hand-row';
+                row.className = 'bg-hand-row bg-komadai';
+                // 画面の下・右の人は右の台、上・左の人は左の台
+                const pos = ((s.rot[i] - k) % 4 + 4) % 4;
+                if (wide) (pos === 0 || pos === 3 ? R : L).appendChild(row); else H.appendChild(row);
                 const lab = document.createElement('span');
                 lab.className = 'bg-hand-label';
                 lab.style.borderColor = this.seatColor(i);
@@ -325,7 +349,7 @@
                     row.appendChild(b);
                 });
                 if (!any) { const e = document.createElement('span'); e.className = 'bg-hand-none'; e.textContent = 'なし'; row.appendChild(e); }
-                H.appendChild(row);
+
             }
         },
         renderTurn() {
@@ -538,7 +562,10 @@
             again.onclick = () => { this.el.dialog.hidden = true; if (this.mode === 'online') this.askExit(); else this.startLocal(this.mode); };
             const ok = document.createElement('button'); ok.textContent = '盤を見る';
             ok.onclick = () => { this.el.dialog.hidden = true; };
-            row.append(again, ok);
+            const quit = document.createElement('button'); quit.textContent = '🚪 やめる';
+            quit.onclick = () => { this.el.dialog.hidden = true; if (this.mode === 'online' && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'bg_leave' })); this.stopCpu(); this.state = null; this.mode = null; this.close(); };
+            again.textContent = '🔁 もう一度'; ok.textContent = '👀 盤を見る';
+            row.append(again, ok, quit);
             body.append(h, p, row);
             this.el.dialog.hidden = false;
             this.renderTurn();

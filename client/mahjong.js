@@ -683,11 +683,13 @@
             });
             body.appendChild(tb);
             const row = document.createElement('div'); row.className = 'bg-choice';
-            const again = document.createElement('button'); again.textContent = 'もう一度';
+            const again = document.createElement('button'); again.textContent = '🔁 もう一度';
             again.onclick = () => { this.el.dialog.hidden = true; if (this.mode === 'online') this.askExit(); else this.startLocal(this.mode); };
-            const home = document.createElement('button'); home.textContent = '設定にもどる';
+            const home = document.createElement('button'); home.textContent = '⚙ 設定にもどる';
             home.onclick = () => { this.el.dialog.hidden = true; this.askExit(); };
-            row.append(again, home); body.appendChild(row);
+            const quit = document.createElement('button'); quit.textContent = '🚪 やめる';
+            quit.onclick = () => { this.el.dialog.hidden = true; this.close(); };
+            row.append(again, home, quit); body.appendChild(row);
             this.el.dialog.hidden = false;
         },
 

@@ -35,8 +35,8 @@
     const scrollLobby = sel => setTimeout(() => { const e = document.querySelector(sel); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100);
 
     const GENRES = [
-        { name: '🎲 テーブルゲーム', items: ['shogi', 'chess', 'mahjong', 'reversi'] },
         { name: '🥤 いなむー', items: ['inamu', 'king', 'farm'] },
+        { name: '🎲 テーブルゲーム', items: ['shogi', 'chess', 'mahjong', 'reversi'] },
         { name: '🎮 ほかのゲーム', items: ['block', 'rhythm'] }
     ];
     const GAMES = {
@@ -90,7 +90,7 @@
             records: () => window.IdleFarm && IdleFarm.homeRecords ? IdleFarm.homeRecords() : []
         },
         block: {
-            icon: '🟦', name: 'いなむーブロック', sub: 'ブロックを並べて消す、落ちものパズル', color: '#5fd8ff',
+            icon: '🟦', name: 'ブロック', sub: 'ブロックを並べて消す、落ちものパズル', color: '#5fd8ff',
             buttons: [['⏱ 40ライン（タイムアタック）', 'btn-gold', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('40l'); } }],
                 ['🤖 CPUと対戦', 'btn-green', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('cpu'); } }],
                 ['🌐 部屋で対戦（2〜4人）', 'btn-red', () => { if (window.BlockGame) { BlockGame.open(); scrollLobby('#bk-lobby'); } }],
@@ -99,7 +99,7 @@
             records: () => { const b = +(localStorage.getItem('inamu_block_40l') || 0); const r = Records.get('block'); return [['40ライン 自己ベスト', b ? fmtTime(b) : '－'], ['対戦', `${r.played}回`], ['勝ち', `${r.wins}回`]]; }
         },
         rhythm: {
-            icon: '🎵', name: 'いなむーリズム', sub: '音楽のない音ゲー。拍の音でリズムをとる', color: '#c08bff',
+            icon: '🎵', name: 'リズム', sub: '音楽のない音ゲー。拍の音でリズムをとる', color: '#c08bff',
             buttons: [['▶ 曲をえらぶ', 'btn-gold', () => window.RhythmGame && RhythmGame.open()],
                 ['🎲 ランダム譜面（NORMAL）', 'btn-green', () => { if (window.RhythmGame) { RhythmGame.open(); RhythmGame.songIdx = 3; RhythmGame.diff = 1; RhythmGame.start(); } }]],
             howto: '上から来るノーツが下の線に重なった瞬間に押す。キーボードは D F J K、スマホはレーンをタップ。長押しノーツは終わりまで押し続ける。ピンクの矢印（フリック）は押すだけでもOK。',
@@ -139,6 +139,22 @@
             this.render();
         },
         openDrawer() { this.drawer.classList.add('open'); },
+        // 長い文は別の画面で出す（ホームの箱がのびないように）
+        popup(title, text, node) {
+            let m = document.getElementById('hub-popup');
+            if (!m) {
+                m = document.createElement('div'); m.id = 'hub-popup'; m.className = 'hub-popup hidden';
+                m.innerHTML = '<div class="hub-popup-box"><div class="hub-popup-title"><span></span><button aria-label="閉じる">✕</button></div><div class="hub-popup-body"></div></div>';
+                document.body.appendChild(m);
+                m.querySelector('button').onclick = () => m.classList.add('hidden');
+                m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); });
+            }
+            m.querySelector('.hub-popup-title span').textContent = title;
+            const body = m.querySelector('.hub-popup-body'); body.innerHTML = '';
+            if (node) body.appendChild(node); else { body.style.whiteSpace = 'pre-line'; body.textContent = text; }
+            m.classList.remove('hidden');
+            return m;
+        },
         closeDrawer() { this.drawer.classList.remove('open'); },
         listHTML(box) {
             box.innerHTML = '';
@@ -184,10 +200,9 @@
             const btns = document.createElement('div'); btns.className = 'hub-btns';
             (G.buttons || []).forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.className = 'btn-big hub-btn ' + cls; b.textContent = label; b.onclick = fn; btns.appendChild(b); });
             const how = document.createElement('button'); how.className = 'btn-sub hub-how'; how.textContent = '📖 遊び方';
-            how.onclick = () => { const p = H.querySelector('.hub-howto'); p.classList.toggle('hidden'); };
+            how.onclick = () => Hub.popup(`📖 ${G.name}の遊び方`, G.howto || '');
             btns.appendChild(how);
-            const ht = document.createElement('div'); ht.className = 'hub-howto hidden'; ht.textContent = G.howto || '';
-            H.append(btns, ht);
+            H.append(btns);
             this.renderRecords();
         },
         renderRecords() {

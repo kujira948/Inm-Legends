@@ -1,5 +1,5 @@
 // =====================================================================
-// 🟦 いなむーブロック（落ちものパズル）
+// 🟦 ブロック（落ちものパズル）
 //   7種類のブロック・ホールド・ネクスト5個・ゴースト・ハードドロップ・回転のかべけり・Tスピン・REN・B2B・全消し
 //   モード: 40ライン（タイムアタック）／CPUと対戦（よわい・ふつう・つよい）／オンライン（部屋。2〜4人のバトル）
 //   消したラインに応じて「おじゃまライン」を相手に送る。送られたラインは、次にラインを消したときに相殺できる
@@ -17,7 +17,7 @@
         S: [[1, 0], [2, 0], [0, 1], [1, 1]], Z: [[0, 0], [1, 0], [1, 1], [2, 1]], J: [[0, 0], [0, 1], [1, 1], [2, 1]], L: [[2, 0], [0, 1], [1, 1], [2, 1]]
     };
     const TYPES = 'IOTSZJL';
-    // いなむーブロックの色（オリジナル）
+    // ブロックの色（オリジナル）
     const COLORS = { I: '#5fd8ff', O: '#ffd863', T: '#c48bff', S: '#7fe08e', Z: '#ff7d8e', J: '#7092ff', L: '#ffae63', G: '#7d8491' };
     function cells(type, rot) {
         const n = type === 'I' ? 4 : type === 'O' ? 4 : 3;
@@ -255,7 +255,7 @@
             root.id = 'bk-root'; root.className = 'mg-root'; root.hidden = true;
             root.innerHTML = `
                 <div id="bk-setup" class="bg-panel">
-                    <h2>🟦 いなむーブロック</h2>
+                    <h2>🟦 ブロック</h2>
                     <div class="bg-rule">落ちてくるブロックを並べて、横1列をそろえると消える。<b>操作</b>: ← → 移動 / ↓ ゆっくり落とす / スペース 一気に落とす / ↑・X 右回転 / Z 左回転 / A 180°回転 / C・Shift ホールド。スマホは画面のボタン。<br>2列以上・Tスピン・REN（続けて消す）で、相手に「おじゃまライン」を送れる。</div>
                     <div class="bg-modes">
                         <div class="bg-mode"><button id="bk-btn-40" class="bg-big">⏱ 40ライン（ひとりでタイムアタック）</button><div class="bg-note" id="bk-best"></div></div>
@@ -272,7 +272,7 @@
                     <button id="bk-btn-close" class="bg-back">← ホームにもどる</button>
                 </div>
                 <div id="bk-game" hidden>
-                    <div class="mg-top"><div class="mg-title" id="bk-title">🟦 いなむーブロック</div><div class="bg-top-btns"><button id="bk-btn-retry">やり直す</button><button id="bk-btn-exit">ホームへ</button></div></div>
+                    <div class="mg-top"><div class="mg-title" id="bk-title">🟦 ブロック</div><div class="bg-top-btns"><button id="bk-btn-retry">やり直す</button><button id="bk-btn-exit">ホームへ</button></div></div>
                     <div id="bk-field">
                         <div id="bk-mainwrap"><canvas id="bk-main"></canvas><div id="bk-banner"></div></div>
                         <div id="bk-opps"></div>

@@ -165,7 +165,7 @@
             if (this.mode !== 'local' && s.winner === this.mySeat) { title = '🏆 あなたの勝ち！'; snd('ui', 'win'); }
             else if (this.mode !== 'local' && s.winner === 1 - this.mySeat) snd('ui', 'lose');
             this.dialog(title, s.resigned !== undefined ? `${this.who(s.resigned)} が投了しました` : `⚫ ${k} － ${w} ⚪`, [
-                ['もう一度', () => { if (this.mode === 'online') this.askExit(); else this.startLocal(this.mode); }], ['盤を見る', () => {}]]);
+                ['🔁 もう一度', () => { if (this.mode === 'online') this.askExit(); else this.startLocal(this.mode); }], ['👀 盤を見る', () => {}], ['🚪 やめる', () => { if (this.mode === 'online') send({ type: 'xg_leave' }); this.state = null; this.mode = null; this.close(); }]]);
         },
         askResign() {
             const s = this.state; if (!s || s.winner !== null) return;

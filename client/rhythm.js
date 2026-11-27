@@ -1,5 +1,5 @@
 // =====================================================================
-// 🎵 いなむーリズム（音楽のない音ゲー）
+// 🎵 リズム（音楽のない音ゲー）
 //   4つのレーン（D F J K / スマホはレーンをタップ）。上から来るノーツを、判定ラインでタイミングよく押す
 //   ノーツ: タップ／長押し（終わりまで押し続ける）／フリック（押すだけでもよい。スマホは上にはらってもよい）
 //   判定: PERFECT ±45ms・GREAT ±90ms・GOOD ±130ms・それより外は MISS。スコアは100万点満点
@@ -68,7 +68,7 @@
             root.id = 'rh-root'; root.className = 'mg-root'; root.hidden = true;
             root.innerHTML = `
                 <div id="rh-setup" class="bg-panel">
-                    <h2>🎵 いなむーリズム</h2>
+                    <h2>🎵 リズム</h2>
                     <div class="bg-rule">上から来るノーツが、下の線に重なった瞬間に押す。<b>キーボード</b>: D F J K。<b>スマホ</b>: レーンをタップ、長押しは指をはなさない。ピンクの矢印（フリック）は押すだけでも、上にはらってもOK。音楽はなく、拍の音でリズムをとります。</div>
                     <div class="bg-row"><span class="bg-label">曲</span><div class="bg-choice" id="rh-songs"></div></div>
                     <div class="bg-row"><span class="bg-label">難しさ</span><div class="bg-choice" id="rh-diffs"></div></div>
