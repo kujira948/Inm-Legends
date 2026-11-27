@@ -111,7 +111,7 @@ module.exports = async function browserTest() {
         await B(`Mahjong.open(); 1`); await sleep(600);
         await B(`document.querySelector('#mj-lobby .lb-join').click(); 1`); await sleep(400);
         await A(`document.querySelector('#mj-lobby .lb-start').click(); 1`); await sleep(1200);
-        const on = await A(`({ mode: Mahjong.mode, mine: document.querySelectorAll('#mj-hand img').length, backs: document.querySelectorAll('.mj-ohand img').length })`);
+        const on = await A(`({ mode: Mahjong.mode, mine: document.querySelectorAll('#mj-hand img').length, backs: document.querySelectorAll('.mj-ohand > *').length })`);
         ok(on.mode === 'online' && on.mine >= 13 && on.backs >= 13 && await B(`Mahjong.mode === 'online'`), `麻雀オンライン（2人）: 始まって、自分の手牌と相手の裏が出る（${on.mine}枚 / 裏${on.backs}枚）`);
         // 番の人が牌をクリックして捨てる
         const P1 = (await A(`!!(Mahjong.sv.options && !Mahjong.sv.react)`)) ? A : B;

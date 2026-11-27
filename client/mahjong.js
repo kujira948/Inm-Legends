@@ -180,12 +180,15 @@
                         <div id="mj-round"></div>
                         <div class="bg-top-btns"><button id="mj-btn-exit">ホームへ</button></div>
                     </div>
-                    <div id="mj-table">
-                        <div class="mj-seat" data-pos="top"></div>
-                        <div class="mj-seat" data-pos="left"></div>
-                        <div id="mj-center"></div>
-                        <div class="mj-seat" data-pos="right"></div>
-                        <div class="mj-seat" data-pos="bottom"></div>
+                    <div id="mj-stage">
+                        <div id="mj-board">
+                            <div class="mj-edge" data-pos="bottom"></div><div class="mj-edge" data-pos="right"></div>
+                            <div class="mj-edge" data-pos="top"></div><div class="mj-edge" data-pos="left"></div>
+                            <div id="mj-panel"></div>
+                        </div>
+                        <div id="mj-infobox"></div>
+                        <div class="mj-tag" data-pos="top"></div><div class="mj-tag" data-pos="left"></div><div class="mj-tag" data-pos="right"></div><div class="mj-tag" data-pos="bottom"></div>
+                        <div id="mj-pops"></div>
                     </div>
                     <div id="mj-me">
                         <div id="mj-hand"></div>
@@ -198,7 +201,7 @@
                 <div id="mj-dialog" hidden><div class="bg-panel" id="mj-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
-            this.el = { root, setup: $('mj-setup'), game: $('mj-game'), title: $('mj-title'), round: $('mj-round'), table: $('mj-table'), center: $('mj-center'),
+            this.el = { root, setup: $('mj-setup'), game: $('mj-game'), title: $('mj-title'), round: $('mj-round'), stage: $('mj-stage'), board: $('mj-board'), panel: $('mj-panel'), infobox: $('mj-infobox'), pops: $('mj-pops'),
                 hand: $('mj-hand'), mymelds: $('mj-mymelds'), actions: $('mj-actions'), msg: $('mj-msg'), cover: $('mj-cover'), coverText: $('mj-cover-text'),
                 coverSub: $('mj-cover-sub'), dialog: $('mj-dialog'), dialogBody: $('mj-dialog-body'), lobby: $('mj-lobby'), localSeats: $('mj-local-seats'), rule: $('mj-rule') };
             $('mj-n').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.n = +b.dataset.n; this.renderSetup(); } });
@@ -394,12 +397,15 @@
             if (v.n === 3) return ['bottom', 'right', 'left'][rel];
             return ['bottom', 'right', 'top', 'left'][rel];
         },
+        // 大きさ: 卓（正方形 S）・自分の手牌（big）
         sizes() {
-            const vw = Math.min(window.innerWidth, 1100);
-            const big = Math.max(24, Math.min(50, (vw - 28) / 15.2));
-            const small = Math.max(15, Math.min(big * 0.64, (vw - 40) / 19.5));
-            this.el.root.style.setProperty('--mj-big', big + 'px');
-            this.el.root.style.setProperty('--mj-small', small + 'px');
+            const vw = Math.min(window.innerWidth, 1100), vh = window.innerHeight;
+            const big = Math.max(24, Math.min(54, (vw - 28) / 15.2));
+            const S = Math.max(260, Math.min(vw - 12, 860, (vh - big * 1.45 - 120) / 0.9));
+            const st = this.el.root.style;
+            st.setProperty('--mj-big', big + 'px');
+            st.setProperty('--mj-small', Math.max(16, S * 0.043) + 'px');
+            st.setProperty('--S', S + 'px');
         },
         render() {
             const v = this.curView();
@@ -408,51 +414,75 @@
             this.playEvents(v);
             // 交代（目かくし）: 番の人が目かくしを外すまで、また自分の番でないあいだは手牌を見せない
             const n = v.n, hidden = this.privacy && this.mode === 'local' && !v.result && (this.coverFor !== v.seat || !v.waitingFor.includes(v.seat));
-            this.el.round.textContent = `${WIND[v.wind]}${v.handIdx + 1}局 ${v.honba}本場` + (v.kyoutaku ? `・供託${v.kyoutaku}` : '');
-            // 真ん中: ドラ・残り
-            const C = this.el.center;
-            C.innerHTML = '';
-            const info = document.createElement('div'); info.className = 'mj-info';
-            info.textContent = `残り ${v.wallLeft}枚`;
-            const dora = document.createElement('div'); dora.className = 'mj-dora';
-            const dl = document.createElement('span'); dl.textContent = 'ドラ表示 '; dora.appendChild(dl);
-            v.doraInd.forEach(t => dora.appendChild(Art.img(t, 'mj-s')));
-            C.append(info, dora);
-            // 席
-            this.el.table.querySelectorAll('.mj-seat').forEach(el => { el.innerHTML = ''; el.classList.remove('mj-turn'); el.hidden = true; });
+            const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+            this.el.round.textContent = '';
+            // 左上: ドラ表示・本場・供託
+            const IB = this.el.infobox;
+            IB.innerHTML = '';
+            const dr = el('div', 'mj-ib-dora');
+            dr.appendChild(el('span', 'mj-ib-label', 'ドラ'));
+            v.doraInd.forEach(t => dr.appendChild(Art.img(t, 'mj-ib-t')));
+            IB.appendChild(dr);
+            IB.appendChild(el('div', 'mj-ib-row', `本場 ${String(v.honba).padStart(2, '0')}　供託 ${String(v.kyoutaku).padStart(2, '0')}`));
+            // 真ん中のパネル: 局・残り枚数・それぞれの風と点数
+            const P = this.el.panel;
+            P.innerHTML = '';
+            P.appendChild(el('div', 'mj-p-round', `${WIND[v.wind]}${'一二三四'[v.handIdx]}局`));
+            P.appendChild(el('div', 'mj-p-left', String(v.wallLeft)));
+            // 卓のそれぞれの辺
+            this.el.board.querySelectorAll('.mj-edge').forEach(e => { e.innerHTML = ''; e.hidden = true; });
+            this.el.stage.querySelectorAll('.mj-tag').forEach(e => { e.innerHTML = ''; e.hidden = true; e.classList.remove('on'); });
+            const totalStacks = Math.ceil(v.wallLeft / 2);
+            const pos = [];
+            for (let s = 0; s < n; s++) pos.push(this.posOf(s, v));
             for (let s = 0; s < n; s++) {
-                const box = this.el.table.querySelector(`.mj-seat[data-pos="${this.posOf(s, v)}"]`);
-                box.hidden = false;
-                if (v.waitingFor.includes(s) && !v.result) box.classList.add('mj-turn');
-                const head = document.createElement('div'); head.className = 'mj-name';
+                const p = pos[s];
+                const side = this.el.board.querySelector(`.mj-edge[data-pos="${p}"]`);
+                side.hidden = false;
                 const wind = (s - v.dealer + n) % n;
-                const seat = this.seats[s] || {};
-                head.innerHTML = '';
-                const w = document.createElement('b'); w.className = 'mj-wind' + (wind === 0 ? ' mj-dealer' : ''); w.textContent = WIND[wind];
-                const nm = document.createElement('span'); nm.textContent = (seat.bot ? '🤖' : '') + (seat.name || `席${s + 1}`) + (s === v.seat && this.mode !== 'local' ? '（あなた）' : '');
-                const sc = document.createElement('span'); sc.className = 'mj-score'; sc.textContent = v.scores[s].toLocaleString();
-                head.append(w, nm, sc);
-                if (v.riichi[s]) { const r = document.createElement('span'); r.className = 'mj-riichi'; r.textContent = 'リーチ'; head.appendChild(r); }
-                box.appendChild(head);
-                // 手（ほかの人は裏）
-                if (s !== v.seat) {
-                    const hd = document.createElement('div'); hd.className = 'mj-ohand';
-                    const h = v.hands[s];
-                    if (Array.isArray(h)) h.slice().sort((a, b) => a - b).forEach(t => hd.appendChild(Art.img(t, 'mj-s')));
-                    else for (let i = 0; i < h; i++) hd.appendChild(Art.img('back', 'mj-xs'));
-                    box.appendChild(hd);
-                    const ml = document.createElement('div'); ml.className = 'mj-melds';
-                    this.drawMelds(ml, v, s, 'mj-s');
-                    box.appendChild(ml);
-                }
-                // 捨て牌
-                const pond = document.createElement('div'); pond.className = 'mj-pond';
-                v.discards[s].forEach(d => pond.appendChild(Art.img(d.t, 'mj-s' + (d.taken ? ' mj-taken' : '') + (d.tsumogiri ? ' mj-tg' : ''), d.riichi)));
+                const turn = v.waitingFor.includes(s) && !v.result;
+                // 点数（パネルの辺）
+                const ps = el('div', 'mj-ps' + (turn ? ' on' : '') + (wind === 0 ? ' dealer' : ''));
+                ps.dataset.pos = p;
+                ps.appendChild(el('b', 'mj-ps-wind', WIND[wind]));
+                ps.appendChild(el('span', 'mj-ps-score', String(v.scores[s])));
+                if (v.riichi[s]) ps.appendChild(el('i', 'mj-stick'));
+                P.appendChild(ps);
+                // 捨て牌（その人の前、その人の向き）
+                const pond = el('div', 'mj-pond');
+                v.discards[s].forEach(d => pond.appendChild(Art.img(d.t, 'mj-pt' + (d.taken ? ' mj-taken' : '') + (d.tsumogiri ? ' mj-tg' : ''), d.riichi)));
                 if (v.react && v.react.from === s && !v.react.chankan && pond.lastChild) pond.lastChild.classList.add('mj-last');
-                box.appendChild(pond);
-                if (this.popFor && this.popFor.seat === s && Date.now() - this.popFor.at < 1300) {
-                    const p = document.createElement('div'); p.className = 'mj-pop'; p.textContent = this.popFor.text; box.appendChild(p);
+                side.appendChild(pond);
+                // 山（残りの枚数に合わせて、辺ごとに少しずつ減る）
+                const per = n === 2 ? 34 : n === 3 ? 27 : 17;
+                const wall = el('div', 'mj-wall');
+                const mine = Math.max(0, Math.min(per, totalStacks - ((s - v.dealer + n) % n) * per));
+                for (let i = 0; i < mine; i++) wall.appendChild(el('i', 'mj-stack'));
+                side.appendChild(wall);
+                if (s !== v.seat) {
+                    // ほかの人の手（立てた牌。局が終わったら表）と鳴き
+                    const hd = el('div', 'mj-ohand');
+                    const h = v.hands[s];
+                    if (Array.isArray(h)) h.slice().sort((a, b) => a - b).forEach(t => hd.appendChild(Art.img(t, 'mj-ot')));
+                    else for (let i = 0; i < h; i++) hd.appendChild(el('i', 'mj-stand'));
+                    side.appendChild(hd);
+                    const ml = el('div', 'mj-smelds');
+                    this.drawMelds(ml, v, s, 'mj-mt');
+                    side.appendChild(ml);
+                    // 名前の札（卓の外、まっすぐ）
+                    const tag = this.el.stage.querySelector(`.mj-tag[data-pos="${p}"]`);
+                    tag.hidden = false;
+                    if (turn) tag.classList.add('on');
+                    const seat = this.seats[s] || {};
+                    tag.textContent = (seat.bot ? '🤖' : '') + (seat.name || `席${s + 1}`);
                 }
+            }
+            // 「ポン！」などの吹き出し
+            this.el.pops.innerHTML = '';
+            if (this.popFor && Date.now() - this.popFor.at < 1300 && this.popFor.seat < n) {
+                const pp = el('div', 'mj-pop', this.popFor.text);
+                pp.dataset.pos = pos[this.popFor.seat];
+                this.el.pops.appendChild(pp);
             }
             // 自分の手
             const H = this.el.hand;
