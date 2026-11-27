@@ -79,13 +79,13 @@
         },
         king: {
             icon: '🏰', name: 'キングディフェンス', sub: 'いなむーのユニットで、王様の城を守るタワーディフェンス', color: '#e1b12c',
-            buttons: [['▶ ステージをえらぶ', 'btn-gold', () => window.TowerDefense && TowerDefense.open()]],
+            tut: 'king', buttons: [['▶ ステージをえらぶ', 'btn-gold', () => window.TowerDefense && TowerDefense.open()], ['🎓 チュートリアル', 'btn-blue', () => window.Coach && Coach.king()]],
             howto: '道を通って城をねらうかかし軍団を、いなむーのユニットで止めよう。稲は撃つ、コーラは爆発、ソーダはまわりを強くする、盾は道で足止め。同じユニットを重ねると合成、Lv5で覚醒。王様のスキル（雷・回復・時間停止）も使える。',
             records: () => window.TowerDefense && TowerDefense.homeRecords ? TowerDefense.homeRecords() : []
         },
         farm: {
             icon: '🌾', name: 'いなむー農園', sub: 'お米をためて農園を大きくする、放置・育成ゲーム', color: '#7bed9f',
-            buttons: [['▶ 農園へ行く', 'btn-gold', () => window.IdleFarm && IdleFarm.open()]],
+            tut: 'farm', buttons: [['▶ 農園へ行く', 'btn-gold', () => window.IdleFarm && IdleFarm.open()], ['🎓 チュートリアル', 'btn-blue', () => window.Coach && Coach.farm()]],
             howto: '田んぼをタップしてお米をとり、お米で働き手を雇うと自動で増えていく。強化で働き手が2倍に。閉じていても増える。たくさんとったら転生して種もみをもらい、種もみで強くなる。',
             records: () => window.IdleFarm && IdleFarm.homeRecords ? IdleFarm.homeRecords() : []
         },
@@ -200,7 +200,7 @@
             const status = document.getElementById('server-status');
             if (status && !status.classList.contains('hidden')) { const s = document.createElement('div'); s.className = 'server-status'; s.textContent = status.textContent; H.appendChild(s); }
             const btns = document.createElement('div'); btns.className = 'hub-btns';
-            (G.buttons || []).forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.className = 'btn-big hub-btn ' + cls; b.textContent = label; b.onclick = fn; btns.appendChild(b); });
+            (G.buttons || []).forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.className = 'btn-big hub-btn ' + cls + (G.tut && label.startsWith('🎓') && window.Coach && !Coach.done(G.tut) ? ' hub-new' : ''); b.textContent = label; b.onclick = fn; btns.appendChild(b); });
             const how = document.createElement('button'); how.className = 'btn-sub hub-how'; how.textContent = '📖 遊び方';
             how.onclick = () => Hub.popup(`📖 ${G.name}の遊び方`, G.howto || '');
             btns.appendChild(how);

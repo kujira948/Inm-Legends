@@ -159,6 +159,15 @@ module.exports = async function browserTest() {
         await sleep(5000);
         ok(await A(`RhythmGame.play.judge.perfect > 0 && RhythmGame.play.judge.miss === 0`), '音ゲー: タイミングよく押すと PERFECT になる');
         await A(`clearInterval(__rh); RhythmGame.close(); 1`);
+        // 🎓 チュートリアル（農園）: できたら次へ進み、終わると記録される
+        await A(`localStorage.removeItem('inamu_idle'); Coach.farm(); 1`); await sleep(300);
+        await A(`(() => { const r = IdleFarm.el.scene.getBoundingClientRect(); for (let i = 0; i < 15; i++) IdleFarm.tap(r.left + 60, r.top + 60); })(); 1`); await sleep(400);
+        await A(`IdleFarm.buy(0); 1`); await sleep(400);
+        await A(`document.querySelector('#if-tabs button[data-t="ups"]').click(); 1`); await sleep(400);
+        await A(`IdleFarm.buyUp('click'); 1`); await sleep(400);
+        await A(`document.querySelector('.coach-next').click(); 1`); await sleep(200);
+        ok(await A(`Coach.done('farm') && !Coach.isActive()`), 'チュートリアル: 遊びながら進み、終わると記録される');
+        await A(`IdleFarm.close(); 1`);
         ok(br.errors.length === 0, 'ブラウザでエラーが出ない ' + JSON.stringify(br.errors.slice(0, 3)));
     } finally {
         br.close();

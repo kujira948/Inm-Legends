@@ -1931,3 +1931,20 @@ button.bk-mode { cursor: pointer; }
 .rooms-game-ic { font-size: 1.6rem; line-height: 1.1; }
 .rooms-opt { margin: 6px 0; }
 #rooms-lobby .lb-list { max-height: 46vh; }
+
+/* 🎓 チュートリアル（coach.js） */
+#coach { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 58px); transform: translateX(-50%); z-index: 9500; width: min(94vw, 560px); background: linear-gradient(135deg, rgba(20, 40, 80, 0.97), rgba(40, 20, 70, 0.97)); border: 2px solid #8fd3ff; border-radius: 14px; padding: 8px 12px 10px; color: #fff; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55); pointer-events: auto; }
+#coach.hidden { display: none; }
+#coach.pop { animation: coachPop 0.35s ease-out; }
+@keyframes coachPop { 0% { transform: translateX(-50%) scale(0.9); opacity: 0.4; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
+.coach-head { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: #8fd3ff; font-weight: bold; }
+.coach-dots { flex: 1; letter-spacing: 2px; color: #ffd700; }
+.coach-skip { background: none; border: none; color: #aaa; font-size: 1rem; }
+.coach-text { font-size: clamp(0.9rem, 3.6vw, 1.05rem); line-height: 1.5; margin-top: 4px; }
+.coach-foot { text-align: right; }
+.coach-next { background: #2d6a4f; color: #fff; border: none; border-radius: 10px; padding: 6px 14px; font-weight: bold; margin-top: 6px; }
+.coach-next.hidden { display: none; }
+.coach-hl { outline: 3px solid #ffd700 !important; outline-offset: 2px; animation: coachHL 1s ease-in-out infinite; position: relative; z-index: 2; }
+@keyframes coachHL { 50% { outline-color: rgba(255, 215, 0, 0.25); box-shadow: 0 0 18px rgba(255, 215, 0, 0.7); } }
+.hub-new { position: relative; }
+.hub-new::after { content: 'NEW'; position: absolute; top: -8px; right: -6px; background: #e74c3c; color: #fff; font-size: 0.65rem; font-weight: bold; border-radius: 8px; padding: 1px 6px; }

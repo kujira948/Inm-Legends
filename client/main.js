@@ -2343,6 +2343,9 @@ function setupEventListeners() {
     if (btnCancelMatch) btnCancelMatch.onclick = () => { if (gameState.isMatching) cancelMatch(); };
 
     // 🏠 部屋で対戦（作る・一覧から入る）
+    // 🎓 遊びながら学ぶチュートリアル（coach.js）
+    const btnTut = document.getElementById('btn-tut-legends');
+    if (btnTut) { btnTut.onclick = () => { if (window.Coach) Coach.legends(); }; if (window.Coach && !Coach.done('legends')) btnTut.classList.add('hub-new'); }
     const btnRoom = document.getElementById('btn-room');
     if (btnRoom) btnRoom.onclick = () => RoomUI.open();
     const btnRoomClose = document.getElementById('btn-room-close');
