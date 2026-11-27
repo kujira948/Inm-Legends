@@ -142,7 +142,7 @@ module.exports = async function browserTest() {
         ok(await A(`Reversi.state.moves >= 2 && Reversi.state.turn === 0`), 'リバーシ: 打つとCPUが打ち返す');
         await A(`Reversi.close(); BlockGame.open(); document.getElementById('bk-btn-40').click(); 1`); await sleep(2700);
         await A(`for (let i = 0; i < 6; i++) BlockGame.press('hard', true); 1`); await sleep(200);
-        ok(await A(`BlockGame.me.pieces === 6 && !BlockGame.me.dead`), '落ちものパズル: 40ラインでブロックを落とせる');
+        ok(await A(`BlockGame.me.g.pieces === 6 && !BlockGame.me.g.dead`), '落ちものパズル: 40ラインでブロックを落とせる');
         await A(`BlockGame.close(); TowerDefense.open(); document.getElementById('td-btn-start').click(); 1`);
         await A(`(() => { const T = TowerDefense, st = T.st; st.pick = 'RICE_BASIC'; const r = T.el.canvas.getBoundingClientRect(); T.clickCanvas({ clientX: r.left + 4.5 * r.width / 16, clientY: r.top + 2.5 * r.height / 9 }); st.pick = null; T.nextWave(true); T.speed = 3; })(); 1`); await sleep(2500);
         ok(await A(`TowerDefense.st.towers.length === 1 && TowerDefense.st.wave === 1 && TowerDefense.st.enemies.length + TowerDefense.st.spawnQ.length >= 0`), 'タワーディフェンス: 塔を置いてウェーブが始まる');

@@ -1892,3 +1892,30 @@ body { height: 100vh; height: 100dvh; }
 [data-theme="shogi"] .bg-hand-piece::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(175deg, #fcebc4, #e9c584); clip-path: polygon(50% 0, 88% 18%, 100% 100%, 0 100%, 12% 18%); }
 [data-theme="shogi"] .bg-hand-piece.bg-sel::before { background: linear-gradient(175deg, #c8f0c8, #7fcf8f); }
 [data-theme="shogi"] .bg-hand-piece { isolation: isolate; }
+
+/* 🟦 ブロック（設定・CPUバトル・観戦） */
+.bk-setup { max-width: 620px; }
+.bk-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.bk-mode { display: flex; flex-direction: column; align-items: center; gap: 4px; background: #1b2440; border: 2px solid #3a4a80; border-radius: 12px; padding: 10px 6px; color: #fff; }
+button.bk-mode { cursor: pointer; }
+.bk-mode-main { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: none; color: #fff; cursor: pointer; width: 100%; }
+.bk-mode-ic { font-size: 2rem; line-height: 1; }
+.bk-mode b { font-size: 0.95rem; }
+.bk-mode small { color: #ffd700; font-size: 0.75rem; min-height: 1em; }
+.bk-mini button { padding: 3px 8px; font-size: 0.75rem; }
+.bk-row { justify-content: center; }
+.bk-online { margin-top: 8px; }
+.bk-foot { margin-top: 10px; }
+.bk-set-row { display: grid; grid-template-columns: 1fr 1fr 4.5em; align-items: center; gap: 8px; margin: 6px 0; font-size: 0.85rem; text-align: left; }
+.bk-set-row input { width: 100%; }
+.bk-set-val { color: #ffd700; text-align: right; }
+.bk-set-toggles { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+.bk-set-toggles button { background: #333; color: #aaa; border: 1px solid #555; border-radius: 16px; padding: 5px 12px; }
+.bk-set-toggles button.on { background: #2d6a4f; color: #fff; border-color: #8fd3a8; }
+.bk-set-sub { font-weight: bold; color: #ffd700; margin: 10px 0 6px; font-size: 0.85rem; }
+.bk-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px; margin-bottom: 10px; }
+.bk-key-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 0.82rem; background: rgba(255, 255, 255, 0.04); border-radius: 6px; padding: 4px 6px; }
+.bk-key { background: #26304d; color: #fff; border: 1px solid #4a5a8a; border-radius: 6px; padding: 4px 8px; min-width: 6em; font-family: inherit; }
+.bk-key.wait { background: #b58900; border-color: #ffd700; }
+#bk-dialog .bg-panel { width: min(94vw, 560px); }
+@media (max-width: 520px) { .bk-modes { grid-template-columns: 1fr; } .bk-set-row { grid-template-columns: 1fr; } }

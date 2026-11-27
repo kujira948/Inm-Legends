@@ -647,7 +647,7 @@ Lobby.register('inamu', {
 Lobby.register('chess', { validate: BoardGamesServer.validateChess, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('shogi', { validate: BoardGamesServer.validateShogi, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('reversi', { validate: ExtraGamesServer.validateReversi, start: m => { ExtraGamesServer.startReversi(m); broadcastOnlinePlayers(); } });
-Lobby.register('block', { validate: ExtraGamesServer.validateBlock, start: m => { ExtraGamesServer.startBlock(m); broadcastOnlinePlayers(); } });
+Lobby.register('block', { validate: ExtraGamesServer.validateBlock, start: (m, st) => { ExtraGamesServer.startBlock(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('mahjong', { validate: MahjongServer.validate, start: (m, st) => { MahjongServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 
 function removeFromQueues(ws) {

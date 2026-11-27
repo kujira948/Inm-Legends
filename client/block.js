@@ -1,7 +1,7 @@
 // =====================================================================
 // 🟦 ブロック（落ちものパズル）
 //   7種類のブロック・ホールド・ネクスト5個・ゴースト・ハードドロップ・回転のかべけり・Tスピン・REN・B2B・全消し
-//   モード: 40ライン（タイムアタック）／CPUと対戦（よわい・ふつう・つよい）／オンライン（部屋。2〜4人のバトル）
+//   モード: 40ライン／CPUバトル（CPU 1〜3体）／CPU観戦／オンライン（部屋。2〜4人、空いた席はCPU）。キーと細かい設定は ⚙
 //   消したラインに応じて「おじゃまライン」を相手に送る。送られたラインは、次にラインを消したときに相殺できる
 // =====================================================================
 (function () {
@@ -244,42 +244,53 @@
         g.hardDrop();
     }
 
+    // ---------------- 設定（キー・速さ・見た目）。この端末に保存 ----------------
+    const ACTIONS = [['left', '◀ 左'], ['right', '▶ 右'], ['soft', '▼ ゆっくり落とす'], ['hard', '⤓ 一気に落とす'], ['cw', '⟳ 右回転'], ['ccw', '⟲ 左回転'], ['r180', '🔄 180°回転'], ['hold', '📦 ホールド']];
+    const DEFAULT_KEYS = { left: ['ArrowLeft'], right: ['ArrowRight'], soft: ['ArrowDown'], hard: ['Space'], cw: ['ArrowUp', 'KeyX'], ccw: ['KeyZ', 'ControlLeft'], r180: ['KeyA'], hold: ['KeyC', 'ShiftLeft'] };
+    const DEFAULT_SET = { das: 133, arr: 10, sdf: 20, ghost: true, grid: true, shake: true, keys: DEFAULT_KEYS };
+    const keyLabel = code => ({ Space: 'スペース', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', ShiftLeft: '左Shift', ShiftRight: '右Shift', ControlLeft: '左Ctrl', ControlRight: '右Ctrl', Enter: 'Enter' })[code] || code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'テンキー');
+    function loadSet() {
+        let s = {};
+        try { s = JSON.parse(localStorage.getItem('inamu_block_settings') || 'null') || {}; } catch (e) {}
+        try { const old = JSON.parse(localStorage.getItem('inamu_block_handling') || '{}'); if (!s.das && old.das) s.das = old.das; if (s.arr === undefined && old.arr !== undefined) s.arr = old.arr; } catch (e) {}
+        return { ...DEFAULT_SET, ...s, keys: { ...DEFAULT_KEYS, ...(s.keys || {}) } };
+    }
+
     // ---------------- 画面 ----------------
     const BG = {
-        mode: null, level: 3, games: [], me: null, raf: 0, el: {}, keys: {}, das: 133, arr: 10, sdf: 20,
-        online: null, opp: {}, names: [],
+        mode: null, level: 3, cpuCount: 1, watchCount: 3, n: 2, raf: 0, el: {}, keys: {}, set: null,
+        locals: [], me: null, view: null, opp: {}, names: [], seat: 0, cpuSeats: [], over: false,
         isOpen() { return !!(this.el.root && !this.el.root.hidden); },
-        activityKey() { return 'block-' + (this.mode === '40l' ? 'solo' : this.mode === 'cpu' ? 'cpu' : 'menu'); },
+        activityKey() { return 'block-' + (this.mode === '40l' ? 'solo' : this.mode === 'cpu' || this.mode === 'watch' ? 'cpu' : 'menu'); },
         init() {
+            this.set = loadSet();
             const root = document.createElement('div');
             root.id = 'bk-root'; root.className = 'mg-root'; root.hidden = true;
             root.innerHTML = `
-                <div id="bk-setup" class="bg-panel">
+                <div id="bk-setup" class="bg-panel bk-setup">
                     <h2>🟦 ブロック</h2>
-                    <div class="bg-rule">落ちてくるブロックを並べて、横1列をそろえると消える。<b>操作</b>: ← → 移動 / ↓ ゆっくり落とす / スペース 一気に落とす / ↑・X 右回転 / Z 左回転 / A 180°回転 / C・Shift ホールド。スマホは画面のボタン。<br>2列以上・Tスピン・REN（続けて消す）で、相手に「おじゃまライン」を送れる。</div>
-                    <div class="bg-modes">
-                        <div class="bg-mode"><button id="bk-btn-40" class="bg-big">⏱ 40ライン（ひとりでタイムアタック）</button><div class="bg-note" id="bk-best"></div></div>
-                        <div class="bg-mode"><button id="bk-btn-cpu" class="bg-big">🤖 CPUと対戦</button>
-                            <div class="bg-row"><span class="bg-label">CPUの強さ</span><div class="bg-choice" id="bk-level"><button data-lv="1">とてもよわい</button><button data-lv="2">よわい</button><button data-lv="3">ふつう</button><button data-lv="4">つよい</button><button data-lv="5">さいきょう</button></div></div></div>
-                        <div class="bg-mode"><div class="bg-mode-title">🌐 オンライン（部屋）</div>
-                            <div class="bg-row"><span class="bg-label">部屋の人数</span><div class="bg-choice" id="bk-n"><button data-n="2">2人</button><button data-n="3">3人</button><button data-n="4">4人</button></div></div>
-                            <div class="bg-note">2人以上そろって、作った人が「開始」を押すと始まります。最後まで残った人の勝ち。</div>
-                            <div id="bk-lobby"></div></div>
-                        <div class="bg-mode"><div class="bg-mode-title">⚙ 操作の速さ</div>
-                            <div class="bg-row"><span class="bg-label">押しっぱなしで動き出すまで</span><div class="bg-choice" id="bk-das"><button data-v="83">はやい</button><button data-v="133">ふつう</button><button data-v="183">おそい</button></div></div>
-                            <div class="bg-row"><span class="bg-label">動き出したあとの速さ</span><div class="bg-choice" id="bk-arr"><button data-v="0">一瞬</button><button data-v="10">はやい</button><button data-v="33">ふつう</button></div></div></div>
+                    <div class="bk-modes">
+                        <button id="bk-btn-40" class="bk-mode"><span class="bk-mode-ic">⏱</span><b>40ライン</b><small id="bk-best"></small></button>
+                        <div class="bk-mode bk-mode-box"><button id="bk-btn-cpu" class="bk-mode-main"><span class="bk-mode-ic">🤖</span><b>CPUバトル</b></button>
+                            <div class="bg-choice bk-mini" id="bk-cpun"><button data-n="1">1体</button><button data-n="2">2体</button><button data-n="3">3体</button></div></div>
+                        <div class="bk-mode bk-mode-box"><button id="bk-btn-watch" class="bk-mode-main"><span class="bk-mode-ic">👀</span><b>CPU観戦</b></button>
+                            <div class="bg-choice bk-mini" id="bk-watchn"><button data-n="2">2体</button><button data-n="3">3体</button><button data-n="4">4体</button></div></div>
                     </div>
-                    <button id="bk-btn-close" class="bg-back">← ホームにもどる</button>
+                    <div class="bg-row bk-row"><span class="bg-label">🤖 強さ</span><div class="bg-choice" id="bk-level"><button data-lv="1">とてもよわい</button><button data-lv="2">よわい</button><button data-lv="3">ふつう</button><button data-lv="4">つよい</button><button data-lv="5">さいきょう</button></div></div>
+                    <div class="bg-mode bk-online"><div class="bg-mode-title">🌐 部屋</div>
+                        <div class="bg-row"><span class="bg-label">👥</span><div class="bg-choice" id="bk-n"><button data-n="2">2人</button><button data-n="3">3人</button><button data-n="4">4人</button></div><span class="bg-note">空いた席は🤖</span></div>
+                        <div id="bk-lobby"></div></div>
+                    <div class="bg-choice bk-foot"><button id="bk-btn-set">⚙ 設定・キー</button><button id="bk-btn-help">ℹ 遊び方</button><button id="bk-btn-close">🏠 ホーム</button></div>
                 </div>
                 <div id="bk-game" hidden>
-                    <div class="mg-top"><div class="mg-title" id="bk-title">🟦 ブロック</div><div class="bg-top-btns"><button id="bk-btn-retry">やり直す</button><button id="bk-btn-exit">ホームへ</button></div></div>
+                    <div class="mg-top"><div class="mg-title" id="bk-title">🟦 ブロック</div><div class="bg-top-btns"><button id="bk-btn-retry" title="やり直す">🔁</button><button id="bk-btn-set2" title="設定">⚙</button><button id="bk-btn-exit" title="やめる">🚪</button></div></div>
                     <div id="bk-field">
                         <div id="bk-mainwrap"><canvas id="bk-main"></canvas><div id="bk-banner"></div></div>
                         <div id="bk-opps"></div>
                     </div>
                     <div id="bk-touch">
                         <button data-k="left">◀</button><button data-k="soft">▼</button><button data-k="right">▶</button>
-                        <button data-k="ccw">⟲</button><button data-k="cw">⟳</button><button data-k="hold">HOLD</button><button data-k="hard" class="bk-hard">⤓</button>
+                        <button data-k="ccw">⟲</button><button data-k="cw">⟳</button><button data-k="hold">📦</button><button data-k="hard" class="bk-hard">⤓</button>
                     </div>
                     <div id="bk-msg" class="mg-msg"></div>
                 </div>
@@ -287,28 +298,31 @@
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('bk-setup'), game: $('bk-game'), main: $('bk-main'), opps: $('bk-opps'), msg: $('bk-msg'), title: $('bk-title'), banner: $('bk-banner'), lobby: $('bk-lobby'), dialog: $('bk-dialog'), dialogBody: $('bk-dialog-body'), best: $('bk-best') };
-            this.n = 2;
-            try { const s = JSON.parse(localStorage.getItem('inamu_block_handling') || '{}'); if (s.das) this.das = s.das; if (s.arr !== undefined) this.arr = s.arr; } catch (e) {}
-            $('bk-level').onclick = e => { const b = e.target.closest('button'); if (b) { this.level = +b.dataset.lv; this.renderSetup(); } };
-            $('bk-n').onclick = e => { const b = e.target.closest('button'); if (b) { this.n = +b.dataset.n; this.renderSetup(); } };
-            $('bk-das').onclick = e => { const b = e.target.closest('button'); if (b) { this.das = +b.dataset.v; this.saveHandling(); this.renderSetup(); } };
-            $('bk-arr').onclick = e => { const b = e.target.closest('button'); if (b) { this.arr = +b.dataset.v; this.saveHandling(); this.renderSetup(); } };
+            const choice = (id, fn) => { $(id).onclick = e => { const b = e.target.closest('button'); if (b) { fn(b); this.renderSetup(); } }; };
+            choice('bk-level', b => { this.level = +b.dataset.lv; });
+            choice('bk-n', b => { this.n = +b.dataset.n; });
+            choice('bk-cpun', b => { this.cpuCount = +b.dataset.n; });
+            choice('bk-watchn', b => { this.watchCount = +b.dataset.n; });
             $('bk-btn-40').onclick = () => this.start('40l');
             $('bk-btn-cpu').onclick = () => this.start('cpu');
+            $('bk-btn-watch').onclick = () => this.start('watch');
             $('bk-btn-close').onclick = () => this.close();
-            $('bk-btn-exit').onclick = () => this.toSetup();
+            $('bk-btn-set').onclick = () => this.openSettings();
+            $('bk-btn-set2').onclick = () => this.openSettings();
+            $('bk-btn-help').onclick = () => this.dialog('ℹ 遊び方', '落ちてくるブロックを並べて、横1列そろえると消える。2列以上・Tスピン・REN（続けて消す）で、相手に「おじゃまライン」を送れる。上までつまったら負け。\n\nキーは ⚙ 設定 で変えられる（はじめは ←→ 移動・↓ ゆっくり・スペース 一気に落とす・↑/X 右回転・Z 左回転・A 180°・C/Shift ホールド）。スマホは画面のボタン。', [['OK', () => {}]]);
+            $('bk-btn-exit').onclick = () => { if (this.mode && !this.over && this.mode !== '40l') this.dialog('やめますか？', '', [['🚪 やめる', () => this.toSetup()], ['続ける', () => {}]]); else this.toSetup(); };
             $('bk-btn-retry').onclick = () => { if (this.mode && this.mode !== 'online') this.start(this.mode); };
             window.addEventListener('keydown', e => this.key(e, true));
             window.addEventListener('keyup', e => this.key(e, false));
-            // スマホのボタン（押している間くり返す）
             root.querySelectorAll('#bk-touch button').forEach(b => {
                 const k = b.dataset.k;
                 const down = ev => { ev.preventDefault(); this.press(k, true); };
                 const up = ev => { ev.preventDefault(); this.press(k, false); };
                 b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
             });
+            window.addEventListener('resize', () => { if (this.isOpen() && this.mode) this.layout(); });
         },
-        saveHandling() { try { localStorage.setItem('inamu_block_handling', JSON.stringify({ das: this.das, arr: this.arr })); } catch (e) {} },
+        saveSet() { try { localStorage.setItem('inamu_block_settings', JSON.stringify(this.set)); } catch (e) {} },
         open() {
             if (!this.el.root) this.init();
             if (window.closeOtherGames) closeOtherGames(this);
@@ -321,6 +335,7 @@
             if (this.mode === 'online') send({ type: 'xg_leave' });
             this.mode = null;
             if (this.el.root) this.el.root.hidden = true;
+            if (window.Hub && Hub.current === 'block') Hub.renderRecords();
         },
         toSetup() {
             this.stop();
@@ -328,102 +343,173 @@
             this.mode = null;
             this.el.game.hidden = true; this.el.setup.hidden = false; this.el.dialog.hidden = true;
             this.renderSetup();
-            if (window.Lobby) Lobby.mount(this.el.lobby, 'block', { settings: () => ({ n: this.n }) });
+            if (window.Lobby) Lobby.mount(this.el.lobby, 'block', { settings: () => ({ n: this.n, level: this.level }) });
         },
         renderSetup() {
-            const r = this.el.root;
-            r.querySelectorAll('#bk-level button').forEach(b => b.classList.toggle('on', +b.dataset.lv === this.level));
-            r.querySelectorAll('#bk-n button').forEach(b => b.classList.toggle('on', +b.dataset.n === this.n));
-            r.querySelectorAll('#bk-das button').forEach(b => b.classList.toggle('on', +b.dataset.v === this.das));
-            r.querySelectorAll('#bk-arr button').forEach(b => b.classList.toggle('on', +b.dataset.v === this.arr));
+            const r = this.el.root, on = (sel, f) => r.querySelectorAll(sel + ' button').forEach(b => b.classList.toggle('on', f(b)));
+            on('#bk-level', b => +b.dataset.lv === this.level);
+            on('#bk-n', b => +b.dataset.n === this.n);
+            on('#bk-cpun', b => +b.dataset.n === this.cpuCount);
+            on('#bk-watchn', b => +b.dataset.n === this.watchCount);
             const best = +(localStorage.getItem('inamu_block_40l') || 0);
-            this.el.best.textContent = best ? `自己ベスト: ${fmt(best)}` : 'まだ記録がありません';
+            this.el.best.textContent = best ? `🏆 ${fmt(best)}` : '';
         },
         stop() { cancelAnimationFrame(this.raf); this.raf = 0; clearInterval(this.netTimer); this.keys = {}; },
 
+        // ---------------- 設定の画面 ----------------
+        openSettings() {
+            const S = this.set, body = this.el.dialogBody;
+            body.innerHTML = '';
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+            body.appendChild(mk('h3', '', '⚙ 設定'));
+            const slider = (label, key, min, max, step, unit, fmtv) => {
+                const row = mk('div', 'bk-set-row');
+                const lab = mk('span', 'bk-set-lab', label), val = mk('b', 'bk-set-val');
+                const inp = document.createElement('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = S[key];
+                const show = () => { val.textContent = fmtv ? fmtv(+inp.value) : inp.value + unit; };
+                inp.oninput = () => { S[key] = +inp.value; show(); this.saveSet(); };
+                show(); row.append(lab, inp, val); return row;
+            };
+            body.appendChild(slider('⏳ 動き出すまで（DAS）', 'das', 0, 300, 1, 'ms'));
+            body.appendChild(slider('⏩ 横に動く速さ（ARR）', 'arr', 0, 100, 1, 'ms', v => v === 0 ? '一瞬' : v + 'ms'));
+            body.appendChild(slider('▼ ゆっくり落とす速さ', 'sdf', 5, 41, 1, '', v => v >= 41 ? '一瞬' : '×' + v));
+            const toggles = mk('div', 'bk-set-toggles');
+            [['ghost', '👻 ゴースト'], ['grid', '#️⃣ マス目の線'], ['shake', '📳 ゆれ']].forEach(([k, l]) => {
+                const b = mk('button', S[k] ? 'on' : '', l); b.onclick = () => { S[k] = !S[k]; b.classList.toggle('on', S[k]); this.saveSet(); }; toggles.appendChild(b);
+            });
+            body.appendChild(toggles);
+            body.appendChild(mk('div', 'bk-set-sub', '⌨ キー（押して、使いたいキーを押す。Esc でやめる）'));
+            const grid = mk('div', 'bk-keys');
+            const renderKeys = () => {
+                grid.innerHTML = '';
+                ACTIONS.forEach(([a, label]) => {
+                    const row = mk('div', 'bk-key-row');
+                    row.appendChild(mk('span', '', label));
+                    const b = mk('button', 'bk-key', (S.keys[a] || []).map(keyLabel).join(' / ') || '－');
+                    b.onclick = () => {
+                        b.textContent = '…キーを押す'; b.classList.add('wait');
+                        const onKey = e => {
+                            e.preventDefault(); e.stopPropagation();
+                            window.removeEventListener('keydown', onKey, true);
+                            if (e.code !== 'Escape') {
+                                for (const k in S.keys) S.keys[k] = (S.keys[k] || []).filter(c => c !== e.code); // ほかの動きと重ならないように
+                                S.keys[a] = [e.code].concat((S.keys[a] || []).filter(c => c !== e.code)).slice(0, 2);
+                                this.saveSet();
+                            }
+                            renderKeys();
+                        };
+                        window.addEventListener('keydown', onKey, true);
+                    };
+                    row.appendChild(b); grid.appendChild(row);
+                });
+            };
+            renderKeys();
+            body.appendChild(grid);
+            const row = mk('div', 'bg-choice');
+            const reset = mk('button', '', '↩ はじめにもどす'); reset.onclick = () => { this.set = { ...DEFAULT_SET, keys: { ...DEFAULT_KEYS } }; this.saveSet(); this.openSettings(); };
+            const ok = mk('button', '', '✅ OK'); ok.onclick = () => { this.el.dialog.hidden = true; };
+            row.append(reset, ok); body.appendChild(row);
+            this.el.dialog.hidden = false;
+        },
+
+        // ---------------- 始める ----------------
+        // locals: この画面で動かすゲーム（自分・CPU）。オンラインでは自分と、部屋を作った人ならCPUの席も
         start(mode, opts) {
             this.stop();
             if (window.Lobby && Lobby.box === this.el.lobby) Lobby.unmount();
-            this.mode = mode;
+            this.mode = mode; this.over = false; this.opp = {}; this.sentDead = {};
             const seed = (opts && opts.seed) || Math.floor(Math.random() * 2 ** 31);
-            this.me = new Game(seed, { gravity: mode === '40l' ? 1 : 1 });
-            this.games = [this.me];
-            this.cpu = null; this.opp = {};
-            if (mode === 'cpu') { this.cpu = new Game(seed ^ 0x5a5a5a, {}); this.games.push(this.cpu); this.cpuT = 0; }
+            this.locals = [];
+            const myName = (document.getElementById('player-name') || {}).value || 'あなた';
+            if (mode === '40l') this.locals.push({ seat: 0, g: new Game(seed, {}), cpu: false, name: myName });
+            else if (mode === 'cpu') {
+                this.locals.push({ seat: 0, g: new Game(seed, {}), cpu: false, name: myName });
+                for (let i = 1; i <= this.cpuCount; i++) this.locals.push({ seat: i, g: new Game(seed ^ (0x5a5a5a * i), {}), cpu: true, name: `🤖${i}`, t: Math.random() * 0.3 });
+            } else if (mode === 'watch') {
+                for (let i = 0; i < this.watchCount; i++) this.locals.push({ seat: i, g: new Game(seed ^ (0x3c3c3c * (i + 1)), {}), cpu: true, name: `🤖${i + 1}`, t: Math.random() * 0.3 });
+            } else if (mode === 'online') {
+                this.locals.push({ seat: this.seat, g: new Game(seed, {}), cpu: false, name: myName });
+                if (this.isHost) this.cpuSeats.forEach(s => this.locals.push({ seat: s, g: new Game(seed ^ (0x777 * (s + 1)), {}), cpu: true, name: this.names[s], t: Math.random() * 0.3 }));
+            }
+            this.me = this.locals.find(l => !l.cpu) || null;
+            this.view = this.me || this.locals[0];
             this.el.setup.hidden = true; this.el.game.hidden = false; this.el.dialog.hidden = true;
-            this.el.title.textContent = mode === '40l' ? '⏱ 40ライン' : mode === 'cpu' ? `🤖 CPU（${CPU_JP[this.level]}）と対戦` : '🌐 オンライン バトル';
+            this.el.title.textContent = { '40l': '⏱ 40ライン', cpu: `🤖 CPUバトル（${CPU_JP[this.level]}）`, watch: `👀 CPU観戦（${CPU_JP[this.level]}）`, online: '🌐 オンライン' }[mode];
             this.el.root.querySelector('#bk-btn-retry').hidden = mode === 'online';
             this.layout();
-            this.countdown = 2.4; this.over = false; this.elapsed = 0;
-            this.say('');
+            this.countdown = 2.4; this.elapsed = 0;
+            this.say(mode === 'watch' ? '👀 CPUどうしのバトル。最後まで残るのは？' : '');
             this.last = performance.now();
             const loop = now => { this.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.update(dt); this.draw(); };
             this.raf = requestAnimationFrame(loop);
             if (mode === 'online') this.netTimer = setInterval(() => this.sendState(), 200);
             snd('ui', 'count');
         },
+        // 画面に出す相手（ミニ盤）
+        others() {
+            const list = this.locals.filter(l => l !== this.view).map(l => ({ key: 'L' + l.seat, name: l.name, local: l }));
+            if (this.mode === 'online') this.names.forEach((nm, s) => { if (!this.locals.some(l => l.seat === s)) list.push({ key: 'R' + s, name: nm, seat: s }); });
+            return list;
+        },
         layout() {
             const vw = window.innerWidth, vh = window.innerHeight;
             const touch = matchMedia('(pointer: coarse)').matches;
-            this.el.root.querySelector('#bk-touch').style.display = touch ? '' : 'none';
-            const opps = this.mode === 'cpu' ? 1 : this.mode === 'online' ? this.names.length - 1 : 0;
+            this.el.root.querySelector('#bk-touch').style.display = touch && this.me ? '' : 'none';
+            const others = this.others(), opps = others.length;
             const narrow = vw < 640;
-            this.side = narrow ? 3.6 : 5; // ホールド・ネクストの欄の幅（マス）
-            const landscapeTouch = touch && vw > vh; // 横持ちのスマホ: ボタンは左右のはしに出すので、下をあけなくてよい
-            const availH = vh - (touch && !landscapeTouch ? 250 : 100);
-            // せまい画面: 相手1人は右に小さく、2人以上は下に並べる
-            const oppRatio = opps === 1 ? (narrow ? 0.42 : 0.8) : (narrow ? 0.5 : 0.55);
+            this.side = narrow ? 3.6 : 5;
+            const landscapeTouch = touch && vw > vh;
+            const availH = vh - (touch && !landscapeTouch && this.me ? 250 : 100);
+            const oppRatio = opps === 1 ? (narrow ? 0.42 : 0.8) : (narrow ? 0.4 : 0.5);
             const widthCells = W + this.side * 2 + (opps === 1 ? W * oppRatio + 1.5 : opps > 1 && !narrow ? (W * oppRatio + 1) * Math.min(opps, 2) : 0);
-            this.cell = Math.max(12, Math.floor(Math.min(availH / VIS, (Math.min(vw, 1100) - 24) / widthCells)));
+            this.cell = Math.max(12, Math.floor(Math.min(availH / VIS, (Math.min(vw, 1200) - 24) / widthCells)));
             const c = this.el.main, cs = this.cell;
             c.width = Math.round((W + this.side * 2) * cs); c.height = VIS * cs + 4;
             this.el.opps.innerHTML = '';
             this.oppCanvas = {};
-            const mk = (key, name) => {
+            others.forEach(o => {
                 const box = document.createElement('div'); box.className = 'bk-opp';
                 const cv = document.createElement('canvas'); const oc = Math.max(7, Math.floor(cs * oppRatio));
                 cv.width = W * oc + 4; cv.height = VIS * oc + 4; cv.dataset.cell = oc;
-                const nm = document.createElement('div'); nm.className = 'bk-opp-name'; nm.textContent = name;
-                box.append(nm, cv); this.el.opps.appendChild(box); this.oppCanvas[key] = cv;
-            };
-            if (this.mode === 'cpu') mk('cpu', `CPU（${CPU_JP[this.level]}）`);
-            if (this.mode === 'online') this.names.forEach((nm, i) => { if (i !== this.seat) mk(i, nm); });
+                const nm = document.createElement('div'); nm.className = 'bk-opp-name'; nm.textContent = o.name;
+                box.append(nm, cv); this.el.opps.appendChild(box); this.oppCanvas[o.key] = cv;
+            });
         },
 
-        // ---------------- 操作 ----------------
+        // ---------------- 操作（キーは設定から） ----------------
         key(e, down) {
-            if (!this.isOpen() || this.el.game.hidden || !this.mode) return;
+            if (!this.isOpen() || this.el.game.hidden || !this.mode || !this.el.dialog.hidden) return;
             if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
-            const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'soft', ' ': 'hard', ArrowUp: 'cw', x: 'cw', X: 'cw', z: 'ccw', Z: 'ccw', Control: 'ccw', a: '180', A: '180', c: 'hold', C: 'hold', Shift: 'hold' };
-            const k = map[e.key];
+            const k = ACTIONS.map(a => a[0]).find(a => (this.set.keys[a] || []).includes(e.code));
             if (!k) return;
             e.preventDefault();
             if (down && e.repeat) return;
-            this.press(k, down);
+            this.press(k === 'r180' ? '180' : k, down);
         },
         press(k, down) {
-            const g = this.me;
-            if (!g || this.countdown > 0 || this.over) { this.keys[k] = down && (k === 'left' || k === 'right' || k === 'soft') ? { t: 0, first: true } : null; return; }
+            const g = this.me && this.me.g;
+            if (!g || this.countdown > 0 || this.over || g.dead) { this.keys[k] = null; return; }
             if (!down) { this.keys[k] = null; return; }
             if (k === 'left' || k === 'right') { this.keys.left = this.keys.right = null; this.keys[k] = { t: 0, rep: 0 }; g.move(k === 'left' ? -1 : 1); return; }
-            if (k === 'soft') { this.keys.soft = { t: 0 }; return; }
+            if (k === 'soft') { this.keys.soft = { t: 0 }; if (this.set.sdf >= 41) while (g.softDrop()); return; }
             if (k === 'hard') { g.hardDrop(); return; }
             if (k === 'cw') g.rotate(1);
             else if (k === 'ccw') g.rotate(-1);
             else if (k === '180') g.rotate(2);
             else if (k === 'hold') g.doHold();
         },
-        // 押しっぱなし（DAS / ARR）
         handleHeld(dt) {
-            const g = this.me;
+            const g = this.me && this.me.g; if (!g) return;
+            const S = this.set;
             for (const k of ['left', 'right']) {
                 const h = this.keys[k]; if (!h) continue;
                 h.t += dt * 1000;
-                if (h.t >= this.das) {
-                    if (this.arr === 0) { while (g.move(k === 'left' ? -1 : 1)); }
-                    else { h.rep += dt * 1000; while (h.rep >= this.arr) { h.rep -= this.arr; if (!g.move(k === 'left' ? -1 : 1)) break; } }
+                if (h.t >= S.das) {
+                    if (S.arr === 0) { while (g.move(k === 'left' ? -1 : 1)); }
+                    else { h.rep += dt * 1000; while (h.rep >= S.arr) { h.rep -= S.arr; if (!g.move(k === 'left' ? -1 : 1)) break; } }
                 }
             }
+            if (this.keys.soft && S.sdf >= 41) while (g.softDrop());
         },
 
         update(dt) {
@@ -431,28 +517,32 @@
             if (this.over) return;
             this.elapsed += dt;
             this.handleHeld(dt);
-            // だんだん速くなる（対戦）
-            if (this.mode !== '40l') { const gv = 1 + this.elapsed / 30; this.games.forEach(g => { g.gravity = gv; }); }
-            this.me.tick(dt, !!this.keys.soft, this.sdf);
-            if (this.cpu) {
-                this.cpu.tick(dt, false);
-                const pps = [0, 0.5, 0.9, 1.5, 2.3, 3.2][this.level] * (1 + this.elapsed / 240);
-                this.cpuT += dt;
-                if (this.cpuT >= 1 / pps) { this.cpuT = 0; cpuStep(this.cpu, this.level); }
+            const gv = this.mode === '40l' ? 1 : 1 + this.elapsed / 30;
+            const pps = [0, 0.5, 0.9, 1.5, 2.3, 3.2][this.level] * (1 + this.elapsed / 240);
+            for (const l of this.locals) {
+                if (l.g.dead) continue;
+                l.g.gravity = gv;
+                if (l.cpu) {
+                    l.g.tick(dt, false);
+                    l.t = (l.t || 0) + dt;
+                    if (l.t >= 1 / pps) { l.t = 0; cpuStep(l.g, this.level); }
+                } else l.g.tick(dt, !!this.keys.soft, Math.min(40, this.set.sdf));
             }
             this.handleEvents();
             this.checkEnd();
         },
+        // おじゃまを送る相手: 生きている相手からランダム
         handleEvents() {
-            for (const g of this.games) {
-                const evs = g.events; g.events = [];
+            for (const l of this.locals) {
+                const evs = l.g.events; l.g.events = [];
+                const viewing = l === this.view;
                 for (const e of evs) {
-                    if (e === 'clear' && g === this.me) { const c = g.lastClear; snd('mj', c.n >= 4 || c.tspin ? 'riichi' : 'call'); this.showBanner(c); }
-                    else if (e === 'lock' && g === this.me) snd('mj', 'tile');
-                    else if (e === 'garbage' && g === this.me) snd('event', 'boom', { gap: 80 });
+                    if (e === 'clear' && viewing) { const c = l.g.lastClear; snd('mj', c.n >= 4 || c.tspin ? 'riichi' : 'call'); this.showBanner(c); }
+                    else if (e === 'lock' && viewing) snd('mj', 'tile', { gap: 40 });
+                    else if (e === 'garbage' && viewing) { snd('event', 'boom', { gap: 80 }); if (this.set.shake) this.shakeT = 0.25; }
                     else if (e && e.attack) {
-                        if (this.mode === 'cpu') (g === this.me ? this.cpu : this.me).receive(e.attack);
-                        if (this.mode === 'online' && g === this.me) send({ type: 'xg_attack', lines: e.attack });
+                        if (this.mode === 'online') send({ type: 'xg_attack', lines: e.attack, as: l.seat });
+                        else { const tg = this.locals.filter(o => o !== l && !o.g.dead); if (tg.length) tg[Math.floor(Math.random() * tg.length)].g.receive(e.attack); }
                     }
                 }
             }
@@ -468,29 +558,31 @@
             const b = this.el.banner; b.textContent = parts.join(' '); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
         },
         checkEnd() {
-            const me = this.me;
+            const alive = this.locals.filter(l => !l.g.dead);
             if (this.mode === '40l') {
-                if (me.lines >= 40) {
+                const g = this.me.g;
+                if (g.lines >= 40) {
                     this.over = true;
-                    const t = this.elapsed;
-                    const best = +(localStorage.getItem('inamu_block_40l') || 0);
-                    const nb = !best || t < best;
+                    const t = this.elapsed, best = +(localStorage.getItem('inamu_block_40l') || 0), nb = !best || t < best;
                     if (nb) try { localStorage.setItem('inamu_block_40l', String(t)); } catch (e) {}
                     snd('ui', 'win');
-                    this.result('🏁 40ライン達成！', `タイム ${fmt(t)}${nb ? '（自己ベスト！）' : `（自己ベスト ${fmt(best)}）`}\n${me.pieces}個・1秒に${(me.pieces / t).toFixed(2)}個`);
-                } else if (me.dead) { this.over = true; snd('ui', 'lose'); this.result('ゲームオーバー', `${me.lines}ライン`); }
+                    this.result('🏁 40ライン！', `⏱ ${fmt(t)}${nb ? '　🏆 自己ベスト！' : `（🏆 ${fmt(best)}）`}\n${g.pieces}個・${(g.pieces / t).toFixed(2)}個/秒`);
+                } else if (g.dead) { this.over = true; snd('ui', 'lose'); this.result('💥 ゲームオーバー', `${g.lines}ライン`); }
             } else if (this.mode === 'cpu') {
-                if (me.dead || this.cpu.dead) {
+                if (this.me.g.dead || alive.length <= 1) {
                     this.over = true;
-                    const win = !me.dead;
+                    const win = !this.me.g.dead;
+                    const place = win ? 1 : alive.length + 1;
                     if (window.Records) Records.add('block', { win, mode: 'cpu' });
                     snd('ui', win ? 'win' : 'lose');
-                    this.result(win ? '🏆 あなたの勝ち！' : '負け…', `送ったおじゃま ${me.sent}ライン・${me.lines}ライン消し・${fmt(this.elapsed)}`);
+                    this.result(win ? '🏆 あなたの勝ち！' : `💥 ${place}位`, `送ったおじゃま ${this.me.g.sent}・${this.me.g.lines}ライン・⏱ ${fmt(this.elapsed)}`);
                 }
-            } else if (this.mode === 'online' && me.dead && !this.sentDead) {
-                this.sentDead = true; send({ type: 'xg_dead' }); this.sendState();
-                this.say('やられた…ほかの人の決着を待っています');
-                snd('ui', 'lose');
+            } else if (this.mode === 'watch') {
+                if (this.view.g.dead && alive.length) { this.view = alive[0]; this.layout(); }
+                if (alive.length <= 1) { this.over = true; snd('ui', 'win'); this.result(alive.length ? `🏆 ${alive[0].name} の勝ち！` : '引き分け', `⏱ ${fmt(this.elapsed)}`); }
+            } else if (this.mode === 'online') {
+                for (const l of this.locals) if (l.g.dead && !this.sentDead[l.seat]) { this.sentDead[l.seat] = true; send({ type: 'xg_dead', as: l.seat }); }
+                if (this.me.g.dead && !this.saidDead) { this.saidDead = true; this.sendState(); this.say('💥 やられた…決着を待っています'); snd('ui', 'lose'); }
             }
         },
         result(title, text) {
@@ -499,56 +591,69 @@
             const h = document.createElement('h3'); h.textContent = title;
             const p = document.createElement('p'); p.style.whiteSpace = 'pre-line'; p.textContent = text;
             const row = document.createElement('div'); row.className = 'bg-choice';
-            const again = document.createElement('button'); again.textContent = 'もう一度';
+            const again = document.createElement('button'); again.textContent = '🔁 もう一度';
             again.onclick = () => { this.el.dialog.hidden = true; if (this.mode === 'online') this.toSetup(); else this.start(this.mode); };
-            const back = document.createElement('button'); back.textContent = 'メニューへ'; back.onclick = () => this.toSetup();
+            const back = document.createElement('button'); back.textContent = '🚪 やめる'; back.onclick = () => this.toSetup();
             row.append(again, back); body.append(h, p, row);
             setTimeout(() => { this.el.dialog.hidden = false; }, 500);
         },
         say(t) { this.el.msg.textContent = t || ''; },
+        dialog(title, text, buttons) {
+            const body = this.el.dialogBody; body.innerHTML = '';
+            const h = document.createElement('h3'); h.textContent = title; body.appendChild(h);
+            if (text) { const p = document.createElement('p'); p.style.whiteSpace = 'pre-line'; p.style.textAlign = 'left'; p.textContent = text; body.appendChild(p); }
+            const row = document.createElement('div'); row.className = 'bg-choice';
+            buttons.forEach(([t, fn]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { this.el.dialog.hidden = true; fn(); }; row.appendChild(b); });
+            body.appendChild(row); this.el.dialog.hidden = false;
+        },
 
         // ---------------- 描く ----------------
         draw() {
-            const c = this.el.main, x = c.getContext('2d'), cs = this.cell, g = this.me;
+            const c = this.el.main, x = c.getContext('2d'), cs = this.cell, v = this.view, g = v.g, S = this.set;
+            x.setTransform(1, 0, 0, 1, 0, 0);
             x.clearRect(0, 0, c.width, c.height);
+            if (this.shakeT > 0) { this.shakeT -= 1 / 60; x.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6); }
             const sd = this.side || 5, ox = cs * sd, oy = 2;
-            // 盤
             x.fillStyle = '#0b0e16'; x.fillRect(ox, oy, W * cs, VIS * cs);
-            x.strokeStyle = 'rgba(255,255,255,0.05)'; x.lineWidth = 1;
-            for (let i = 1; i < W; i++) { x.beginPath(); x.moveTo(ox + i * cs + 0.5, oy); x.lineTo(ox + i * cs + 0.5, oy + VIS * cs); x.stroke(); }
-            for (let j = 1; j < VIS; j++) { x.beginPath(); x.moveTo(ox, oy + j * cs + 0.5); x.lineTo(ox + W * cs, oy + j * cs + 0.5); x.stroke(); }
-            for (let y = 0; y < VIS; y++) for (let i = 0; i < W; i++) { const v = g.board[H - VIS + y][i]; if (v) block(x, ox + i * cs, oy + y * cs, cs, COLORS[v]); }
+            if (S.grid) {
+                x.strokeStyle = 'rgba(255,255,255,0.05)'; x.lineWidth = 1;
+                for (let i = 1; i < W; i++) { x.beginPath(); x.moveTo(ox + i * cs + 0.5, oy); x.lineTo(ox + i * cs + 0.5, oy + VIS * cs); x.stroke(); }
+                for (let j = 1; j < VIS; j++) { x.beginPath(); x.moveTo(ox, oy + j * cs + 0.5); x.lineTo(ox + W * cs, oy + j * cs + 0.5); x.stroke(); }
+            }
+            for (let y = 0; y < VIS; y++) for (let i = 0; i < W; i++) { const val = g.board[H - VIS + y][i]; if (val) block(x, ox + i * cs, oy + y * cs, cs, COLORS[val]); }
             if (!g.dead && this.countdown <= 0) {
-                const gy = g.ghostY();
-                for (const [cx, cy] of CELLS[g.cur.t][g.cur.r]) { const yy = gy + cy - (H - VIS); if (yy >= 0) { x.strokeStyle = COLORS[g.cur.t]; x.globalAlpha = 0.45; x.lineWidth = 2; x.strokeRect(ox + (g.cur.x + cx) * cs + 2, oy + yy * cs + 2, cs - 4, cs - 4); x.globalAlpha = 1; } }
+                if (S.ghost) {
+                    const gy = g.ghostY();
+                    for (const [cx, cy] of CELLS[g.cur.t][g.cur.r]) { const yy = gy + cy - (H - VIS); if (yy >= 0) { x.strokeStyle = COLORS[g.cur.t]; x.globalAlpha = 0.45; x.lineWidth = 2; x.strokeRect(ox + (g.cur.x + cx) * cs + 2, oy + yy * cs + 2, cs - 4, cs - 4); x.globalAlpha = 1; } }
+                }
                 for (const [cx, cy] of CELLS[g.cur.t][g.cur.r]) { const yy = g.cur.y + cy - (H - VIS); if (yy >= 0) block(x, ox + (g.cur.x + cx) * cs, oy + yy * cs, cs, COLORS[g.cur.t]); }
             }
             x.strokeStyle = '#5b6b8c'; x.lineWidth = 2; x.strokeRect(ox - 1, oy - 1, W * cs + 2, VIS * cs + 2);
-            // おじゃまのメーター（左）
             const pend = g.pendingTotal();
             if (pend) { x.fillStyle = '#ff4d5e'; const hgt = Math.min(VIS, pend) * cs; x.fillRect(ox - cs * 0.45, oy + VIS * cs - hgt, cs * 0.35, hgt); }
-            // ホールド・ネクスト
-            x.fillStyle = '#9fb0d0'; x.font = `bold ${Math.round(cs * 0.6)}px sans-serif`; x.textAlign = 'center';
+            x.fillStyle = '#9fb0d0'; x.textAlign = 'center';
             x.font = `bold ${Math.round(cs * (sd < 5 ? 0.5 : 0.6))}px sans-serif`;
             x.fillText('HOLD', cs * sd / 2, cs * 0.9);
             if (g.hold) mini(x, g.hold, cs * sd / 2, cs * 2.2, cs * (sd < 5 ? 0.6 : 0.75), g.canHold ? 1 : 0.35);
             x.fillStyle = '#9fb0d0'; x.fillText('NEXT', ox + W * cs + cs * sd / 2, cs * 0.9);
             g.queue.slice(0, 5).forEach((t, i) => mini(x, t, ox + W * cs + cs * sd / 2, cs * (2.2 + i * 2.6), cs * (sd < 5 ? (i ? 0.5 : 0.6) : (i ? 0.6 : 0.75)), 1));
-            // 数字
             x.textAlign = 'left'; x.fillStyle = '#cfd8ea'; x.font = `${Math.round(cs * (sd < 5 ? 0.46 : 0.55))}px sans-serif`;
-            const st = this.mode === '40l' ? [`ライン ${g.lines}/40`, `タイム ${fmt(this.elapsed)}`, `${(g.pieces / Math.max(1, this.elapsed)).toFixed(2)} 個/秒`] : [`ライン ${g.lines}`, `送った ${g.sent}`, `${fmt(this.elapsed)}`];
+            const st = this.mode === '40l' ? [`📏 ${g.lines}/40`, `⏱ ${fmt(this.elapsed)}`, `⚡ ${(g.pieces / Math.max(1, this.elapsed)).toFixed(2)}`] : [`📏 ${g.lines}`, `💥 ${g.sent}`, `⏱ ${fmt(this.elapsed)}`];
             st.forEach((s, i) => x.fillText(s, cs * 0.2, oy + VIS * cs - cs * (3.2 - i * 1.1)));
+            if (this.mode === 'watch') { x.fillStyle = '#ffd700'; x.fillText(`👀 ${v.name}`, cs * 0.2, cs * 5.5); }
             if (this.countdown > 0) { x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(ox, oy, W * cs, VIS * cs); x.fillStyle = '#ffd700'; x.font = `bold ${cs * 3}px sans-serif`; x.textAlign = 'center'; x.fillText(String(Math.ceil(this.countdown - 0.4) || 'GO'), ox + W * cs / 2, oy + VIS * cs / 2); }
             if (g.dead) { x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(ox, oy, W * cs, VIS * cs); x.fillStyle = '#ff6b81'; x.font = `bold ${cs * 1.6}px sans-serif`; x.textAlign = 'center'; x.fillText('KO', ox + W * cs / 2, oy + VIS * cs / 2); }
-            // 相手
-            if (this.cpu) drawMini(this.oppCanvas.cpu, this.cpu.snapshot(), this.cpu.dead, this.cpu.pendingTotal());
-            if (this.mode === 'online') for (const k in this.oppCanvas) { const o = this.opp[k] || {}; drawMini(this.oppCanvas[k], o.b || '', !!o.ko, o.pending || 0); }
+            for (const o of this.others()) {
+                const cv = this.oppCanvas[o.key]; if (!cv) continue;
+                if (o.local) drawMini(cv, o.local.g.snapshot(), o.local.g.dead, o.local.g.pendingTotal());
+                else { const d = this.opp[o.seat] || {}; drawMini(cv, d.b || '', !!d.ko, d.pending || 0); }
+            }
         },
 
         // ---------------- オンライン ----------------
         sendState() {
-            if (this.mode !== 'online' || !this.me) return;
-            send({ type: 'xg_state', b: this.me.snapshot(), lines: this.me.lines, sent: this.me.sent, pending: this.me.pendingTotal() });
+            if (this.mode !== 'online') return;
+            for (const l of this.locals) send({ type: 'xg_state', as: l.seat, b: l.g.snapshot(), lines: l.g.lines, sent: l.g.sent, pending: l.g.pendingTotal() });
         },
         onServer(d) {
             if (d.game !== 'block') return;
@@ -558,18 +663,21 @@
                     if (window.Lobby) { Lobby.started(); if (Lobby.box === this.el.lobby) Lobby.unmount(); }
                     if (window.closeOtherGames) closeOtherGames(this);
                     this.el.root.hidden = false;
-                    this.names = d.names; this.seat = d.seat; this.sentDead = false;
+                    this.names = d.names; this.seat = d.seat; this.saidDead = false;
+                    this.cpuSeats = (d.cpu || []).map((c, i) => c ? i : -1).filter(i => i >= 0);
+                    this.isHost = d.host === d.seat;
+                    if (d.level) this.level = d.level;
                     this.start('online', { seed: d.seed });
                     this.say(`${d.names.length}人でバトル！ 最後まで残った人の勝ち`);
                     break;
-                case 'xg_state': if (this.mode === 'online') this.opp[d.seat] = Object.assign(this.opp[d.seat] || {}, { b: d.b, pending: d.pending }); break;
-                case 'xg_garbage': if (this.mode === 'online' && this.me) this.me.receive(d.lines); break;
-                case 'xg_ko': if (this.mode === 'online') { this.opp[d.seat] = Object.assign(this.opp[d.seat] || {}, { ko: true }); if (d.seat !== this.seat) this.say(`${this.names[d.seat]} がやられた！`); } break;
+                case 'xg_state': if (this.mode === 'online' && !this.locals.some(l => l.seat === d.seat)) this.opp[d.seat] = Object.assign(this.opp[d.seat] || {}, { b: d.b, pending: d.pending }); break;
+                case 'xg_garbage': if (this.mode === 'online') { const l = this.locals.find(x => x.seat === (d.to === undefined ? this.seat : d.to)); if (l) l.g.receive(d.lines); } break;
+                case 'xg_ko': if (this.mode === 'online') { this.opp[d.seat] = Object.assign(this.opp[d.seat] || {}, { ko: true }); if (d.seat !== this.seat) this.say(`💥 ${this.names[d.seat]} KO`); } break;
                 case 'xg_end':
                     if (this.mode !== 'online') return;
                     this.over = true;
                     { const win = d.winner === this.seat; if (window.Records) Records.add('block', { win, mode: 'online' }); snd('ui', win ? 'win' : 'lose');
-                      this.result(win ? '🏆 あなたの勝ち！' : d.winner >= 0 ? `${this.names[d.winner]} の勝ち` : '引き分け', `送ったおじゃま ${this.me.sent}ライン・${this.me.lines}ライン消し`); }
+                      this.result(win ? '🏆 あなたの勝ち！' : d.winner >= 0 ? `🏆 ${this.names[d.winner]} の勝ち` : '引き分け', `送ったおじゃま ${this.me.g.sent}・${this.me.g.lines}ライン`); }
                     break;
             }
         }
