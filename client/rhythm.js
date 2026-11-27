@@ -129,7 +129,7 @@
         },
         layout() {
             const c = this.el.canvas;
-            const w = Math.min(window.innerWidth - 16, 760), h = Math.max(360, window.innerHeight - 80);
+            const w = Math.min(window.innerWidth - 16, 760), h = Math.max(220, window.innerHeight - 70);
             const dpr = Math.min(2, window.devicePixelRatio || 1);
             c.style.width = w + 'px'; c.style.height = h + 'px';
             c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);

@@ -348,8 +348,12 @@
             const v = this.curView();
             if (!v || !v.options || v.react || (this.privacy && this.coverFor !== this.viewer)) return;
             const o = v.options;
-            if (this.riichiMode) { if (o.riichi.includes(t)) this.send({ type: 'riichi', tile: t }); return; }
-            if (o.discard.includes(t)) this.send({ type: 'discard', tile: t });
+            const ok = this.riichiMode ? o.riichi.includes(t) : o.discard.includes(t);
+            if (!ok) return;
+            // スマホ（指）: 1回目で持ち上げ、同じ牌をもう1回タップで捨てる（押しまちがい防止）
+            if (matchMedia('(pointer: coarse)').matches && this.picked !== t) { this.picked = t; this.render(); return; }
+            this.picked = null;
+            this.send({ type: this.riichiMode ? 'riichi' : 'discard', tile: t });
         },
         choose(title, items, pick) {
             const body = this.el.dialogBody;
@@ -401,7 +405,8 @@
         // 大きさ: 卓（正方形 S）・自分の手牌（big）
         sizes() {
             const vw = Math.min(window.innerWidth, 1100), vh = window.innerHeight;
-            const big = Math.max(24, Math.min(54, (vw - 28) / 15.2));
+            const narrow = window.innerWidth < 600;
+            const big = narrow ? Math.max(22, Math.min(54, (vw - 8) / 14.5)) : Math.max(24, Math.min(54, (vw - 28) / 15.2));
             const S = Math.max(260, Math.min(vw - 12, 860, (vh - big * 1.45 - 120) / 0.9));
             const st = this.el.root.style;
             st.setProperty('--mj-big', big + 'px');
@@ -490,6 +495,7 @@
             H.innerHTML = '';
             const mine = Array.isArray(v.hands[v.seat]) ? v.hands[v.seat] : [];
             const o = v.options && !v.react && !hidden ? v.options : null;
+            if (!o || !mine.includes(this.picked)) this.picked = null; // 番が変わったら持ち上げた牌をもどす
             if (hidden) { mine.forEach(() => H.appendChild(Art.img('back', 'mj-b'))); }
             else {
                 const drawn = v.drawn !== null && mine.includes(v.drawn) ? v.drawn : null;
@@ -500,6 +506,7 @@
                         const okList = this.riichiMode ? o.riichi : o.discard;
                         cls += okList.includes(t) ? ' mj-can' : ' mj-cannot';
                     }
+                    if (t === this.picked && o) cls += ' mj-picked';
                     const im = Art.img(t, cls);
                     im.dataset.t = t;
                     H.appendChild(im);
@@ -542,7 +549,8 @@
                 if (o.kan) btn('カン', '', () => this.send({ type: 'kan' }));
                 btn('スキップ', 'mj-pass', () => this.send({ type: 'pass' }));
             } else {
-                msg = this.riichiMode ? '立直: 捨てる牌を選んでください' : 'あなたの番です。捨てる牌を選んでください';
+                const touch = matchMedia('(pointer: coarse)').matches;
+            msg = (this.riichiMode ? '立直: 捨てる牌を選んでください' : 'あなたの番です。捨てる牌を選んでください') + (touch ? '（もう1回タップで捨てる）' : '');
                 if (o.tsumo) btn('ツモ', 'mj-win', () => this.send({ type: 'tsumo' }));
                 if (o.riichi.length) btn(this.riichiMode ? '立直やめる' : 'リーチ', 'mj-riichi-btn', () => { this.riichiMode = !this.riichiMode; this.render(); });
                 const kans = o.ankan.map(k => ({ tiles: (v.hands[v.seat] || []).filter(t => t >> 2 === k), a: { type: 'ankan', kind: k } }))

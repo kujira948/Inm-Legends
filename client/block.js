@@ -367,16 +367,21 @@
             const touch = matchMedia('(pointer: coarse)').matches;
             this.el.root.querySelector('#bk-touch').style.display = touch ? '' : 'none';
             const opps = this.mode === 'cpu' ? 1 : this.mode === 'online' ? this.names.length - 1 : 0;
-            const availH = vh - (touch ? 230 : 110);
-            const availW = Math.min(vw - 16, 1000) / (opps ? (opps > 1 ? 2.1 : 1.75) : 1.05);
-            this.cell = Math.max(12, Math.floor(Math.min(availH / VIS, (availW - 8) / (W + 10))));
+            const narrow = vw < 640;
+            this.side = narrow ? 3.6 : 5; // ホールド・ネクストの欄の幅（マス）
+            const landscapeTouch = touch && vw > vh; // 横持ちのスマホ: ボタンは左右のはしに出すので、下をあけなくてよい
+            const availH = vh - (touch && !landscapeTouch ? 250 : 100);
+            // せまい画面: 相手1人は右に小さく、2人以上は下に並べる
+            const oppRatio = opps === 1 ? (narrow ? 0.42 : 0.8) : (narrow ? 0.5 : 0.55);
+            const widthCells = W + this.side * 2 + (opps === 1 ? W * oppRatio + 1.5 : opps > 1 && !narrow ? (W * oppRatio + 1) * Math.min(opps, 2) : 0);
+            this.cell = Math.max(12, Math.floor(Math.min(availH / VIS, (Math.min(vw, 1100) - 24) / widthCells)));
             const c = this.el.main, cs = this.cell;
-            c.width = (W + 10) * cs; c.height = VIS * cs + 4;
+            c.width = Math.round((W + this.side * 2) * cs); c.height = VIS * cs + 4;
             this.el.opps.innerHTML = '';
             this.oppCanvas = {};
             const mk = (key, name) => {
                 const box = document.createElement('div'); box.className = 'bk-opp';
-                const cv = document.createElement('canvas'); const oc = Math.max(8, Math.floor(cs * (opps > 1 ? 0.55 : 0.8)));
+                const cv = document.createElement('canvas'); const oc = Math.max(7, Math.floor(cs * oppRatio));
                 cv.width = W * oc + 4; cv.height = VIS * oc + 4; cv.dataset.cell = oc;
                 const nm = document.createElement('div'); nm.className = 'bk-opp-name'; nm.textContent = name;
                 box.append(nm, cv); this.el.opps.appendChild(box); this.oppCanvas[key] = cv;
@@ -505,7 +510,7 @@
         draw() {
             const c = this.el.main, x = c.getContext('2d'), cs = this.cell, g = this.me;
             x.clearRect(0, 0, c.width, c.height);
-            const ox = cs * 5, oy = 2;
+            const sd = this.side || 5, ox = cs * sd, oy = 2;
             // 盤
             x.fillStyle = '#0b0e16'; x.fillRect(ox, oy, W * cs, VIS * cs);
             x.strokeStyle = 'rgba(255,255,255,0.05)'; x.lineWidth = 1;
@@ -523,12 +528,13 @@
             if (pend) { x.fillStyle = '#ff4d5e'; const hgt = Math.min(VIS, pend) * cs; x.fillRect(ox - cs * 0.45, oy + VIS * cs - hgt, cs * 0.35, hgt); }
             // ホールド・ネクスト
             x.fillStyle = '#9fb0d0'; x.font = `bold ${Math.round(cs * 0.6)}px sans-serif`; x.textAlign = 'center';
-            x.fillText('HOLD', cs * 2.3, cs * 0.9);
-            if (g.hold) mini(x, g.hold, cs * 2.3, cs * 2.2, cs * 0.75, g.canHold ? 1 : 0.35);
-            x.fillStyle = '#9fb0d0'; x.fillText('NEXT', ox + W * cs + cs * 2.5, cs * 0.9);
-            g.queue.slice(0, 5).forEach((t, i) => mini(x, t, ox + W * cs + cs * 2.5, cs * (2.2 + i * 2.6), cs * (i ? 0.6 : 0.75), 1));
+            x.font = `bold ${Math.round(cs * (sd < 5 ? 0.5 : 0.6))}px sans-serif`;
+            x.fillText('HOLD', cs * sd / 2, cs * 0.9);
+            if (g.hold) mini(x, g.hold, cs * sd / 2, cs * 2.2, cs * (sd < 5 ? 0.6 : 0.75), g.canHold ? 1 : 0.35);
+            x.fillStyle = '#9fb0d0'; x.fillText('NEXT', ox + W * cs + cs * sd / 2, cs * 0.9);
+            g.queue.slice(0, 5).forEach((t, i) => mini(x, t, ox + W * cs + cs * sd / 2, cs * (2.2 + i * 2.6), cs * (sd < 5 ? (i ? 0.5 : 0.6) : (i ? 0.6 : 0.75)), 1));
             // 数字
-            x.textAlign = 'left'; x.fillStyle = '#cfd8ea'; x.font = `${Math.round(cs * 0.55)}px sans-serif`;
+            x.textAlign = 'left'; x.fillStyle = '#cfd8ea'; x.font = `${Math.round(cs * (sd < 5 ? 0.46 : 0.55))}px sans-serif`;
             const st = this.mode === '40l' ? [`ライン ${g.lines}/40`, `タイム ${fmt(this.elapsed)}`, `${(g.pieces / Math.max(1, this.elapsed)).toFixed(2)} 個/秒`] : [`ライン ${g.lines}`, `送った ${g.sent}`, `${fmt(this.elapsed)}`];
             st.forEach((s, i) => x.fillText(s, cs * 0.2, oy + VIS * cs - cs * (3.2 - i * 1.1)));
             if (this.countdown > 0) { x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(ox, oy, W * cs, VIS * cs); x.fillStyle = '#ffd700'; x.font = `bold ${cs * 3}px sans-serif`; x.textAlign = 'center'; x.fillText(String(Math.ceil(this.countdown - 0.4) || 'GO'), ox + W * cs / 2, oy + VIS * cs / 2); }

@@ -1621,3 +1621,35 @@ body { height: 100vh; height: 100dvh; }
 .rh-res-score { font-size: 2rem; font-weight: bold; color: #ffe36e; margin: 6px 0; }
 .rh-res-tag { color: #ff8ae2; font-weight: bold; min-height: 1.2em; }
 #rh-setup .bg-choice b { min-width: 3.5em; text-align: center; display: inline-block; }
+
+
+/* 📱 スマホ対応（2026-11-28） */
+.achieve-toast, .chat-toast { max-width: 96vw; box-sizing: border-box; }
+@media (max-width: 640px) {
+    .mg-top { flex-wrap: wrap; }
+    .mg-top .mg-title { flex: 1 1 100%; }
+    .mg-top .bg-top-btns { margin-left: auto; }
+    .bg-top-btns button, .mg-top button { white-space: nowrap; }
+    #bg-top { gap: 4px; }
+    #bg-turn { flex: 1 1 100%; order: 3; min-width: 0; font-size: 0.85rem; }
+    .bg-panel { padding: 12px 10px; }
+    .bg-choice button { padding: 7px 10px; }
+    .mj-act { padding: 10px 18px; font-size: 1.05rem; }
+    #td-panel { font-size: 0.78rem; }
+    .lb-item-title { font-size: 0.82rem; }
+}
+#mj-hand .mj-picked { transform: translateY(-12px); filter: drop-shadow(0 0 6px #ffd700) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.45)); }
+
+/* 📱 横持ちのスマホ: いなむーブロックのボタンを左右のはしに（左: 移動、右: 回転・ホールド・落とす） */
+@media (pointer: coarse) and (orientation: landscape) {
+    #bk-touch { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); max-width: none; margin: 0; z-index: 5;
+        grid-template-columns: repeat(3, 58px) 1fr repeat(4, 58px); pointer-events: none; }
+    #bk-touch button { pointer-events: auto; padding: 12px 0; opacity: 0.88; }
+    #bk-touch button:nth-child(4) { grid-column: 5; }
+}
+@media (max-height: 520px) {
+    .td-unit { padding: 2px 4px; }
+    .td-unit img { width: 26px; height: 26px; }
+    #td-bar { padding: 3px 2px; }
+    .mg-top { margin-bottom: 3px; }
+}

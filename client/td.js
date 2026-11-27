@@ -157,9 +157,12 @@
             this.el.bar.querySelectorAll('.td-unit').forEach(b => { const s = this.specs[b.dataset.k]; b.classList.toggle('on', st.pick === b.dataset.k); b.classList.toggle('poor', st.mana < s.cost); });
         },
         layout() {
-            const vw = Math.min(window.innerWidth - 16, 1100), vh = window.innerHeight - 220;
-            this.cell = Math.max(20, Math.floor(Math.min(vw / GW, vh / GH)));
-            this.el.canvas.width = GW * this.cell; this.el.canvas.height = GH * this.cell;
+            const vw = Math.min(window.innerWidth - 16, 1100), vh = window.innerHeight - (window.innerHeight < 520 ? 150 : 230); // 横持ちのスマホは下の欄を小さく
+            // 縦長の画面（スマホを縦に持ったとき）は、マップを横だおしにして（9×16）マスを大きくする
+            this.portrait = window.innerHeight > window.innerWidth * 1.15;
+            const cols = this.portrait ? GH : GW, rows = this.portrait ? GW : GH;
+            this.cell = Math.max(18, Math.floor(Math.min(vw / cols, vh / rows)));
+            this.el.canvas.width = cols * this.cell; this.el.canvas.height = rows * this.cell;
         },
         say(t) { this.el.msg.textContent = t || ''; },
 
@@ -308,7 +311,8 @@
         clickCanvas(ev) {
             const st = this.st; if (!st || st.over) return;
             const r = this.el.canvas.getBoundingClientRect();
-            const gx = Math.floor((ev.clientX - r.left) / r.width * GW), gy = Math.floor((ev.clientY - r.top) / r.height * GH);
+            let gx = Math.floor((ev.clientX - r.left) / r.width * (this.portrait ? GH : GW)), gy = Math.floor((ev.clientY - r.top) / r.height * (this.portrait ? GW : GH));
+            if (this.portrait) [gx, gy] = [gy, gx]; // 横だおしの表示 → マップのマス
             if (gx < 0 || gy < 0 || gx >= GW || gy >= GH) return;
             const onPath = st.pathCells.has(gx + ',' + gy);
             const here = st.towers.find(t => t.x === gx && t.y === gy);
@@ -365,44 +369,45 @@
         // ---------------- 描く ----------------
         draw() {
             const st = this.st; if (!st) return;
-            const c = this.el.canvas, x = c.getContext('2d'), cs = this.cell;
+            const c = this.el.canvas, x = c.getContext('2d'), cs = this.cell, P = this.portrait;
+            // マップの位置 → 画面の位置（縦長の画面は x と y を入れかえる）
+            const X = (gx, gy) => (P ? gy : gx) * cs, Y = (gx, gy) => (P ? gx : gy) * cs;
             x.imageSmoothingEnabled = false;
             for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
                 const path = st.pathCells.has(gx + ',' + gy);
                 x.fillStyle = path ? ((gx + gy) % 2 ? '#c9a46a' : '#c09a5f') : ((gx + gy) % 2 ? '#4e9a4a' : '#479144');
-                x.fillRect(gx * cs, gy * cs, cs, cs);
+                x.fillRect(X(gx, gy), Y(gx, gy), cs, cs);
             }
             // ゴール
             const end = st.pts[st.pts.length - 1];
-            x.fillStyle = 'rgba(255,80,80,0.35)'; x.beginPath(); x.arc(end.x * cs, end.y * cs, cs * 0.6, 0, Math.PI * 2); x.fill();
+            x.fillStyle = 'rgba(255,80,80,0.35)'; x.beginPath(); x.arc(X(end.x, end.y), Y(end.x, end.y), cs * 0.6, 0, Math.PI * 2); x.fill();
             const spr = k => typeof ASSETS !== 'undefined' && ASSETS[k];
-            // 選んだ塔の範囲
             const sel = st.sel;
-            if (sel && sel.spec.range) { x.strokeStyle = 'rgba(255,255,255,0.6)'; x.setLineDash([6, 4]); x.beginPath(); x.arc((sel.x + 0.5) * cs, (sel.y + 0.5) * cs, (sel.spec.range + (sel.lv - 1) * 0.2) * cs, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
+            if (sel && sel.spec.range) { x.strokeStyle = 'rgba(255,255,255,0.6)'; x.setLineDash([6, 4]); x.beginPath(); x.arc(X(sel.x + 0.5, sel.y + 0.5), Y(sel.x + 0.5, sel.y + 0.5), (sel.spec.range + (sel.lv - 1) * 0.2) * cs, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
             for (const t of st.towers) {
-                const s = spr(t.key);
-                if (t.spec.kind === 'aura') { x.fillStyle = 'rgba(120,200,255,0.12)'; x.beginPath(); x.arc((t.x + 0.5) * cs, (t.y + 0.5) * cs, t.spec.range * cs, 0, Math.PI * 2); x.fill(); }
-                if (s) x.drawImage(s, t.x * cs + cs * 0.05, t.y * cs + cs * 0.02, cs * 0.9, cs * 0.9);
-                else { x.fillStyle = '#fff'; x.fillRect(t.x * cs + 6, t.y * cs + 6, cs - 12, cs - 12); }
-                if (t.lv > 1) { x.fillStyle = '#ffd700'; x.font = `bold ${Math.round(cs * 0.28)}px sans-serif`; x.textAlign = 'right'; x.fillText('★' + t.lv, t.x * cs + cs - 2, t.y * cs + cs - 3); }
-                if (t.spec.kind === 'block') bar(x, t.x * cs + 3, t.y * cs + 2, cs - 6, t.hp / t.maxHp, '#7bed9f');
-                if (t === sel) { x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.strokeRect(t.x * cs + 1, t.y * cs + 1, cs - 2, cs - 2); }
+                const s = spr(t.key), tx = X(t.x, t.y), ty = Y(t.x, t.y);
+                if (t.spec.kind === 'aura') { x.fillStyle = 'rgba(120,200,255,0.12)'; x.beginPath(); x.arc(tx + cs / 2, ty + cs / 2, t.spec.range * cs, 0, Math.PI * 2); x.fill(); }
+                if (s) x.drawImage(s, tx + cs * 0.05, ty + cs * 0.02, cs * 0.9, cs * 0.9);
+                else { x.fillStyle = '#fff'; x.fillRect(tx + 6, ty + 6, cs - 12, cs - 12); }
+                if (t.lv > 1) { x.fillStyle = '#ffd700'; x.font = `bold ${Math.round(cs * 0.28)}px sans-serif`; x.textAlign = 'right'; x.fillText('★' + t.lv, tx + cs - 2, ty + cs - 3); }
+                if (t.spec.kind === 'block') bar(x, tx + 3, ty + 2, cs - 6, t.hp / t.maxHp, '#7bed9f');
+                if (t === sel) { x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.strokeRect(tx + 1, ty + 1, cs - 2, cs - 2); }
             }
             // 敵（かかし軍団）
             const sc = spr('scarecrow');
             for (const e of st.enemies) {
-                const E = ENEMY[e.t], sz = cs * E.size;
-                x.fillStyle = E.tint; x.globalAlpha = 0.55; x.beginPath(); x.ellipse(e.x * cs, e.y * cs + sz * 0.35, sz * 0.45, sz * 0.16, 0, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1;
-                if (sc) x.drawImage(sc, e.x * cs - sz / 2, e.y * cs - sz / 2, sz, sz);
-                if (!sc || e.t !== 'normal') { x.strokeStyle = E.tint; x.lineWidth = e.t === 'boss' ? 3 : 2; x.beginPath(); x.arc(e.x * cs, e.y * cs, sz * 0.52, 0, Math.PI * 2); x.stroke(); }
-                if (e.slowT > 0) { x.fillStyle = 'rgba(150,220,255,0.35)'; x.beginPath(); x.arc(e.x * cs, e.y * cs, sz * 0.5, 0, Math.PI * 2); x.fill(); }
-                bar(x, e.x * cs - sz / 2, e.y * cs - sz / 2 - 6, sz, e.hp / e.max, e.t === 'boss' ? '#ff5f6d' : '#ffd166');
+                const E = ENEMY[e.t], sz = cs * E.size, ex = X(e.x, e.y), ey = Y(e.x, e.y);
+                x.fillStyle = E.tint; x.globalAlpha = 0.55; x.beginPath(); x.ellipse(ex, ey + sz * 0.35, sz * 0.45, sz * 0.16, 0, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1;
+                if (sc) x.drawImage(sc, ex - sz / 2, ey - sz / 2, sz, sz);
+                if (!sc || e.t !== 'normal') { x.strokeStyle = E.tint; x.lineWidth = e.t === 'boss' ? 3 : 2; x.beginPath(); x.arc(ex, ey, sz * 0.52, 0, Math.PI * 2); x.stroke(); }
+                if (e.slowT > 0) { x.fillStyle = 'rgba(150,220,255,0.35)'; x.beginPath(); x.arc(ex, ey, sz * 0.5, 0, Math.PI * 2); x.fill(); }
+                bar(x, ex - sz / 2, ey - sz / 2 - 6, sz, e.hp / e.max, e.t === 'boss' ? '#ff5f6d' : '#ffd166');
             }
-            for (const s of st.shots) { if (s.delay > 0) continue; x.fillStyle = s.c; x.beginPath(); x.arc(s.x * cs, s.y * cs, s.sp.kind === 'shell' ? cs * 0.14 : cs * 0.08, 0, Math.PI * 2); x.fill(); }
+            for (const s of st.shots) { if (s.delay > 0) continue; x.fillStyle = s.c; x.beginPath(); x.arc(X(s.x, s.y), Y(s.x, s.y), s.sp.kind === 'shell' ? cs * 0.14 : cs * 0.08, 0, Math.PI * 2); x.fill(); }
             for (const f of st.fx) {
                 x.globalAlpha = Math.max(0, Math.min(1, f.t * 3)); x.strokeStyle = f.c; x.lineWidth = 3;
-                if (f.line) { x.beginPath(); x.moveTo(f.x * cs, f.y * cs); x.lineTo(f.x2 * cs, f.y2 * cs); x.stroke(); }
-                else { x.beginPath(); x.arc(f.x * cs, f.y * cs, f.r * cs, 0, Math.PI * 2); x.stroke(); }
+                if (f.line) { x.beginPath(); x.moveTo(X(f.x, f.y), Y(f.x, f.y)); x.lineTo(X(f.x2, f.y2), Y(f.x2, f.y2)); x.stroke(); }
+                else { x.beginPath(); x.arc(X(f.x, f.y), Y(f.x, f.y), f.r * cs, 0, Math.PI * 2); x.stroke(); }
                 x.globalAlpha = 1;
             }
             const next = !st.waveActive && st.wave > 0 ? `（次まで ${Math.ceil(st.auto)}秒）` : '';
