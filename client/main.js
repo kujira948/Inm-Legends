@@ -3232,6 +3232,8 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
                 elo.textContent = typeof p.elo === 'number' ? p.elo : '-';
                 right.append(badge, elo);
                 li.append(name, right);
+                // 💌 押すと個人チャット（自分以外）
+                if (p.id !== myPlayerId && window.DM) { li.classList.add('dm-able'); li.title = `${p.name} に個人チャット`; li.onclick = () => DM.open(p.id, p.name); }
                 listElem.appendChild(li);
             });
         }
@@ -3501,6 +3503,8 @@ const ServerStatus = {
 };
 
 function connectToServer() {
+    // すでにつないでいる・つなぎかけているときは、新しくつながない（同じ人が2人に見えていた）
+    if (socket && (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN)) return;
     let host = window.location.host;
     let protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     if (!host || window.location.protocol === 'file:') {
@@ -3586,6 +3590,7 @@ function handleServerMessage(data) {
             myPlayerId = data.playerId;
             AppInstall.checkVersion(data.version);
             Presence.last = ''; setTimeout(() => { Presence.tick(); requestOfflinePlayers(); }, 300);
+            if (window.DM && DM.convs.size) DM.reset(); // つなぎ直すと相手の番号が変わるので、個人チャットは消える
             // つなぎ直したとき: サーバーでは前の部屋から出ているので、一覧をもう一度受け取る
             if (window.Lobby && Lobby.box) { if (Lobby.room) { Lobby.room = null; Lobby.note = '通信が切れたので、部屋から出ました。'; } Lobby.sendMsg({ type: 'lobby_watch', game: Lobby.game }); Lobby.render(); }
             break;
@@ -3618,6 +3623,9 @@ function handleServerMessage(data) {
             if (box) box.scrollTop = box.scrollHeight;
             break;
         }
+        case 'dm': case 'dm_sent': case 'dm_error':
+            if (window.DM) DM.onServer(data);
+            break;
         case 'offline_players':
             updateOfflinePlayersUI(Array.isArray(data.players) ? data.players : [], data.now);
             break;

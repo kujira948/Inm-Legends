@@ -161,6 +161,7 @@
             const s = this.state; if (!s) return;
             const [k, w] = R.count(s.board);
             let title = s.winner === -1 ? '引き分け' : `${this.who(s.winner)} の勝ち！`;
+            if (this.mode !== 'local' && window.Records && !s._recorded) { s._recorded = true; Records.add('reversi', { win: s.winner === this.mySeat, draw: s.winner === -1, mode: this.mode }); }
             if (this.mode !== 'local' && s.winner === this.mySeat) { title = '🏆 あなたの勝ち！'; snd('ui', 'win'); }
             else if (this.mode !== 'local' && s.winner === 1 - this.mySeat) snd('ui', 'lose');
             this.dialog(title, s.resigned !== undefined ? `${this.who(s.resigned)} が投了しました` : `⚫ ${k} － ${w} ⚪`, [

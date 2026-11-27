@@ -483,6 +483,7 @@
                 if (me.dead || this.cpu.dead) {
                     this.over = true;
                     const win = !me.dead;
+                    if (window.Records) Records.add('block', { win, mode: 'cpu' });
                     snd('ui', win ? 'win' : 'lose');
                     this.result(win ? '🏆 あなたの勝ち！' : '負け…', `送ったおじゃま ${me.sent}ライン・${me.lines}ライン消し・${fmt(this.elapsed)}`);
                 }
@@ -567,7 +568,7 @@
                 case 'xg_end':
                     if (this.mode !== 'online') return;
                     this.over = true;
-                    { const win = d.winner === this.seat; snd('ui', win ? 'win' : 'lose');
+                    { const win = d.winner === this.seat; if (window.Records) Records.add('block', { win, mode: 'online' }); snd('ui', win ? 'win' : 'lose');
                       this.result(win ? '🏆 あなたの勝ち！' : d.winner >= 0 ? `${this.names[d.winner]} の勝ち` : '引き分け', `送ったおじゃま ${this.me.sent}ライン・${this.me.lines}ライン消し`); }
                     break;
             }

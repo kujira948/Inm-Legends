@@ -127,6 +127,15 @@ module.exports = async function browserTest() {
         await P1(`document.querySelector('#mj-hand .mj-can').click(); 1`); await sleep(600);
         ok(await P1(`Mahjong.sv.discards[Mahjong.sv.seat].length`) === before3 + 1, '麻雀オンライン: 牌をクリックすると捨てられる');
         await A(`Mahjong.close(); 1`); await B(`Mahjong.close(); 1`);
+        // 🏠 ゲームごとのホーム・💌 個人チャット
+        await A(`Hub.select('mahjong'); 1`);
+        ok(await A(`!document.getElementById('game-home').classList.contains('hidden') && document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('hub-records').textContent.includes('レートはありません')`), 'ゲームの一覧で選ぶと、そのゲームのホーム（ボタン・記録）に変わる');
+        await A(`Hub.select('inamu'); 1`);
+        ok(await A(`!document.querySelector('#menu .home-main').classList.contains('hidden') && !document.querySelector('#menu .home-rate').classList.contains('hidden')`), 'いなむーレジェンズのホームにはレートが出る');
+        const bId = await B(`myPlayerId`);
+        await A(`DM.open(${JSON.stringify(bId)}, 'Ren'); DM.el.input.value = 'やあ'; DM.send(); 1`); await sleep(500);
+        ok((await B(`[...DM.convs.values()].map(c => c.msgs.map(m => m.text).join()).join()`)) === 'やあ' && await A(`DM.convs.get(${JSON.stringify(bId)}).msgs[0].me === true`), '個人チャット: オンラインの人にだけ届く');
+        await A(`DM.close(); 1`); await B(`DM.close(); 1`);
         // 🎮 ほかのゲーム: ひととおり動く
         await A(`Reversi.open(); Reversi.myColor = 'black'; document.getElementById('rv-btn-cpu').click(); 1`); await sleep(200);
         await A(`Reversi.click(ReversiEngine.legal(Reversi.state)[0]); 1`); await sleep(1200);

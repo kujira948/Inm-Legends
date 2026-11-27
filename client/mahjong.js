@@ -670,6 +670,7 @@
             body.innerHTML = '';
             const h = document.createElement('h3');
             const meFirst = this.mode !== 'local' && F.rank[0] === v.seat;
+            if (this.mode !== 'local' && window.Records && this._recordedFinal !== F) { this._recordedFinal = F; Records.add('mahjong', { rank: F.rank.indexOf(v.seat) + 1, win: meFirst, mode: this.mode }); }
             h.textContent = meFirst ? '🏆 あなたが1位！' : '対局終了';
             body.appendChild(h);
             if (meFirst) snd('ui', 'win');

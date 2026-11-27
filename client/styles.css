@@ -1653,3 +1653,109 @@ body { height: 100vh; height: 100dvh; }
     #td-bar { padding: 3px 2px; }
     .mg-top { margin-bottom: 3px; }
 }
+
+/* ===============================================================
+   🏠 ゲームごとのホーム（hub.js）: 右にゲームの一覧（ジャンル分け）
+   =============================================================== */
+#menu.home-layout {
+    grid-template-columns: 240px minmax(300px, 1fr) 280px 190px;
+    grid-template-areas:
+        "rate   main chat games"
+        "online main chat games";
+    width: min(1400px, 98vw);
+}
+.hub-bar { grid-area: bar; display: none; align-items: center; justify-content: space-between; gap: 8px; }
+.hub-bar-cur { font-weight: bold; color: #ffd700; font-size: 1.05rem; }
+.hub-bar-btn { background: linear-gradient(#5b4bd6, #3a2fa0); color: #fff; border: 1px solid #8f84ff; border-radius: 18px; padding: 7px 14px; font-weight: bold; white-space: nowrap; }
+.hub-list { grid-area: games; gap: 4px; overflow-y: auto; }
+.hub-genre { font-size: 0.72rem; color: #9aa7c7; font-weight: bold; margin: 8px 0 2px; letter-spacing: 1px; }
+.hub-genre:first-child { margin-top: 0; }
+.hub-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: rgba(255, 255, 255, 0.04); border: 1px solid transparent; border-radius: 8px; padding: 8px 10px; color: #e6ebf5; font-size: 0.85rem; cursor: pointer; }
+.hub-item:hover { background: rgba(255, 255, 255, 0.09); }
+.hub-item.on { background: linear-gradient(90deg, rgba(255, 215, 0, 0.22), rgba(255, 215, 0, 0.04)); border-color: #ffd700; color: #fff; font-weight: bold; }
+.hub-icon { width: 1.6em; text-align: center; font-size: 1.15rem; }
+.hub-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-home { grid-area: main; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 10px; }
+.hub-home.hidden, .hub-records.hidden, .home-main.hidden, .home-rate.hidden { display: none !important; }
+.hub-logo { font-size: 4.2rem; line-height: 1; filter: drop-shadow(0 0 18px var(--hub-color)); animation: hubFloat 3s ease-in-out infinite; }
+@keyframes hubFloat { 50% { transform: translateY(-6px); } }
+.hub-title { margin: 4px 0 0; color: var(--hub-color); text-shadow: 0 0 14px color-mix(in srgb, var(--hub-color) 50%, transparent); }
+.hub-sub { color: #9aa7c7; font-size: 0.9rem; margin-bottom: 6px; }
+.hub-btns { display: flex; flex-direction: column; gap: 10px; width: min(100%, 380px); }
+.hub-btn { width: 100%; }
+.hub-how { width: 100%; }
+.hub-howto { background: rgba(0, 0, 0, 0.35); border: 1px solid #2a3552; border-radius: 8px; padding: 10px 12px; font-size: 0.85rem; line-height: 1.6; text-align: left; max-width: 420px; color: #d6deee; }
+.hub-howto.hidden { display: none; }
+.hub-records { grid-area: rate; }
+.hub-norate { font-size: 0.72rem; color: #8a93a8; margin-bottom: 8px; }
+.hub-rec-rows { display: flex; flex-direction: column; gap: 4px; }
+.hub-rec { display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; background: rgba(255, 255, 255, 0.04); border-radius: 6px; font-size: 0.85rem; }
+.hub-rec b { color: #ffd700; font-variant-numeric: tabular-nums; }
+/* スマホの引き出し */
+.hub-drawer { position: fixed; inset: 0; z-index: 1280; pointer-events: none; }
+.hub-drawer-back { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.5); opacity: 0; transition: opacity 0.2s; }
+.hub-drawer-box { position: absolute; top: 0; right: 0; bottom: 0; width: min(80vw, 300px); background: #121828; border-left: 2px solid #3a4565; padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px 12px; box-sizing: border-box; overflow-y: auto; transform: translateX(100%); transition: transform 0.22s ease-out; display: flex; flex-direction: column; gap: 4px; }
+.hub-drawer.open { pointer-events: auto; }
+.hub-drawer.open .hub-drawer-back { opacity: 1; }
+.hub-drawer.open .hub-drawer-box { transform: none; }
+.hub-drawer-title { display: flex; justify-content: space-between; align-items: center; font-weight: bold; color: #ffd700; margin-bottom: 6px; }
+.hub-drawer-close { background: none; border: none; color: #aaa; font-size: 1.2rem; }
+.hub-list-inner { display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 1000px) {
+    #menu.home-layout {
+        grid-template-columns: 1fr 1fr;
+        grid-template-areas:
+            "bar    bar"
+            "main   main"
+            "rate   online"
+            "chat   chat";
+    }
+    .hub-bar { display: flex; }
+    #hub-list { display: none; }
+}
+@media (max-width: 600px) {
+    #menu.home-layout {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "bar"
+            "main"
+            "online"
+            "rate"
+            "chat";
+    }
+    .hub-logo { font-size: 3.2rem; }
+}
+
+/* 💌 個人チャット（dm.js） */
+.home-list-row.dm-able { cursor: pointer; }
+.home-list-row.dm-able:hover { background: rgba(120, 160, 255, 0.12); }
+.home-list-row.dm-able .name::after { content: ' 💌'; opacity: 0; transition: opacity 0.15s; }
+.home-list-row.dm-able:hover .name::after { opacity: 0.8; }
+#dm-box { position: fixed; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); z-index: 9000; width: min(92vw, 340px); height: min(60vh, 420px); display: flex; flex-direction: column;
+    background: #141a2b; border: 2px solid #6c8cff; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); overflow: hidden; }
+#dm-box.hidden { display: none; }
+.dm-head { display: flex; align-items: center; gap: 4px; background: #1d2540; padding: 6px; }
+.dm-tabs { flex: 1; display: flex; gap: 4px; overflow-x: auto; }
+.dm-tab { flex: none; background: #2a3354; color: #cfd8ea; border: 1px solid transparent; border-radius: 12px; padding: 4px 10px; font-size: 0.8rem; white-space: nowrap; }
+.dm-tab.on { border-color: #ffd700; color: #fff; font-weight: bold; }
+.dm-close { background: none; border: none; color: #aaa; font-size: 1.1rem; padding: 2px 6px; }
+.dm-note { font-size: 0.68rem; color: #8a93a8; padding: 4px 8px; }
+.dm-msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding: 6px 8px; }
+.dm-msg { max-width: 80%; align-self: flex-start; background: #2a3354; color: #fff; padding: 6px 10px; border-radius: 12px 12px 12px 4px; font-size: 0.85rem; overflow-wrap: anywhere; }
+.dm-msg.me { align-self: flex-end; background: #3a7bd5; border-radius: 12px 12px 4px 12px; }
+.dm-msg.sys { align-self: center; background: none; color: #ff9f9f; font-size: 0.75rem; }
+.dm-row { display: flex; gap: 6px; padding: 8px; border-top: 1px solid #2a3552; }
+.dm-input { flex: 1; min-width: 0; background: #0d1220; color: #fff; border: 1px solid #3a4565; border-radius: 8px; padding: 8px; font-family: inherit; }
+.dm-send { background: #3a7bd5; color: #fff; border: none; border-radius: 8px; padding: 0 14px; font-weight: bold; }
+#dm-fab { position: fixed; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); z-index: 8990; width: 56px; height: 56px; border-radius: 50%; background: #3a4a8a; color: #fff; border: 2px solid #8fa4ff; font-size: 1.2rem; font-weight: bold; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); }
+#dm-fab.has { background: #d6336c; border-color: #ffb3c9; animation: dmPulse 1s ease-in-out infinite alternate; width: auto; min-width: 56px; padding: 0 12px; border-radius: 28px; }
+#dm-fab.hidden { display: none; }
+@keyframes dmPulse { to { transform: scale(1.08); } }
+#menu.home-layout { grid-template-columns: 240px minmax(300px, 1fr) 270px 205px; }
+.hub-name { white-space: normal; overflow: visible; line-height: 1.25; font-size: 0.82rem; }
+.hub-btns .hub-btn { font-size: 1.05rem; padding: 12px 14px; color: #fff; border: none; border-radius: 12px; }
+.hub-btns .hub-btn.btn-gold { background: linear-gradient(#e0a800, #b07d00); box-shadow: 0 4px 0 #6d4d00; }
+.hub-btns .hub-btn.btn-green { background: linear-gradient(#2f9e57, #1f7040); box-shadow: 0 4px 0 #11462a; }
+.hub-btns .hub-btn.btn-red { background: linear-gradient(#d0453a, #9d2a20); box-shadow: 0 4px 0 #5e140e; }
+.hub-btns .hub-btn.btn-blue { background: linear-gradient(#3a7bd5, #2756a0); box-shadow: 0 4px 0 #173463; }
+.hub-btns .hub-how { padding: 8px; height: auto; min-height: 0; background: rgba(255, 255, 255, 0.08); color: #cfd8ea; border: 1px solid #3a4565; border-radius: 10px; }

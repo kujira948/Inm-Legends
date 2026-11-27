@@ -100,7 +100,7 @@ app.use(compression());
 //   index.html の中の main.js などに ?v=番号 を付けて配る → 古いファイルと新しいファイルがまざらない
 //   sw.js（サービスワーカー）にも同じ番号を入れて配る → 更新すると、端末に覚えたファイルも入れかわる
 const CLIENT_DIR = path.join(__dirname, '../client');
-const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'rhythm.js'];
+const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'rhythm.js', 'hub.js', 'dm.js'];
 const readClient = f => { try { return fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8'); } catch (e) { return ''; } };
 const CLIENT_VERSION = crypto.createHash('sha1')
     .update(VERSIONED_ASSETS.concat(['index.html', 'sw.js', 'manifest.webmanifest']).map(readClient).join('\n'))
@@ -200,7 +200,15 @@ function broadcastOnlinePlayers() {
     if (onlineBroadcastTimer) return;
     onlineBroadcastTimer = setTimeout(() => {
         onlineBroadcastTimer = null;
-        const playersList = Array.from(connectedPlayers.entries()).map(([ws, p]) => ({
+        // 同じアカウントで2つつながっていても（タブを2つ開いたなど）、一覧には1人だけ出す。対戦中のほうを優先
+        const rankSt = s => s === 'playing' ? 2 : s === 'waiting' ? 1 : 0;
+        const byKey = new Map();
+        for (const [ws, p] of connectedPlayers) {
+            const key = ws.userToken || ws.playerId;
+            const prev = byKey.get(key);
+            if (!prev || rankSt(playerStatus(ws)) > rankSt(playerStatus(prev[0])) || (rankSt(playerStatus(ws)) === rankSt(playerStatus(prev[0])) && ws.playerId === p.id && prev[0].readyState !== WebSocket.OPEN)) byKey.set(key, [ws, p]);
+        }
+        const playersList = Array.from(byKey.values()).map(([ws, p]) => ({
             id: p.id,
             name: p.name || 'ゲスト',
             elo: playerElo(ws),
@@ -318,6 +326,22 @@ const Admin = {
     }
 };
 
+// 💌 個人チャット: 相手（playerId）にそのまま届ける。保存しない
+function handleDM(ws, data) {
+    const now = Date.now();
+    if (typeof data.text !== 'string' || typeof data.to !== 'string') return;
+    const text = data.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 100);
+    if (!text) return;
+    if (/^\s*\/admin(\s|$)/i.test(text)) { ws.send(JSON.stringify({ type: 'dm_error', to: data.to, reason: '個人チャットではコマンドは使えません。' })); return; }
+    if (ws.lastDM && now - ws.lastDM < 700) { ws.send(JSON.stringify({ type: 'dm_error', to: data.to, reason: '少しゆっくり送ってください。' })); return; }
+    ws.lastDM = now;
+    let target = null;
+    for (const c of connectedPlayers.keys()) if (c.playerId === data.to && c.readyState === WebSocket.OPEN) { target = c; break; }
+    if (!target || target === ws) { ws.send(JSON.stringify({ type: 'dm_error', to: data.to, reason: 'その人はもうオンラインではありません。' })); return; }
+    target.send(JSON.stringify({ type: 'dm', from: ws.playerId, name: ws.playerName, text, time: now }));
+    ws.send(JSON.stringify({ type: 'dm_sent', to: data.to, text, time: now }));
+}
+
 wss.on('connection', (ws) => {
     const playerId = 'player_' + Math.random().toString(36).substr(2, 9);
     ws.playerId = playerId;
@@ -381,6 +405,10 @@ wss.on('connection', (ws) => {
                     connectedPlayers.set(ws, { id: ws.playerId, name: ws.playerName });
                     touchUser(ws);
                     broadcastOnlinePlayers();
+                    break;
+
+                case 'dm': // 💌 個人チャット（オンラインの人へ。サーバーは中継するだけで保存しない）
+                    handleDM(ws, data);
                     break;
 
                 case 'presence': // 今していること（ブラウザから）
