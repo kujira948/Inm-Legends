@@ -7,6 +7,7 @@
 (function () {
     'use strict';
     const W = 10, H = 40, VIS = 20;
+    const SPAWN_Y = H - VIS; // ブロックが出てくる段: 見えているいちばん上（2026-11-28: 前は1段上で、ブロックの上半分が見えなかった）
     const snd = (g, k, o) => { try { if (window.SoundManager) SoundManager.sfx(g, k, o || {}); } catch (e) {} };
     const send = o => { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(o)); };
     const CPU_JP = ['', 'とてもよわい', 'よわい', 'ふつう', 'つよい', 'さいきょう'];
@@ -85,7 +86,7 @@
         spawn(type) {
             const t = type || this.queue.shift();
             if (!type) this.refill();
-            this.cur = { t, r: 0, x: 3, y: H - VIS - 1 }; // 下の段が見えるところから出る
+            this.cur = { t, r: 0, x: 3, y: SPAWN_Y };
             this.lockT = 0; this.lockResets = 0; this.lastRot = false; this.fall = 0;
             if (!this.fits(this.cur.t, 0, this.cur.x, this.cur.y)) { this.dead = true; this.events.push('dead'); }
         }
@@ -231,7 +232,7 @@
             for (let r = 0; r < 4; r++) {
                 if (t === 'O' && r) break;
                 for (let x = -2; x < W; x++) {
-                    let y = H - VIS - 1;
+                    let y = SPAWN_Y;
                     if (!g.fits(t, r, x, y)) continue;
                     while (g.fits(t, r, x, y + 1)) y++;
                     const b = g.board.map(row => row.slice());
@@ -698,7 +699,7 @@
                 for (let j = 1; j < VIS; j++) { x.beginPath(); x.moveTo(ox, oy + j * cs + 0.5); x.lineTo(ox + W * cs, oy + j * cs + 0.5); x.stroke(); }
             }
             for (let y = 0; y < VIS; y++) for (let i = 0; i < W; i++) { const val = g.board[H - VIS + y][i]; if (val) block(x, ox + i * cs, oy + y * cs, cs, COLORS[val]); }
-            if (!g.dead && this.countdown <= 0) {
+            if (!g.dead) { // カウントダウンの間も、最初のブロックを見せる（上から暗くする）
                 if (S.ghost) {
                     const gy = g.ghostY();
                     for (const [cx, cy] of CELLS[g.cur.t][g.cur.r]) { const yy = gy + cy - (H - VIS); if (yy >= 0) { x.strokeStyle = COLORS[g.cur.t]; x.globalAlpha = 0.45; x.lineWidth = 2; x.strokeRect(ox + (g.cur.x + cx) * cs + 2, oy + yy * cs + 2, cs - 4, cs - 4); x.globalAlpha = 1; } }

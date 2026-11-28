@@ -199,7 +199,9 @@ module.exports = async function browserTest() {
         await A(`Reversi.open(); Reversi.myColor = 'black'; document.getElementById('rv-btn-cpu').click(); 1`); await sleep(200);
         await A(`Reversi.click(ReversiEngine.legal(Reversi.state)[0]); 1`); await sleep(1200);
         ok(await A(`Reversi.state.moves >= 2 && Reversi.state.turn === 0`), 'リバーシ: 打つとCPUが打ち返す');
-        await A(`Reversi.close(); BlockGame.open(); document.getElementById('bk-btn-40').click(); 1`); await sleep(2700);
+        await A(`Reversi.close(); BlockGame.open(); document.getElementById('bk-btn-40').click(); 1`);
+        ok(await A(`(() => { const g = BlockGame.me.g; return BlockGame.countdown > 0 && g.cur.y === 20 && g.pieces === 0; })()`), 'ブロック: 最初のブロックは、見えているいちばん上の段から出る（カウントダウンの間も見える）');
+        await sleep(2700);
         await A(`for (let i = 0; i < 6; i++) BlockGame.press('hard', true); 1`); await sleep(200);
         ok(await A(`BlockGame.me.g.pieces === 6 && !BlockGame.me.g.dead`), '落ちものパズル: 40ラインでブロックを落とせる');
         {
