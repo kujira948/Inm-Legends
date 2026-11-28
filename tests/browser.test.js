@@ -203,6 +203,20 @@ module.exports = async function browserTest() {
         await A(`for (let i = 0; i < 6; i++) BlockGame.press('hard', true); 1`); await sleep(200);
         ok(await A(`BlockGame.me.g.pieces === 6 && !BlockGame.me.g.dead`), '落ちものパズル: 40ラインでブロックを落とせる');
         {
+            // 🔄 SRS: 表の y は上が＋。T を右に回すとき、1〜4番目がだめなら5番目（左1・下2）で入る（ふつうのTスピン）
+            const r = await A(`(() => { const B = BlockGame, out = {};
+                const g = new B.Game(1, {}); g.board.forEach(row => row.fill(0));
+                g.board[12][4] = 'G'; g.board[10][3] = 'G'; g.cur = { t: 'T', r: 0, x: 3, y: 10 };
+                out.ok5 = g.rotate(1) && g.cur.x === 2 && g.cur.y === 12 && g.cur.r === 1 && g.lastKick === 4;
+                // 何もないところで I を回すと、ずれない（1番目）・180°回転もできる
+                const h = new B.Game(2, {}); h.board.forEach(row => row.fill(0)); h.cur = { t: 'I', r: 0, x: 3, y: 15 };
+                out.i = h.rotate(1) && h.cur.x === 3 && h.cur.y === 15 && h.lastKick === 0 && h.rotate(2) && h.cur.r === 3 && h.lastKick === -1;
+                // 表は SRS と同じ（右回転の4番目は「下へ2」）
+                out.table = JSON.stringify(B.KICK['0>1']) === '[[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]]' && JSON.stringify(B.KICK_I['0>1']) === '[[0,0],[-2,0],[1,0],[-2,-1],[1,2]]';
+                return out; })()`);
+            ok(r.ok5 && r.i && r.table, 'ブロック: 回転は SRS（かべけりの向きが正しい・180°回転にもかべけり） ' + JSON.stringify(r));
+        }
+        {
             const r = await A(`(() => {
                 const B = BlockGame, S = B.set;
                 const das = S.das === S.arr && S.das >= 100 && S.sdf === 30;
