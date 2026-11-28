@@ -2176,8 +2176,8 @@ button.bk-mode { cursor: pointer; }
             "bar   bar"
             "main  main"
             "news  news"
-            "chat  chat"
             "rooms rooms"
+            "chat  chat"
             "rank  online";
     }
     .hub-wall, .hub-wall-toggle { display: none !important; }
@@ -2188,7 +2188,7 @@ button.bk-mode { cursor: pointer; }
 @media (max-width: 600px) {
     #menu.home-layout {
         grid-template-columns: 1fr;
-        grid-template-areas: "bar" "main" "news" "chat" "rooms" "rank" "online";
+        grid-template-areas: "bar" "main" "news" "rooms" "chat" "rank" "online";
     }
 }
 /* チャットは横に広く・低く */
@@ -2294,26 +2294,28 @@ button.bk-mode { cursor: pointer; }
 }
 /* 🏠 ホームの並び（2026-11-28 改2）: ゲームのホームはまん中の列。左右の列は同じ幅にそろえる。
    全体チャットは元の形（たてに長い列）で、はば 297px（元の 270px の1.1倍） */
-@media (min-width: 1440px) {
+/* （2026-11-28 改3）部屋の一覧はお知らせの下。右はしの列はなし */
+@media (min-width: 1200px) {
     #menu.home-layout {
-        grid-template-columns: minmax(160px, 220px) minmax(220px, 297px) minmax(340px, 1fr) minmax(220px, 297px) minmax(160px, 220px);
+        grid-template-columns: minmax(160px, 220px) minmax(220px, 297px) minmax(340px, 1fr) minmax(220px, 297px);
+        grid-template-rows: minmax(0, 1fr) minmax(0, 1.35fr);
         grid-template-areas:
-            "rank   news main chat rooms"
-            "online news main chat rooms";
-        width: min(1640px, 97vw);
+            "rank   news  main chat"
+            "online rooms main chat";
+        width: min(1400px, 97vw);
     }
-    body.hub-open #menu.home-layout { width: min(1640px, calc(97vw - 212px)); }
-    body.hub-closed #menu.home-layout { width: min(1640px, calc(97vw - 36px)); }
+    body.hub-open #menu.home-layout { width: min(1400px, calc(97vw - 212px)); }
+    body.hub-closed #menu.home-layout { width: min(1400px, calc(97vw - 36px)); }
 }
-/* 少しせまいパソコン: 左に お知らせ・ランキング・オンライン、右に チャット・部屋の一覧（左右は同じ幅） */
-@media (min-width: 1001px) and (max-width: 1439px) {
+/* 少しせまいパソコン: 左に お知らせ・部屋の一覧・ランキング、右に チャット・オンライン */
+@media (min-width: 1001px) and (max-width: 1199px) {
     #menu.home-layout {
-        grid-template-columns: minmax(200px, 270px) minmax(320px, 1fr) minmax(200px, 270px);
+        grid-template-columns: minmax(200px, 260px) minmax(300px, 1fr) minmax(200px, 260px);
         grid-template-rows: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1fr);
         grid-template-areas:
             "news   main chat"
-            "rank   main chat"
-            "online main rooms";
+            "rooms  main chat"
+            "rank   main online";
     }
 }
 .home-chat { font-size: 0.88rem; }
@@ -2357,3 +2359,30 @@ x-ict { display: none !important; }
 .hub-logo x-ic.ic { width: 1.1em; height: 1.1em; vertical-align: middle; }
 .hub-icon x-ic.ic { width: 1.25em; height: 1.25em; vertical-align: middle; }
 .hub-logo .ic > svg { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45)); }
+
+/* 🌾 農園（2026-11-28 改）: スキルの道・自動化のくわしい設定・研究の中断・創世・キメラの向き */
+#if-golden.flip img { transform: scaleX(-1); }
+.if-lanes { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; margin-top: 6px; }
+.if-lane { display: flex; flex-direction: column; gap: 5px; background: #13261a; border: 1px solid #3d6a4a; border-radius: 10px; padding: 8px 10px; }
+.if-lane.lock { opacity: 0.55; }
+.if-lane.done { border-color: #ffd700; }
+.if-lane-head { display: flex; align-items: center; gap: 6px; color: #fff; }
+.if-lane-n { margin-left: auto; color: #ffe680; font-weight: bold; font-size: 0.8rem; }
+.if-lane-eff { font-size: 0.75rem; color: #a9c9b0; }
+.if-lane-track { display: flex; gap: 2px; align-items: center; }
+.if-lane-track i { flex: 1; height: 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); }
+.if-lane-track i.big { height: 13px; border: 1px solid rgba(255, 215, 0, 0.5); }
+.if-lane-track i.got { background: linear-gradient(#9fe39f, #4cb84a); }
+.if-lane-track i.got.big { background: linear-gradient(#ffe680, #e0a800); }
+.if-lane-track i.next { background: rgba(255, 230, 128, 0.35); animation: dmPulse 1s ease-in-out infinite alternate; }
+.if-lane-buy { text-align: left; font-size: 0.78rem; padding: 6px 8px; border-radius: 8px; background: #1f3a28; border: 1px solid #3d6a4a; color: #dff5e6; }
+.if-lane-buy.can { background: linear-gradient(#2f9e57, #1f7040); border-color: #9fe39f; color: #fff; }
+.if-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 6px 0 10px; }
+.if-chips-t { width: 100%; color: #cfe; font-size: 0.82rem; }
+.if-chip { font-size: 0.76rem; padding: 5px 9px; border-radius: 999px; background: #3a1d1d; border: 1px solid #8a3a3a; color: #f3c9c9; font-weight: bold; }
+.if-chip.on { background: #1f4a2c; border-color: #6fd18f; color: #dff5e6; }
+.if-respause { display: block; margin: 0 auto 8px; background: linear-gradient(#d0453a, #9d2a20); color: #fff; border: none; border-radius: 10px; padding: 8px 18px; }
+.if-sou-head .if-seed-big { color: #8fe3ff; text-shadow: 0 0 12px rgba(90, 210, 255, 0.7); }
+.if-sousei { margin: 0 auto 10px; display: block; max-width: 520px; background: linear-gradient(#3fb6ff, #2156c9) !important; box-shadow: 0 4px 0 #0f2c70; }
+.if-sperk { background: #12233a; border-color: #3f7bbf; }
+.if-sperk.got { background: #18406a; border-color: #8fe3ff; }

@@ -134,7 +134,7 @@ module.exports = async function browserTest() {
         // 🏠 ホームの欄: ランキング（今週・全体）・お知らせ（アカウントの案内）・部屋の一覧・右の壁のゲームの一覧（開け閉め）・オフライン
         ok(await A(`!!document.querySelector('#home-rank .rank-tabs') && document.querySelector('#home-news .news-guide') !== null && !!document.querySelector('#home-rooms #rooms-lobby .lb-create') && document.body.classList.contains('hub-open') && !!document.querySelector('.home-online #offline-players-list')`), 'ホーム: ランキング・お知らせ（アカウントの案内）・部屋の一覧・ゲームの一覧（開いている）・オフラインが出る');
         // 🏠 ゲームのホームはまん中の列（左右の列は同じ幅）
-        ok(await A(`(() => { const m = document.querySelector('#menu .home-main').getBoundingClientRect(), b = document.getElementById('menu').getBoundingClientRect(), n = document.getElementById('home-news').getBoundingClientRect(), c = document.querySelector('.home-chat').getBoundingClientRect(); return Math.abs((m.left + m.right) / 2 - (b.left + b.right) / 2) < 3 && Math.abs(n.width - c.width) < 2; })()`), 'ホーム: ゲームのホームがまん中の列・左右の列は同じ幅');
+        ok(await A(`(() => { const n = document.getElementById('home-news').getBoundingClientRect(), r = document.getElementById('home-rooms').getBoundingClientRect(), m = document.querySelector('#menu .home-main').getBoundingClientRect(), c = document.querySelector('.home-chat').getBoundingClientRect(); return Math.abs(n.left - r.left) < 2 && r.top > n.bottom - 1 && m.left > n.right && c.left > m.right; })()`), 'ホーム: 部屋の一覧はお知らせの下・ゲームのホームの右に全体チャット');
         // 🖱 カーソルを合わせてもボタンがずれない
         {
             const r0 = await A(`(() => { const r = document.getElementById('hub-wall-toggle').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, left: r.left }; })()`);
@@ -213,6 +213,22 @@ module.exports = async function browserTest() {
             F.askTenchi(); document.querySelector('#if-dialog-body button').click(); const ten = F.s.ears === 1 && F.s.seeds === 0 && F.s.res.prod === 1 && F.s.tenchis === 1;
             F.s.auto.reb = true; F.s.auto.rebN = 1; F.s.total = 1e11; F.tick(); const reb = F.s.rebirths === 7 && F.s.seeds > 0;
             return res && fresh && cap && won && ten && reb; })()`), '農園: 研究・チャレンジ（終わると前の農園にもどる）・天地返し・自動で転生');
+        {
+            const r = await A(`(() => { const F = IdleFarm, s = F.s, out = {};
+                const c0 = s.clicks; F._taps = []; for (let i = 0; i < 35; i++) F.tap(10, 10); out.cps = s.clicks - c0;
+                s.resCur = null; F.startResearch('tap'); s.resCur.end -= s.resCur.dur * 600; F.pauseResearch(); const f = s.resProg.tap; F.startResearch('tap'); out.pause = f > 0.55 && f < 0.65 && Math.abs((s.resCur.end - Date.now()) / 1000 / s.resCur.dur - (1 - f)) < 0.02; F.pauseResearch();
+                s.auto.buy = true; s.auto.skipW = { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true }; s.rice = 1e12; const before = s.owned.join(); F.tick(); out.skip = s.owned.join() === before; s.auto.buy = false; s.auto.skipW = {};
+                out.ach = F.ACH_LIST.length >= 124 && Meta.list('farm').some(a => a.id === 'x_rice9' && a.tier === 4);
+                Object.assign(s, { tenchis: 3, ears: 40, earsSpent: 10 }); F.tick(); const g = F.gemsAvailable(); F.doSousei(g); out.sousei = g >= 2 && F.s.gems === g && F.s.ears === 0 && F.s.souseis === 1 && F.s.res.prod === 1 && F.gemMult() === 1 + g;
+                F.spawnGolden(); out.gold = Math.abs(F.golden.v - 1.6 * Math.min(innerWidth - 16, 1000) / 11) < 0.01 && F.golden.y >= 70 && F.golden.y <= innerHeight; F.catchGolden();
+                return out; })()`);
+            ok(r.cps === 20, `農園: タップは1秒に20回まで（${r.cps}回）`);
+            ok(r.pause, '農園: 研究を中断でき、続きから進む');
+            ok(r.skip, '農園: 自動化で雇わない働き手を選べる');
+            ok(r.ach, '農園: むずかしい実績が100個ふえ、★の数が決まっている');
+            ok(r.sousei, '農園: 創世（3段目の転生）で星の宝石がもらえ、研究は残る');
+            ok(r.gold, '農園: シークレットキメラは1.6倍の速さで、ランダムな高さを横切る');
+        }
         // 🌟 スター: 実績（★で数がちがう）・デイリーミッション・農園のスキルツリー・キングのシークレットガチャ
         {
             const r = await A(`(() => {
@@ -239,6 +255,7 @@ module.exports = async function browserTest() {
         await A(`window.__rh = setInterval(() => { const R = RhythmGame, P = R.play; if (!P) return; const t = R.now(); for (const n of P.notes) if (!n.done && !n.holding && Math.abs(n.t - t) < 0.02) { R.hit(n.lane, n.type === 'flick'); if (n.type === 'hold') setTimeout(() => R.release(n.lane), (n.end - n.t) * 1000 + 30); } }, 8); 1`);
         await sleep(5000);
         ok(await A(`RhythmGame.play.judge.perfect > 0 && RhythmGame.play.judge.miss === 0`), '音ゲー: タイミングよく押すと PERFECT になる');
+        ok(await A(`(() => { const P = { judge: { perfect: 2, great: 1, good: 1, miss: 0 }, points: 2 + 0.7 + 0.4 }; return Math.abs(RhythmGame.acc(P) - 77.5) < 0.01; })()`), '音ゲー: 精度（PERFECT 100%・GREAT 70%・GOOD 40%）');
         {
             const r = await A(`(() => {
                 const R = RhythmGame; clearInterval(__rh);

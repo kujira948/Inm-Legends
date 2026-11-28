@@ -236,7 +236,7 @@
             }
         },
         king: { wave(G) { inc(G, 'waves'); }, clear(G) { inc(G, 'clears'); } },
-        farm: { tap(G, d) { inc(G, 'taps', d.n || 1); }, buy(G, d) { inc(G, 'bought', d.n || 1); }, golden(G) { inc(G, 'golden'); }, rebirth(G) { inc(G, 'rebirths'); }, tenchi(G) { inc(G, 'tenchi'); } }
+        farm: { tap(G, d) { inc(G, 'taps', d.n || 1); }, buy(G, d) { inc(G, 'bought', d.n || 1); }, golden(G) { inc(G, 'golden'); }, rebirth(G) { inc(G, 'rebirths'); }, tenchi(G) { inc(G, 'tenchi'); }, sousei(G) { inc(G, 'sousei'); } }
     };
 
     // ---------------- 📅 デイリーミッション ----------------
@@ -290,7 +290,7 @@
             const T = TIERS_OLD[game] || {};
             if (game === 'inamu' && typeof ACHIEVEMENTS !== 'undefined' && window.Progress) { const U = Progress.unlocked(); return ACHIEVEMENTS.map(([id, name, desc]) => ({ key: 'inamu:' + id, id, name, desc, tier: T[id] || 1, got: !!U[id] })); }
             if (game === 'king' && window.TowerDefense && TowerDefense.ACH_LIST) { const U = TowerDefense.ach(); return TowerDefense.ACH_LIST.map(a => ({ key: 'king:' + a.id, id: a.id, name: a.name, desc: a.desc, tier: T[a.id] || 1, got: !!U[a.id] })); }
-            if (game === 'farm' && window.IdleFarm && IdleFarm.ACH_LIST) { const U = IdleFarm.achUnlocked(); return IdleFarm.ACH_LIST.map(([id, name, desc]) => ({ key: 'farm:' + id, id, name, desc, tier: T[id] || 1, got: !!U[id] })); }
+            if (game === 'farm' && window.IdleFarm && IdleFarm.ACH_LIST) { const U = IdleFarm.achUnlocked(); return IdleFarm.ACH_LIST.map(([id, name, desc, , tier]) => ({ key: 'farm:' + id, id, name, desc, tier: T[id] || tier || 1, got: !!U[id] })); }
             return [];
         },
         // 新しく解除した実績にスターをあげる（silent: まとめて1回だけ知らせる）
@@ -403,7 +403,7 @@
             S('block', (G('block').endlessBest || 0) / 500 + (G('block').l40done || 0) * 5 + (G('block').lines || 0) / 10 + ((G('block').cpuWins || 0) + (G('block').onlineWins || 0)) * 3);
             S('rhythm', (G('rhythm').clears || 0) * 3);
             try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; S('king', st * 10); } catch (e) {}
-            S('farm', (G('farm').rebirths || 0) * 10 + (G('farm').tenchi || 0) * 100);
+            S('farm', (G('farm').rebirths || 0) * 10 + (G('farm').tenchi || 0) * 100 + (G('farm').sousei || 0) * 1000);
             const total = Object.values(parts).reduce((a, b) => a + b, 0);
             return { total, parts };
         },

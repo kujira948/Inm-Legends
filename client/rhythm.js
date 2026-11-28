@@ -145,7 +145,7 @@
             r.querySelector('#rh-off').textContent = `${this.offset >= 0 ? '+' : ''}${Math.round(this.offset * 1000)}ms`;
             const song = SONGS[this.songIdx];
             const b = song && this.bests()[song.id + ':' + this.diff];
-            this.el.best.textContent = !song ? '毎回ちがう曲と譜面（記録は残りません）' : b ? `自己ベスト: ${b.score.toLocaleString()}（${b.rank}）${b.fc ? ' FULL COMBO' : ''}${b.ap ? ' ALL PERFECT' : ''}` : 'まだ記録がありません';
+            this.el.best.textContent = !song ? '毎回ちがう曲と譜面（記録は残りません）' : b ? `自己ベスト: ${b.score.toLocaleString()}（${b.rank}${b.acc !== undefined ? `・精度 ${b.acc.toFixed(2)}%` : ''}）${b.fc ? ' FULL COMBO' : ''}${b.ap ? ' ALL PERFECT' : ''}` : 'まだ記録がありません';
         },
         layout() {
             const c = this.el.canvas;
@@ -197,6 +197,8 @@
         },
 
         // ---------------- 判定 ----------------
+        // 🎯 精度: 判定したノーツの点の合計 ÷ 数（PERFECT 100%・GREAT 70%・GOOD 40%・MISS 0%）
+        acc(P) { P = P || this.play; const J = P.judge, n = J.perfect + J.great + J.good + J.miss; return n ? 100 * P.points / n : 100; },
         grade(dt) { const a = Math.abs(dt); return a <= WIN.perfect ? 'perfect' : a <= WIN.great ? 'great' : a <= WIN.good ? 'good' : null; },
         mark(g, lane) {
             const P = this.play;
@@ -354,7 +356,7 @@
             let nb = false;
             if (P.song.id !== 'random' && !P.failed) {
                 const b = this.bests(), k = P.song.id + ':' + this.diff;
-                if (!b[k] || score > b[k].score) { b[k] = { score, rank, fc, ap }; nb = true; try { localStorage.setItem('inamu_rhythm_best', JSON.stringify(b)); } catch (e) {} }
+                if (!b[k] || score > b[k].score) { b[k] = { score, rank, fc, ap, acc: Math.round(this.acc(P) * 100) / 100 }; nb = true; try { localStorage.setItem('inamu_rhythm_best', JSON.stringify(b)); } catch (e) {} }
             }
             try { if (window.SoundManager) SoundManager.sfx('ui', rank === 'S' || rank === 'A' ? 'win' : 'achieve', { gap: 0 }); } catch (e) {}
             if (window.Meta) Meta.emit('rhythm', 'result', { song: P.song.id, random: P.song.id === 'random', diff: this.diff, score, rank, fc, ap, maxCombo: P.maxCombo, failed: !!P.failed });
@@ -363,7 +365,7 @@
             const big = document.createElement('div'); big.className = 'rh-res-score'; big.textContent = P.failed ? `💔 FAILED（${score.toLocaleString()}）` : `${score.toLocaleString()}　${rank}`;
             const tag = document.createElement('div'); tag.className = 'rh-res-tag'; tag.textContent = (ap ? 'ALL PERFECT！' : fc ? 'FULL COMBO！' : '') + (nb ? '　自己ベスト更新！' : '');
             const tb = document.createElement('div'); tb.className = 'mj-deltas';
-            [['PERFECT', P.judge.perfect], ['GREAT', P.judge.great], ['GOOD', P.judge.good], ['MISS', P.judge.miss], ['最大コンボ', P.maxCombo]].forEach(([a, b]) => { const r = document.createElement('div'); const x = document.createElement('span'); x.textContent = a; const y = document.createElement('b'); y.textContent = b; r.append(x, y); tb.appendChild(r); });
+            [['🎯 精度', `${this.acc(P).toFixed(2)}%`], ['PERFECT', P.judge.perfect], ['GREAT', P.judge.great], ['GOOD', P.judge.good], ['MISS', P.judge.miss], ['最大コンボ', P.maxCombo]].forEach(([a, b]) => { const r = document.createElement('div'); const x = document.createElement('span'); x.textContent = a; const y = document.createElement('b'); y.textContent = b; r.append(x, y); tb.appendChild(r); });
             const row = document.createElement('div'); row.className = 'bg-choice';
             const again = document.createElement('button'); again.textContent = 'もう一度'; again.onclick = () => this.start();
             const back = document.createElement('button'); back.textContent = '曲をえらぶ'; back.onclick = () => this.toSetup();
@@ -463,6 +465,7 @@
             if (!P.calib) {
                 x.textAlign = 'right'; x.fillStyle = '#9aa7c7'; x.font = `bold ${Math.round(Math.max(12, h * 0.022))}px sans-serif`; x.fillText('SCORE', w - 14, 26);
                 x.fillStyle = '#fff'; x.font = `bold ${Math.round(Math.max(26, h * 0.06))}px sans-serif`; x.shadowColor = '#c08bff'; x.shadowBlur = 10; x.fillText(score.toLocaleString(), w - 14, 26 + Math.max(26, h * 0.06)); x.shadowBlur = 0;
+                const ac = this.acc(P); x.font = `bold ${Math.round(Math.max(15, h * 0.03))}px sans-serif`; x.fillStyle = ac >= 95 ? '#ffe36e' : ac >= 85 ? '#ff8ae2' : '#9fd0ff'; x.fillText(`精度 ${ac.toFixed(2)}%`, w - 14, 26 + Math.max(26, h * 0.06) + Math.max(20, h * 0.04));
                 // HP
                 const bw = Math.min(240, w * 0.34), bx = 14, by = 16, hpf = Math.max(0, P.hp) / 100, shake = P.hpHit && now - P.hpHit < 250 ? (Math.random() - 0.5) * 6 : 0;
                 x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(bx + shake, by, bw, 14);
