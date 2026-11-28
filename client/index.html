@@ -151,10 +151,7 @@
                 <ul id="online-players-list" class="home-list">
                     <li class="home-empty">接続待機中...</li>
                 </ul>
-                <div class="home-sub-title">⏳ 対戦待ち</div>
-                <div class="home-waiting">
-                    対戦相手を探している人: <span id="waiting-count">0</span>人
-                </div>
+                <div class="home-waiting">🎉 イベント戦の相手をさがしている人: <span id="waiting-count">0</span>人</div>
                 <button id="btn-offline" class="offline-open">⚪ オフライン (<span id="offline-count">0</span>人)</button>
                 <ul id="offline-players-list" class="home-list home-offline hidden"></ul>
             </div>
@@ -186,7 +183,7 @@
             <div class="home-sub-btns">
                 <button id="btn-deck-builder" class="btn-sub btn-blue">🃏 デッキ編成</button>
                 <button id="btn-encyclopedia" class="btn-sub btn-purple">📖 いなむー図鑑</button>
-                <button id="btn-missions" class="btn-sub btn-teal">📅 ミッション</button>
+                <button id="btn-missions" class="btn-sub btn-teal">📅 デイリー</button>
                 <button id="btn-achievements" class="btn-sub btn-orange">🏅 実績</button>
                 <button id="btn-tut-legends" class="btn-sub btn-teal">🎓 チュートリアル</button>
             </div>
@@ -403,9 +400,9 @@
                 <p>ホーム画面の「全体チャット」では、オンラインの全員とメッセージをやり取りできる。過去の発言も残る（1回50文字まで・2秒に1回まで）。</p>
                 <p>左上のメニューの「チャット設定」でON/OFFを切り替えられる。OFFにすると全体チャットが消え、メッセージも表示されない。試合中のチャットはない。</p>
 
-                <h3 style="color:#74b9ff;">🏆 レート</h3>
-                <p>オンライン対戦はすべてレート戦。勝つと+32、負けると-32変わる。CPU対戦・練習場では変わらない。</p>
-                <p>ホーム画面に自分のレート・ランキング（上位10人）・オンラインの人のレートと状態・対戦待ちの人数が表示される。</p>
+                <h3 style="color:#74b9ff;">🏆 ランキング</h3>
+                <p>レートはなくなりました。かわりに、全部のゲームの「遊んだ時間・実績・勝ち・クリア」を点にして合計したランキングがあります（今週・全体）。ホームの左に出ます。</p>
+                <p>🌟 スターは、どのゲームの実績・デイリーミッションでももらえる共通のお金。農園のスキルツリーやキングのシークレットガチャで使えます。</p>
             </div>
             <button id="btn-close-help" style="margin-top: 20px;">閉じる</button>
         </div>
@@ -436,7 +433,7 @@
         <div class="mode-box">
             <div class="mode-title">⚔ 遊び方を選ぶ<button id="btn-mode-close" class="mode-close" aria-label="閉じる">✕</button></div>
             <div class="mode-grid">
-                <div class="mode-card mode-online">
+                <div class="mode-card mode-online" style="display:none">
                     <div class="mode-name">🌐 オンライン対戦</div>
                     <div class="mode-desc">ほかの人と対戦（すべてレート戦）</div>
                     <button id="btn-find-match" class="btn-red">対戦相手を探す</button>
@@ -520,8 +517,7 @@
             <div class="mode-title">🎖 記録<button id="btn-progress-close" class="mode-close" aria-label="閉じる">✕</button></div>
             <div id="progress-head"></div>
             <div class="progress-tabs">
-                <button class="progress-tab" data-tab="missions">📅 今日のミッション</button>
-                <button class="progress-tab" data-tab="ach">🏅 実績</button>
+                                <button class="progress-tab" data-tab="ach">🏅 実績</button>
             </div>
             <div id="progress-body"></div>
         </div>
@@ -551,6 +547,8 @@
     <script src="boardgames.js"></script>
     <script src="mahjong-engine.js"></script>
     <script src="mahjong.js"></script>
+    <script src="home.js"></script>
+    <script src="meta.js"></script>
     <script src="music.js"></script>
     <script src="td.js"></script>
     <script src="idle.js"></script>

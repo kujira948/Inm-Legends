@@ -22,24 +22,15 @@ module.exports = async function serverTest() {
     };
     try {
         const tA = 'ci_A_' + Date.now(), tB = 'ci_B_' + Date.now();
-        ok(await elo(tA) === 1000, '最初のレートは1000');
-        await fetch(base + '/api/userdata', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': tA }, body: JSON.stringify({ elo: 9999 }) });
-        ok(await elo(tA) === 1000, 'ずる対策: 端末からレートを書きかえられない');
         const A = await client('A', tA), B = await client('B', tB);
         ok(typeof (last(A, 'welcome') || {}).version === 'string', '接続すると版の番号が届く');
-        let m = await match(A, B);
-        ok(m.a && m.b && m.a.side !== m.b.side, 'レート戦の対戦が組まれる');
-        A.send(JSON.stringify({ type: 'match_result', winner: m.a.side })); B.send(JSON.stringify({ type: 'match_result', winner: m.a.side }));
-        A.send(JSON.stringify({ type: 'leave_room' })); B.send(JSON.stringify({ type: 'leave_room' }));
-        await sleep(300);
-        ok(await elo(tA) === 1016 && await elo(tB) === 984, '両方の報告が同じならレートが動く (1016 / 984)');
-        m = await match(A, B);
-        A.send(JSON.stringify({ type: 'match_result', winner: m.a.side })); B.send(JSON.stringify({ type: 'match_result', winner: m.b.side }));
-        A.send(JSON.stringify({ type: 'leave_room' })); B.send(JSON.stringify({ type: 'leave_room' }));
-        await sleep(300);
-        ok(await elo(tA) === 1016, '報告が食いちがうと動かない');
+        // レート戦はなくなった（自動で相手をさがすのはイベント戦だけ）
+        A.send(JSON.stringify({ type: 'find_match' })); await sleep(200);
+        ok(!!last(A, 'match_error') && !last(A, 'matching_started'), 'レート戦はなくなった（相手さがしはイベント戦だけ）');
+        let m = await match(A, B, 'event');
+        const rule = (await (await fetch(base + '/api/event')).json()).rule;
+        ok(m.a && m.b && m.a.side !== m.b.side && m.a.rule === rule && m.b.rule === rule, 'イベント戦は今週のルールで組まれる (' + rule + ')');
         // 切断 → 30秒待つ → 同じ人が戻れば続き
-        m = await match(A, B);
         const roomId = m.a.roomId;
         B.close(); await sleep(300);
         ok(!!last(A, 'opponent_paused'), '試合中に相手が切れると「待つ」が届く');
@@ -54,19 +45,8 @@ module.exports = async function serverTest() {
         A.send(JSON.stringify({ type: 'match_result', winner: m.a.side })); B2.send(JSON.stringify({ type: 'match_result', winner: m.a.side }));
         A.send(JSON.stringify({ type: 'leave_room' })); B2.send(JSON.stringify({ type: 'leave_room' }));
         await sleep(300);
-        ok(await elo(tA) > 1016, '戻ったあとの試合でもレートが動く');
-        // イベント戦: ルールが付く・レートは変わらない
-        const before = await elo(tA);
-        m = await match(A, B2, 'event');
-        const rule = (await (await fetch(base + '/api/event')).json()).rule;
-        ok(m.a && m.a.rule === rule && m.b.rule === rule, 'イベント戦は今週のルールで組まれる (' + rule + ')');
-        A.send(JSON.stringify({ type: 'match_result', winner: m.a.side })); B2.send(JSON.stringify({ type: 'match_result', winner: m.a.side }));
-        A.send(JSON.stringify({ type: 'leave_room' })); B2.send(JSON.stringify({ type: 'leave_room' }));
-        await sleep(300);
-        ok(await elo(tA) === before, 'イベント戦ではレートが変わらない');
         // 🏠 部屋: 作る → 一覧に出る → 入る → 作った人が開始（いなむー・レートは変わらない）
         {
-            const before2 = await elo(tA);
             B2.send(JSON.stringify({ type: 'lobby_watch', game: 'inamu' })); await sleep(100);
             A.send(JSON.stringify({ type: 'lobby_create', game: 'inamu', settings: { rule: 'normal' } })); await sleep(200);
             const lst = last(B2, 'lobby_list');
@@ -83,7 +63,6 @@ module.exports = async function serverTest() {
             A.send(JSON.stringify({ type: 'match_result', winner: 'left' })); B2.send(JSON.stringify({ type: 'match_result', winner: 'left' }));
             A.send(JSON.stringify({ type: 'leave_room' })); B2.send(JSON.stringify({ type: 'leave_room' }));
             await sleep(300);
-            ok(await elo(tA) === before2, '部屋の対戦ではレートが変わらない');
             // 作った人が抜けると部屋はなくなる
             A.send(JSON.stringify({ type: 'lobby_create', game: 'inamu', settings: {} })); await sleep(150);
             B2.send(JSON.stringify({ type: 'lobby_join', id: last(B2, 'lobby_list').rooms[0].id })); await sleep(150);
@@ -208,8 +187,21 @@ module.exports = async function serverTest() {
             A.send(JSON.stringify({ type: 'lobby_chat', text: '/admin test-admin-key 消去 B' })); await sleep(200);
             ok(/オンライン/.test((last(A, 'admin_result') || {}).text || ''), '開発者用コマンド: オンラインの人は消せない');
         }
-        const rk = await (await fetch(base + '/api/ranking')).json();
-        ok(rk.length >= 2 && rk[0].elo >= rk[1].elo, 'ランキングが高い順');
+        // 🏆 ランキング（全部のゲームの点）
+        {
+            A.send(JSON.stringify({ type: 'score_report', total: 500 })); B2.send(JSON.stringify({ type: 'score_report', total: 300 })); await sleep(250);
+            const rk = await (await fetch(base + '/api/score_ranking?kind=all', { headers: { 'x-user-token': tB } })).json();
+            ok(rk.list.length >= 2 && rk.list[0].name === 'A' && rk.list[0].score === 500 && rk.me.rank === 2, 'ランキング: 点の高い順・自分の順位');
+            const wk = await (await fetch(base + '/api/score_ranking?kind=week')).json();
+            ok(wk.list[0].score === 500, 'ランキング: 今週の点');
+            await sleep(2100);
+            A.send(JSON.stringify({ type: 'score_report', total: 999999 })); await sleep(250);
+            const rk2 = await (await fetch(base + '/api/score_ranking?kind=all')).json();
+            ok(rk2.list[0].score === 5500, 'ランキング: 1回に増える点には上限がある（ずる対策）');
+            const N = await client('News', 'ci_N_' + Date.now()); await sleep(200);
+            ok(((last(N, 'news_list') || {}).list || []).some(x => x.text === '明日メンテナンスします'), 'お知らせ: 開発者のお知らせが残っていて、あとから来た人にも届く');
+            N.close();
+        }
         // 👤 アカウント連携: 作る → ほかの端末でログイン（token と記録をもらう・前の端末に知らせ）→ あとの端末は選ぶ → 入れかわる
         {
             const t1 = 'acc_1_' + Date.now(), t2 = 'acc_2_' + Date.now();

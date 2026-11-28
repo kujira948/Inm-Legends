@@ -382,6 +382,18 @@ R8-main/
 - 天地返し `askTenchi()`: 稲穂 = floor((種もみの合計/20)^0.7)。種もみ・種もみの木（`e_keep` なら残る）・この回がもどる。研究・チャレンジ・自動化・実績は残る。
 - お知らせ `toast()` は順番に1つずつ出す。
 
+### ③-30 🌟 スター・全部のゲームの実績・デイリー10個・ランキング・ホームの並び（2026-11-28）
+- **meta.js**（`window.Meta`）: 共通のお金 🌟スター（`inamu_stars { stars, earned, spent, got{ゲーム:実績id: ★} }`）。ゲームは `Meta.emit(ゲーム, 出来事, データ)` で知らせる → `REDUCE` で記録（`inamu_gstats`）→ 実績とデイリーを確かめる。実績の★（1〜4）でもらえる数は `TIER_STARS` [5,15,40,100]。いなむー・キング・農園の実績は各ファイルのものに `TIERS_OLD` で★をつける（`TowerDefense.ACH_LIST`・`IdleFarm.ACH_LIST`/`achUnlocked()`）。将棋・チェス・麻雀・リバーシ・ブロック・リズムの実績は `ACH_NEW`（各20個前後）。
+  - 出来事: 将棋/チェス/リバーシ/麻雀/ブロック/リズム/いなむー `result`、麻雀 `hand`（役の名前・翻）、ブロック `clear`（自分だけ）、キング `wave`/`clear`、農園 `tap`/`buy`/`golden`/`rebirth`/`tenchi`。
+- **デイリー**: `MISSIONS`（20個）から日付で10個（`inamu_daily`）。1つずつ「受け取る」で🌟、全部受け取ると 🌟100＋キングの👑300。いなむーの「今日のミッション」はなくした（progress.js の `missionsDone` はデイリーで数える）。
+- **遊んだ時間** `inamu_playtime { total, week, wk }`: 今のゲーム（`Presence.current()` から）を、画面が見えていて1分半以内に操作したときだけ1秒ずつ。
+- **ランキング**: `Meta.score()`（遊んだ時間1分=1点・実績★10/30/80/200・勝ちやクリア）→ 30秒ごとに `score_report`。サーバーは `d.score = { total, base, wk }`（1回 +5000 まで・2秒に1回まで）、`/api/score_ranking?kind=week|all`（上位30・自分の順位）。週は月曜0時（日本時間）から。オンライン・オフラインの一覧の数字もこの点。
+- **レートをなくした**: いなむーの自動の相手さがしはイベント戦だけ（サーバーは mode が event 以外なら `match_error`）。「オンライン対戦」のカードはかくした。いなむーのホームは記録（試合・勝ち・ほかの人に勝った・CPUのレベルごとの最速勝利 `Meta.G('inamu').cpuFast`）。サーバーの elo の計算は残っているが使われない。
+- **農園のスキルツリー**（idle.js `STREE`、保存 `inamu_idle_tree`、転生しても消えない）: 🌟で覚える15個。`treeProd()` など各倍率に入る。
+- **キングのシークレットガチャ**（td.js）: 🌟30/10回270。ユニットのキーは `'S_' + SECRET_CHIMERAS のキー`、強さは `secretSpec()`（fireTypes・actions から塔の種類）、絵は `assetOf()`。
+- **ホーム**（home.js `window.Home`）: パソコンは「ランキング（今週/全体）・オンライン＋オフライン｜ゲームのホーム（🌟の欄・ボタン・記録）｜📢お知らせ＋💬全体チャット｜🏠部屋の一覧（いつも開いている: `RoomsUI.mountPanel`）」、右の壁にゲームの一覧（`.hub-wall`・`#hub-wall-toggle` で開け閉め・来るたびに開いている）。1360px以下は部屋の一覧をチャットの下に。スマホは縦に並ぶ。お知らせは開発者の「お知らせ」（サーバーに残る `news_list`・store の `news`）・アカウントの案内（アカウントがない人だけ）・更新情報 `NOTES`。
+- テーブルゲームのボタンは「▶ 遊ぶ・🌐 部屋で対戦・👥 交代で遊ぶ」（すぐCPUと対戦はなくした）。`.btn-big` の赤（!important）に負けないように色を !important で。
+
 ### ③-29 👤 アカウント連携（2026-11-28）
 - **サーバー** `server/accounts.js`（server.js で `Accounts.handle` / `onRegister` / `onClose`）。アカウントは token のデータにつける: `d.account = { name, key（NFKC・小文字）, salt, hash（scrypt）, created }`。遊びの記録は `d.cloud = { data: { inamu_…: 文字 }, at, by }`（512KBまで）。前の端末へのお知らせ（オフラインのとき）は `d.notices`。
 - ログイン `acct_login` が合うと、そのアカウントの token と cloud を返す → ブラウザは token を入れかえて記録を入れ、読みこみ直す。前からの端末へ `acct_notice`。パスワードは5回まちがえると5分ログインできない（1つの接続で1分に8回まで）。

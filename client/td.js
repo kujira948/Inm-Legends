@@ -110,7 +110,26 @@
     }
 
     // ---------------- ユニット → 塔 ----------------
+    // ---------------- ✨ シークレット（🌟スターのガチャで仲間になる。キーは 'S_' + SECRET_CHIMERAS のキー） ----------------
+    const isSecret = k => typeof k === 'string' && k.startsWith('S_');
+    const secretOf = k => (typeof SECRET_CHIMERAS !== 'undefined' && SECRET_CHIMERAS[k.slice(2)]) || null;
+    const secretKeys = () => typeof SECRET_CHIMERAS !== 'undefined' ? Object.keys(SECRET_CHIMERAS).map(k => 'S_' + k) : [];
+    function assetOf(k) { if (typeof ASSETS === 'undefined') return null; if (isSecret(k)) { const c = secretOf(k); return c ? ASSETS[c.id] : null; } return ASSETS[k] || null; }
+    function secretSpec(key) {
+        const c = secretOf(key) || {};
+        const p = c.power || 16, f = (c.fireTypes || []).concat(c.actions || []).join(',');
+        const base = { key, name: c.displayName || key, cost: Math.round(45 + p * 1.5), kind: 'shoot', range: 3.6, dmg: p * 2.4, cd: Math.max(0.35, (c.cooldown || 1) * 0.8), splash: 0, sound: 'laser', secret: true, desc: 'シークレット: ' + String(c.desc || '').replace(/^【[^】]*】/, '').slice(0, 60) };
+        if (/laser|pierce|beam/.test(f)) return { ...base, kind: 'laser', range: 5, dmg: p * 2.8, cd: Math.max(0.8, base.cd * 1.6) };
+        if (/megaton|blackhole|charge|meteor|bomb/.test(f)) return { ...base, kind: 'shell', range: 4.2, dmg: p * 3, cd: Math.max(1.2, base.cd * 2), splash: 1.5, sound: 'launch', slow: /blackhole/.test(f) ? 0.6 : 0 };
+        if (/frost|ice/.test(f)) return { ...base, kind: 'pulse', range: 2.6, dmg: p * 2, slow: 0.5, sound: 'frost' };
+        if (/8dir|circle|spread/.test(f)) return { ...base, kind: 'pulse', range: 2.4, dmg: p * 2.2 };
+        if (/poison/.test(f)) return { ...base, splash: 1.2, poison: p * 2 };
+        if (/burst|rapid|bounce/.test(f)) return { ...base, burst: 3, dmg: p * 1.6, chain: /bounce/.test(f) ? 2 : 0 };
+        if (/homing|snipe/.test(f)) return { ...base, range: 6, strong: true, dmg: p * 3.2, cd: Math.max(0.8, base.cd * 1.5) };
+        return base;
+    }
     function towerSpec(key) {
+        if (isSecret(key)) return secretSpec(key);
         const U = (typeof UNIT_TYPES !== 'undefined' && UNIT_TYPES[key]) || {};
         const p = U.power || 10, cost = Math.round((U.cost || 8) * 3);
         const base = { key, name: U.name || key, cost, kind: 'shoot', range: 3, dmg: p, cd: 1.2, splash: 0, sound: 'rice' };
@@ -173,7 +192,9 @@
     const RARITY = [null,
         { name: 'ノーマル', star: '★', col: '#b8c4dc', rate: 0.7, shards: 1 },
         { name: 'レア', star: '★★', col: '#5fd8ff', rate: 0.25, shards: 2 },
-        { name: '激レア', star: '★★★', col: '#ffd700', rate: 0.05, shards: 3 }];
+        { name: '激レア', star: '★★★', col: '#ffd700', rate: 0.05, shards: 3 },
+        { name: 'シークレット', star: '✦', col: '#ff9ff3', rate: 0, shards: 3 }];
+    const SECRET_COST = 30, SECRET10_COST = 270;
     const DIFF_MULT = { 4: 0.6, 0: 1, 1: 1.5, 2: 2.2, 3: 3 };
     const DIFF_COL = { 4: '#7bed9f', 0: '#2ecc71', 1: '#f6e05e', 2: '#ff9f43', 3: '#ff4d6d' };
     const STAGE_MULT = [1, 1.25, 1.5, 1.75, 2];
@@ -187,10 +208,11 @@
         { id: 'skill', icon: '👑', name: 'スキルの回復', desc: '王様のスキルが使えるまでの時間', max: 10, base: 200, fmt: l => `-${l * 4}%` }
     ];
     const unitKeys = () => typeof UNIT_TYPES !== 'undefined' ? Object.keys(UNIT_TYPES) : [];
-    const unitDef = key => (typeof UNIT_TYPES !== 'undefined' && UNIT_TYPES[key]) || {};
-    function rarityOf(key) { const c = unitDef(key).cost || 8; return c <= 9 ? 1 : c <= 12 ? 2 : 3; }
+    const unitDef = key => { if (isSecret(key)) { const c = secretOf(key); return c ? { name: c.displayName, type: 'secret', desc: c.desc } : {}; } return (typeof UNIT_TYPES !== 'undefined' && UNIT_TYPES[key]) || {}; };
+    function rarityOf(key) { if (isSecret(key)) return 4; const c = unitDef(key).cost || 8; return c <= 9 ? 1 : c <= 12 ? 2 : 3; }
     function roleOf(key) {
         const U = unitDef(key);
+        if (U.type === 'secret') return '✨ シークレット';
         if (U.type === 'rice' && U.fireType === 'none') return '🛡 盾';
         return { rice: '🌾 稲', cola: '🥤 コーラ', soda: '🫧 ソーダ' }[U.type] || '？';
     }
@@ -203,7 +225,7 @@
     const IMG = {};
     function unitImg(key) {
         if (IMG[key]) return IMG[key];
-        const s = typeof ASSETS !== 'undefined' && ASSETS[key];
+        const s = assetOf(key);
         if (!s || !s.toDataURL) return '';
         try { return (IMG[key] = s.toDataURL()); } catch (e) { return ''; }
     }
@@ -323,7 +345,7 @@
                 this.writeSave(s);
             }
             s.gups = s.gups || {}; s.coins = s.coins || 0;
-            const valid = k => s.units[k] && (typeof UNIT_TYPES === 'undefined' || UNIT_TYPES[k]);
+            const valid = k => s.units[k] && (isSecret(k) ? !!secretOf(k) : (typeof UNIT_TYPES === 'undefined' || UNIT_TYPES[k]));
             s.deck = (s.deck || []).filter(valid).slice(0, DECK_MAX);
             if (!s.deck.length) s.deck = STARTERS.filter(valid);
             return s;
@@ -353,6 +375,29 @@
             s.pulls = (s.pulls || 0) + n;
             this.writeSave(s);
             return out;
+        },
+        pullSecret(n) {
+            const cost = n >= 10 ? SECRET10_COST : SECRET_COST;
+            if (!window.Meta || !Meta.spend(cost)) return null;
+            const s = this.meta(), keys = secretKeys(), out = [];
+            for (let i = 0; i < n; i++) {
+                const k = keys[Math.floor(Math.random() * keys.length)];
+                const isNew = !s.units[k];
+                if (isNew) { s.units[k] = { lv: 0, shards: 0 }; if (s.deck.length < DECK_MAX) s.deck.push(k); }
+                else s.units[k].shards += RARITY[4].shards;
+                out.push({ k, rar: 4, isNew, shards: isNew ? 0 : RARITY[4].shards });
+            }
+            this.writeSave(s);
+            return out;
+        },
+        doPullSecret(n) {
+            const out = this.pullSecret(n);
+            if (!out) { err(); this.toast('🌟 スターが足りません（実績・デイリーミッションでもらえる）'); return; }
+            this.lastPull = out; this.lastPullFresh = true;
+            snd('awaken', { gap: 0 });
+            this.renderSetup();
+            out.forEach((o, i) => setTimeout(() => { if (this.isOpen()) snd(o.isNew ? 'awaken' : 'coin', { gap: 0 }); }, 140 * i + 260));
+            if (out.some(o => o.isNew)) setTimeout(() => { if (this.isOpen()) this.toast('✨ 新しいシークレットが仲間になった！'); }, 140 * out.length + 300);
         },
         buyGup(g) {
             const s = this.meta(), lv = s.gups[g.id] || 0;
@@ -451,6 +496,18 @@
             one.onclick = () => this.doPull(1); ten.onclick = () => this.doPull(10);
             btns.append(one, ten); box.appendChild(btns);
             box.appendChild(mk('div', 'td-note', '持っているユニットが出たら 🧩かけら（★1・★★2・★★★3）。かけらとコインでユニットを強化できる'));
+            // ✨ シークレットガチャ（🌟スター）
+            const sec = mk('div', 'td-gacha td-gacha-secret');
+            const have = secretKeys().filter(k => s.units[k]).length, stars = window.Meta ? Meta.stars() : 0;
+            sec.appendChild(mk('div', 'td-gacha-mc', '✨'));
+            sec.appendChild(mk('div', 'td-gacha-title', `シークレットガチャ（${have}/${secretKeys().length}）`));
+            sec.appendChild(mk('div', 'td-note', `シークレットキメラが塔になる。🌟スターで引く（今 🌟${stars.toLocaleString()}）。持っているものは🧩+3`));
+            const sb = mk('div', 'td-gacha-btns');
+            const s1 = mk('button', 'td-gs1', `1回 🌟${SECRET_COST}`), s10 = mk('button', 'td-gs10', `10回 🌟${SECRET10_COST}`);
+            s1.disabled = stars < SECRET_COST; s10.disabled = stars < SECRET10_COST;
+            s1.onclick = () => this.doPullSecret(1); s10.onclick = () => this.doPullSecret(10);
+            sb.append(s1, s10); sec.appendChild(sb);
+            box.appendChild(sec);
             const res = mk('div', 'td-gacha-res'); res.id = 'td-gacha-res';
             (this.lastPull || []).forEach((o, i) => res.appendChild(this.gachaCard(o, i, this.lastPullFresh)));
             this.lastPullFresh = false;
@@ -480,7 +537,7 @@
         renderBook(s) {
             const O = this.el.tabOther; O.innerHTML = '';
             const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-            const keys = unitKeys();
+            const keys = unitKeys().concat(secretKeys());
             // デッキ（6枠）
             const dk = mk('div', 'td-deck');
             dk.appendChild(mk('div', 'td-deck-lab', `🃏 デッキ ${s.deck.length}/${DECK_MAX}`));
@@ -520,13 +577,13 @@
                 const dbtn = mk('button', inDeck ? 'td-dout' : 'td-din', inDeck ? '🃏 デッキから外す' : '🃏 デッキに入れる'); dbtn.onclick = () => this.toggleDeck(k); row.appendChild(dbtn);
                 info.appendChild(row);
             } else {
-                info.appendChild(mk('div', 'td-lock', `🔒 🎰 ガチャで出るとアンロック（${RARITY[rar].name}）`));
+                info.appendChild(mk('div', 'td-lock', isSecret(k) ? '🔒 ✨ シークレットガチャ（🌟スター）で出るとアンロック' : `🔒 🎰 ガチャで出るとアンロック（${RARITY[rar].name}）`));
             }
             det.appendChild(info); O.appendChild(det);
             // 一覧
             const grid = mk('div', 'td-book');
             const order = { rice: 0, cola: 1, soda: 2 };
-            keys.slice().sort((a, b) => ((roleOf(a) === '🛡 盾') - (roleOf(b) === '🛡 盾')) || (order[unitDef(a).type] - order[unitDef(b).type]) || rarityOf(a) - rarityOf(b)).forEach(kk => {
+            keys.slice().sort((a, b) => (isSecret(a) - isSecret(b)) || ((roleOf(a) === '🛡 盾') - (roleOf(b) === '🛡 盾')) || ((order[unitDef(a).type] || 0) - (order[unitDef(b).type] || 0)) || rarityOf(a) - rarityOf(b)).forEach(kk => {
                 const uu = s.units[kk], r = rarityOf(kk);
                 const c = mk('button', 'td-card' + (uu ? '' : ' locked') + (kk === k ? ' sel' : '')); c.style.borderColor = RARITY[r].col;
                 const im2 = new Image(); im2.src = unitImg(kk); c.appendChild(im2);
@@ -599,7 +656,7 @@
             keys.forEach(k => {
                 const s = this.specs[k];
                 const b = document.createElement('button'); b.className = 'td-unit'; b.dataset.k = k;
-                const spr = typeof ASSETS !== 'undefined' && ASSETS[k];
+                const spr = assetOf(k);
                 if (spr) { const im = document.createElement('img'); im.src = spr.toDataURL(); b.appendChild(im); }
                 const c = document.createElement('span'); c.textContent = '💧' + s.cost; b.appendChild(c);
                 if (s.ulv) { const l = document.createElement('b'); l.className = 'td-unit-lv'; l.textContent = 'Lv' + s.ulv; b.appendChild(l); }
@@ -729,6 +786,7 @@
                 this.float(GW / 2, 1, `ウェーブ ${st.wave} 防衛！ +💧${bonus}（利子 +${interest}） +👑${cw}`, '#ffe08a');
                 snd('coin', { gap: 0 });
                 this.unlock('first_wave');
+                if (window.Meta) Meta.emit('king', 'wave', { wave: st.wave });
                 if (st.wave >= 10) this.unlock('wave10');
                 if (st.wave >= 50) this.unlock('wave50');
                 if (st.wave === 30 && !st.cleared) this.clearStage();
@@ -892,6 +950,7 @@
             if (!prev) got.push(['🎉 はじめてのクリア', cc.first]);
             if (stars === 3 && prev < 3) got.push(['★★★ はじめて', cc.star3]);
             r.stars = Math.max(r.stars || 0, stars); r.best = Math.max(r.best || 0, st.wave); s.maps[k] = r; this.writeSave(s);
+            if (window.Meta) Meta.emit('king', 'clear', { stars, diff: this.diff, map: this.mapIdx });
             this.unlock('clear'); if (stars === 3) this.unlock('star3'); if (this.diff === 2 || this.diff === 3) this.unlock('hard');
             const all = MAPS.every((m, i) => DIFFS.some((d, j) => (s.maps[i + ':' + j] || {}).stars));
             if (all) this.unlock('all_maps');
@@ -1025,7 +1084,7 @@
             x.drawImage(castleSprite(), ex - cz / 2, ey - cz * 0.75, cz, cz);
             if (st.castleFlash > 0) { x.fillStyle = `rgba(255,60,60,${Math.min(0.7, st.castleFlash * 2)})`; x.fillRect(ex - cz / 2, ey - cz * 0.75, cz, cz); }
             bar(x, ex - cz / 2, ey - cz * 0.88, cz, st.lives / st.maxLives, '#ff6b81');
-            const spr = k => typeof ASSETS !== 'undefined' && ASSETS[k];
+            const spr = k => assetOf(k);
             const sel = st.sel;
             if (sel && sel.spec.range) { x.strokeStyle = 'rgba(255,255,255,0.7)'; x.setLineDash([6, 4]); x.beginPath(); x.arc(X(sel.x + 0.5, sel.y + 0.5), Y(sel.x + 0.5, sel.y + 0.5), (sel.spec.range + (sel.lv - 1) * 0.2 + (sel.awake ? 0.5 : 0)) * cs, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
             // 塔
@@ -1106,5 +1165,6 @@
             if ((this._t = (this._t || 0) + 1) % 10 === 0) { this.renderBar(); this.renderSkills(); if (st.sel && st.sel.spec.kind === 'block') this.renderPanel(); }
         }
     };
+    TD.ACH_LIST = ACH;
     window.TowerDefense = TD;
 })();

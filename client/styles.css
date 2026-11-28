@@ -2137,3 +2137,179 @@ button.bk-mode { cursor: pointer; }
 .acct-notice div { flex: 1; text-align: left; }
 .acct-notice button { background: #3d7bd9; color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-weight: bold; }
 @media (max-width: 1000px) { #menu.home-layout { padding-top: 54px; } }
+
+/* =====================================================================
+   🏠 ホームの並び（2026-11-28 改）: 左にランキング・オンライン/オフライン、真ん中にゲームのホーム、
+   お知らせ＋全体チャット、部屋の一覧（いつも開いている）、右の壁にゲームの一覧（開け閉め）
+   ===================================================================== */
+#menu.home-layout .home-rate, #menu.home-layout .hub-records { display: none !important; }
+.home-rank { grid-area: rank; }
+.home-news { grid-area: news; }
+.home-rooms { grid-area: rooms; }
+.home-main, .hub-home { justify-content: safe center !important; }
+@media (min-width: 1001px) {
+    #menu.home-layout {
+        grid-template-columns: 230px minmax(300px, 1fr) minmax(300px, 1.2fr) 230px;
+        grid-template-rows: minmax(0, 1fr) minmax(0, 1.35fr);
+        grid-template-areas:
+            "rank   main news  rooms"
+            "online main chat  rooms";
+        width: min(1500px, 97vw);
+        height: min(94vh, 900px); height: min(94dvh, 900px);
+        transition: width 0.25s, left 0.25s;
+    }
+    body.hub-open #menu.home-layout { width: min(1500px, calc(97vw - 212px)); left: calc(50% - 106px); }
+    body.hub-closed #menu.home-layout { width: min(1500px, calc(97vw - 36px)); left: calc(50% - 18px); }
+    #menu.home-layout > .home-rank, #menu.home-layout > .home-news, #menu.home-layout > .home-rooms, #menu.home-layout > .home-online { overflow-y: auto !important; }
+    .hub-wall { position: fixed; top: 0; right: 0; bottom: 0; width: 200px; z-index: 60; border-radius: 0; border-top: none; border-right: none; border-bottom: none; padding: 58px 10px 12px; overflow-y: auto; transition: transform 0.25s ease; box-shadow: -6px 0 20px rgba(0, 0, 0, 0.4); }
+    .hub-wall.closed { transform: translateX(100%); box-shadow: none; }
+    .hub-wall[hidden], .hub-wall-toggle[hidden] { display: none !important; }
+    .hub-wall-toggle { position: fixed; right: 200px; top: 50%; transform: translateY(-50%); z-index: 61; background: #1d2540; color: #ffd700; border: 1px solid #4a5a8a; border-right: none; border-radius: 10px 0 0 10px; padding: 14px 6px; font-weight: bold; font-size: 0.95rem; cursor: pointer; transition: right 0.25s ease; }
+    .hub-wall-toggle.closed { right: 0; padding: 14px 8px; font-size: 1.2rem; animation: wallPulse 1.6s ease-in-out infinite; }
+    @keyframes wallPulse { 50% { box-shadow: 0 0 14px rgba(255, 215, 0, 0.6); } }
+}
+@media (max-width: 1000px) {
+    #menu.home-layout {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto;
+        grid-template-areas:
+            "bar   bar"
+            "main  main"
+            "news  news"
+            "chat  chat"
+            "rooms rooms"
+            "rank  online";
+    }
+    .hub-wall, .hub-wall-toggle { display: none !important; }
+    .home-news .news-list { max-height: 200px; }
+    .home-rooms { max-height: 420px; overflow-y: auto; }
+    .rank-list { max-height: 260px; overflow-y: auto; }
+}
+@media (max-width: 600px) {
+    #menu.home-layout {
+        grid-template-columns: 1fr;
+        grid-template-areas: "bar" "main" "news" "chat" "rooms" "rank" "online";
+    }
+}
+/* チャットは横に広く・低く */
+.home-chat #lobby-chat-messages { min-height: 120px; }
+/* オフラインもオンラインと同じ形で */
+.home-off-title { margin-top: 10px; color: #9aa3ad; }
+.offline-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #7d8491; }
+#offline-players-list .home-list-row .name { color: #b8c0cc; }
+/* 🏆 ランキング */
+.rank-how { margin-left: auto; background: none; border: 1px solid #3a4565; color: #9aa7c7; border-radius: 50%; width: 22px; height: 22px; font-size: 0.75rem; cursor: pointer; padding: 0; }
+.rank-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.rank-tabs button { flex: 1; background: #1b2236; color: #cfd8ea; border: 1px solid #3a4565; border-radius: 8px; padding: 5px; font-weight: bold; font-size: 0.78rem; cursor: pointer; }
+.rank-tabs button.on { background: linear-gradient(#3d5a99, #2a3f70); border-color: #ffd700; color: #fff; }
+.rank-row { display: flex; align-items: center; gap: 6px; }
+.rank-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-no { width: 1.6em; text-align: center; color: #9aa7c7; font-weight: bold; }
+.rank-row.top1 .name { color: #ffd700; } .rank-row.top2 .name { color: #d8dde6; } .rank-row.top3 .name { color: #e0a46a; }
+.rank-me { margin-top: 6px; padding: 5px 8px; background: rgba(255, 215, 0, 0.08); border: 1px solid rgba(255, 215, 0, 0.35); border-radius: 8px; color: #ffe680; font-weight: bold; font-size: 0.78rem; }
+/* 📢 お知らせ */
+.news-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; min-height: 0; }
+.news-item { display: flex; gap: 8px; padding: 5px 8px; background: rgba(255, 255, 255, 0.04); border-radius: 6px; font-size: 0.8rem; line-height: 1.4; }
+.news-item.admin { background: rgba(255, 170, 0, 0.12); border-left: 3px solid #ffb347; }
+.news-date { color: #9aa7c7; flex: none; font-variant-numeric: tabular-nums; }
+.news-text { color: #e6ebf5; overflow-wrap: anywhere; }
+.news-guide { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: linear-gradient(rgba(63, 191, 127, 0.18), rgba(63, 191, 127, 0.06)); border: 1px solid #3fbf7f; border-radius: 10px; font-size: 0.8rem; color: #d8f5e6; }
+.news-guide b { color: #9ff0c4; }
+.news-guide button { align-self: flex-start; background: linear-gradient(#2f9e57, #1f7040); color: #fff; border: none; border-radius: 8px; padding: 6px 12px; font-weight: bold; cursor: pointer; }
+#btn-account.guide { border-color: #ffd700; color: #ffe680; animation: accGuide 1.4s ease-in-out infinite; }
+@keyframes accGuide { 50% { box-shadow: 0 0 14px rgba(255, 215, 0, 0.7); } }
+/* 🏠 部屋の一覧の欄 */
+.home-rooms .lb-list { max-height: none; }
+.home-rooms.flash { animation: roomsFlash 0.8s ease-out; }
+@keyframes roomsFlash { 0% { box-shadow: 0 0 0 3px #ffd700; } 100% { box-shadow: none; } }
+/* 真ん中: 🌟の欄と記録 */
+.meta-bar { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+.meta-bar button { background: rgba(255, 255, 255, 0.06); color: #e6ebf5; border: 1px solid #3a4565; border-radius: 999px; padding: 5px 12px; font-weight: bold; font-size: 0.82rem; cursor: pointer; }
+.meta-bar .meta-stars { color: #ffe680; border-color: #8a6d12; }
+.meta-bar .meta-daily.has { background: #d6336c; border-color: #ffb3c9; color: #fff; animation: dmPulse 1s ease-in-out infinite alternate; }
+.hub-recbox { width: min(100%, 420px); margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+.hub-rec-title { font-weight: bold; color: #0df; font-size: 0.85rem; margin-bottom: 2px; text-align: left; }
+.hub-recbox .home-empty { text-align: left; }
+/* 📅 デイリー・🏅 実績 */
+.daily-note { font-size: 0.78rem; color: #b8c4e0; margin-bottom: 8px; }
+.daily-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(255, 255, 255, 0.04); border-radius: 8px; margin-bottom: 4px; }
+.daily-row.done { background: rgba(255, 215, 0, 0.1); border: 1px solid rgba(255, 215, 0, 0.4); }
+.daily-row.claimed { opacity: 0.55; }
+.daily-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; }
+.daily-bar { display: block; height: 5px; background: rgba(0, 0, 0, 0.45); border-radius: 3px; overflow: hidden; }
+.daily-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd700, #ff9f43); }
+.daily-num { color: #9aa7c7; font-size: 0.72rem; }
+.daily-claim { flex: none; min-width: 64px; background: linear-gradient(#e0a92a, #a8740b); color: #fff; border: none; border-radius: 8px; padding: 7px 8px; font-weight: bold; cursor: pointer; }
+.daily-claim:disabled { background: #3a4152; color: #8a93a8; cursor: default; }
+.daily-bonus { width: 100%; margin-top: 8px; background: #3a4152; color: #8a93a8; border: none; border-radius: 10px; padding: 11px; font-weight: bold; font-size: 0.92rem; }
+.daily-bonus.ready { background: linear-gradient(#d6336c, #9c1f4b); color: #fff; animation: dmPulse 1s ease-in-out infinite alternate; cursor: pointer; }
+.daily-bonus.got { background: #1f4a2c; color: #9fe39f; }
+.ach-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.ach-tabs button { background: #1b2236; color: #cfd8ea; border: 1px solid #3a4565; border-radius: 8px; padding: 4px 7px; font-size: 0.75rem; cursor: pointer; }
+.ach-tabs button.on { border-color: #ffd700; background: #3a3a1a; color: #fff; }
+.ach-list { display: flex; flex-direction: column; gap: 4px; }
+.ach-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(255, 255, 255, 0.03); border-radius: 8px; opacity: 0.6; }
+.ach-row.got { opacity: 1; border-left: 3px solid #ffd700; }
+.ach-t { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 0.8rem; }
+.ach-t span { color: #9aa7c7; font-size: 0.72rem; }
+.ach-tier { font-size: 0.72rem; color: #9fb0d0; flex: none; }
+.ach-tier.t2 { color: #5fd8ff; } .ach-tier.t3 { color: #ffd700; } .ach-tier.t4 { color: #ff9ff3; }
+.ach-rw { font-size: 0.75rem; color: #ffe680; flex: none; min-width: 3.4em; text-align: right; }
+/* 🏰 キング: シークレットガチャ */
+.td-gacha-secret { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #5a4a7a; }
+.td-gacha-secret .td-gacha-mc { filter: drop-shadow(0 4px 12px rgba(255, 159, 243, 0.7)); }
+.td-gacha-title { font-weight: bold; color: #ff9ff3; }
+.td-gs1 { background: linear-gradient(#b55bd6, #7a2b9e); box-shadow: 0 4px 0 #4a1563; }
+.td-gs10 { background: linear-gradient(#ff7eb6, #c2306a); box-shadow: 0 4px 0 #6b1236; }
+.td-gcard.r4 { border-color: #ff9ff3; background: linear-gradient(#4a1f4a, #1c0c1c); box-shadow: 0 0 20px rgba(255, 159, 243, 0.8); }
+.td-gcard.r4.flip { animation: tdflip 0.55s cubic-bezier(.2, 1.4, .4, 1) both, tdglow4 1s 0.6s ease-in-out infinite alternate; }
+@keyframes tdglow4 { to { box-shadow: 0 0 30px rgba(255, 159, 243, 1), 0 0 8px #fff inset; } }
+/* 🌾 農園: スキルツリー */
+.if-tree-wrap { position: relative; width: min(100%, 760px); aspect-ratio: 7 / 5.6; margin: 6px auto 0; background: radial-gradient(ellipse at 50% 0%, rgba(255, 215, 0, 0.08), transparent 70%); border-radius: 14px; }
+.if-tree-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.if-tree-lines line { stroke: #3d4a3a; stroke-width: 6; }
+.if-tree-lines line.next { stroke: #8a7a3a; stroke-dasharray: 10 8; }
+.if-tree-lines line.on { stroke: #ffd700; filter: drop-shadow(0 0 4px #ffd700); }
+.if-tnode { position: absolute; transform: translate(-50%, -50%); width: min(13%, 108px); min-width: 72px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 3px; border-radius: 12px; background: #1b2a1b; border: 2px solid #3d5a3a; color: #fff; font-size: 0.66rem; line-height: 1.2; cursor: pointer; text-align: center; }
+.if-tnode b { font-size: 0.7rem; }
+.if-tnode-ic { font-size: 1.3rem; }
+.if-tnode-d { color: #a9c9b0; font-size: 0.6rem; }
+.if-tnode.got { background: linear-gradient(#5a4a10, #2d2408); border-color: #ffd700; box-shadow: 0 0 12px rgba(255, 215, 0, 0.6); }
+.if-tnode.can { border-color: #7bed9f; animation: ifnew 1s ease-in-out infinite alternate; }
+.if-tnode.poor { border-color: #6a7a60; }
+.if-tnode.lock { opacity: 0.45; filter: grayscale(0.7); }
+@media (max-width: 560px) { .if-tnode { min-width: 52px; padding: 3px 2px; } .if-tnode-d { display: none; } .if-tnode b { font-size: 0.58rem; } }
+
+/* ゲームのホームのボタン: 色ごと（.btn-big の赤より強く）・のびない */
+.hub-btns > * { flex: none !important; margin: 0 !important; }
+.hub-btns .hub-btn { width: 100%; animation: none; }
+.hub-btns .hub-btn.btn-gold { background: linear-gradient(#e0a800, #b07d00) !important; box-shadow: 0 4px 0 #6d4d00; }
+.hub-btns .hub-btn.btn-green { background: linear-gradient(#2f9e57, #1f7040) !important; box-shadow: 0 4px 0 #11462a; }
+.hub-btns .hub-btn.btn-red { background: linear-gradient(#d0453a, #9d2a20) !important; box-shadow: 0 4px 0 #5e140e; }
+.hub-btns .hub-btn.btn-blue { background: linear-gradient(#3a7bd5, #2756a0) !important; box-shadow: 0 4px 0 #173463; }
+#menu.home-layout { justify-content: stretch; }
+/* パソコン: はばに合わせて列をせまく */
+@media (min-width: 1001px) {
+    #menu.home-layout { grid-template-columns: minmax(170px, 220px) minmax(250px, 1fr) minmax(250px, 1.2fr) minmax(170px, 220px); gap: 10px; padding: 14px; }
+}
+/* 少しせまいパソコン: 部屋の一覧はチャットの下 */
+@media (min-width: 1001px) and (max-width: 1360px) {
+    #menu.home-layout {
+        grid-template-columns: minmax(170px, 210px) minmax(250px, 1fr) minmax(250px, 1fr);
+        grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 0.9fr);
+        grid-template-areas:
+            "rank   main news"
+            "online main chat"
+            "online main rooms";
+    }
+}
+.home-main::-webkit-scrollbar, .hub-home::-webkit-scrollbar, .home-panel::-webkit-scrollbar, .news-list::-webkit-scrollbar { width: 6px; }
+.home-main::-webkit-scrollbar-thumb, .hub-home::-webkit-scrollbar-thumb, .home-panel::-webkit-scrollbar-thumb, .news-list::-webkit-scrollbar-thumb { background: #3a4565; border-radius: 3px; }
+.home-main::-webkit-scrollbar-track, .hub-home::-webkit-scrollbar-track, .home-panel::-webkit-scrollbar-track, .news-list::-webkit-scrollbar-track { background: transparent; }
+
+/* 左のせまい欄: 名前・していること・点を1行に（はみ出したら …） */
+#online-players-list, #offline-players-list { overflow-x: hidden; }
+#online-players-list .home-list-row, #offline-players-list .home-list-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+#online-players-list .home-list-row .name, #offline-players-list .home-list-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#online-players-list .home-list-row > span:last-child, #offline-players-list .home-list-row > span:last-child { flex: none; min-width: 0; max-width: 62%; }
+#online-players-list .status-badge, #offline-players-list .status-badge { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

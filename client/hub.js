@@ -40,11 +40,21 @@
         { name: '🎮 ほかのゲーム', items: ['block', 'rhythm'] }
     ];
     const GAMES = {
-        inamu: { icon: '🥤', name: 'いなむーレジェンズ', rated: true },
+        inamu: {
+            icon: '🥤', name: 'いなむーレジェンズ',
+            records: () => {
+                const S = window.Progress ? Progress.stats() : {}, G = window.Meta ? Meta.G('inamu') : {};
+                const rows = [['試合', `${S.games || 0}回`], ['勝ち', `${S.wins || 0}回`], ['ほかの人に勝った', `${S.onlineWins || 0}回`], ['イベント戦の勝ち', `${S.eventWins || 0}回`], ['ボスラッシュ', `${S.bossBest || 0}人抜き`], ['最高の連勝', `${S.bestStreak || 0}連勝`]];
+                const LV = ['', '易しい', '普通', '難しい', '超難', '鬼', '修羅', '羅刹', '魔王', '破壊神', '無限'];
+                const f = G.cpuFast || {};
+                for (let lv = 1; lv <= 10; lv++) if (f[lv]) rows.push([`⏱ CPU「${LV[lv]}」に最速`, fmtTime(f[lv]).replace(/\.\d+$/, '')]);
+                if (!Object.keys(f).length) rows.push(['⏱ CPUに最速で勝った時間', 'まだ']);
+                return rows;
+            }
+        },
         shogi: {
             icon: '☗', name: '将棋', sub: '2人の正式ルール、3人・4人の十字の盤', color: '#c8a96b',
-            buttons: [['⚡ すぐCPUと対戦', 'btn-gold', () => openBoard('shogi', () => { BoardGames.n = 2; BoardGames.startLocal('cpu'); })],
-                ['⚙ 決めて遊ぶ', 'btn-green', () => openBoard('shogi')],
+            buttons: [['▶ 遊ぶ', 'btn-gold', () => openBoard('shogi')],
                 ['🌐 部屋で対戦', 'btn-red', () => { openBoard('shogi'); scrollLobby('#bg-lobby'); }],
                 ['👥 交代で遊ぶ', 'btn-blue', () => { openBoard('shogi'); scrollLobby('#bg-local-seats'); }]],
             howto: '9×9の盤で、相手の王（玉）を詰ませたら勝ち。取った駒は自分の持ち駒として打てる。相手の陣地（奥の3段）に入ると成れる。3人・4人は十字形の盤で、王を取られた人は脱落、最後に残った人の勝ち。駒を押すと動ける場所に印が出る。',
@@ -52,8 +62,7 @@
         },
         chess: {
             icon: '♟', name: 'チェス', sub: '2人の正式ルール、3人・4人の十字の盤', color: '#81b64c',
-            buttons: [['⚡ すぐCPUと対戦', 'btn-gold', () => openBoard('chess', () => { BoardGames.n = 2; BoardGames.startLocal('cpu'); })],
-                ['⚙ 決めて遊ぶ', 'btn-green', () => openBoard('chess')],
+            buttons: [['▶ 遊ぶ', 'btn-gold', () => openBoard('chess')],
                 ['🌐 部屋で対戦', 'btn-red', () => { openBoard('chess'); scrollLobby('#bg-lobby'); }],
                 ['👥 交代で遊ぶ', 'btn-blue', () => { openBoard('chess'); scrollLobby('#bg-local-seats'); }]],
             howto: '8×8の盤で、相手のキングをチェックメイトしたら勝ち。キャスリング・アンパッサン・プロモーションあり。3人・4人は十字形の盤で、キングを取られた人は脱落。駒を押すと動ける場所に点が出る。',
@@ -61,8 +70,7 @@
         },
         mahjong: {
             icon: '🀄', name: '麻雀', sub: '4人・3人・2人のリーチ麻雀', color: '#2f9e57',
-            buttons: [['⚡ すぐCPUと対戦', 'btn-gold', () => { if (window.Mahjong) { Mahjong.open(); Mahjong.n = 4; Mahjong.length = 'east'; Mahjong.startLocal('cpu'); } }],
-                ['⚙ 決めて遊ぶ', 'btn-green', () => window.Mahjong && Mahjong.open()],
+            buttons: [['▶ 遊ぶ', 'btn-gold', () => window.Mahjong && Mahjong.open()],
                 ['🌐 部屋で対戦', 'btn-red', () => { if (window.Mahjong) { Mahjong.open(); scrollLobby('#mj-lobby'); } }],
                 ['👥 交代で遊ぶ', 'btn-blue', () => { if (window.Mahjong) { Mahjong.open(); scrollLobby('#mj-local-seats'); } }]],
             howto: '4面子1雀頭をそろえて和了る、日本のリーチ麻雀。役がないと和了れない。自分の番に手牌を押して捨てる（スマホは2回タップ）。ロン・ポン・チー・カン・リーチは出てくるボタンで。赤ドラ・喰いタンあり。',
@@ -70,8 +78,7 @@
         },
         reversi: {
             icon: '⚫', name: 'リバーシ', sub: 'はさんでひっくり返す、8×8の陣取り', color: '#1f7a45',
-            buttons: [['⚡ すぐCPUと対戦', 'btn-gold', () => { if (window.Reversi) { Reversi.open(); Reversi.startLocal('cpu'); } }],
-                ['⚙ 決めて遊ぶ', 'btn-green', () => window.Reversi && Reversi.open()],
+            buttons: [['▶ 遊ぶ', 'btn-gold', () => window.Reversi && Reversi.open()],
                 ['🌐 部屋で対戦', 'btn-red', () => { if (window.Reversi) { Reversi.open(); scrollLobby('#rv-lobby'); } }],
                 ['👥 交代で遊ぶ', 'btn-blue', () => { if (window.Reversi) { Reversi.open(); Reversi.startLocal('local'); } }]],
             howto: '相手の石を自分の石ではさむと、自分の色になる。打てるところがなければパス。2人とも打てなくなったら、石の多いほうの勝ち。角を取ると強い。',
@@ -128,7 +135,7 @@
             const saved = (() => { try { return localStorage.getItem('inamu_home_game'); } catch (e) { return null; } })();
             this.current = GAMES[saved] ? saved : 'inamu';
             this.render();
-            setInterval(() => { if (this.current !== 'inamu' && !document.getElementById('menu').classList.contains('hidden')) this.renderRecords(); }, 5000);
+            setInterval(() => { if (!document.getElementById('menu').classList.contains('hidden')) { this.renderRecords(); if (window.Meta) Meta.renderBar(); } }, 5000);
         },
         select(id) {
             if (!GAMES[id]) return;
@@ -159,6 +166,7 @@
         listHTML(box) {
             box.innerHTML = '';
             const rb = document.createElement('button'); rb.className = 'hub-rooms-btn'; rb.textContent = '🏠 部屋の一覧'; rb.onclick = () => { this.closeDrawer(); RoomsUI.open(); };
+            rb.hidden = !!document.getElementById('home-rooms');
             box.appendChild(rb);
             for (const g of GENRES) {
                 const h = document.createElement('div'); h.className = 'hub-genre'; h.textContent = g.name; box.appendChild(h);
@@ -185,14 +193,20 @@
             const inamu = this.current === 'inamu';
             const main = document.querySelector('#menu .home-main'), rate = document.querySelector('#menu .home-rate');
             if (main) main.classList.toggle('hidden', !inamu);
-            if (rate) rate.classList.toggle('hidden', !inamu);
+            if (rate) rate.classList.add('hidden');
             this.home.classList.toggle('hidden', inamu);
-            this.rec.classList.toggle('hidden', inamu);
-            if (inamu) return;
+            this.rec.classList.add('hidden');
+            if (inamu) {
+                if (main && window.Meta && !main.querySelector('.meta-bar')) main.prepend(Meta.bar());
+                if (main && !main.querySelector('#inamu-records')) { const r = document.createElement('div'); r.id = 'inamu-records'; r.className = 'hub-recbox'; main.appendChild(r); }
+                this.renderRecords();
+                return;
+            }
             // そのゲームのホーム（真ん中）
             const H = this.home;
             H.innerHTML = '';
             H.style.setProperty('--hub-color', G.color || '#ffd700');
+            if (window.Meta) H.appendChild(Meta.bar());
             const logo = document.createElement('div'); logo.className = 'hub-logo'; logo.textContent = G.icon;
             const t = document.createElement('h1'); t.className = 'hub-title'; t.textContent = G.name;
             const sub = document.createElement('div'); sub.className = 'hub-sub'; sub.textContent = G.sub || '';
@@ -205,16 +219,17 @@
             how.onclick = () => Hub.popup(`📖 ${G.name}の遊び方`, G.howto || '');
             btns.appendChild(how);
             H.append(btns);
+            const rb = document.createElement('div'); rb.className = 'hub-recbox'; rb.id = 'hub-recbox'; H.appendChild(rb);
             this.renderRecords();
         },
         renderRecords() {
             const G = GAMES[this.current];
-            if (!G || this.current === 'inamu') return;
-            const R = this.rec;
+            if (!G) return;
+            const R = document.getElementById(this.current === 'inamu' ? 'inamu-records' : 'hub-recbox');
+            if (!R) return;
             R.innerHTML = '';
-            const t = document.createElement('div'); t.className = 'home-panel-title'; t.textContent = `📊 ${G.name}の記録`;
-            const nr = document.createElement('div'); nr.className = 'hub-norate'; nr.textContent = 'このゲームにはレートはありません（記録はこの端末に保存）';
-            R.append(t, nr);
+            const t = document.createElement('div'); t.className = 'hub-rec-title'; t.textContent = `📊 ${G.name}の記録`;
+            R.append(t);
             let rows = [];
             try { rows = G.records ? G.records() : []; } catch (e) { rows = []; }
             const box = document.createElement('div'); box.className = 'hub-rec-rows';
@@ -252,7 +267,24 @@
     ];
     const RoomsUI = {
         pick: null, set: {},
+        // ホームの「🏠 部屋の一覧」の欄（いつも開いている）に出す
+        panel: null,
+        mountPanel(box) {
+            this.panel = box;
+            box.innerHTML = '<div class="home-panel-title">🏠 部屋の一覧</div><div id="rooms-create" class="rooms-create hidden"></div><div id="rooms-lobby"></div>';
+            this.pick = null; this.renderCreate();
+            this.remount();
+        },
+        // ホームが見えていて、ほかのゲームの部屋に入っていなければ、全部の部屋の一覧を出す
+        remount() {
+            if (!this.panel || !window.Lobby) return;
+            const lb = document.getElementById('rooms-lobby');
+            if (Lobby.box === lb) return;
+            if (Lobby.room && Lobby.game !== '*') return;
+            Lobby.mount(lb, '*', { onCreate: () => { this.pick = this.pick ? null : 'shogi'; this.renderCreate(); } });
+        },
         open() {
+            if (this.panel) { const mn = document.getElementById('menu'); if (mn && mn.classList.contains('hidden')) { /* ホーム以外 */ } else { this.remount(); this.panel.scrollIntoView({ behavior: 'smooth', block: 'center' }); this.panel.classList.remove('flash'); void this.panel.offsetWidth; this.panel.classList.add('flash'); return; } }
             let m = document.getElementById('rooms-modal');
             if (!m) {
                 m = document.createElement('div'); m.id = 'rooms-modal'; m.className = 'hub-popup hidden';
@@ -268,6 +300,7 @@
         close() {
             const m = document.getElementById('rooms-modal');
             if (m) m.classList.add('hidden');
+            if (this.panel) return; // ホームの欄は出したまま
             if (window.Lobby && Lobby.game === '*') Lobby.unmount();
         },
         isOpen() { const m = document.getElementById('rooms-modal'); return !!(m && !m.classList.contains('hidden')); },

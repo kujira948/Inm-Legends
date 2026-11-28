@@ -17,7 +17,7 @@ module.exports = async function browserTest() {
         await br.call('Page.navigate', { url: 'about:blank' }, N0.sessionId); // このページはもう使わない（重くならないように）
         const A = await br.open(url, { name: 'Aoi' });
         ok(await A(`document.title`) === 'いなむーレジェンズ', 'ホーム画面が開く');
-        ok((await A(`document.getElementById('progress-summary').textContent`)).includes('ミッション'), 'ホームに称号・ミッションが出る');
+        ok((await A(`document.getElementById('progress-summary').textContent`)).includes('称号') && (await A(`document.querySelector('#menu .meta-bar .meta-daily').textContent`)).includes('デイリー'), 'ホームに称号・🌟・デイリーが出る');
         // すべての音が鳴らせる
         const snd = await A(`(async () => { SoundManager.init(); try { await SoundManager.ctx.resume(); } catch (e) {} let n = 0, bad = 0;
             for (const tab of Object.values(SOUND_RECIPES)) for (const k of Object.keys(tab)) { try { SoundManager.play(tab[k], 0, 1, true); n++; } catch (e) { bad++; } }
@@ -49,8 +49,8 @@ module.exports = async function browserTest() {
         await A(`document.getElementById('result-screen').classList.add('hidden'); 1`);
         // オンライン対戦（2人）
         const B = await br.open(url, { name: 'Ren' });
-        await A(`sendRegisterPlayerName(); startMatchmaking(); 1`); await sleep(300);
-        await B(`sendRegisterPlayerName(); startMatchmaking(); 1`); await sleep(2500);
+        await A(`sendRegisterPlayerName(); gameState.wantEvent = true; startMatchmaking(); 1`); await sleep(300);
+        await B(`sendRegisterPlayerName(); gameState.wantEvent = true; startMatchmaking(); 1`); await sleep(2500);
         const H = (await A(`gameState.isHost`)) ? A : B, G = H === A ? B : A;
         ok(await A(`gameState.isPlaying`) && await B(`gameState.isPlaying`), 'オンライン対戦が始まる');
         await H(`gameState.prepTimer = 0; for (const sd of ['left', 'right']) for (let r = 0; r < 9; r += 2) { gameState.players[sd].mana = 100;
@@ -74,8 +74,7 @@ module.exports = async function browserTest() {
         await H(`clearInterval(__keep); gameState.players.right.hp = 0; 1`); await sleep(1500);
         ok(!(await A(`gameState.isPlaying`)) && !(await B(`gameState.isPlaying`)), '試合が両方で終わる');
         await sleep(500);
-        const ea = await A(`document.getElementById('result-rating') && document.getElementById('result-rating').textContent`);
-        ok(typeof ea === 'string' && /→/.test(ea), 'サーバーが計算したレートが結果画面に出る ' + ea);
+        ok(await A(`!document.getElementById('result-screen').classList.contains('hidden') && !document.getElementById('result-rating')`), '結果画面が出る（レートの欄はない）');
         // 🏠 部屋: チェス3人の部屋を作る → もう1人が一覧から入る → 開始（空いた席はCPU）
         await A(`document.getElementById('result-screen').classList.add('hidden'); BoardGames.open('chess'); document.querySelector('#bg-n button[data-n="3"]').click(); document.querySelector('#bg-lobby .lb-create').click(); 1`);
         await B(`document.getElementById('result-screen').classList.add('hidden'); BoardGames.open('chess'); 1`);
@@ -95,7 +94,7 @@ module.exports = async function browserTest() {
         ok(await A(`gameState.isPlaying && gameState.isRoomMatch && !RoomUI.isOpen()`) && await B(`gameState.isPlaying && gameState.isRoomMatch`), 'いなむーの部屋で対戦が始まる');
         const H2 = (await A(`gameState.isHost`)) ? A : B;
         await H2(`gameState.prepTimer = 0; gameState.players.right.hp = 0; 1`); await sleep(1500);
-        ok((await A(`(document.getElementById('result-rating') || {}).textContent`) || '').includes('部屋'), '部屋の対戦の結果は「レートは変わらない」');
+        ok(!(await A(`gameState.isPlaying`)), '部屋の対戦が終わる');
         // 🀄 麻雀: CPU戦（自分もCPUの考え方で打って、局の結果 → 次の局）
         await A(`document.getElementById('result-screen').classList.add('hidden'); Mahjong.open(); document.getElementById('mj-btn-cpu').click(); 1`);
         await A(`window.__mj = setInterval(() => { const v = Mahjong.curView(); if (!v || v.result) return; if (v.options) { MahjongEngine.act(Mahjong.G, Mahjong.viewer, MahjongEngine.ai(Mahjong.G, Mahjong.viewer, 3)); Mahjong.step(); } }, 60); 1`);
@@ -129,9 +128,14 @@ module.exports = async function browserTest() {
         await A(`Mahjong.close(); 1`); await B(`Mahjong.close(); 1`);
         // 🏠 ゲームごとのホーム・💌 個人チャット
         await A(`Hub.select('mahjong'); 1`);
-        ok(await A(`!document.getElementById('game-home').classList.contains('hidden') && document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('hub-records').textContent.includes('レートはありません')`), 'ゲームの一覧で選ぶと、そのゲームのホーム（ボタン・記録）に変わる');
+        ok(await A(`!document.getElementById('game-home').classList.contains('hidden') && document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('hub-recbox').textContent.includes('麻雀の記録') && [...document.querySelectorAll('#game-home .hub-btn')].map(b => b.textContent).join('|') === '▶ 遊ぶ|🌐 部屋で対戦|👥 交代で遊ぶ'`), 'ゲームの一覧で選ぶと、そのゲームのホーム（ボタン・記録）に変わる・テーブルゲームは「▶ 遊ぶ」');
         await A(`Hub.select('inamu'); 1`);
-        ok(await A(`!document.querySelector('#menu .home-main').classList.contains('hidden') && !document.querySelector('#menu .home-rate').classList.contains('hidden')`), 'いなむーレジェンズのホームにはレートが出る');
+        ok(await A(`!document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('inamu-records').textContent.includes('CPU') && getComputedStyle(document.querySelector('#menu .home-rate')).display === 'none'`), 'いなむーレジェンズのホーム: レートはなく、CPUに勝った時間などの記録が出る');
+        // 🏠 ホームの欄: ランキング（今週・全体）・お知らせ（アカウントの案内）・部屋の一覧・右の壁のゲームの一覧（開け閉め）・オフライン
+        ok(await A(`!!document.querySelector('#home-rank .rank-tabs') && document.querySelector('#home-news .news-guide') !== null && !!document.querySelector('#home-rooms #rooms-lobby .lb-create') && document.body.classList.contains('hub-open') && !!document.querySelector('.home-online #offline-players-list')`), 'ホーム: ランキング・お知らせ（アカウントの案内）・部屋の一覧・ゲームの一覧（開いている）・オフラインが出る');
+        await A(`document.getElementById('hub-wall-toggle').click(); 1`); await sleep(400);
+        ok(await A(`document.body.classList.contains('hub-closed') && document.getElementById('hub-list').classList.contains('closed')`), 'ホーム: 右のゲームの一覧をしまえる');
+        await A(`document.getElementById('hub-wall-toggle').click(); 1`);
         const bId = await B(`myPlayerId`);
         await A(`DM.open(${JSON.stringify(bId)}, 'Ren'); DM.el.input.value = 'やあ'; DM.send(); 1`); await sleep(500);
         ok((await B(`[...DM.convs.values()].map(c => c.msgs.map(m => m.text).join()).join()`)) === 'やあ' && await A(`DM.convs.get(${JSON.stringify(bId)}).msgs[0].me === true`), '個人チャット: オンラインの人にだけ届く');
@@ -163,6 +167,28 @@ module.exports = async function browserTest() {
             F.askTenchi(); document.querySelector('#if-dialog-body button').click(); const ten = F.s.ears === 1 && F.s.seeds === 0 && F.s.res.prod === 1 && F.s.tenchis === 1;
             F.s.auto.reb = true; F.s.auto.rebN = 1; F.s.total = 1e11; F.tick(); const reb = F.s.rebirths === 7 && F.s.seeds > 0;
             return res && fresh && cap && won && ten && reb; })()`), '農園: 研究・チャレンジ（終わると前の農園にもどる）・天地返し・自動で転生');
+        // 🌟 スター: 実績（★で数がちがう）・デイリーミッション・農園のスキルツリー・キングのシークレットガチャ
+        {
+            const r = await A(`(() => {
+                const s0 = Meta.stars();
+                Meta.emit('rhythm', 'result', { song: 'march', diff: 1, score: 960000, rank: 'S', fc: true, ap: false, maxCombo: 120 });
+                const s1 = Meta.stars();
+                const got = Meta.list('rhythm').filter(a => a.got).map(a => a.id);
+                const D = Meta.dailyState(); D.list[0].done = true; D.list[0].prog = 99; localStorage.setItem('inamu_daily', JSON.stringify(D));
+                Meta.claim(D.list[0].id); const s2 = Meta.stars();
+                const w = Meta.wallet(); w.stars += 1000; localStorage.setItem('inamu_stars', JSON.stringify(w));
+                IdleFarm.open(); IdleFarm.tab = 'tree'; IdleFarm.renderPanel(true); const m0 = IdleFarm.allMult(); IdleFarm.buyTree('root'); const m1 = IdleFarm.allMult(); IdleFarm.close();
+                TowerDefense.open(); TowerDefense.tab = 'gacha'; TowerDefense.renderSetup(); const before = Meta.stars(); TowerDefense.doPullSecret(1); const sec = Object.keys(TowerDefense.meta().units).filter(k => k.startsWith('S_')).length;
+                TowerDefense.tab = 'book'; TowerDefense.renderSetup(); TowerDefense.close();
+                return { add1: s1 - s0, got: got.join(','), claim: s2 - s1, tree: m1 / m0, secret: sec, spent: before - Meta.stars(), score: Meta.score().total };
+            })()`);
+            ok(r.add1 >= 5 + 5 + 15 + 15 && /play1/.test(r.got) && /fc/.test(r.got) && /rankS/.test(r.got), 'スター: リズムの実績がとれて、★の数だけスターがもらえる (+' + r.add1 + ')');
+            ok(r.claim > 0, 'デイリーミッション: 終わったミッションの報酬を受け取れる (+' + r.claim + ')');
+            ok(Math.abs(r.tree - 1.1) < 0.001, '農園のスキルツリー: スターで覚えると強くなる（生産 ×1.1）');
+            ok(r.secret === 1 && r.spent === 30, 'キング: スターでシークレットガチャを引ける');
+            ok(r.score > 0, 'ランキングの点が計算される (' + r.score + ')');
+            ok(await A(`(() => { Meta.openDaily(); const n = document.querySelectorAll('.daily-row').length; Meta.openAch('shogi'); const a = document.querySelectorAll('.ach-row').length; document.querySelector('#hub-popup button').click(); return n === 10 && a >= 18; })()`), 'デイリーは10個・将棋の実績が出る');
+        }
         await A(`IdleFarm.close(); RhythmGame.open(); RhythmGame.songIdx = 0; RhythmGame.diff = 0; RhythmGame.start(); 1`);
         await A(`window.__rh = setInterval(() => { const R = RhythmGame, P = R.play; if (!P) return; const t = R.now(); for (const n of P.notes) if (!n.done && !n.holding && Math.abs(n.t - t) < 0.02) { R.hit(n.lane, n.type === 'flick'); if (n.type === 'hold') setTimeout(() => R.release(n.lane), (n.end - n.t) * 1000 + 30); } }, 8); 1`);
         await sleep(5000);

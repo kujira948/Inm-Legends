@@ -543,6 +543,7 @@
                 const evs = l.g.events; l.g.events = [];
                 const viewing = l === this.view;
                 for (const e of evs) {
+                    if (e === 'clear' && l === this.me && !l.cpu && window.Meta) { const c = l.g.lastClear; Meta.emit('block', 'clear', { n: c.n, tspin: c.tspin, mini: c.mini, pc: c.pc, combo: c.combo, b2b: c.b2b }); }
                     if (e === 'clear' && viewing) { const c = l.g.lastClear; this.clearFx(c); this.showBanner(c); }
                     else if (e === 'lock' && viewing) snd('bk', 'lock', { gap: 40 });
                     else if (e === 'garbage' && viewing) { snd('bk', 'garbage', { gap: 80 }); this.addFx({ k: 'garbage', dur: 450 }); if (this.set.shake) this.shakeT = 0.25; }
@@ -598,6 +599,7 @@
                     const t = this.elapsed, best = +(localStorage.getItem('inamu_block_40l') || 0), nb = !best || t < best;
                     if (nb) try { localStorage.setItem('inamu_block_40l', String(t)); } catch (e) {}
                     snd('ui', 'win');
+                    if (window.Meta) Meta.emit('block', 'result', { mode: '40l', done: true, time: t });
                     this.result('🏁 40ライン！', `⏱ ${fmt(t)}${nb ? '　🏆 自己ベスト！' : `（🏆 ${fmt(best)}）`}\n${g.pieces}個・${(g.pieces / t).toFixed(2)}個/秒`);
                 } else if (g.dead) { this.over = true; snd('ui', 'lose'); this.result('💥 ゲームオーバー', `${g.lines}ライン`); }
             } else if (this.mode === 'cpu') {
@@ -606,6 +608,7 @@
                     const win = !this.me.g.dead;
                     const place = win ? 1 : alive.length + 1;
                     if (window.Records) Records.add('block', { win, mode: 'cpu' });
+                    if (window.Meta) Meta.emit('block', 'result', { mode: 'cpu', win, level: this.level, cpus: this.locals.length - 1 });
                     snd('ui', win ? 'win' : 'lose');
                     this.result(win ? '🏆 あなたの勝ち！' : `💥 ${place}位`, `送ったおじゃま ${this.me.g.sent}・${this.me.g.lines}ライン・⏱ ${fmt(this.elapsed)}`);
                 }
@@ -754,7 +757,7 @@
                 case 'xg_end':
                     if (this.mode !== 'online') return;
                     this.over = true;
-                    { const win = d.winner === this.seat; if (window.Records) Records.add('block', { win, mode: 'online' }); snd('ui', win ? 'win' : 'lose');
+                    { const win = d.winner === this.seat; if (window.Records) Records.add('block', { win, mode: 'online' }); if (window.Meta) Meta.emit('block', 'result', { mode: 'online', win }); snd('ui', win ? 'win' : 'lose');
                       this.result(win ? '🏆 あなたの勝ち！' : d.winner >= 0 ? `🏆 ${this.names[d.winner]} の勝ち` : '引き分け', `送ったおじゃま ${this.me.g.sent}・${this.me.g.lines}ライン`); }
                     break;
             }

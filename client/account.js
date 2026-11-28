@@ -9,7 +9,7 @@
 // =====================================================================
 (function () {
     'use strict';
-    const SYNC = ['inamu_td_', 'inamu_idle', 'inamu_rhythm_', 'inamu_block_', 'inamu_records', 'inamu_stats', 'inamu_achievements', 'inamu_missions', 'inamu_tut', 'inamu_deck', 'inamu_discovered_chimeras', 'inamu_home_game', 'inamu_board_theme', 'inamu_player_name', 'inamu_sandbox'];
+    const SYNC = ['inamu_td_', 'inamu_idle', 'inamu_rhythm_', 'inamu_block_', 'inamu_records', 'inamu_stats', 'inamu_achievements', 'inamu_missions', 'inamu_tut', 'inamu_deck', 'inamu_discovered_chimeras', 'inamu_home_game', 'inamu_board_theme', 'inamu_player_name', 'inamu_sandbox', 'inamu_stars', 'inamu_gstats', 'inamu_daily', 'inamu_playtime'];
     const isSync = k => SYNC.some(p => k.startsWith(p));
     const ACC_KEY = 'inamu_account';          // { name, syncAt }（この端末だけ）
     const PENDING = 'inamu_pending_cloud';    // 読みこみ直す前に入れておく（sessionStorage）

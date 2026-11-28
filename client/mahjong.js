@@ -596,6 +596,7 @@
             const add = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; body.appendChild(e); return e; };
             if (R.type === 'agari') {
                 const myWin = R.wins.some(w => w.seat === v.seat);
+                if (this.mode !== 'local' && this._emittedHand !== this.resultKey(v)) { this._emittedHand = this.resultKey(v); const w = R.wins.find(x => x.seat === v.seat); if (window.Meta) Meta.emit('mahjong', 'hand', w ? { win: true, tsumo: !!w.tsumo, yaku: (w.yaku || []).map(y => y[0]), han: w.han, yakuman: w.yakuman } : { win: false, dealtIn: R.wins.some(x => x.from === v.seat) }); }
                 const iDealtIn = R.wins.some(w => w.from === v.seat);
                 h.textContent = R.wins.map(w => `${this.name(w.seat)} ${w.tsumo ? 'ツモ' : 'ロン'}！`).join(' / ');
                 body.appendChild(h);
@@ -670,7 +671,7 @@
             body.innerHTML = '';
             const h = document.createElement('h3');
             const meFirst = this.mode !== 'local' && F.rank[0] === v.seat;
-            if (this.mode !== 'local' && window.Records && this._recordedFinal !== F) { this._recordedFinal = F; Records.add('mahjong', { rank: F.rank.indexOf(v.seat) + 1, win: meFirst, mode: this.mode }); }
+            if (this.mode !== 'local' && window.Records && this._recordedFinal !== F) { this._recordedFinal = F; Records.add('mahjong', { rank: F.rank.indexOf(v.seat) + 1, win: meFirst, mode: this.mode }); if (window.Meta) Meta.emit('mahjong', 'result', { rank: F.rank.indexOf(v.seat) + 1, n: this.n, mode: this.mode, level: this.level }); }
             h.textContent = meFirst ? '🏆 あなたが1位！' : '対局終了';
             body.appendChild(h);
             if (meFirst) snd('ui', 'win');

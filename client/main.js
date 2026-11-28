@@ -3119,7 +3119,7 @@ const RoomUI = {
 function startMatchmaking(opts) {
     if (RoomUI.isOpen()) RoomUI.close();
     gameState.isMatching = true;
-    gameState.wantEvent = !!(opts && opts.event);
+    gameState.wantEvent = true; // レート戦はなくなった。自動で相手をさがすのはイベント戦だけ
     const btnFindMatch = document.getElementById('btn-find-match');
     if (btnFindMatch) btnFindMatch.innerText = 'キャンセル';
     statusMsg.innerText = gameState.wantEvent ? `イベント戦（${WEEKLY_RULES[currentWeeklyRule()].name}）の相手を探しています...` : 'レート戦の相手を探しています...';
@@ -3217,9 +3217,9 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
         if (!players || players.length === 0) {
             listElem.innerHTML = '<li class="home-empty">オンラインプレイヤーなし</li>';
         } else {
-            // 自分を一番上に、そのあとはレートの高い順
+            // 自分を一番上に、そのあとはランキングの点の高い順
             const sorted = players.slice().sort((a, b) =>
-                ((b.id === myPlayerId) - (a.id === myPlayerId)) || ((b.elo || 0) - (a.elo || 0)));
+                ((b.id === myPlayerId) - (a.id === myPlayerId)) || ((b.score || 0) - (a.score || 0)));
             sorted.forEach(p => {
                 const li = document.createElement('li');
                 li.className = 'home-list-row' + (p.id === myPlayerId ? ' me' : '');
@@ -3237,7 +3237,8 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
                 badge.title = PLAYER_STATUS_LABEL[st];
                 const elo = document.createElement('span');
                 elo.className = 'elo';
-                elo.textContent = typeof p.elo === 'number' ? p.elo : '-';
+                elo.textContent = `🏆${(p.score || 0).toLocaleString()}`;
+                elo.title = 'ランキングの点（全部のゲーム）';
                 right.append(badge, elo);
                 li.append(name, right);
                 // 💌 押すと個人チャット（自分以外）
@@ -3280,7 +3281,7 @@ function updateOfflinePlayersUI(players, now) {
         const name = document.createElement('span'); name.className = 'name'; name.textContent = p.name;
         const right = document.createElement('span'); right.style.display = 'flex'; right.style.gap = '5px'; right.style.alignItems = 'center';
         const seen = document.createElement('span'); seen.className = 'status-badge status-offline'; seen.textContent = relTime(p.lastSeen, now);
-        const elo = document.createElement('span'); elo.className = 'elo'; elo.textContent = p.elo;
+        const elo = document.createElement('span'); elo.className = 'elo'; elo.textContent = `🏆${(p.score || 0).toLocaleString()}`; elo.title = 'ランキングの点（全部のゲーム）';
         right.append(seen, elo); li.append(name, right); frag.appendChild(li);
     });
     list.appendChild(frag);
@@ -3569,6 +3570,9 @@ function connectToServer() {
 }
 
 function handleServerMessage(data) {
+    // 📢 お知らせ（home.js）
+    if (data.type === 'news_list') { if (window.Home) Home.setNews(data.list); return; }
+    if (data.type === 'match_error') { if (typeof cancelMatchmaking === 'function') { try { cancelMatchmaking(); } catch (e) {} } if (typeof bigNotice === 'function') bigNotice(data.reason || '相手をさがせませんでした', '', 4000); return; }
     // 👤 アカウント連携（account.js）
     if (typeof data.type === 'string' && (data.type.startsWith('acct_') || data.type.startsWith('cloud_'))) {
         if (window.Account) Account.onServer(data);
@@ -7382,7 +7386,6 @@ function showResultScreen(winner, wasOnline, wasBot) {
         ['置いたユニット', `${(gameState.stats && gameState.stats.placed) || 0}体`]
     ];
     if (gameState.isEventMatch && WEEKLY_RULES[gameState.matchRule]) rows.push(['イベント戦', WEEKLY_RULES[gameState.matchRule].name]);
-    if (wasOnline) rows.push(['レート', gameState.isRoomMatch ? '変わらない（部屋の対戦）' : gameState.isEventMatch ? '変わらない（イベント戦）' : '計算中…']);
     const list = document.getElementById('result-stats');
     list.innerHTML = '';
     rows.forEach(([k, v]) => {

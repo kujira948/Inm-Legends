@@ -82,6 +82,18 @@ app.post('/api/userdata', (req, res) => {
 app.get('/api/event', (req, res) => res.json({ rule: currentWeeklyRule() }));
 
 // ランキング上位20件（レート戦をしたことがある人だけ）
+// 🏆 ランキング（全部のゲームの点。kind=week: 今週ふえた点 / all: これまでの点）。token があれば自分の順位も
+function weekId(t = Date.now()) { const d = new Date(t + 9 * 3600 * 1000); const day = (d.getUTCDay() + 6) % 7; return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)).toISOString().slice(0, 10); }
+function scoreOf(d, kind) { const sc = d && d.score; if (!sc) return 0; return kind === 'week' ? (sc.wk === weekId() ? Math.max(0, sc.total - sc.base) : 0) : sc.total; }
+app.get('/api/score_ranking', (req, res) => {
+    const kind = req.query.kind === 'week' ? 'week' : 'all';
+    const all = [];
+    for (const [t, d] of Store.users) { const v = scoreOf(d, kind); if (v > 0) all.push({ t, name: d.name || 'ゲスト', score: v }); }
+    all.sort((a, b) => b.score - a.score);
+    const token = getUserToken(req);
+    const i = token ? all.findIndex(x => x.t === token) : -1;
+    res.json({ kind, week: weekId(), list: all.slice(0, 30).map(x => ({ name: x.name, score: x.score })), me: token ? { rank: i >= 0 ? i + 1 : null, score: i >= 0 ? all[i].score : scoreOf(Store.getUser(token), kind) } : null });
+});
 app.get('/api/ranking', (req, res) => {
     const ranking = Array.from(Store.users.values())
         .filter(d => (d.ratedGames || 0) > 0)
@@ -100,7 +112,7 @@ app.use(compression());
 //   index.html の中の main.js などに ?v=番号 を付けて配る → 古いファイルと新しいファイルがまざらない
 //   sw.js（サービスワーカー）にも同じ番号を入れて配る → 更新すると、端末に覚えたファイルも入れかわる
 const CLIENT_DIR = path.join(__dirname, '../client');
-const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'rhythm.js', 'hub.js', 'dm.js', 'coach.js', 'music.js', 'account.js'];
+const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'rhythm.js', 'hub.js', 'dm.js', 'coach.js', 'music.js', 'account.js', 'meta.js', 'home.js'];
 const readClient = f => { try { return fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8'); } catch (e) { return ''; } };
 const CLIENT_VERSION = crypto.createHash('sha1')
     .update(VERSIONED_ASSETS.concat(['index.html', 'sw.js', 'manifest.webmanifest']).map(readClient).join('\n'))
@@ -184,7 +196,7 @@ function offlinePlayers() {
     const out = [];
     for (const [t, d] of Store.users) {
         if (online.has(t)) continue;
-        out.push({ name: d.name || 'ゲスト', elo: typeof d.elo === 'number' ? d.elo : START_ELO, lastSeen: d.lastSeen || 0, rated: d.ratedGames || 0 });
+        out.push({ name: d.name || 'ゲスト', elo: typeof d.elo === 'number' ? d.elo : START_ELO, score: scoreOf(d, 'all'), lastSeen: d.lastSeen || 0, rated: d.ratedGames || 0 });
     }
     out.sort((a, b) => b.lastSeen - a.lastSeen);
     return out.slice(0, 2000);
@@ -214,6 +226,7 @@ function broadcastOnlinePlayers() {
             id: p.id,
             name: p.name || 'ゲスト',
             elo: playerElo(ws),
+            score: scoreOf(ws.userToken ? Store.getUser(ws.userToken) : null, 'all'),
             status: playerStatus(ws),
             activity: playerActivity(ws)
         }));
@@ -303,7 +316,10 @@ const Admin = {
             if (!msgText) { this.reply(ws, '使い方: /admin パスワード お知らせ 文'); return; }
             const msg = { id: now.toString(36) + 'a', name: '📢 お知らせ', text: msgText, time: now, announce: true };
             const list = Store.getChat(); list.push(msg); Store.setChat(list.length > CHAT_MAX_SAVED ? list.slice(-CHAT_MAX_SAVED) : list);
+            const news = Store.getNews().concat([{ text: msgText, time: now }]).slice(-30); Store.setNews(news);
             const out1 = JSON.stringify({ type: 'announcement', text: msgText }), out2 = JSON.stringify({ type: 'lobby_chat', message: msg });
+            const out3 = JSON.stringify({ type: 'news_list', list: news });
+            wss.clients.forEach(c => { if (c.readyState === WebSocket.OPEN) c.send(out3); });
             wss.clients.forEach(c => { if (c.readyState === WebSocket.OPEN) { c.send(out1); c.send(out2); } });
             this.reply(ws, `お知らせを ${wss.clients.size} 人に出しました。`, true);
             console.log(`[開発者] お知らせ: ${msgText}`);
@@ -352,6 +368,7 @@ wss.on('connection', (ws) => {
 
     // 自分のID（一覧で「あなた」を見分ける用）と、全体チャットの履歴を送る
     ws.send(JSON.stringify({ type: 'welcome', playerId, version: CLIENT_VERSION }));
+    ws.send(JSON.stringify({ type: 'news_list', list: Store.getNews() }));
     ws.send(JSON.stringify({ type: 'lobby_chat_history', messages: Store.getChat().slice(-CHAT_SEND_ON_JOIN) }));
 
     broadcastOnlinePlayers();
@@ -415,6 +432,21 @@ wss.on('connection', (ws) => {
                     broadcastOnlinePlayers();
                     break;
 
+                case 'score_report': { // 🏆 ランキングの点（ブラウザで計算）。急にふえすぎないように1回 +5000 まで・2秒に1回まで
+                    if (!ws.userToken) break;
+                    const now2 = Date.now();
+                    if (ws.lastScoreAt && now2 - ws.lastScoreAt < 2000) break;
+                    ws.lastScoreAt = now2;
+                    const v = Math.floor(Number(data.total));
+                    if (!isFinite(v) || v < 0) break;
+                    const d = getOrCreateUser(ws.userToken);
+                    const sc = d.score || (d.score = { total: 0, base: 0, wk: weekId() });
+                    if (sc.wk !== weekId()) { sc.wk = weekId(); sc.base = sc.total; }
+                    const next = Math.min(v, sc.total + 5000);
+                    if (next > sc.total) { sc.total = next; Store.setUser(ws.userToken, d); broadcastOnlinePlayers(); }
+                    break;
+                }
+
                 case 'dm': // 💌 個人チャット（オンラインの人へ。サーバーは中継するだけで保存しない）
                     handleDM(ws, data);
                     break;
@@ -437,8 +469,9 @@ wss.on('connection', (ws) => {
                     removeFromQueues(ws);
                     Lobby.leave(ws);
 
-                    // ふつうのオンライン対戦はすべてレート戦。イベント戦（週替わりルール）はレートが変わらない
-                    const isEvent = data.mode === 'event';
+                    // レート戦はなくした。自動で相手をさがすのはイベント戦（週替わりルール）だけ
+                    if (data.mode !== 'event') { ws.send(JSON.stringify({ type: 'match_error', reason: '自動で相手をさがすのはイベント戦だけです。ほかの人と遊ぶときは「部屋」を使ってください。' })); break; }
+                    const isEvent = true;
                     ws.isRated = !isEvent;
                     const queueKey = isEvent ? 'event' : 'rated';
                     const queue = matchmakingQueues[queueKey];

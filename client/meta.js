@@ -1,0 +1,487 @@
+// =====================================================================
+// 🌟 スター・実績（全部のゲーム）・📅 デイリーミッション・⏱ 遊んだ時間・🏆 ランキングの点
+//   スター: 全部のゲームで使える共通のお金。実績（難しさ ★1〜★4）とデイリーミッションでもらえる
+//           使い道: 農園のスキルツリー・キングのシークレットガチャ（これからスキンなども）
+//   実績: いなむー（progress.js）・キング（td.js）・農園（idle.js）は、それぞれのファイルの実績に難しさをつける
+//         将棋・チェス・麻雀・リバーシ・ブロック・リズムの実績はここ（ACH_NEW）。それぞれ約20個
+//   ゲームからは Meta.emit(ゲーム, 出来事, データ) で知らせる → 記録（inamu_gstats）を数えて、実績とミッションを確かめる
+//   デイリー: 日本時間で毎日10個（日付で決まる）。1つずつ報酬、全部で🌟ボーナス
+//   遊んだ時間: そのゲームを開いていて、1分半以内に操作したときだけ数える
+//   ランキングの点: 遊んだ時間・実績・勝ち・クリアから計算して、サーバーに送る（score_report）
+// =====================================================================
+(function () {
+    'use strict';
+    const K = { stars: 'inamu_stars', gs: 'inamu_gstats', daily: 'inamu_daily', play: 'inamu_playtime' };
+    const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
+    const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+    const TIER_STARS = [0, 5, 15, 40, 100];
+    const TIER_SCORE = [0, 10, 30, 80, 200];
+    const GAME_NAMES = { inamu: '🥤 いなむーレジェンズ', king: '🏰 キングディフェンス', farm: '🌾 いなむー農園', shogi: '☗ 将棋', chess: '♟ チェス', mahjong: '🀄 麻雀', reversi: '⚫ リバーシ', block: '🟦 ブロック', rhythm: '🎵 リズム' };
+    const GAME_ORDER = ['inamu', 'king', 'farm', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'];
+    const jstDate = (t) => new Date((t || Date.now()) + 9 * 3600 * 1000);
+    const today = () => jstDate().toISOString().slice(0, 10);
+    // 週（月曜はじまり・日本時間）
+    const weekId = () => { const d = jstDate(); const day = (d.getUTCDay() + 6) % 7; const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)); return m.toISOString().slice(0, 10); };
+
+    // ---------------- 前からある実績の難しさ ----------------
+    const TIERS_OLD = {
+        inamu: { first_game: 1, first_win: 1, online: 1, online10: 3, merge1: 1, merge100: 2, secret1: 1, secret10: 2, secretAll: 4, final: 3, throw50: 1, kill500: 2, cpu3: 2, cpu5: 3, cpu8: 4, cpu10: 4, streak3: 2, fast: 3, wall: 3, comeback: 3, sudden: 2, many: 2, event: 2, boss5: 3, boss10: 4, mission10: 2 },
+        king: { first_wave: 1, wave10: 1, boss1: 2, clear: 2, star3: 3, hard: 3, all_maps: 4, awaken: 2, max5: 3, thunder10: 3, wave50: 4, rich: 2 },
+        farm: { rice1: 1, rice2: 1, rice3: 2, rice4: 3, rice5: 4, own1: 1, own2: 1, own3: 2, own4: 3, own5: 4, tap1: 1, tap2: 2, tap3: 3, gold1: 1, gold2: 2, gold3: 3, reb1: 2, reb2: 3, seed1: 2, lab: 3, res1: 3, chal1: 2, chal5: 4, ten1: 4 }
+    };
+
+    // ---------------- 新しい実績（将棋・チェス・麻雀・リバーシ・ブロック・リズム） ----------------
+    // [id, 名前, 説明, ★, 条件(G)]
+    const boardAch = (jp, piece) => [
+        ['play1', `はじめての${jp}`, '1回対局する（交代で遊ぶ以外）', 1, G => G.played >= 1],
+        ['win1', '初勝利', '1回勝つ', 1, G => G.wins >= 1],
+        ['cpu1', 'CPU見習い', '「とてもよわい」CPUに勝つ', 1, G => G.cpuBest >= 1],
+        ['cpu2', 'CPU修行', '「よわい」CPUに勝つ', 1, G => G.cpuBest >= 2],
+        ['cpu3', 'CPUハンター', '「ふつう」CPUに勝つ', 2, G => G.cpuBest >= 3],
+        ['cpu4', '強敵撃破', '「つよい」CPUに勝つ', 3, G => G.cpuBest >= 4],
+        ['cpu5', `${piece}の頂点`, '「さいきょう」CPUに勝つ', 4, G => G.cpuBest >= 5],
+        ['play10', '対局好き', '10回対局する', 1, G => G.played >= 10],
+        ['play100', `${jp}の虫`, '100回対局する', 3, G => G.played >= 100],
+        ['win10', '10勝', '合わせて10回勝つ', 2, G => G.wins >= 10],
+        ['win50', '50勝', '合わせて50回勝つ', 3, G => G.wins >= 50],
+        ['win100', '100勝', '合わせて100回勝つ', 4, G => G.wins >= 100],
+        ['online1', 'オンライン対局', 'ほかの人と対局する', 1, G => G.online >= 1],
+        ['onwin1', 'オンライン初勝利', 'ほかの人に勝つ', 2, G => G.onlineWins >= 1],
+        ['onwin10', 'オンラインの強者', 'ほかの人に10回勝つ', 3, G => G.onlineWins >= 10],
+        ['multi1', '十字の盤', '3人・4人で対局する', 1, G => G.multiPlayed >= 1],
+        ['multiw', '最後の1人', '3人・4人の対局で勝つ', 2, G => G.multiWins >= 1],
+        ['streak3', '3連勝', '3回続けて勝つ', 2, G => G.bestStreak >= 3],
+        ['streak5', '5連勝', '5回続けて勝つ', 3, G => G.bestStreak >= 5],
+        ['fast', '速攻', '2人の対局で、合わせて50手以内に勝つ', 3, G => G.fastWin > 0 && G.fastWin <= 50],
+        ['draw', '痛み分け', '引き分けになる', 2, G => G.draws >= 1]
+    ];
+    const ACH_NEW = {
+        shogi: boardAch('将棋', '名人'),
+        chess: boardAch('チェス', 'グランドマスター'),
+        mahjong: [
+            ['play1', 'はじめての麻雀', '最後まで1回遊ぶ（交代で遊ぶ以外）', 1, G => G.played >= 1],
+            ['agari1', '初和了', '1回和了る', 1, G => G.agari >= 1],
+            ['tsumo', 'ツモ！', 'ツモで和了る', 1, G => G.tsumo >= 1],
+            ['riichi', 'リーチ一発…？', 'リーチして和了る', 1, G => G.riichiWin >= 1],
+            ['top1', '初トップ', '1位になる', 2, G => G.tops >= 1],
+            ['top10', 'トップ常連', '1位に10回なる', 3, G => G.tops >= 10],
+            ['top5', '雀聖', '「さいきょう」CPUと遊んで1位になる', 4, G => G.topCpu5 >= 1],
+            ['agari100', '和了100回', '合わせて100回和了る', 3, G => G.agari >= 100],
+            ['mangan', '満貫', '5翻以上で和了る', 2, G => G.maxHan >= 5],
+            ['haneman', '跳満', '6翻以上で和了る', 3, G => G.maxHan >= 6],
+            ['baiman', '倍満', '8翻以上で和了る', 3, G => G.maxHan >= 8],
+            ['sanbai', '三倍満', '11翻以上で和了る', 4, G => G.maxHan >= 11],
+            ['yakuman', '役満！', '役満で和了る', 4, G => G.yakuman >= 1],
+            ['chiitoi', '七対子', '七対子で和了る', 2, G => G.y_七対子],
+            ['honitsu', '混一色', '混一色で和了る', 2, G => G.y_混一色],
+            ['chinitsu', '清一色', '清一色で和了る', 3, G => G.y_清一色],
+            ['toitoi', '対々和', '対々和で和了る', 2, G => G.y_対々和],
+            ['ittsu', '一気通貫', '一気通貫で和了る', 2, G => G.y_一気通貫],
+            ['sanshoku', '三色同順', '三色同順で和了る', 2, G => G.y_三色同順],
+            ['sanma', '三人麻雀', '3人で遊ぶ', 1, G => G.sanma >= 1],
+            ['online', 'オンライン卓', 'ほかの人と遊ぶ', 1, G => G.online >= 1]
+        ],
+        reversi: [
+            ['play1', 'はじめてのリバーシ', '1回対局する（交代で遊ぶ以外）', 1, G => G.played >= 1],
+            ['win1', '初勝利', '1回勝つ', 1, G => G.wins >= 1],
+            ['cpu1', 'CPU見習い', '「とてもよわい」CPUに勝つ', 1, G => G.cpuBest >= 1],
+            ['cpu2', 'CPU修行', '「よわい」CPUに勝つ', 1, G => G.cpuBest >= 2],
+            ['cpu3', 'CPUハンター', '「ふつう」CPUに勝つ', 2, G => G.cpuBest >= 3],
+            ['cpu4', '強敵撃破', '「つよい」CPUに勝つ', 3, G => G.cpuBest >= 4],
+            ['cpu5', '盤上の王', '「さいきょう」CPUに勝つ', 4, G => G.cpuBest >= 5],
+            ['play10', 'リバーシ好き', '10回対局する', 1, G => G.played >= 10],
+            ['play100', '石の虫', '100回対局する', 3, G => G.played >= 100],
+            ['win10', '10勝', '合わせて10回勝つ', 2, G => G.wins >= 10],
+            ['win50', '50勝', '合わせて50回勝つ', 3, G => G.wins >= 50],
+            ['online1', 'オンライン対局', 'ほかの人と対局する', 1, G => G.online >= 1],
+            ['onwin1', 'オンライン初勝利', 'ほかの人に勝つ', 2, G => G.onlineWins >= 1],
+            ['perfect', 'パーフェクト', '相手の石を0にして勝つ', 4, G => G.perfect >= 1],
+            ['big', '圧勝', '40個以上の差で勝つ', 2, G => G.bigWin >= 1],
+            ['close', '接戦', '2個以内の差で勝つ', 2, G => G.closeWin >= 1],
+            ['disc50', '石の海', '自分の石を50個以上にして勝つ', 2, G => G.maxDiscs >= 50],
+            ['streak3', '3連勝', '3回続けて勝つ', 2, G => G.bestStreak >= 3],
+            ['streak5', '5連勝', '5回続けて勝つ', 3, G => G.bestStreak >= 5],
+            ['draw', '引き分け', '32対32', 3, G => G.draws >= 1]
+        ],
+        block: [
+            ['l40', 'はじめての40ライン', '40ラインを最後まで', 1, G => G.l40done >= 1],
+            ['l40_3', '3分の壁', '40ラインを3分以内', 2, G => G.l40best > 0 && G.l40best <= 180],
+            ['l40_2', '2分の壁', '40ラインを2分以内', 3, G => G.l40best > 0 && G.l40best <= 120],
+            ['l40_90', '1分半の壁', '40ラインを1分30秒以内', 3, G => G.l40best > 0 && G.l40best <= 90],
+            ['l40_1', '1分の壁', '40ラインを1分以内', 4, G => G.l40best > 0 && G.l40best <= 60],
+            ['lines100', '100ライン', '合わせて100ライン消す', 1, G => G.lines >= 100],
+            ['lines1000', '1000ライン', '合わせて1000ライン消す', 2, G => G.lines >= 1000],
+            ['lines10000', '10000ライン', '合わせて10000ライン消す', 4, G => G.lines >= 10000],
+            ['quad1', 'クアッド', '4列いっぺんに消す', 1, G => G.quads >= 1],
+            ['quad50', 'クアッド職人', 'クアッドを50回', 3, G => G.quads >= 50],
+            ['tspin', 'Tスピン', 'Tスピンで消す', 2, G => G.tspins >= 1],
+            ['tsd', 'Tスピンダブル', 'Tスピンで2列消す', 3, G => G.tsd >= 1],
+            ['tst', 'Tスピントリプル', 'Tスピンで3列消す', 4, G => G.tst >= 1],
+            ['pc', '全消し', '盤のブロックを全部消す', 3, G => G.pcs >= 1],
+            ['ren5', '5REN', '5回続けて消す', 2, G => G.maxCombo >= 5],
+            ['ren10', '10REN', '10回続けて消す', 3, G => G.maxCombo >= 10],
+            ['b2b', 'B2B', 'クアッドかTスピンを続けて決める', 2, G => G.b2bs >= 1],
+            ['cpu1', 'CPUに勝つ', 'CPUバトルで勝つ', 1, G => G.cpuWins >= 1],
+            ['cpu5', '最強を倒す', '「さいきょう」CPUに勝つ', 4, G => G.cpuBest >= 5],
+            ['cpu3x', '3対1', 'CPU3体のバトルで勝つ', 3, G => G.multiCpuWin >= 1],
+            ['online', 'オンラインの勝者', 'オンラインのバトルで勝つ', 2, G => G.onlineWins >= 1]
+        ],
+        rhythm: [
+            ['play1', 'はじめての1曲', '1曲遊ぶ', 1, G => G.played >= 1],
+            ['play10', 'リズム好き', '10曲遊ぶ', 1, G => G.played >= 10],
+            ['play100', '音ゲーの虫', '100曲遊ぶ', 3, G => G.played >= 100],
+            ['march', '田植えマーチ', '「田植えマーチ」をクリア（70万点以上）', 1, G => G.c_march],
+            ['cola', 'コーラのあわ', '「コーラのあわ」をクリア', 1, G => G.c_cola],
+            ['secret', 'シークレット・ラッシュ', '「シークレット・ラッシュ」をクリア', 2, G => G.c_secret],
+            ['rankA', 'ランクA', 'ランクAを取る', 1, G => G.rankA >= 1],
+            ['rankS', 'ランクS', 'ランクSを取る', 2, G => G.rankS >= 1],
+            ['fc', 'FULL COMBO', 'ミスなしで最後まで', 2, G => G.fc >= 1],
+            ['ap', 'ALL PERFECT', '全部 PERFECT', 3, G => G.ap >= 1],
+            ['hard', 'HARD クリア', 'HARD をクリア', 2, G => G.hardClear >= 1],
+            ['expert', 'EXPERT クリア', 'EXPERT をクリア', 3, G => G.expertClear >= 1],
+            ['expertS', 'EXPERT S', 'EXPERT でランクS', 4, G => G.expertS >= 1],
+            ['expertFC', 'EXPERT FULL COMBO', 'EXPERT をミスなし', 4, G => G.expertFC >= 1],
+            ['combo100', '100コンボ', '100コンボ以上', 2, G => G.maxCombo >= 100],
+            ['combo300', '300コンボ', '300コンボ以上', 3, G => G.maxCombo >= 300],
+            ['random5', 'ランダム好き', 'ランダム曲を5回', 1, G => G.randomPlays >= 5],
+            ['allS', '3曲ともS', '3曲すべて NORMAL 以上でランクS', 3, G => G.sN_march && G.sN_cola && G.sN_secret],
+            ['allFC', '3曲ともFULL COMBO', '3曲すべて FULL COMBO（どの難しさでも）', 4, G => G.fc_march && G.fc_cola && G.fc_secret],
+            ['ap3', 'PERFECTの達人', 'ALL PERFECT を3回', 4, G => G.ap >= 3]
+        ]
+    };
+
+    // ---------------- 出来事 → 記録 ----------------
+    const inc = (G, k, n) => { G[k] = (G[k] || 0) + (n === undefined ? 1 : n); };
+    const mx = (G, k, v) => { if (v > (G[k] || 0)) G[k] = v; };
+    const mn = (G, k, v) => { if (!G[k] || v < G[k]) G[k] = v; };
+    function boardResult(G, d) {
+        if (d.mode === 'local') return;
+        inc(G, 'played'); if (d.draw) inc(G, 'draws');
+        if (d.mode === 'online') inc(G, 'online');
+        if (d.n >= 3) inc(G, 'multiPlayed');
+        if (d.win) {
+            inc(G, 'wins'); inc(G, 'streak'); mx(G, 'bestStreak', G.streak);
+            if (d.mode === 'cpu') { mx(G, 'cpuBest', d.level || 0); inc(G, 'cpuWins'); }
+            if (d.mode === 'online') inc(G, 'onlineWins');
+            if (d.n >= 3) inc(G, 'multiWins');
+            if (d.n === 2 && d.ply) mn(G, 'fastWin', d.ply);
+        } else G.streak = 0;
+    }
+    const REDUCE = {
+        inamu: { result(G, m) { inc(G, 'played'); if (m.win) { inc(G, 'wins'); if (m.mode === 'cpu' && m.level) { G.cpuFast = G.cpuFast || {}; if (!G.cpuFast[m.level] || m.sec < G.cpuFast[m.level]) G.cpuFast[m.level] = Math.round(m.sec); } if (m.mode === 'online') inc(G, 'onlineWins'); } if (m.mode === 'online') inc(G, 'online'); } },
+        shogi: { result: boardResult }, chess: { result: boardResult },
+        mahjong: {
+            hand(G, d) {
+                if (!d.win) { if (d.dealtIn) inc(G, 'dealtIn'); return; }
+                inc(G, 'agari'); inc(G, d.tsumo ? 'tsumo' : 'ron');
+                if ((d.yaku || []).some(y => /立直/.test(y))) inc(G, 'riichiWin');
+                if (d.yakuman) { inc(G, 'yakuman'); mx(G, 'maxHan', 13); } else mx(G, 'maxHan', d.han || 0);
+                (d.yaku || []).forEach(y => { G['y_' + y] = true; });
+            },
+            result(G, d) {
+                if (d.mode === 'local') return;
+                inc(G, 'played'); if (d.n === 3) inc(G, 'sanma'); if (d.mode === 'online') inc(G, 'online');
+                if (d.rank === 1) { inc(G, 'tops'); if (d.mode === 'cpu' && d.level >= 5) inc(G, 'topCpu5'); }
+            }
+        },
+        reversi: {
+            result(G, d) {
+                if (d.mode === 'local') return;
+                inc(G, 'played'); if (d.draw) inc(G, 'draws'); if (d.mode === 'online') inc(G, 'online');
+                if (d.win) {
+                    inc(G, 'wins'); inc(G, 'streak'); mx(G, 'bestStreak', G.streak);
+                    if (d.mode === 'cpu') mx(G, 'cpuBest', d.level || 0);
+                    if (d.mode === 'online') inc(G, 'onlineWins');
+                    if (d.theirs === 0) inc(G, 'perfect');
+                    if (d.mine - d.theirs >= 40) inc(G, 'bigWin');
+                    if (d.mine - d.theirs <= 2) inc(G, 'closeWin');
+                    mx(G, 'maxDiscs', d.mine || 0);
+                } else G.streak = 0;
+            }
+        },
+        block: {
+            clear(G, c) {
+                inc(G, 'lines', c.n || 0);
+                if (c.n >= 4) inc(G, 'quads');
+                if (c.tspin && c.n) { inc(G, 'tspins'); if (c.n >= 2 && !c.mini) inc(G, 'tsd'); if (c.n >= 3) inc(G, 'tst'); }
+                if (c.pc) inc(G, 'pcs');
+                if (c.b2b) inc(G, 'b2bs');
+                mx(G, 'maxCombo', c.combo || 0);
+            },
+            result(G, d) {
+                inc(G, 'played');
+                if (d.mode === '40l' && d.done) { inc(G, 'l40done'); mn(G, 'l40best', d.time); }
+                if (d.mode === 'cpu' && d.win) { inc(G, 'cpuWins'); mx(G, 'cpuBest', d.level || 0); if (d.cpus >= 3) inc(G, 'multiCpuWin'); }
+                if (d.mode === 'online' && d.win) inc(G, 'onlineWins');
+            }
+        },
+        rhythm: {
+            result(G, d) {
+                inc(G, 'played');
+                if (d.random) inc(G, 'randomPlays');
+                const clear = d.score >= 700000;
+                if (clear && !d.random) G['c_' + d.song] = true;
+                if (d.rank === 'S' || d.rank === 'A') inc(G, 'rankA');
+                if (d.rank === 'S') { inc(G, 'rankS'); if (d.diff >= 1 && !d.random) G['sN_' + d.song] = true; }
+                if (d.fc) { inc(G, 'fc'); if (!d.random) G['fc_' + d.song] = true; }
+                if (d.ap) inc(G, 'ap');
+                if (clear) { inc(G, 'clears'); if (d.diff >= 2) inc(G, 'hardClear'); if (d.diff >= 3) inc(G, 'expertClear'); }
+                if (d.diff >= 3 && d.rank === 'S') inc(G, 'expertS');
+                if (d.diff >= 3 && d.fc) inc(G, 'expertFC');
+                mx(G, 'maxCombo', d.maxCombo || 0);
+            }
+        },
+        king: { wave(G) { inc(G, 'waves'); }, clear(G) { inc(G, 'clears'); } },
+        farm: { tap(G, d) { inc(G, 'taps', d.n || 1); }, buy(G, d) { inc(G, 'bought', d.n || 1); }, golden(G) { inc(G, 'golden'); }, rebirth(G) { inc(G, 'rebirths'); }, tenchi(G) { inc(G, 'tenchi'); } }
+    };
+
+    // ---------------- 📅 デイリーミッション ----------------
+    // on(ゲーム, 出来事, データ, 今日の記録) → 増やす数
+    const isResult = (g, t) => t === 'result';
+    const MISSIONS = [
+        { id: 'play3', text: 'どれかのゲームで3回遊ぶ（試合・曲・ステージ）', target: 3, reward: 10, on: (g, t) => isResult(g, t) ? 1 : 0 },
+        { id: 'games3', text: '3種類のゲームを遊ぶ', target: 3, reward: 20, sum: D => Object.keys(D.games || {}).length },
+        { id: 'time15', text: '合わせて15分遊ぶ', target: 15, reward: 15, sum: D => Math.floor((D.sec || 0) / 60) },
+        { id: 'inamu_win', text: '🥤 いなむーレジェンズで1回勝つ', target: 1, reward: 15, on: (g, t, d) => g === 'inamu' && t === 'result' && d.win ? 1 : 0 },
+        { id: 'inamu_merge', text: '🥤 いなむーで合成を10回する', target: 10, reward: 10, on: (g, t, d) => g === 'inamu' && t === 'result' ? d.merges || 0 : 0 },
+        { id: 'board_cpu', text: '☗♟ 将棋かチェスでCPUに勝つ', target: 1, reward: 20, on: (g, t, d) => (g === 'shogi' || g === 'chess') && t === 'result' && d.win && d.mode === 'cpu' ? 1 : 0 },
+        { id: 'mj_agari', text: '🀄 麻雀で3回和了る', target: 3, reward: 20, on: (g, t, d) => g === 'mahjong' && t === 'hand' && d.win ? 1 : 0 },
+        { id: 'mj_game', text: '🀄 麻雀を最後まで1回遊ぶ', target: 1, reward: 15, on: (g, t, d) => g === 'mahjong' && t === 'result' && d.mode !== 'local' ? 1 : 0 },
+        { id: 'rv_win', text: '⚫ リバーシで1回勝つ', target: 1, reward: 15, on: (g, t, d) => g === 'reversi' && t === 'result' && d.win ? 1 : 0 },
+        { id: 'bk_lines', text: '🟦 ブロックで合わせて40ライン消す', target: 40, reward: 15, on: (g, t, d) => g === 'block' && t === 'clear' ? d.n || 0 : 0 },
+        { id: 'bk_quad', text: '🟦 ブロックでクアッドかTスピンを決める', target: 1, reward: 20, on: (g, t, d) => g === 'block' && t === 'clear' && (d.n >= 4 || (d.tspin && d.n)) ? 1 : 0 },
+        { id: 'rh_play', text: '🎵 リズムを3曲遊ぶ', target: 3, reward: 10, on: (g, t) => g === 'rhythm' && t === 'result' ? 1 : 0 },
+        { id: 'rh_a', text: '🎵 リズムでランクA以上を取る', target: 1, reward: 20, on: (g, t, d) => g === 'rhythm' && t === 'result' && (d.rank === 'A' || d.rank === 'S') ? 1 : 0 },
+        { id: 'td_wave', text: '🏰 キングで合わせて15ウェーブ守る', target: 15, reward: 15, on: (g, t) => g === 'king' && t === 'wave' ? 1 : 0 },
+        { id: 'td_clear', text: '🏰 キングでステージをクリア', target: 1, reward: 25, on: (g, t) => g === 'king' && t === 'clear' ? 1 : 0 },
+        { id: 'farm_tap', text: '🌾 農園で200回タップ', target: 200, reward: 10, on: (g, t, d) => g === 'farm' && t === 'tap' ? d.n || 1 : 0 },
+        { id: 'farm_buy', text: '🌾 農園で働き手を20人雇う', target: 20, reward: 10, on: (g, t, d) => g === 'farm' && t === 'buy' ? d.n || 1 : 0 },
+        { id: 'farm_gold', text: '🌾 シークレットキメラを1回つかまえる', target: 1, reward: 15, on: (g, t) => g === 'farm' && t === 'golden' ? 1 : 0 },
+        { id: 'online', text: '🌐 オンラインでだれかと遊ぶ', target: 1, reward: 20, on: (g, t, d) => t === 'result' && d.mode === 'online' ? 1 : 0 },
+        { id: 'ach', text: '🏅 実績を1つ解除する', target: 1, reward: 20, on: (g, t) => t === 'ach' ? 1 : 0 }
+    ];
+    const DAILY_N = 10, DAILY_BONUS = 100, DAILY_BONUS_COINS = 300;
+
+    const Meta = {
+        TIER_STARS, GAME_NAMES, GAME_ORDER, ACH_NEW,
+        // ---------------- 🌟 スター ----------------
+        wallet() { return Object.assign({ stars: 0, earned: 0, spent: 0, got: {} }, load(K.stars, {})); },
+        stars() { return this.wallet().stars; },
+        addStars(n, why) {
+            if (!n) return;
+            const w = this.wallet(); w.stars += n; w.earned += n; save(K.stars, w);
+            this.toast(`🌟+${n}${why ? '　' + why : ''}`);
+            this.changed();
+        },
+        spend(n) { const w = this.wallet(); if (w.stars < n) return false; w.stars -= n; w.spent += n; save(K.stars, w); this.changed(); return true; },
+        changed() { clearTimeout(this._ct); this._ct = setTimeout(() => { this.renderBar(); try { if (window.Hub && Hub.renderRecords) Hub.renderRecords(); } catch (e) {} }, 50); },
+        toast(t) { try { if (window.Progress && Progress.toast) Progress.toast(t, true); } catch (e) {} },
+
+        // ---------------- 実績（全部のゲーム） ----------------
+        gstats() { return load(K.gs, {}); },
+        G(game) { return this.gstats()[game] || {}; },
+        // そのゲームの実績の一覧 [{ key, id, name, desc, tier, got }]
+        list(game) {
+            if (ACH_NEW[game]) { const G = this.G(game); return ACH_NEW[game].map(([id, name, desc, tier, test]) => { let got = false; try { got = !!test(G); } catch (e) {} return { key: game + ':' + id, id, name, desc, tier, got }; }); }
+            const T = TIERS_OLD[game] || {};
+            if (game === 'inamu' && typeof ACHIEVEMENTS !== 'undefined' && window.Progress) { const U = Progress.unlocked(); return ACHIEVEMENTS.map(([id, name, desc]) => ({ key: 'inamu:' + id, id, name, desc, tier: T[id] || 1, got: !!U[id] })); }
+            if (game === 'king' && window.TowerDefense && TowerDefense.ACH_LIST) { const U = TowerDefense.ach(); return TowerDefense.ACH_LIST.map(a => ({ key: 'king:' + a.id, id: a.id, name: a.name, desc: a.desc, tier: T[a.id] || 1, got: !!U[a.id] })); }
+            if (game === 'farm' && window.IdleFarm && IdleFarm.ACH_LIST) { const U = IdleFarm.achUnlocked(); return IdleFarm.ACH_LIST.map(([id, name, desc]) => ({ key: 'farm:' + id, id, name, desc, tier: T[id] || 1, got: !!U[id] })); }
+            return [];
+        },
+        // 新しく解除した実績にスターをあげる（silent: まとめて1回だけ知らせる）
+        scan(silent) {
+            const w = this.wallet(); let add = 0; const names = [];
+            for (const g of GAME_ORDER) for (const a of this.list(g)) {
+                if (!a.got || w.got[a.key]) continue;
+                w.got[a.key] = a.tier; add += TIER_STARS[a.tier]; names.push(a);
+            }
+            if (!add) return;
+            w.stars += add; w.earned += add; save(K.stars, w);
+            if (silent || names.length > 3) this.toast(`🌟+${add}　実績 ${names.length}個のごほうび`);
+            else names.forEach(a => this.toast(`🏅 ${GAME_NAMES[a.id && a.key.split(':')[0]] || ''}「${a.name}」${'★'.repeat(a.tier)}　🌟+${TIER_STARS[a.tier]}`));
+            if (!silent) names.forEach(() => this.emit('*', 'ach', {}));
+            this.changed();
+        },
+        // ゲームからの知らせ
+        emit(game, type, data) {
+            data = data || {};
+            const R = REDUCE[game] && REDUCE[game][type];
+            if (R) { const all = this.gstats(); const G = all[game] || (all[game] = {}); try { R(G, data); } catch (e) { console.error(e); } save(K.gs, all); }
+            this.daily(game, type, data);
+            if (type !== 'tap') this.scan(false);
+            else { clearTimeout(this._tapScan); this._tapScan = setTimeout(() => this.scan(false), 2000); }
+        },
+
+        // ---------------- 📅 デイリー ----------------
+        dailyState() {
+            const day = today();
+            let D = load(K.daily, null);
+            if (!D || D.day !== day) {
+                let seed = 0; for (const ch of day) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+                const pool = MISSIONS.slice(), list = [];
+                while (list.length < DAILY_N && pool.length) { seed = (seed * 1103515245 + 12345) >>> 0; const p = pool.splice(seed % pool.length, 1)[0]; list.push({ id: p.id, prog: 0, done: false, claimed: false }); }
+                D = { day, list, games: {}, sec: 0, bonus: false };
+                save(K.daily, D);
+            }
+            return D;
+        },
+        daily(game, type, data) {
+            const D = this.dailyState();
+            if (type === 'result' && game !== '*') D.games[game] = 1;
+            let newly = [];
+            for (const it of D.list) {
+                if (it.done) continue;
+                const def = MISSIONS.find(m => m.id === it.id); if (!def) continue;
+                if (def.sum) it.prog = Math.min(def.target, def.sum(D));
+                else if (type) { let n = 0; try { n = def.on(game, type, data) || 0; } catch (e) {} it.prog = Math.min(def.target, it.prog + n); }
+                if (it.prog >= def.target) { it.done = true; newly.push(def); }
+            }
+            save(K.daily, D);
+            newly.forEach(def => this.toast(`📅 デイリー達成！「${def.text}」 受け取ってね`));
+            if (newly.length) { try { if (window.Progress) Progress.bump('missionsDone', newly.length); } catch (e) {} this.changed(); }
+        },
+        claim(id) {
+            const D = this.dailyState(), it = D.list.find(x => x.id === id), def = MISSIONS.find(m => m.id === id);
+            if (!it || !def || !it.done || it.claimed) return;
+            it.claimed = true; save(K.daily, D);
+            this.addStars(def.reward, `デイリー「${def.text}」`);
+            try { if (window.SoundManager) SoundManager.sfx('ui', 'achieve', { gap: 0 }); } catch (e) {}
+            this.renderDaily();
+        },
+        claimBonus() {
+            const D = this.dailyState();
+            if (D.bonus || !D.list.every(x => x.claimed)) return;
+            D.bonus = true; save(K.daily, D);
+            this.addStars(DAILY_BONUS, '📅 デイリー全部クリア！');
+            try { if (window.TowerDefense && TowerDefense.addCoins) TowerDefense.addCoins(DAILY_BONUS_COINS); this.toast(`👑+${DAILY_BONUS_COINS}（キングのコイン）`); } catch (e) {}
+            try { if (window.SoundManager) SoundManager.sfx('ui', 'win', { gap: 0 }); } catch (e) {}
+            this.renderDaily();
+        },
+        dailyCount() { const D = this.dailyState(); return { done: D.list.filter(x => x.done).length, claimable: D.list.filter(x => x.done && !x.claimed).length + (!D.bonus && D.list.every(x => x.claimed) ? 1 : 0), n: D.list.length }; },
+
+        // ---------------- ⏱ 遊んだ時間 ----------------
+        activeGame() {
+            try {
+                if (typeof Presence === 'undefined') return null;
+                const a = Presence.current();
+                if (a === 'cpu' || a === 'boss' || a === 'practice' || (a === 'home' && typeof gameState !== 'undefined' && gameState.isPlaying)) return 'inamu';
+                const m = /^(chess|shogi|mahjong)/.exec(a); if (m) return m[1];
+                return { reversi: 'reversi', block: 'block', td: 'king', idle: 'farm', rhythm: 'rhythm' }[a] || (/^td/.test(a) ? 'king' : /^idle/.test(a) ? 'farm' : null);
+            } catch (e) { return null; }
+        },
+        tickPlay() {
+            if (document.hidden || Date.now() - (this.lastInput || 0) > 90000) return;
+            const g = this.activeGame(); if (!g) return;
+            const P = load(K.play, { total: {}, week: {} }), wk = weekId();
+            if (P.wk !== wk) { P.wk = wk; P.week = {}; }
+            P.total[g] = (P.total[g] || 0) + 1; P.week[g] = (P.week[g] || 0) + 1;
+            this._playBuf = P;
+            if (++this._pc % 10 === 0) save(K.play, P);
+            const D = this.dailyState(); D.sec = (D.sec || 0) + 1; if (D.sec >= 120) D.games[g] = 1;
+            save(K.daily, D);
+            if (D.sec % 30 === 0) this.daily(null, null, null);
+        },
+        playTime(g) { const P = this._playBuf || load(K.play, { total: {} }); return g ? (P.total[g] || 0) : Object.values(P.total || {}).reduce((a, b) => a + b, 0); },
+
+        // ---------------- 🏆 ランキングの点 ----------------
+        score() {
+            const parts = {};
+            const S = (g, v) => { parts[g] = (parts[g] || 0) + Math.round(v); };
+            for (const g of GAME_ORDER) {
+                S(g, this.playTime(g) / 60);                                          // 1分 = 1点
+                for (const a of this.list(g)) if (a.got) S(g, TIER_SCORE[a.tier]);    // 実績
+            }
+            const GS = this.gstats(), G = g => GS[g] || {};
+            try { const st = window.Progress ? Progress.stats() : {}; S('inamu', (st.wins || 0) * 3 + (st.bossBest || 0) * 10); } catch (e) {}
+            ['shogi', 'chess', 'reversi'].forEach(g => S(g, (G(g).wins || 0) * 3));
+            S('mahjong', (G('mahjong').tops || 0) * 10 + (G('mahjong').agari || 0));
+            S('block', (G('block').l40done || 0) * 5 + (G('block').lines || 0) / 10 + ((G('block').cpuWins || 0) + (G('block').onlineWins || 0)) * 3);
+            S('rhythm', (G('rhythm').clears || 0) * 3);
+            try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; S('king', st * 10); } catch (e) {}
+            S('farm', (G('farm').rebirths || 0) * 10 + (G('farm').tenchi || 0) * 100);
+            const total = Object.values(parts).reduce((a, b) => a + b, 0);
+            return { total, parts };
+        },
+        reportScore() {
+            const sc = this.score().total;
+            if (sc === this._lastSent) return;
+            if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify({ type: 'score_report', total: sc })); this._lastSent = sc; }
+        },
+
+        // ---------------- 画面: スターの欄・デイリー・実績 ----------------
+        bar() {
+            const b = document.createElement('div'); b.className = 'meta-bar';
+            const st = document.createElement('button'); st.className = 'meta-stars'; st.title = 'スター（実績・デイリーでもらえる。農園のスキルツリー・キングのシークレットガチャで使う）';
+            const dl = document.createElement('button'); dl.className = 'meta-daily';
+            const ac = document.createElement('button'); ac.className = 'meta-ach'; ac.textContent = '🏅 実績';
+            st.onclick = () => this.openAch(); dl.onclick = () => this.openDaily(); ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'inamu');
+            b.append(st, dl, ac);
+            this.fillBar(b);
+            return b;
+        },
+        fillBar(b) {
+            const c = this.dailyCount();
+            b.querySelector('.meta-stars').textContent = `🌟 ${this.stars().toLocaleString()}`;
+            const dl = b.querySelector('.meta-daily'); dl.textContent = `📅 デイリー ${c.done}/${c.n}`; dl.classList.toggle('has', c.claimable > 0);
+        },
+        renderBar() { document.querySelectorAll('.meta-bar').forEach(b => this.fillBar(b)); },
+        popup(title, node) { if (window.Hub && Hub.popup) return Hub.popup(title, '', node); },
+        openDaily() { this.popup('📅 デイリーミッション', this.dailyNode()); this._dailyOpen = true; },
+        renderDaily() { const m = document.getElementById('hub-popup'); if (m && !m.classList.contains('hidden') && m.querySelector('.daily-box')) { const b = m.querySelector('.hub-popup-body'); b.innerHTML = ''; b.appendChild(this.dailyNode()); } this.renderBar(); },
+        dailyNode() {
+            const D = this.dailyState(), box = document.createElement('div'); box.className = 'daily-box';
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+            box.appendChild(mk('div', 'daily-note', `毎日0時（日本時間）に新しい10個。全部のゲームで進む。1つクリアで🌟、全部受け取ると 🌟${DAILY_BONUS}＋👑${DAILY_BONUS_COINS}（キング）`));
+            D.list.forEach(it => {
+                const def = MISSIONS.find(m => m.id === it.id); if (!def) return;
+                const row = mk('div', 'daily-row' + (it.claimed ? ' claimed' : it.done ? ' done' : ''));
+                const t = mk('div', 'daily-t'); t.append(mk('b', '', def.text));
+                const bar = mk('i', 'daily-bar'); const f = mk('i'); f.style.width = Math.round(it.prog / def.target * 100) + '%'; bar.appendChild(f);
+                t.append(bar, mk('span', 'daily-num', `${it.prog} / ${def.target}`));
+                row.appendChild(t);
+                const btn = mk('button', 'daily-claim', it.claimed ? '✅' : `🌟${def.reward}`); btn.disabled = !it.done || it.claimed; btn.onclick = () => this.claim(it.id);
+                row.appendChild(btn); box.appendChild(row);
+            });
+            const all = D.list.every(x => x.claimed);
+            const bonus = mk('button', 'daily-bonus' + (D.bonus ? ' got' : all ? ' ready' : ''), D.bonus ? '🎉 今日は全部クリア！' : `🎁 全部クリアのごほうび 🌟${DAILY_BONUS}＋👑${DAILY_BONUS_COINS}`);
+            bonus.disabled = D.bonus || !all; bonus.onclick = () => this.claimBonus();
+            box.appendChild(bonus);
+            return box;
+        },
+        openAch(game) {
+            this.achTab = game || this.achTab || 'inamu';
+            this.popup('🏅 実績（全部のゲーム）', this.achNode());
+        },
+        achNode() {
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+            const box = mk('div', 'ach-box'), w = this.wallet();
+            let got = 0, all = 0;
+            for (const g of GAME_ORDER) { const L = this.list(g); all += L.length; got += L.filter(a => a.got).length; }
+            box.appendChild(mk('div', 'daily-note', `🌟 ${w.stars.toLocaleString()}（これまでに ${w.earned.toLocaleString()}）・実績 ${got}/${all}。★の数で 🌟${TIER_STARS.slice(1).join('・')}`));
+            const tabs = mk('div', 'ach-tabs');
+            GAME_ORDER.forEach(g => { const L = this.list(g); const b = mk('button', g === this.achTab ? 'on' : '', `${GAME_NAMES[g].split(' ')[0]} ${L.filter(a => a.got).length}/${L.length}`); b.title = GAME_NAMES[g]; b.onclick = () => { this.achTab = g; this.openAch(g); }; tabs.appendChild(b); });
+            box.appendChild(tabs);
+            const list = mk('div', 'ach-list');
+            this.list(this.achTab).forEach(a => {
+                const r = mk('div', 'ach-row' + (a.got ? ' got' : ''));
+                const t = mk('div', 'ach-t'); t.append(mk('b', '', (a.got ? '🏅 ' : '🔒 ') + a.name), mk('span', '', a.desc));
+                r.append(t, mk('span', 'ach-tier t' + a.tier, '★'.repeat(a.tier)), mk('span', 'ach-rw', `🌟${TIER_STARS[a.tier]}`));
+                list.appendChild(r);
+            });
+            box.appendChild(list);
+            return box;
+        },
+        init() {
+            this._pc = 0;
+            ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { this.lastInput = Date.now(); }, { passive: true, capture: true }));
+            setInterval(() => this.tickPlay(), 1000);
+            setInterval(() => { this.scan(false); this.reportScore(); }, 30000);
+            window.addEventListener('pagehide', () => { if (this._playBuf) save(K.play, this._playBuf); });
+            document.addEventListener('visibilitychange', () => { if (document.hidden && this._playBuf) save(K.play, this._playBuf); });
+            setTimeout(() => { this.scan(true); this.dailyState(); this.renderBar(); this.reportScore(); }, 2500);
+        }
+    };
+    window.Meta = Meta;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => Meta.init()); else Meta.init();
+})();

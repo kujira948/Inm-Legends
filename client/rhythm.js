@@ -302,6 +302,7 @@
                 if (!b[k] || score > b[k].score) { b[k] = { score, rank, fc, ap }; nb = true; try { localStorage.setItem('inamu_rhythm_best', JSON.stringify(b)); } catch (e) {} }
             }
             try { if (window.SoundManager) SoundManager.sfx('ui', rank === 'S' || rank === 'A' ? 'win' : 'achieve', { gap: 0 }); } catch (e) {}
+            if (window.Meta) Meta.emit('rhythm', 'result', { song: P.song.id, random: P.song.id === 'random', diff: this.diff, score, rank, fc, ap, maxCombo: P.maxCombo });
             const body = this.el.dialogBody; body.innerHTML = '';
             const h = document.createElement('h3'); h.textContent = `${P.song.name}（${DIFFS[this.diff].name}）`;
             const big = document.createElement('div'); big.className = 'rh-res-score'; big.textContent = `${score.toLocaleString()}　${rank}`;

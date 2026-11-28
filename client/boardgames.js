@@ -554,7 +554,7 @@
             body.innerHTML = '';
             const h = document.createElement('h3');
             const meWin = this.mode !== 'local' && s.winner === this.mySeat;
-            if (this.mode !== 'local' && window.Records && !s._recorded) { s._recorded = true; Records.add(this.game, { win: meWin, draw: s.winner === -1, mode: this.mode }); }
+            if (this.mode !== 'local' && window.Records && !s._recorded) { s._recorded = true; Records.add(this.game, { win: meWin, draw: s.winner === -1, mode: this.mode }); if (window.Meta) Meta.emit(this.game, 'result', { win: meWin, draw: s.winner === -1, mode: this.mode, n: s.n, level: this.cpuLevel, ply: s.ply }); }
             h.textContent = s.winner === -1 ? '引き分け' : (this.mode === 'local' ? `${this.seatLabel(s.winner, s.n)} の勝ち！` : (meWin ? '🏆 あなたの勝ち！' : `${this.who(s.winner, s.n)} の勝ち`));
             const p = document.createElement('p'); p.textContent = s.reason || '';
             const row = document.createElement('div'); row.className = 'bg-choice';

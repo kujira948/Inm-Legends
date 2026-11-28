@@ -13,12 +13,15 @@ const path = require('path');
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 const USER_FILE = path.join(DATA_DIR, 'userdata.json');
 const CHAT_FILE = path.join(DATA_DIR, 'chat_history.json');
+const NEWS_FILE = path.join(DATA_DIR, 'news.json');
 const FLUSH_MS = 1000;
 
 const users = new Map();      // token -> データ
 const dirtyUsers = new Set(); // 保存が必要な token
 let chat = [];
 let chatDirty = false;
+let news = [];          // 📢 お知らせ（開発者が出したもの）
+let newsDirty = false;
 const deletedUsers = new Set();
 let mode = 'file';
 let db = null;
@@ -37,6 +40,8 @@ async function init() {
             for (const d of docs) { const t = d._id; delete d._id; users.set(t, d); }
             const c = await db.collection('meta').findOne({ _id: 'lobby_chat' });
             if (c && Array.isArray(c.messages)) chat = c.messages;
+            const n = await db.collection('meta').findOne({ _id: 'news' });
+            if (n && Array.isArray(n.list)) news = n.list;
             mode = 'mongo';
             console.log(`[データ] MongoDB から ${users.size} 人分のデータを読み込みました`);
             return;
@@ -54,6 +59,7 @@ async function init() {
             const parsed = JSON.parse(fs.readFileSync(CHAT_FILE, 'utf8'));
             if (Array.isArray(parsed)) chat = parsed;
         }
+        if (fs.existsSync(NEWS_FILE)) { const n = JSON.parse(fs.readFileSync(NEWS_FILE, 'utf8')); if (Array.isArray(n)) news = n; }
         console.log(`[データ] ファイルから ${users.size} 人分のデータを読み込みました`);
     } catch (err) {
         console.error('[データ] ファイルの読み込みに失敗しました:', err.message);
@@ -70,7 +76,7 @@ async function flush() {
     flushing = true;
     const tokens = [...dirtyUsers]; dirtyUsers.clear();
     const removed = [...deletedUsers]; deletedUsers.clear();
-    const hadChat = chatDirty;
+    const hadChat = chatDirty, hadNews = newsDirty;
     try {
         if (mode === 'mongo') {
             if (removed.length) await db.collection('users').deleteMany({ _id: { $in: removed } });
@@ -83,6 +89,10 @@ async function flush() {
                 chatDirty = false;
                 await db.collection('meta').replaceOne({ _id: 'lobby_chat' }, { messages: chat }, { upsert: true });
             }
+            if (newsDirty) {
+                newsDirty = false;
+                await db.collection('meta').replaceOne({ _id: 'news' }, { list: news }, { upsert: true });
+            }
         } else {
             if (tokens.length || removed.length) {
                 await fs.promises.writeFile(USER_FILE, JSON.stringify(Object.fromEntries(users), null, 2), 'utf8');
@@ -91,6 +101,10 @@ async function flush() {
                 chatDirty = false;
                 await fs.promises.writeFile(CHAT_FILE, JSON.stringify(chat), 'utf8');
             }
+            if (newsDirty) {
+                newsDirty = false;
+                await fs.promises.writeFile(NEWS_FILE, JSON.stringify(news), 'utf8');
+            }
         }
     } catch (err) {
         console.error('[データ] 保存エラー（あとでもう一度保存します）:', err.message);
@@ -98,6 +112,7 @@ async function flush() {
         tokens.forEach(t => dirtyUsers.add(t));
         removed.forEach(t => deletedUsers.add(t));
         if (hadChat) chatDirty = true;
+        if (hadNews) newsDirty = true;
         schedule();
     } finally {
         flushing = false;
@@ -115,5 +130,7 @@ module.exports = {
     // アカウントを消す（開発者用コマンド）
     deleteUser(t) { if (!users.has(t)) return false; users.delete(t); dirtyUsers.delete(t); deletedUsers.add(t); schedule(); return true; },
     getChat: () => chat,
-    setChat(list) { chat = list; chatDirty = true; schedule(); }
+    setChat(list) { chat = list; chatDirty = true; schedule(); },
+    getNews: () => news,
+    setNews(list) { news = list; newsDirty = true; schedule(); }
 };

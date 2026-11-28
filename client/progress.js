@@ -1,5 +1,5 @@
 // ===============================================================
-// 🏅 実績・📅 今日のミッション・称号・👑 ボスラッシュ・🎉 イベント戦の画面（2026-11-21）
+// 🏅 実績・称号（デイリーミッションは meta.js に移した）・👑 ボスラッシュ・🎉 イベント戦の画面（2026-11-21）
 //   - 記録は自分の端末（localStorage）だけに保存する（サーバーには送らない）
 //   - 練習場の試合は数えない
 //   main.js のあとに読み込む（gameState・startBotMatch などを使う）
@@ -33,23 +33,7 @@ const ACHIEVEMENTS = [
     ['event', 'イベント参加', 'イベント戦（週替わりルール）で勝つ', S => S.eventWins >= 1],
     ['boss5', '5人抜き', 'ボスラッシュで5人抜く', S => S.bossBest >= 5],
     ['boss10', 'ボスラッシュ制覇', 'ボスラッシュで10人全員に勝つ', S => S.bossBest >= 10],
-    ['mission10', 'ミッション達成', '今日のミッションを合わせて10個クリアする', S => S.missionsDone >= 10]
-];
-
-// 今日のミッションの候補（毎日3つ。日付で決まるので、同じ日はみんな同じ）
-const MISSION_POOL = [
-    { id: 'play3', text: '試合を3回する', target: 3, add: m => 1 },
-    { id: 'win_cpu', text: 'CPU対戦で1回勝つ', target: 1, add: m => (m.mode === 'cpu' && m.win ? 1 : 0) },
-    { id: 'win_cpu3', text: '「難しい」以上のCPUに勝つ', target: 1, add: m => ((m.mode === 'cpu' || m.mode === 'boss') && m.win && m.level >= 3 ? 1 : 0) },
-    { id: 'online1', text: 'オンライン対戦を1回する', target: 1, add: m => (m.mode === 'online' ? 1 : 0) },
-    { id: 'place40', text: 'ユニットを40体置く', target: 40, add: m => m.placed },
-    { id: 'merge5', text: '合成を5回する', target: 5, add: m => m.merges },
-    { id: 'throw10', text: 'コーラを10回投げる', target: 10, add: m => m.throws },
-    { id: 'kill30', text: '敵のユニットを30体たおす', target: 30, add: m => m.kills },
-    { id: 'dmg3000', text: '相手の本体に合わせて3000ダメージ', target: 3000, add: m => m.dealt },
-    { id: 'event1', text: 'イベント戦で1回勝つ', target: 1, add: m => (m.event && m.win ? 1 : 0) },
-    { id: 'boss3', text: 'ボスラッシュでボスに3回勝つ', target: 3, add: m => (m.mode === 'boss' && m.win ? 1 : 0) },
-    { id: 'fast', text: '2分以内に勝つ', target: 1, add: m => (m.win && m.sec <= 120 ? 1 : 0) }
+    ['mission10', 'ミッション達成', 'デイリーミッションを合わせて10個クリアする', S => S.missionsDone >= 10]
 ];
 
 // 称号（⭐ = クリアしたミッションの数 ＋ 実績の数×2）
@@ -73,24 +57,6 @@ const Progress = {
 
     // 日本時間の日付
     today() { const d = new Date(Date.now() + 9 * 3600 * 1000); return d.toISOString().slice(0, 10); },
-    missions() {
-        const day = this.today();
-        let M = this.load(PROGRESS_KEYS.missions, null);
-        if (!M || M.day !== day) {
-            // 日付からミッションを3つ選ぶ
-            let seed = 0; for (const ch of day) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-            const pool = MISSION_POOL.slice(), list = [];
-            while (list.length < 3 && pool.length) {
-                seed = (seed * 1103515245 + 12345) >>> 0;
-                const p = pool.splice(seed % pool.length, 1)[0];
-                list.push({ id: p.id, prog: 0, done: false });
-            }
-            M = { day, list };
-            this.save(PROGRESS_KEYS.missions, M);
-        }
-        return M;
-    },
-
     // 試合が終わったとき（main.js の endGame から）
     matchEnd(m) {
         const S = this.stats();
@@ -100,21 +66,9 @@ const Progress = {
         if (m.event && m.win) S.eventWins++;
         if ((m.mode === 'cpu' || m.mode === 'boss') && m.win) S.cpuBest = Math.max(S.cpuBest, m.level || 0);
         S.placed += m.placed; S.merges += m.merges; S.throws += m.throws; S.kills += m.kills; S.damage += m.dealt;
-        // ミッション
-        const M = this.missions();
-        for (const it of M.list) {
-            if (it.done) continue;
-            const def = MISSION_POOL.find(p => p.id === it.id);
-            if (!def) continue;
-            it.prog = Math.min(def.target, it.prog + (def.add(m) || 0));
-            if (it.prog >= def.target) {
-                it.done = true;
-                S.missionsDone++;
-                this.toast(`📅 ミッション達成！「${def.text}」 ⭐+1`);
-            }
-        }
-        this.save(PROGRESS_KEYS.missions, M);
         this.saveStats();
+        // 📅 デイリー・🌟 実績（meta.js）
+        if (window.Meta) Meta.emit('inamu', 'result', { win: m.win, mode: m.mode, event: !!m.event, level: m.level, sec: m.sec, merges: m.merges });
         this.check(m);
         this.renderHome();
     },
@@ -131,7 +85,7 @@ const Progress = {
             try { okv = !!test(S, m); } catch (e) {}
             if (okv) {
                 U[id] = Date.now(); changed = true;
-                if (!silent) this.toast(`🏅 実績解除！「${name}」 ⭐+2`, true);
+                if (!silent && !window.Meta) this.toast(`🏅 実績解除！「${name}」`, true);
             }
         }
         if (changed) { this.save(PROGRESS_KEYS.ach, U); this.renderHome(); }
@@ -155,14 +109,12 @@ const Progress = {
     renderHome() {
         const el = document.getElementById('progress-summary');
         if (!el) return;
-        const M = this.missions();
-        const done = M.list.filter(x => x.done).length;
-        el.textContent = `🎖 称号: ${this.title()}　⭐${this.stars()}　📅 今日のミッション ${done}/${M.list.length}`;
+        el.textContent = `🎖 称号: ${this.title()}`;
     },
     open(tab) {
         const modal = document.getElementById('progress-modal');
         if (!modal) return;
-        this.tab = tab || this.tab || 'missions';
+        this.tab = 'ach';
         this.render();
         modal.classList.remove('hidden');
     },
@@ -180,23 +132,7 @@ const Progress = {
         head.append(t1, t2);
         document.querySelectorAll('.progress-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === this.tab));
         body.innerHTML = '';
-        if (this.tab === 'missions') {
-            const M = this.missions();
-            M.list.forEach(it => {
-                const def = MISSION_POOL.find(p => p.id === it.id);
-                if (!def) return;
-                const row = document.createElement('div'); row.className = 'progress-row' + (it.done ? ' done' : '');
-                const name = document.createElement('div'); name.className = 'pr-name'; name.textContent = (it.done ? '✅ ' : '⬜ ') + def.text;
-                const bar = document.createElement('div'); bar.className = 'pr-bar';
-                const fill = document.createElement('i'); fill.style.width = Math.round(it.prog / def.target * 100) + '%'; bar.appendChild(fill);
-                const num = document.createElement('div'); num.className = 'pr-num'; num.textContent = `${it.prog} / ${def.target}`;
-                row.append(name, bar, num);
-                body.appendChild(row);
-            });
-            const note = document.createElement('div'); note.className = 'progress-note';
-            note.textContent = '毎日0時（日本時間）に新しいミッションになります。1つクリアで⭐+1。練習場の試合は数えません。';
-            body.appendChild(note);
-        } else {
+        {
             const U = this.unlocked();
             const cnt = document.createElement('div'); cnt.className = 'progress-note';
             cnt.textContent = `${Object.keys(U).length} / ${ACHIEVEMENTS.length} 解除（1つで⭐+2）`;
@@ -212,8 +148,8 @@ const Progress = {
     },
     bind() {
         const on = (id, f) => { const el = document.getElementById(id); if (el) el.addEventListener('click', f); };
-        on('btn-achievements', () => this.open('ach'));
-        on('btn-missions', () => this.open('missions'));
+        on('btn-achievements', () => { if (window.Meta) Meta.openAch('inamu'); else this.open('ach'); });
+        on('btn-missions', () => { if (window.Meta) Meta.openDaily(); });
         on('btn-progress-close', () => this.close());
         const modal = document.getElementById('progress-modal');
         if (modal) modal.addEventListener('click', e => { if (e.target === modal) this.close(); });
