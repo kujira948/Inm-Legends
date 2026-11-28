@@ -1957,3 +1957,119 @@ button.bk-mode { cursor: pointer; }
 .bg-mode > .bg-note { display: none; }
 .act-ic { width: 1.4em; height: 1.4em; image-rendering: pixelated; vertical-align: middle; margin-right: 2px; }
 .bg-top-btns button { min-width: 2.6em; }
+
+/* ---------------- 🏰 キングディフェンス: コイン・ガチャ・図鑑・デッキ・強化 ---------------- */
+.td-wallet { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
+.td-wallet span { background: rgba(0, 0, 0, 0.4); border: 1px solid #4a5d3f; border-radius: 999px; padding: 3px 12px; font-weight: bold; }
+#td-coins { color: #ffd700; border-color: #8a6d12; }
+#td-stars { color: #ffe680; }
+.td-tabs { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+.td-tabs button { background: #1c2618; color: #dfe8d4; border: 2px solid #34482e; border-radius: 10px; padding: 7px 12px; font-weight: bold; font-size: 0.9rem; }
+.td-tabs button.on { background: linear-gradient(#5d7a2c, #3c5420); border-color: #ffd700; color: #fff; }
+.td-tab-body { min-height: 200px; }
+.td-note { color: #c9d6b8; font-size: 0.8rem; margin: 6px 0; }
+/* ステージ */
+.td-map-big { font-size: 1.5rem; line-height: 1; letter-spacing: 2px; color: #4a4a4a; text-shadow: 0 2px 0 #000; }
+.td-map-big span.on { color: #ffd700; text-shadow: 0 0 8px rgba(255, 215, 0, 0.8), 0 2px 0 #7a5a00; }
+.td-map-diffs { display: flex; gap: 2px; }
+.td-map-diffs i { font-style: normal; font-size: 0.62rem; border-bottom: 3px solid; padding: 0 3px; color: #ffe680; opacity: 0.75; }
+.td-map-diffs i.cur { opacity: 1; background: rgba(255, 255, 255, 0.12); border-radius: 3px 3px 0 0; }
+.td-map-best { font-size: 0.68rem; color: #a9b8a0; }
+.td-diffs { margin-top: 10px; }
+.td-diffs button { border-bottom: 4px solid transparent; }
+.td-diffs button small { color: #ffd700; font-size: 0.72rem; }
+.td-reward { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; align-items: center; margin-top: 8px; background: rgba(0, 0, 0, 0.3); border-radius: 10px; padding: 6px 10px; font-size: 0.8rem; }
+.td-reward b { color: #ffd700; }
+.td-reward span.done { opacity: 0.45; text-decoration: line-through; }
+.td-deck-mini { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+.td-dm { position: relative; width: 40px; height: 40px; background: #1c2618; border: 2px solid #34482e; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+.td-dm img { width: 34px; height: 34px; image-rendering: pixelated; }
+.td-dm b { position: absolute; right: -2px; bottom: -4px; font-size: 0.55rem; background: #2f9e57; border-radius: 4px; padding: 0 2px; }
+.td-dm.empty { opacity: 0.4; }
+.td-dm-edit { background: #3b4a7a; color: #fff; border: none; border-radius: 8px; padding: 8px 10px; font-weight: bold; }
+/* ガチャ */
+.td-gacha { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.td-gacha-mc { font-size: 3.4rem; filter: drop-shadow(0 4px 10px rgba(255, 215, 0, 0.5)); animation: tdbob 2s ease-in-out infinite; }
+@keyframes tdbob { 50% { transform: translateY(-6px) rotate(-3deg); } }
+.td-gacha-rates { display: flex; gap: 12px; font-weight: bold; font-size: 0.85rem; }
+.td-gacha-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.td-gacha-btns button { border: none; border-radius: 12px; padding: 12px 20px; font-weight: bold; font-size: 1.05rem; color: #fff; display: flex; flex-direction: column; align-items: center; }
+.td-gacha-btns button small { font-size: 0.66rem; opacity: 0.9; }
+.td-g1 { background: linear-gradient(#3d8bd9, #22579a); box-shadow: 0 4px 0 #163a66; }
+.td-g10 { background: linear-gradient(#e0a92a, #a8740b); box-shadow: 0 4px 0 #6b4a05; }
+.td-gacha-btns button:disabled { filter: grayscale(0.8); opacity: 0.55; box-shadow: none; }
+.td-gacha-res { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; perspective: 600px; margin-top: 4px; }
+.td-gcard { position: relative; width: 86px; background: linear-gradient(#253222, #141c12); border: 2px solid #b8c4dc; border-radius: 10px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+.td-gcard img { width: 52px; height: 52px; image-rendering: pixelated; }
+.td-gcard.r2 { border-color: #5fd8ff; box-shadow: 0 0 10px rgba(95, 216, 255, 0.5); }
+.td-gcard.r3 { border-color: #ffd700; background: linear-gradient(#5a4a10, #241c06); box-shadow: 0 0 18px rgba(255, 215, 0, 0.8); }
+.td-gcard.flip { animation: tdflip 0.55s cubic-bezier(.2, 1.4, .4, 1) both; }
+.td-gcard.r3.flip { animation: tdflip 0.55s cubic-bezier(.2, 1.4, .4, 1) both, tdglow 1s 0.6s ease-in-out infinite alternate; }
+@keyframes tdflip { 0% { transform: rotateY(180deg) scale(0.4); opacity: 0; filter: brightness(3); } 60% { opacity: 1; } 100% { transform: none; filter: none; } }
+@keyframes tdglow { to { box-shadow: 0 0 30px rgba(255, 215, 0, 1), 0 0 8px #fff inset; } }
+.td-gstar { font-size: 0.72rem; font-weight: bold; }
+.td-gname { font-size: 0.62rem; color: #dfe8d4; text-align: center; line-height: 1.2; }
+.td-gnew { position: absolute; top: -8px; right: -6px; background: #ff4d6d; color: #fff; font-weight: bold; font-size: 0.66rem; border-radius: 6px; padding: 1px 5px; animation: tdbob 1s infinite; }
+.td-gshard { font-size: 0.7rem; color: #9fe8ff; font-weight: bold; }
+/* 図鑑・デッキ */
+.td-deck { background: rgba(0, 0, 0, 0.3); border-radius: 10px; padding: 6px; margin-bottom: 8px; }
+.td-deck-lab { font-weight: bold; color: #ffd700; font-size: 0.85rem; margin-bottom: 4px; }
+.td-deck-slots { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.td-slot { position: relative; width: 50px; height: 50px; background: #1c2618; border: 2px solid #ffd700; border-radius: 10px; color: #6a7a60; font-size: 1.3rem; display: flex; align-items: center; justify-content: center; padding: 0; }
+.td-slot.empty { border-style: dashed; border-color: #4a5d3f; }
+.td-slot img { width: 42px; height: 42px; image-rendering: pixelated; }
+.td-slot i { position: absolute; top: -6px; right: -6px; background: #c0392b; color: #fff; font-style: normal; font-size: 0.6rem; border-radius: 50%; width: 16px; height: 16px; line-height: 16px; }
+.td-detail { display: flex; gap: 12px; align-items: flex-start; background: rgba(255, 255, 255, 0.05); border: 1px solid #3d5a3a; border-radius: 12px; padding: 10px; margin-bottom: 8px; text-align: left; }
+.td-detail-img { width: 84px; height: 84px; image-rendering: pixelated; flex: none; background: radial-gradient(circle, rgba(255, 255, 255, 0.12), transparent 70%); border-radius: 12px; }
+.td-detail-img.pop { animation: tdpop 0.5s ease-out; }
+@keyframes tdpop { 0% { transform: scale(1); filter: brightness(1); } 40% { transform: scale(1.25); filter: brightness(2) drop-shadow(0 0 10px #ffd700); } 100% { transform: scale(1); } }
+.td-detail.locked .td-detail-img { filter: brightness(0) drop-shadow(0 0 2px #888); }
+.td-detail-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.td-detail-name { font-weight: bold; font-size: 1.05rem; }
+.td-detail-tags { font-size: 0.75rem; color: #c9d6b8; }
+.td-detail-desc { font-size: 0.78rem; color: #a9b8a0; white-space: pre-line; }
+.td-stats { background: rgba(0, 0, 0, 0.3); border-radius: 8px; padding: 4px 8px; font-size: 0.8rem; }
+.td-stats-h { font-weight: bold; color: #ffd700; margin-bottom: 2px; }
+.td-stat { display: flex; gap: 6px; align-items: baseline; }
+.td-stat span { width: 6.5em; color: #c9d6b8; }
+.td-stat em { color: #7bed9f; font-style: normal; font-weight: bold; }
+.td-detail-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.td-detail-btns button { border: none; border-radius: 8px; padding: 8px 10px; font-weight: bold; color: #fff; font-size: 0.85rem; }
+.td-uup { background: linear-gradient(#2f9e57, #1f7040); }
+.td-uup:disabled { background: #444; color: #999; }
+.td-din { background: #3b4a7a; }
+.td-dout { background: #5a4a3a; }
+.td-max { color: #ffd700; font-weight: bold; }
+.td-lock { color: #ffb3b3; font-size: 0.85rem; font-weight: bold; }
+.td-book { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+.td-card { position: relative; background: #1c2618; border: 2px solid; border-radius: 10px; padding: 4px 2px 2px; display: flex; flex-direction: column; align-items: center; color: #fff; }
+.td-card img { width: 44px; height: 44px; image-rendering: pixelated; }
+.td-card.locked img { filter: brightness(0) drop-shadow(0 0 1px #777); }
+.td-card.locked { opacity: 0.7; }
+.td-card.sel { background: #3a3a1a; box-shadow: 0 0 10px rgba(255, 215, 0, 0.6); }
+.td-card-st { font-size: 0.6rem; }
+.td-card-lv { position: absolute; left: 2px; top: 2px; font-size: 0.55rem; background: #2f9e57; border-radius: 4px; padding: 0 2px; }
+.td-card-deck { position: absolute; right: 2px; top: 2px; font-style: normal; font-size: 0.7rem; }
+.td-card-up { position: absolute; right: 2px; bottom: 14px; font-style: normal; font-size: 0.7rem; color: #7bed9f; font-weight: bold; animation: tdbob 1s infinite; }
+.td-unit { position: relative; }
+.td-unit-lv { position: absolute; left: 2px; top: 1px; font-size: 0.55rem; background: #2f9e57; border-radius: 4px; padding: 0 2px; }
+/* 強化 */
+.td-gups { display: flex; flex-direction: column; gap: 6px; }
+.td-gup { display: flex; align-items: center; gap: 10px; background: rgba(255, 255, 255, 0.05); border-radius: 10px; padding: 6px 10px; text-align: left; }
+.td-gup-icon { font-size: 1.6rem; flex: none; width: 36px; text-align: center; }
+.td-gup-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; }
+.td-gup-t span { color: #c9d6b8; font-size: 0.75rem; }
+.td-gup-bar { display: block; height: 5px; background: rgba(0, 0, 0, 0.5); border-radius: 3px; overflow: hidden; }
+.td-gup-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd700, #ff9f43); }
+.td-gup-buy { flex: none; border: none; border-radius: 8px; padding: 8px 10px; font-weight: bold; color: #fff; background: linear-gradient(#e0a92a, #a8740b); min-width: 78px; }
+.td-gup-buy:disabled { background: #444; color: #999; }
+@media (max-width: 560px) {
+    .td-tabs button { padding: 7px 10px; font-size: 1.1rem; }
+    .td-tabs button span { display: none; }
+    .td-detail { flex-direction: column; align-items: center; text-align: center; }
+    .td-detail-info { align-items: center; }
+    .td-stat { justify-content: center; }
+    .td-map-big { font-size: 1.2rem; }
+    .td-hero h2 { font-size: 1.15rem; }
+    .td-hero canvas { width: 52px; height: 52px; }
+}

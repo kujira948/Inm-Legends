@@ -4,7 +4,9 @@
 //   ソーダ = まわりの塔を強くする／盾 = 道の上に置いて敵を足止め（空を飛ぶカラスは止まらない）
 //   同じユニットを重ねると合成（Lv5まで）、Lv5は「覚醒」してシークレットキメラの塔になる
 //   王様のスキル: ⚡ 雷（タップした場所）・💚 城の修理・⏸ 時間停止
-//   マップ5つ × 難しさ3つ。30ウェーブ守るとクリア（残りの城のHPで★1〜3）。実績12個
+//   マップ5つ × 難しさ5つ。30ウェーブ守るとクリア（残りの城のHPで★1〜3）。実績12個
+//   👑 コイン（ウェーブ・クリアでもらう。難しさとステージで増える）→ 🎰 ガチャでユニットをアンロック（持っていたら 🧩かけら）
+//   📖 図鑑・🃏 デッキ（6体まで）・⬆ 強化（全体とユニットごと）。保存は inamu_td_save
 // =====================================================================
 (function () {
     'use strict';
@@ -164,6 +166,67 @@
     function bar(x, px0, py0, w, f, col) { x.fillStyle = 'rgba(0,0,0,0.65)'; x.fillRect(px0, py0, w, 5); x.fillStyle = col; x.fillRect(px0 + 1, py0 + 1, Math.max(0, Math.min(1, f)) * (w - 2), 3); }
     const err = () => { try { SoundManager.sfx('ui', 'error'); } catch (e) {} };
 
+    // ---------------- 👑 コイン・ガチャ・図鑑・デッキ・強化（この端末に保存） ----------------
+    const STARTERS = ['RICE_BASIC', 'RICE_SPREAD', 'RICE_SHIELD_WOOD', 'COLA_STRAIGHT', 'SODA_SMALL'];
+    const DECK_MAX = 6, UNIT_MAX = 10;
+    const GACHA_COST = 100, GACHA10_COST = 900;
+    const RARITY = [null,
+        { name: 'ノーマル', star: '★', col: '#b8c4dc', rate: 0.7, shards: 1 },
+        { name: 'レア', star: '★★', col: '#5fd8ff', rate: 0.25, shards: 2 },
+        { name: '激レア', star: '★★★', col: '#ffd700', rate: 0.05, shards: 3 }];
+    const DIFF_MULT = { 4: 0.6, 0: 1, 1: 1.5, 2: 2.2, 3: 3 };
+    const DIFF_COL = { 4: '#7bed9f', 0: '#2ecc71', 1: '#f6e05e', 2: '#ff9f43', 3: '#ff4d6d' };
+    const STAGE_MULT = [1, 1.25, 1.5, 1.75, 2];
+    const GUPS = [
+        { id: 'atk', icon: '⚔', name: '攻撃', desc: '全部の塔の攻撃（盾はHP）', max: 20, base: 120, fmt: l => `+${l * 5}%` },
+        { id: 'spd', icon: '⚡', name: '攻撃の速さ', desc: '全部の塔の攻撃の速さ', max: 15, base: 150, fmt: l => `+${l * 4}%` },
+        { id: 'range', icon: '🎯', name: '射程', desc: '全部の塔のとどく広さ', max: 10, base: 180, fmt: l => `+${(l * 0.05).toFixed(2)}マス` },
+        { id: 'mana', icon: '💧', name: 'はじめのマナ', desc: 'ステージの最初にあるマナ', max: 10, base: 100, fmt: l => `+${l * 15}` },
+        { id: 'regen', icon: '🌊', name: 'マナの増え方', desc: '1秒ごとに増えるマナ', max: 10, base: 160, fmt: l => `+${(l * 0.15).toFixed(2)}/秒` },
+        { id: 'castle', icon: '🏰', name: '城のHP', desc: '城のHP（最大）', max: 10, base: 140, fmt: l => `+${l * 2}` },
+        { id: 'skill', icon: '👑', name: 'スキルの回復', desc: '王様のスキルが使えるまでの時間', max: 10, base: 200, fmt: l => `-${l * 4}%` }
+    ];
+    const unitKeys = () => typeof UNIT_TYPES !== 'undefined' ? Object.keys(UNIT_TYPES) : [];
+    const unitDef = key => (typeof UNIT_TYPES !== 'undefined' && UNIT_TYPES[key]) || {};
+    function rarityOf(key) { const c = unitDef(key).cost || 8; return c <= 9 ? 1 : c <= 12 ? 2 : 3; }
+    function roleOf(key) {
+        const U = unitDef(key);
+        if (U.type === 'rice' && U.fireType === 'none') return '🛡 盾';
+        return { rice: '🌾 稲', cola: '🥤 コーラ', soda: '🫧 ソーダ' }[U.type] || '？';
+    }
+    const gupCost = (g, lv) => Math.round(g.base * Math.pow(1.35, lv));
+    const unitCost = lv => ({ coins: Math.round(60 * Math.pow(1.45, lv)), shards: lv + 1 });
+    const rewardMult = (mapIdx, diff) => (DIFF_MULT[diff] || 1) * (STAGE_MULT[mapIdx] || 1);
+    // ステージの報酬（👑）: ウェーブを守るごと・クリア・はじめてのクリア・はじめての★3
+    const waveCoins = (w, mult) => Math.round((3 + w * 0.6) * mult);
+    const clearCoins = mult => ({ clear: Math.round(150 * mult), first: Math.round(250 * mult), star3: Math.round(150 * mult) });
+    const IMG = {};
+    function unitImg(key) {
+        if (IMG[key]) return IMG[key];
+        const s = typeof ASSETS !== 'undefined' && ASSETS[key];
+        if (!s || !s.toDataURL) return '';
+        try { return (IMG[key] = s.toDataURL()); } catch (e) { return ''; }
+    }
+    // ユニットの強化（Lv）と全体の強化を入れた塔の強さ
+    function upgradedSpec(key, ulv, g) {
+        const s = towerSpec(key), L = ulv || 0; g = g || {};
+        const atk = 1 + 0.05 * (g.atk || 0), spd = 1 + 0.04 * (g.spd || 0), rng = 0.05 * (g.range || 0);
+        s.ulv = L;
+        if (s.kind === 'block') { s.hp = Math.round(s.hp * (1 + 0.15 * L) * atk); return s; }
+        if (s.kind === 'aura') { const m = 1 + 0.08 * L; s.haste *= m; s.power *= m; s.range += rng; return s; }
+        s.dmg = s.dmg * (1 + 0.12 * L) * atk;
+        if (s.poison) s.poison = s.poison * (1 + 0.12 * L) * atk;
+        s.cd = s.cd / ((1 + 0.04 * L) * spd);
+        s.range = s.range + 0.05 * L + rng;
+        return s;
+    }
+    // 図鑑に出す強さの文
+    function specLines(s) {
+        if (s.kind === 'block') return [['❤ HP', Math.round(s.hp)]];
+        if (s.kind === 'aura') return [['⚡ 速さアップ', Math.round(s.haste * 100) + '%'], ['⚔ 攻撃アップ', Math.round(s.power * 100) + '%'], ['🎯 範囲', s.range.toFixed(2)]];
+        return [['⚔ 攻撃', Math.round(s.dmg)], ['⚡ 回/秒', (1 / s.cd).toFixed(2)], ['🎯 射程', s.range.toFixed(2)]];
+    }
+
     const TD = {
         el: {}, raf: 0, mapIdx: 0, diff: 1,
         isOpen() { return !!(this.el.root && !this.el.root.hidden); },
@@ -183,7 +246,7 @@
             const s = this.save(), m = s.maps || {};
             let cleared = 0, stars = 0, best = 0;
             for (const k in m) { const r = m[k]; if (r.stars) { cleared++; stars += r.stars; } best = Math.max(best, r.best || 0); }
-            return [['クリアしたステージ', `${cleared} / ${MAPS.length * DIFFS.length}`], ['★の合計', `${stars} / ${MAPS.length * DIFFS.length * 3}`], ['最高ウェーブ', best ? `${best}` : '－'], ['かかし大王', `${s.bosses || 0}体たおした`], ['実績', `${Object.keys(s.ach || {}).length} / ${ACH.length}`]];
+            return [['クリアしたステージ', `${cleared} / ${MAPS.length * DIFFS.length}`], ['★の合計', `${stars} / ${MAPS.length * DIFFS.length * 3}`], ['最高ウェーブ', best ? `${best}` : '－'], ['かかし大王', `${s.bosses || 0}体たおした`], ['実績', `${Object.keys(s.ach || {}).length} / ${ACH.length}`], ['👑 コイン', `${(this.meta().coins || 0).toLocaleString()}`], ['📖 ユニット', `${unitKeys().filter(k => (this.meta().units || {})[k]).length} / ${unitKeys().length}`]];
         },
         init() {
             const root = document.createElement('div');
@@ -191,12 +254,17 @@
             root.innerHTML = `
                 <div id="td-setup" class="bg-panel td-setup">
                     <div class="td-hero"><canvas id="td-hero-cv" width="24" height="24"></canvas><div><h2>🏰 キングディフェンス</h2><div class="td-tag">いなむーのユニットで、王様の城をかかし軍団から守れ！</div></div></div>
-                    <div class="td-section">ステージ</div>
-                    <div id="td-maps" class="td-maps"></div>
-                    <div class="td-section">難しさ</div>
-                    <div class="bg-choice" id="td-diffs"></div>
-                    <button id="td-btn-start" class="bg-big td-start">▶ 出陣！</button>
-                    <div class="bg-choice td-sub"><button id="td-btn-ach">🏅 実績</button><button id="td-btn-help">ℹ 遊び方</button><button id="td-btn-close">🏠 ホーム</button></div>
+                    <div class="td-wallet"><span id="td-coins" title="コイン">👑 0</span><span id="td-stars" title="★の合計">★ 0</span><span id="td-owned" title="持っているユニット">📖 0</span></div>
+                    <div class="td-tabs" id="td-tabs"><button data-tab="stage">⚔<span> ステージ</span></button><button data-tab="gacha">🎰<span> ガチャ</span></button><button data-tab="book">📖<span> 図鑑・デッキ</span></button><button data-tab="up">⬆<span> 強化</span></button><button data-tab="ach" id="td-btn-ach">🏅<span> 実績</span></button></div>
+                    <div id="td-tab-stage">
+                        <div id="td-maps" class="td-maps"></div>
+                        <div class="bg-choice td-diffs" id="td-diffs"></div>
+                        <div id="td-reward" class="td-reward"></div>
+                        <div id="td-deck-mini" class="td-deck-mini"></div>
+                        <button id="td-btn-start" class="bg-big td-start">▶ 出陣！</button>
+                    </div>
+                    <div id="td-tab-other" class="td-tab-body" hidden></div>
+                    <div class="bg-choice td-sub"><button id="td-btn-help">ℹ 遊び方</button><button id="td-btn-close">🏠 ホーム</button></div>
                 </div>
                 <div id="td-game" hidden>
                     <div class="mg-top"><div class="mg-title" id="td-hud"></div>
@@ -211,15 +279,15 @@
                 <div id="td-dialog" class="mg-dialog" hidden><div class="bg-panel" id="td-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
-            this.el = { root, setup: $('td-setup'), game: $('td-game'), canvas: $('td-canvas'), hud: $('td-hud'), next: $('td-next'), bar: $('td-bar'), panel: $('td-panel'), skills: $('td-skills'), msg: $('td-msg'), dialog: $('td-dialog'), dialogBody: $('td-dialog-body'), maps: $('td-maps'), diffs: $('td-diffs'), banner: $('td-banner') };
-            DIFF_ORDER.forEach(i => { const d = DIFFS[i]; const b = document.createElement('button'); b.textContent = d.name; b.dataset.i = i; this.el.diffs.appendChild(b); });
+            this.el = { root, setup: $('td-setup'), game: $('td-game'), canvas: $('td-canvas'), hud: $('td-hud'), next: $('td-next'), bar: $('td-bar'), panel: $('td-panel'), skills: $('td-skills'), msg: $('td-msg'), dialog: $('td-dialog'), dialogBody: $('td-dialog-body'), maps: $('td-maps'), diffs: $('td-diffs'), banner: $('td-banner'), coins: $('td-coins'), stars: $('td-stars'), owned: $('td-owned'), tabs: $('td-tabs'), tabStage: $('td-tab-stage'), tabOther: $('td-tab-other'), reward: $('td-reward'), deckMini: $('td-deck-mini') };
+            DIFF_ORDER.forEach(i => { const d = DIFFS[i]; const b = document.createElement('button'); b.textContent = d.name; const m = document.createElement('small'); m.textContent = ` 👑×${DIFF_MULT[i]}`; b.appendChild(m); b.dataset.i = i; this.el.diffs.appendChild(b); });
+            this.el.tabs.onclick = e => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.tab; snd('place', { gap: 0 }); this.renderSetup(); } };
             this.el.diffs.onclick = e => { const b = e.target.closest('button'); if (b) { this.diff = +b.dataset.i; this.renderSetup(); } };
             this.el.maps.onclick = e => { const b = e.target.closest('.td-map'); if (b) { this.mapIdx = +b.dataset.i; this.renderSetup(); } };
             $('td-btn-start').onclick = () => this.start();
             $('td-btn-close').onclick = () => this.close();
-            $('td-btn-ach').onclick = () => this.showAch();
-            $('td-btn-help').onclick = () => this.dialog('📖 遊び方', '敵（かかし軍団）は道を通って城をねらってくる。城にたどり着かれると城のHPが減り、0になると負け。\n\n下の一覧からユニットを選び、草の上をタップして置く（盾は道の上）。置いた塔をタップすると、合成（強化）・覚醒・売却ができる。同じユニットを重ねて置いても合成。\n\n稲は撃つ、コーラは放物線で飛んで爆発（空のカラスには当たらない）、ソーダはまわりの塔を強くする、盾は敵を足止め。\n\n王様のスキル: ⚡ 雷（ボタンを押してから場所をタップ）、💚 城の修理、⏸ 時間停止。\n\nウェーブの終わりに、ためたマナの5%が利子でもらえる。30ウェーブ守ればクリア！', [['OK', () => {}]]);
-            $('td-btn-exit').onclick = () => this.dialog('ステージをやめますか？', '', [['やめる', () => this.toSetup()], ['続ける', () => {}]]);
+            $('td-btn-help').onclick = () => this.dialog('📖 遊び方', '敵（かかし軍団）は道を通って城をねらってくる。城にたどり着かれると城のHPが減り、0になると負け。\n\n下の一覧からユニットを選び、草の上をタップして置く（盾は道の上）。置いた塔をタップすると、合成（強化）・覚醒・売却ができる。同じユニットを重ねて置いても合成。\n\n稲は撃つ、コーラは放物線で飛んで爆発（空のカラスには当たらない）、ソーダはまわりの塔を強くする、盾は敵を足止め。\n\n王様のスキル: ⚡ 雷（ボタンを押してから場所をタップ）、💚 城の修理、⏸ 時間停止。\n\nウェーブの終わりに、ためたマナの5%が利子でもらえる。30ウェーブ守ればクリア！\n\n👑 コイン: ウェーブを守るたびと、クリアでもらえる（難しいほど・後ろのステージほど多い。はじめてのクリアと★3はボーナス）。\n🎰 ガチャでユニットが仲間に。持っているユニットが出たら 🧩かけら。\n📖 図鑑でユニットを強化・デッキ（6体まで）を決める。⬆ 強化で全部の塔や城を強くできる。', [['OK', () => {}]]);
+            $('td-btn-exit').onclick = () => this.dialog('ステージをやめますか？', this.st ? `👑 ここまでのコイン +${this.st.earned}（もうもらっています）` : '', [['やめる', () => this.toSetup()], ['続ける', () => {}]]);
             $('td-btn-wave').onclick = () => this.nextWave(true);
             $('td-btn-speed').onclick = () => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 3 : 1; $('td-btn-speed').textContent = '×' + this.speed; };
             $('td-btn-pause').onclick = () => this.togglePause();
@@ -236,20 +304,6 @@
         },
         close() { cancelAnimationFrame(this.raf); this.raf = 0; this.st = null; if (this.el.root) this.el.root.hidden = true; if (window.Hub && Hub.current === 'king') Hub.renderRecords(); },
         toSetup() { cancelAnimationFrame(this.raf); this.raf = 0; this.st = null; this.el.game.hidden = true; this.el.setup.hidden = false; this.el.dialog.hidden = true; this.renderSetup(); },
-        renderSetup() {
-            const s = this.save(), M = this.el.maps;
-            M.innerHTML = '';
-            MAPS.forEach((m, i) => {
-                const b = document.createElement('button'); b.className = 'td-map' + (i === this.mapIdx ? ' on' : ''); b.dataset.i = i;
-                const cv = document.createElement('canvas'); cv.width = 160; cv.height = 90; this.drawPreview(cv, m);
-                const nm = document.createElement('div'); nm.className = 'td-map-name'; nm.textContent = m.name;
-                const st = document.createElement('div'); st.className = 'td-map-stars';
-                st.textContent = DIFF_ORDER.map(k => { const r = (s.maps || {})[i + ':' + k]; const n = (r && r.stars) || 0; return '★'.repeat(n) + '☆'.repeat(3 - n); }).join(' ');
-                st.title = 'とてもかんたん／かんたん／ふつう／むずかしい／鬼 の★';
-                b.append(cv, nm, st); M.appendChild(b);
-            });
-            this.el.diffs.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.i === this.diff));
-        },
         drawPreview(cv, m) {
             const x = cv.getContext('2d'), th = THEMES[m.theme], cs = 10;
             const cells = pathCellsOf(m);
@@ -257,26 +311,273 @@
             x.imageSmoothingEnabled = false;
             const e = m.path[m.path.length - 1]; x.drawImage(castleSprite(), Math.min(GW - 1, e[0]) * cs - 4, e[1] * cs - 8, 18, 18);
         },
-        showAch() {
-            const a = this.ach();
-            const body = this.el.dialogBody; body.innerHTML = '';
-            const h = document.createElement('h3'); h.textContent = `🏅 実績（${Object.keys(a).length}/${ACH.length}）`; body.appendChild(h);
+        // ---------------- 👑 コイン・ユニット・デッキ・強化 ----------------
+        meta() {
+            const s = this.save();
+            if (!s.units) {
+                // はじめて（または前の版から）: はじめのユニットと、今までの★に合わせたコイン
+                let stars = 0; for (const k in (s.maps || {})) stars += (s.maps[k].stars || 0);
+                s.coins = (s.coins || 0) + 300 + stars * 50;
+                s.units = {}; STARTERS.forEach(k => { s.units[k] = { lv: 0, shards: 0 }; });
+                s.deck = STARTERS.slice(0, DECK_MAX); s.pulls = 0;
+                this.writeSave(s);
+            }
+            s.gups = s.gups || {}; s.coins = s.coins || 0;
+            const valid = k => s.units[k] && (typeof UNIT_TYPES === 'undefined' || UNIT_TYPES[k]);
+            s.deck = (s.deck || []).filter(valid).slice(0, DECK_MAX);
+            if (!s.deck.length) s.deck = STARTERS.filter(valid);
+            return s;
+        },
+        addCoins(n) {
+            if (!n) return;
+            const s = this.meta(); s.coins += n; this.writeSave(s);
+            if (this.st) this.st.earned = (this.st.earned || 0) + n;
+        },
+        pull(n) {
+            const s = this.meta(), cost = n >= 10 ? GACHA10_COST : GACHA_COST;
+            if (s.coins < cost) return null;
+            s.coins -= cost;
+            const keys = unitKeys(), out = [];
+            for (let i = 0; i < n; i++) {
+                const r = Math.random();
+                let rar = r < RARITY[3].rate ? 3 : r < RARITY[3].rate + RARITY[2].rate ? 2 : 1;
+                if (n >= 10 && i === n - 1 && !out.some(o => o.rar >= 2)) rar = 2; // 10回: レア以上1体は必ず
+                const pool = keys.filter(k => rarityOf(k) === rar);
+                if (!pool.length) continue;
+                const k = pool[Math.floor(Math.random() * pool.length)];
+                const isNew = !s.units[k];
+                if (isNew) { s.units[k] = { lv: 0, shards: 0 }; if (s.deck.length < DECK_MAX) s.deck.push(k); }
+                else s.units[k].shards += RARITY[rar].shards;
+                out.push({ k, rar, isNew, shards: isNew ? 0 : RARITY[rar].shards });
+            }
+            s.pulls = (s.pulls || 0) + n;
+            this.writeSave(s);
+            return out;
+        },
+        buyGup(g) {
+            const s = this.meta(), lv = s.gups[g.id] || 0;
+            if (lv >= g.max) return;
+            const c = gupCost(g, lv);
+            if (s.coins < c) { err(); return; }
+            s.coins -= c; s.gups[g.id] = lv + 1; this.writeSave(s);
+            snd('upgrade', { gap: 0 }); this.renderSetup();
+        },
+        upUnit(k) {
+            const s = this.meta(), u = s.units[k];
+            if (!u || u.lv >= UNIT_MAX) return;
+            const c = unitCost(u.lv);
+            if (s.coins < c.coins || u.shards < c.shards) { err(); return; }
+            s.coins -= c.coins; u.shards -= c.shards; u.lv++; this.writeSave(s);
+            snd('upgrade', { gap: 0 }); this.renderSetup();
+            const big = this.el.setup.querySelector('.td-detail-img'); if (big) { big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); }
+        },
+        toggleDeck(k) {
+            const s = this.meta();
+            if (!s.units[k]) return;
+            const i = s.deck.indexOf(k);
+            if (i >= 0) {
+                if (s.deck.length <= 1) { err(); this.toast('デッキには1体以上いります'); return; }
+                s.deck.splice(i, 1);
+            } else {
+                if (s.deck.length >= DECK_MAX) { err(); this.toast(`デッキは${DECK_MAX}体までです（どれかを外してね）`); return; }
+                s.deck.push(k);
+            }
+            this.writeSave(s); snd('place', { gap: 0 }); this.renderSetup();
+        },
+        totalStars() { const m = this.save().maps || {}; let n = 0; for (const k in m) n += m[k].stars || 0; return n; },
+
+        // ---------------- 準備の画面（タブ） ----------------
+        renderSetup() {
+            const s = this.meta(), keys = unitKeys();
+            this.tab = this.tab || 'stage';
+            this.el.coins.textContent = `👑 ${s.coins.toLocaleString()}`;
+            this.el.stars.textContent = `★ ${this.totalStars()} / ${MAPS.length * DIFFS.length * 3}`;
+            this.el.owned.textContent = `📖 ${keys.filter(k => s.units[k]).length} / ${keys.length}`;
+            this.el.tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === this.tab));
+            this.el.tabStage.hidden = this.tab !== 'stage';
+            this.el.tabOther.hidden = this.tab === 'stage';
+            if (this.tab === 'stage') this.renderStages(s);
+            else if (this.tab === 'gacha') this.renderGacha(s);
+            else if (this.tab === 'book') this.renderBook(s);
+            else if (this.tab === 'up') this.renderUps(s);
+            else this.renderAch();
+        },
+        renderStages(s) {
+            const M = this.el.maps, maps = s.maps || {};
+            M.innerHTML = '';
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+            MAPS.forEach((m, i) => {
+                const b = mk('button', 'td-map' + (i === this.mapIdx ? ' on' : '')); b.dataset.i = i;
+                const cv = document.createElement('canvas'); cv.width = 160; cv.height = 90; this.drawPreview(cv, m);
+                const r = maps[i + ':' + this.diff] || {}, n = r.stars || 0;
+                const big = mk('div', 'td-map-big');
+                for (let k = 0; k < 3; k++) big.appendChild(mk('span', k < n ? 'on' : '', '★'));
+                const row = mk('div', 'td-map-diffs');
+                DIFF_ORDER.forEach(d => { const rr = maps[i + ':' + d] || {}; const c = mk('i', d === this.diff ? 'cur' : '', rr.stars ? '★' + rr.stars : '－'); c.style.borderColor = DIFF_COL[d]; c.title = DIFFS[d].name; row.appendChild(c); });
+                const best = mk('div', 'td-map-best', r.best ? `最高 W${r.best}` : 'まだ');
+                b.append(cv, mk('div', 'td-map-name', `${i + 1}. ${m.name}`), big, row, best);
+                M.appendChild(b);
+            });
+            this.el.diffs.querySelectorAll('button').forEach(b => { b.classList.toggle('on', +b.dataset.i === this.diff); b.style.borderColor = DIFF_COL[b.dataset.i]; });
+            // 報酬
+            const mult = rewardMult(this.mapIdx, this.diff), cc = clearCoins(mult), r = maps[this.mapIdx + ':' + this.diff] || {};
+            const R = this.el.reward; R.innerHTML = '';
+            R.appendChild(mk('b', '', `👑 報酬 ×${mult.toFixed(2).replace(/\.?0+$/, '')}`));
+            R.appendChild(mk('span', '', `🌊 1ウェーブ +${waveCoins(1, mult)}〜`));
+            R.appendChild(mk('span', '', `🏆 クリア +${cc.clear}`));
+            R.appendChild(mk('span', r.stars ? 'done' : '', `🎉 はじめて +${cc.first}`));
+            R.appendChild(mk('span', r.stars >= 3 ? 'done' : '', `★★★ はじめて +${cc.star3}`));
+            // デッキ
+            const D = this.el.deckMini; D.innerHTML = '';
+            for (let i = 0; i < DECK_MAX; i++) {
+                const k = s.deck[i], c = mk('span', 'td-dm' + (k ? '' : ' empty'));
+                if (k) { const im = new Image(); im.src = unitImg(k); c.appendChild(im); const u = s.units[k]; if (u.lv) c.appendChild(mk('b', '', 'Lv' + u.lv)); c.title = unitDef(k).name || k; }
+                D.appendChild(c);
+            }
+            const ed = mk('button', 'td-dm-edit', '📖 デッキ'); ed.onclick = () => { this.tab = 'book'; this.renderSetup(); }; D.appendChild(ed);
+        },
+        renderGacha(s) {
+            const O = this.el.tabOther; O.innerHTML = '';
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+            const box = mk('div', 'td-gacha');
+            box.appendChild(mk('div', 'td-gacha-mc', '🎰'));
+            const rates = mk('div', 'td-gacha-rates');
+            [1, 2, 3].forEach(r => { const x = mk('span', '', `${RARITY[r].star} ${Math.round(RARITY[r].rate * 100)}%`); x.style.color = RARITY[r].col; rates.appendChild(x); });
+            box.appendChild(rates);
+            const btns = mk('div', 'td-gacha-btns');
+            const one = mk('button', 'td-g1', `1回 👑${GACHA_COST}`), ten = mk('button', 'td-g10', `10回 👑${GACHA10_COST}`);
+            ten.appendChild(mk('small', '', '★★以上 1体かならず'));
+            one.disabled = s.coins < GACHA_COST; ten.disabled = s.coins < GACHA10_COST;
+            one.onclick = () => this.doPull(1); ten.onclick = () => this.doPull(10);
+            btns.append(one, ten); box.appendChild(btns);
+            box.appendChild(mk('div', 'td-note', '持っているユニットが出たら 🧩かけら（★1・★★2・★★★3）。かけらとコインでユニットを強化できる'));
+            const res = mk('div', 'td-gacha-res'); res.id = 'td-gacha-res';
+            (this.lastPull || []).forEach((o, i) => res.appendChild(this.gachaCard(o, i, this.lastPullFresh)));
+            this.lastPullFresh = false;
+            box.appendChild(res);
+            O.appendChild(box);
+        },
+        gachaCard(o, i, anim) {
+            const c = document.createElement('div'); c.className = `td-gcard r${o.rar}` + (anim ? ' flip' : '');
+            if (anim) c.style.animationDelay = (i * 0.14) + 's';
+            const im = new Image(); im.src = unitImg(o.k); c.appendChild(im);
+            const st = document.createElement('div'); st.className = 'td-gstar'; st.textContent = RARITY[o.rar].star; st.style.color = RARITY[o.rar].col; c.appendChild(st);
+            const nm = document.createElement('div'); nm.className = 'td-gname'; nm.textContent = unitDef(o.k).name || o.k; c.appendChild(nm);
+            const tag = document.createElement('div'); tag.className = o.isNew ? 'td-gnew' : 'td-gshard'; tag.textContent = o.isNew ? 'NEW!' : `🧩+${o.shards}`; c.appendChild(tag);
+            c.onclick = () => { this.bookSel = o.k; this.tab = 'book'; this.renderSetup(); };
+            return c;
+        },
+        doPull(n) {
+            const out = this.pull(n);
+            if (!out) { err(); this.toast('👑 コインが足りません'); return; }
+            this.lastPull = out; this.lastPullFresh = true;
+            snd('launch', { gap: 0 });
+            this.renderSetup();
+            out.forEach((o, i) => setTimeout(() => { if (!this.isOpen()) return; snd(o.rar === 3 ? 'awaken' : o.isNew ? 'upgrade' : 'coin', { gap: 0 }); }, 140 * i + 260));
+            const best = Math.max(...out.map(o => o.rar));
+            if (best === 3) setTimeout(() => { if (this.isOpen()) this.toast('🌟 激レアが出た！'); }, 140 * out.length + 300);
+        },
+        renderBook(s) {
+            const O = this.el.tabOther; O.innerHTML = '';
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+            const keys = unitKeys();
+            // デッキ（6枠）
+            const dk = mk('div', 'td-deck');
+            dk.appendChild(mk('div', 'td-deck-lab', `🃏 デッキ ${s.deck.length}/${DECK_MAX}`));
+            const slots = mk('div', 'td-deck-slots');
+            for (let i = 0; i < DECK_MAX; i++) {
+                const k = s.deck[i], c = mk('button', 'td-slot' + (k ? '' : ' empty'));
+                if (k) { const im = new Image(); im.src = unitImg(k); c.appendChild(im); c.appendChild(mk('i', '', '✕')); c.title = '外す: ' + (unitDef(k).name || k); c.onclick = () => this.toggleDeck(k); }
+                else c.textContent = '＋';
+                slots.appendChild(c);
+            }
+            dk.appendChild(slots); O.appendChild(dk);
+            // くわしく
+            if (!this.bookSel || !unitDef(this.bookSel).name) this.bookSel = s.deck[0] || keys[0];
+            const k = this.bookSel, U = unitDef(k), u = s.units[k], rar = rarityOf(k);
+            const det = mk('div', 'td-detail' + (u ? '' : ' locked'));
+            const im = new Image(); im.className = 'td-detail-img'; im.src = unitImg(k); det.appendChild(im);
+            const info = mk('div', 'td-detail-info');
+            const nm = mk('div', 'td-detail-name', U.name || k);
+            const rs = mk('span', 'td-rar', ` ${RARITY[rar].star}`); rs.style.color = RARITY[rar].col; nm.appendChild(rs);
+            info.appendChild(nm);
+            const sp0 = upgradedSpec(k, u ? u.lv : 0, s.gups);
+            info.appendChild(mk('div', 'td-detail-tags', `${roleOf(k)}・${RARITY[rar].name}・💧${sp0.cost}・${sp0.kind === 'block' ? '道に置く' : '草に置く'}`));
+            info.appendChild(mk('div', 'td-detail-desc', sp0.desc + (U.desc ? `\n${U.desc}` : '')));
+            if (u) {
+                const lv = u.lv, nxt = lv < UNIT_MAX ? upgradedSpec(k, lv + 1, s.gups) : null;
+                const tb = mk('div', 'td-stats');
+                tb.appendChild(mk('div', 'td-stats-h', `Lv ${lv} / ${UNIT_MAX}　🧩 ${u.shards}`));
+                const a = specLines(sp0), b = nxt ? specLines(nxt) : null;
+                a.forEach((row, i) => { const r = mk('div', 'td-stat'); r.appendChild(mk('span', '', row[0])); r.appendChild(mk('b', '', String(row[1]))); if (b && String(b[i][1]) !== String(row[1])) r.appendChild(mk('em', '', '→ ' + b[i][1])); tb.appendChild(r); });
+                info.appendChild(tb);
+                const row = mk('div', 'td-detail-btns');
+                if (lv < UNIT_MAX) {
+                    const c = unitCost(lv), ok = s.coins >= c.coins && u.shards >= c.shards;
+                    const up = mk('button', 'td-uup', `⬆ Lv${lv + 1}（👑${c.coins}・🧩${c.shards}）`); up.disabled = !ok; up.onclick = () => this.upUnit(k); row.appendChild(up);
+                } else row.appendChild(mk('span', 'td-max', '👑 MAX'));
+                const inDeck = s.deck.includes(k);
+                const dbtn = mk('button', inDeck ? 'td-dout' : 'td-din', inDeck ? '🃏 デッキから外す' : '🃏 デッキに入れる'); dbtn.onclick = () => this.toggleDeck(k); row.appendChild(dbtn);
+                info.appendChild(row);
+            } else {
+                info.appendChild(mk('div', 'td-lock', `🔒 🎰 ガチャで出るとアンロック（${RARITY[rar].name}）`));
+            }
+            det.appendChild(info); O.appendChild(det);
+            // 一覧
+            const grid = mk('div', 'td-book');
+            const order = { rice: 0, cola: 1, soda: 2 };
+            keys.slice().sort((a, b) => ((roleOf(a) === '🛡 盾') - (roleOf(b) === '🛡 盾')) || (order[unitDef(a).type] - order[unitDef(b).type]) || rarityOf(a) - rarityOf(b)).forEach(kk => {
+                const uu = s.units[kk], r = rarityOf(kk);
+                const c = mk('button', 'td-card' + (uu ? '' : ' locked') + (kk === k ? ' sel' : '')); c.style.borderColor = RARITY[r].col;
+                const im2 = new Image(); im2.src = unitImg(kk); c.appendChild(im2);
+                c.appendChild(mk('span', 'td-card-st', RARITY[r].star)).style.color = RARITY[r].col;
+                if (uu && uu.lv) c.appendChild(mk('b', 'td-card-lv', 'Lv' + uu.lv));
+                if (uu && s.deck.includes(kk)) c.appendChild(mk('i', 'td-card-deck', '🃏'));
+                if (uu && uu.lv < UNIT_MAX && uu.shards >= unitCost(uu.lv).shards && s.coins >= unitCost(uu.lv).coins) c.appendChild(mk('i', 'td-card-up', '⬆'));
+                c.title = (uu ? '' : '🔒 ') + (unitDef(kk).name || kk);
+                c.onclick = () => { this.bookSel = kk; this.renderSetup(); };
+                grid.appendChild(c);
+            });
+            O.appendChild(grid);
+        },
+        renderUps(s) {
+            const O = this.el.tabOther; O.innerHTML = '';
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+            O.appendChild(mk('div', 'td-note', '👑 コインで、全部の塔・城・王様を強くする（ずっと続く）。ユニットごとの強化は 📖 図鑑 で'));
+            const list = mk('div', 'td-gups');
+            GUPS.forEach(g => {
+                const lv = s.gups[g.id] || 0, max = lv >= g.max, c = gupCost(g, lv);
+                const r = mk('div', 'td-gup');
+                r.appendChild(mk('span', 'td-gup-icon', g.icon));
+                const t = mk('div', 'td-gup-t');
+                t.appendChild(mk('b', '', `${g.name}　Lv ${lv}/${g.max}`));
+                t.appendChild(mk('span', '', `${g.desc}: ${lv ? g.fmt(lv) : '±0'}${max ? '' : ` → ${g.fmt(lv + 1)}`}`));
+                const bar = mk('i', 'td-gup-bar'); const fill = mk('i'); fill.style.width = (lv / g.max * 100) + '%'; bar.appendChild(fill); t.appendChild(bar);
+                r.appendChild(t);
+                const b = mk('button', 'td-gup-buy', max ? 'MAX' : `👑${c.toLocaleString()}`); b.disabled = max || s.coins < c; b.onclick = () => this.buyGup(g);
+                r.appendChild(b);
+                list.appendChild(r);
+            });
+            O.appendChild(list);
+        },
+        renderAch() {
+            const O = this.el.tabOther, a = this.ach(); O.innerHTML = '';
+            const h = document.createElement('div'); h.className = 'td-note'; h.textContent = `🏅 実績 ${Object.keys(a).length} / ${ACH.length}`; O.appendChild(h);
             const list = document.createElement('div'); list.className = 'td-ach-list';
             ACH.forEach(x => { const r = document.createElement('div'); r.className = 'td-ach' + (a[x.id] ? ' got' : ''); const n = document.createElement('b'); n.textContent = (a[x.id] ? '🏅 ' : '🔒 ') + x.name; const d = document.createElement('span'); d.textContent = x.desc; r.append(n, d); list.appendChild(r); });
-            body.appendChild(list);
-            const row = document.createElement('div'); row.className = 'bg-choice'; const ok = document.createElement('button'); ok.textContent = 'とじる'; ok.onclick = () => { this.el.dialog.hidden = true; }; row.appendChild(ok); body.appendChild(row);
-            this.el.dialog.hidden = false;
+            O.appendChild(list);
         },
+        showAch() { this.tab = 'ach'; this.renderSetup(); },
 
         // ---------------- はじめる ----------------
         start() {
-            const map = MAPS[this.mapIdx], D = DIFFS[this.diff];
+            const map = MAPS[this.mapIdx], D = DIFFS[this.diff], M = this.meta(), g = M.gups;
             const pathCells = pathCellsOf(map), pts = map.path.map(p => ({ x: p[0] + 0.5, y: p[1] + 0.5 }));
             const segLen = []; let total = 0;
             for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y); segLen.push(l); total += l; }
             const deco = [];
             for (let i = 0; i < 26; i++) { const gx = Math.floor(Math.random() * GW), gy = Math.floor(Math.random() * GH); if (!pathCells.has(gx + ',' + gy)) deco.push({ x: gx + 0.15 + Math.random() * 0.7, y: gy + 0.15 + Math.random() * 0.7, c: Math.floor(Math.random() * 3) }); }
-            this.st = { map, D, theme: THEMES[map.theme], pathCells, pts, segLen, total, deco, wave: 0, lives: D.lives, maxLives: D.lives, mana: D.mana, towers: [], enemies: [], shots: [], fx: [], parts: [], nums: [], spawnQ: [], spawnT: 0, sel: null, pick: null, over: false, time: 0, waveActive: false, auto: 8, cleared: false, paused: false, skillCd: { thunder: 0, repair: 0, stop: 0 }, aiming: null, stopT: 0, shake: 0, castleFlash: 0, kills: 0 };
+            this.st = { map, D, theme: THEMES[map.theme], pathCells, pts, segLen, total, deco, wave: 0, lives: D.lives + 2 * (g.castle || 0), maxLives: D.lives + 2 * (g.castle || 0), mana: D.mana + 15 * (g.mana || 0), regen: 1 + 0.15 * (g.regen || 0), cdMul: 1 - 0.04 * (g.skill || 0), mult: rewardMult(this.mapIdx, this.diff), earned: 0, deck: M.deck.slice(), ulv: Object.fromEntries(M.deck.map(k => [k, (M.units[k] || {}).lv || 0])), gups: { ...g }, towers: [], enemies: [], shots: [], fx: [], parts: [], nums: [], spawnQ: [], spawnT: 0, sel: null, pick: null, over: false, time: 0, waveActive: false, auto: 8, cleared: false, paused: false, skillCd: { thunder: 0, repair: 0, stop: 0 }, aiming: null, stopT: 0, shake: 0, castleFlash: 0, kills: 0 };
             this.speed = 1; this.el.root.querySelector('#td-btn-speed').textContent = '×1';
             this.el.root.querySelector('#td-btn-pause').textContent = '⏸';
             this.el.setup.hidden = true; this.el.game.hidden = false; this.el.dialog.hidden = true;
@@ -291,9 +592,9 @@
         },
         togglePause() { if (!this.st) return; this.st.paused = !this.st.paused; this.el.root.querySelector('#td-btn-pause').textContent = this.st.paused ? '▶' : '⏸'; this.say(this.st.paused ? '⏸ 一時停止中（もう一度押すと再開）' : ''); },
         buildBar() {
-            const keys = typeof UNIT_TYPES !== 'undefined' ? Object.keys(UNIT_TYPES) : [];
+            const st = this.st, keys = st.deck.filter(k => unitDef(k).name);
             this.specs = {};
-            keys.forEach(k => { this.specs[k] = towerSpec(k); });
+            keys.forEach(k => { this.specs[k] = upgradedSpec(k, st.ulv[k], st.gups); });
             const bar = this.el.bar; bar.innerHTML = '';
             keys.forEach(k => {
                 const s = this.specs[k];
@@ -301,6 +602,7 @@
                 const spr = typeof ASSETS !== 'undefined' && ASSETS[k];
                 if (spr) { const im = document.createElement('img'); im.src = spr.toDataURL(); b.appendChild(im); }
                 const c = document.createElement('span'); c.textContent = '💧' + s.cost; b.appendChild(c);
+                if (s.ulv) { const l = document.createElement('b'); l.className = 'td-unit-lv'; l.textContent = 'Lv' + s.ulv; b.appendChild(l); }
                 b.title = `${s.name}: ${s.desc}`;
                 b.onclick = () => { const st = this.st; st.aiming = null; st.pick = st.pick === k ? null : k; st.sel = null; this.renderBar(); this.renderPanel(); if (st.pick) this.say(`${s.name}（💧${s.cost}）: ${s.desc}。${s.kind === 'block' ? '道の上' : '草の上'}をタップ。同じユニットの上なら合成`); };
                 bar.appendChild(b);
@@ -328,7 +630,7 @@
             this.el.skills.querySelectorAll('.td-skill').forEach(b => {
                 const sk = SKILLS.find(s => s.id === b.dataset.id), left = st.skillCd[sk.id];
                 b.classList.toggle('cool', left > 0); b.classList.toggle('aim', st.aiming === sk.id);
-                b.querySelector('.td-skill-cd').style.height = (left > 0 ? left / sk.cd * 100 : 0) + '%';
+                b.querySelector('.td-skill-cd').style.height = (left > 0 ? left / (sk.cd * st.cdMul) * 100 : 0) + '%';
                 b.querySelector('.td-skill-name').textContent = left > 0 ? `${Math.ceil(left)}秒` : sk.name;
             });
         },
@@ -338,7 +640,7 @@
             const end = st.pts[st.pts.length - 1];
             if (sk.id === 'repair') { if (st.lives >= st.maxLives) { this.say('城のHPはまんたんです。'); return; } st.lives = Math.min(st.maxLives, st.lives + 5); snd('heal', { gap: 0 }); this.burst(Math.min(GW - 0.5, end.x), end.y, '#7bed9f', 24); this.float(Math.min(GW - 0.5, end.x), end.y - 0.8, '+5 ❤', '#7bed9f'); }
             if (sk.id === 'stop') { st.stopT = 4; snd('stop', { gap: 0 }); this.banner('⏸ 時間停止！'); }
-            st.skillCd[sk.id] = sk.cd;
+            st.skillCd[sk.id] = sk.cd * st.cdMul;
             this.renderSkills();
         },
         layout() {
@@ -410,7 +712,7 @@
             st.time += dt;
             for (const k in st.skillCd) st.skillCd[k] = Math.max(0, st.skillCd[k] - dt);
             if (st.stopT > 0) st.stopT -= dt;
-            st.mana += dt * (1 + st.towers.reduce((s, t) => s + (t.spec.mana || 0) * (t.awake ? 2 : 1), 0));
+            st.mana += dt * (st.regen + st.towers.reduce((s, t) => s + (t.spec.mana || 0) * (t.awake ? 2 : 1), 0));
             if (st.spawnQ.length) {
                 st.spawnT -= dt;
                 if (st.spawnT <= 0) {
@@ -423,7 +725,8 @@
                 const interest = Math.min(30, Math.floor(st.mana * 0.05));
                 const bonus = Math.round((10 + st.wave * 2) * st.D.reward);
                 st.mana += bonus + interest;
-                this.float(GW / 2, 1, `ウェーブ ${st.wave} 防衛！ +💧${bonus}（利子 +${interest}）`, '#ffe08a');
+                const cw = waveCoins(st.wave, st.mult); this.addCoins(cw);
+                this.float(GW / 2, 1, `ウェーブ ${st.wave} 防衛！ +💧${bonus}（利子 +${interest}） +👑${cw}`, '#ffe08a');
                 snd('coin', { gap: 0 });
                 this.unlock('first_wave');
                 if (st.wave >= 10) this.unlock('wave10');
@@ -556,7 +859,7 @@
             if (st.castleFlash > 0) st.castleFlash -= dt;
             if (st.lives <= 0 && !st.over) {
                 st.over = true; this.saveBest(); snd('castle', { gap: 0 }); try { if (window.SoundManager) SoundManager.sfx('ui', 'lose', { gap: 0 }); } catch (e) {}
-                this.dialog('🏰 城が落とされた…', `${st.map.name}（${st.D.name}）\nウェーブ ${st.wave} まで守りました。たおした敵: ${st.kills}体`, [['もう一度', () => this.start()], ['ステージをえらぶ', () => this.toSetup()]]);
+                this.dialog('🏰 城が落とされた…', `${st.map.name}（${st.D.name}）\nウェーブ ${st.wave} まで守りました。たおした敵: ${st.kills}体\n👑 もらったコイン: ${st.earned}`, [['もう一度', () => this.start()], ['ステージをえらぶ', () => this.toSetup()], ['🎰 ガチャ', () => { this.tab = 'gacha'; this.toSetup(); }]]);
             }
             if (st.towers.filter(t => t.lv >= 5).length >= 5) this.unlock('max5');
         },
@@ -584,13 +887,19 @@
             const ratio = st.lives / st.maxLives, stars = ratio >= 0.75 ? 3 : ratio >= 0.4 ? 2 : 1;
             const s = this.save(); s.maps = s.maps || {};
             const k = this.mapIdx + ':' + this.diff, r = s.maps[k] || {};
+            const prev = r.stars || 0, cc = clearCoins(st.mult);
+            const got = [['🏆 クリア', cc.clear]];
+            if (!prev) got.push(['🎉 はじめてのクリア', cc.first]);
+            if (stars === 3 && prev < 3) got.push(['★★★ はじめて', cc.star3]);
             r.stars = Math.max(r.stars || 0, stars); r.best = Math.max(r.best || 0, st.wave); s.maps[k] = r; this.writeSave(s);
             this.unlock('clear'); if (stars === 3) this.unlock('star3'); if (this.diff === 2 || this.diff === 3) this.unlock('hard');
             const all = MAPS.every((m, i) => DIFFS.some((d, j) => (s.maps[i + ':' + j] || {}).stars));
             if (all) this.unlock('all_maps');
+            const total = got.reduce((a, x) => a + x[1], 0);
+            this.addCoins(total);
             snd('clear', { gap: 0 });
             this.burst(GW / 2, GH / 2, '#ffd700', 60);
-            this.dialog(`🏆 ステージクリア！ ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, `${st.map.name}（${st.D.name}）を30ウェーブ守りきった！\n城のHP ${st.lives}/${st.maxLives}・たおした敵 ${st.kills}体\nこのまま続けると、どこまで守れるか挑戦できます。`, [['続ける', () => {}], ['ステージをえらぶ', () => this.toSetup()]]);
+            this.dialog(`🏆 ステージクリア！ ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, `${st.map.name}（${st.D.name}）を30ウェーブ守りきった！\n城のHP ${st.lives}/${st.maxLives}・たおした敵 ${st.kills}体\n\n${got.map(x => `${x[0]} 👑+${x[1]}`).join('\n')}\n👑 このステージで合計 +${st.earned}\n\nこのまま続けると、どこまで守れるか挑戦できます。`, [['続ける', () => {}], ['ステージをえらぶ', () => this.toSetup()], ['🎰 ガチャ', () => { this.tab = 'gacha'; this.toSetup(); }]]);
         },
         saveBest() { const s = this.save(); s.maps = s.maps || {}; const k = this.mapIdx + ':' + this.diff, r = s.maps[k] || {}; if (!r.best || this.st.wave > r.best) { r.best = this.st.wave; s.maps[k] = r; this.writeSave(s); } },
 
@@ -603,7 +912,7 @@
             const gx = Math.floor(fx), gy = Math.floor(fy);
             if (gx < 0 || gy < 0 || gx >= GW || gy >= GH) return;
             if (st.aiming === 'thunder') {
-                st.aiming = null; st.skillCd.thunder = SKILLS[0].cd;
+                st.aiming = null; st.skillCd.thunder = SKILLS[0].cd * st.cdMul;
                 const dmg = 150 + st.wave * 28; let killed = 0;
                 st.enemies.forEach(e => { if (e.hp > 0 && Math.hypot(e.x - fx, e.y - fy) <= 2.2) { this.damage(e, dmg); e.stunT = 1; if (e.hp <= 0) killed++; } });
                 st.fx.push({ bolt: true, x: fx, y: fy, t: 0.45, max: 0.45 }); st.fx.push({ x: fx, y: fy, r: 2.2, t: 0.45, max: 0.45, c: '#fff7a8' });
@@ -662,7 +971,7 @@
             if (!t) { const h = document.createElement('span'); h.className = 'td-hint'; h.textContent = '塔をタップすると、ここに強さと「合成・覚醒・売る」が出ます'; P.appendChild(h); return; }
             const sp = t.spec;
             const info = document.createElement('div'); info.className = 'td-info';
-            const name = document.createElement('b'); name.textContent = `${t.awake ? '✨' + (t.awakeName || '') + '（' + sp.name + '）' : sp.name} ${'★'.repeat(t.lv)}`;
+            const name = document.createElement('b'); name.textContent = `${t.awake ? '✨' + (t.awakeName || '') + '（' + sp.name + '）' : sp.name} ${'★'.repeat(t.lv)}${sp.ulv ? `（ユニットLv${sp.ulv}）` : ''}`;
             const dmg = sp.dmg * Math.pow(1.5, t.lv - 1) * (t.awake ? 2.2 : 1);
             const stat = document.createElement('span');
             stat.textContent = sp.kind === 'block' ? `HP ${Math.ceil(t.hp)}/${t.maxHp}` : sp.kind === 'aura' ? `まわりの塔を強化（範囲 ${sp.range}マス）` : `攻撃 ${Math.round(dmg)}・範囲 ${(sp.range + (t.lv - 1) * 0.2 + (t.awake ? 0.5 : 0)).toFixed(1)}・${(1 / sp.cd).toFixed(1)}回/秒`;
