@@ -2394,3 +2394,9 @@ x-ict { display: none !important; }
 .td-net-p { background: rgba(0, 0, 0, 0.45); border: 1px solid #4a5d3f; border-radius: 999px; padding: 3px 12px; font-size: 0.82rem; font-weight: bold; color: #e6ebf5; }
 .td-net-p.me { border-color: #ffd700; color: #ffe680; }
 .td-net-p.ko { opacity: 0.5; text-decoration: line-through; }
+
+/* 🌳 種もみの木（何回でも）・大樹・天地返し/創世の必要量 */
+.if-perk-next { color: #ffe680 !important; font-size: 0.72rem; }
+.if-bigperk { background: #2a2414; border-color: #b8962b; }
+.if-bigperk.got { background: #3d3410; border-color: #ffd700; }
+.if-ten-need { font-size: 0.75rem; color: #ffb3b3; margin-top: 2px; }
