@@ -2386,3 +2386,11 @@ x-ict { display: none !important; }
 .if-sousei { margin: 0 auto 10px; display: block; max-width: 520px; background: linear-gradient(#3fb6ff, #2156c9) !important; box-shadow: 0 4px 0 #0f2c70; }
 .if-sperk { background: #12233a; border-color: #3f7bbf; }
 .if-sperk.got { background: #18406a; border-color: #8fe3ff; }
+
+/* 🏰 キングの部屋（協力・対戦） */
+.td-room { display: block; width: 100%; margin-top: 8px; background: linear-gradient(#3a7bd5, #2756a0) !important; color: #fff; border: none; border-radius: 12px; padding: 10px; font-size: 1rem; box-shadow: 0 4px 0 #173463; }
+#td-net { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0; }
+#td-net[hidden] { display: none; }
+.td-net-p { background: rgba(0, 0, 0, 0.45); border: 1px solid #4a5d3f; border-radius: 999px; padding: 3px 12px; font-size: 0.82rem; font-weight: bold; color: #e6ebf5; }
+.td-net-p.me { border-color: #ffd700; color: #ffe680; }
+.td-net-p.ko { opacity: 0.5; text-decoration: line-through; }

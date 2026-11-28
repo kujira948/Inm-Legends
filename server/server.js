@@ -394,7 +394,7 @@ wss.on('connection', (ws) => {
             // 🟦 落ちものパズル・⚫ リバーシ
             if (typeof data.type === 'string' && data.type.startsWith('xg_')) {
                 ExtraGamesServer.handle(ws, data);
-                if (data.type !== 'xg_state' && data.type !== 'xg_attack') broadcastOnlinePlayers();
+                if (!['xg_state', 'xg_attack', 'xg_snap', 'xg_cmd', 'xg_hello'].includes(data.type)) broadcastOnlinePlayers();
                 return;
             }
 
@@ -690,6 +690,7 @@ Lobby.register('chess', { validate: BoardGamesServer.validateChess, start: (m, s
 Lobby.register('shogi', { validate: BoardGamesServer.validateShogi, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('reversi', { validate: ExtraGamesServer.validateReversi, start: m => { ExtraGamesServer.startReversi(m); broadcastOnlinePlayers(); } });
 Lobby.register('block', { validate: ExtraGamesServer.validateBlock, start: (m, st) => { ExtraGamesServer.startBlock(m, st); broadcastOnlinePlayers(); } });
+Lobby.register('king', { validate: ExtraGamesServer.validateKing, start: (m, st) => { ExtraGamesServer.startKing(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('mahjong', { validate: MahjongServer.validate, start: (m, st) => { MahjongServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 
 function removeFromQueues(ws) {

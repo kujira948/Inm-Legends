@@ -3587,6 +3587,7 @@ function handleServerMessage(data) {
     if (typeof data.type === 'string' && data.type.startsWith('xg_')) {
         if (window.Reversi) Reversi.onServer(data);
         if (window.BlockGame) BlockGame.onServer(data);
+        if (window.TowerDefense && TowerDefense.onServer) TowerDefense.onServer(data);
         return;
     }
     // 🀄 麻雀（mahjong.js）

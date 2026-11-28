@@ -99,7 +99,8 @@
                 ['📖 図鑑・デッキ', 'btn-blue', () => openKing('book')],
                 ['⬆ 強化', 'btn-green', () => openKing('up')],
                 ['🏅 実績', 'btn-purple', () => openKing('ach')],
-                ['🎓 チュートリアル', 'btn-teal', () => window.Coach && Coach.king()]],
+                ['🎓 チュートリアル', 'btn-teal', () => window.Coach && Coach.king()],
+                ['🌐 部屋でみんなと（協力・対戦）', 'btn-blue', () => window.RoomsUI && RoomsUI.openFor('king')]],
             howto: '道を通って城をねらうかかし軍団を、いなむーのユニットで止めよう。稲は撃つ、コーラは爆発、ソーダはまわりを強くする、盾は道で足止め。同じユニットを重ねると合成、Lv5で覚醒。王様のスキル（雷・回復・時間停止）も使える。',
             records: () => window.TowerDefense && TowerDefense.homeRecords ? TowerDefense.homeRecords() : []
         },
@@ -289,14 +290,15 @@
     setTimeout(tidy, 500);
 
     // ---------------- 🏠 部屋の一覧（全部のゲーム） ----------------
-    window.GAME_ICONS = { inamu: '🥤', chess: '♟', shogi: '☗', mahjong: '🀄', reversi: '⚫', block: '🟦' };
+    window.GAME_ICONS = { inamu: '🥤', chess: '♟', shogi: '☗', mahjong: '🀄', reversi: '⚫', block: '🟦', king: '🏰' };
     const ROOM_GAMES = [
         { id: 'inamu', name: 'いなむー', opts: [['rule', [['normal', '⚔ ふつう'], ['event', '🎉 イベント']]]] },
         { id: 'shogi', name: '将棋', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
         { id: 'chess', name: 'チェス', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
         { id: 'mahjong', name: '麻雀', opts: [['n', [[4, '👥4'], [3, '👥3'], [2, '👥2']]], ['length', [['east', '東風'], ['south', '半荘']]]] },
         { id: 'reversi', name: 'リバーシ', opts: [] },
-        { id: 'block', name: 'ブロック', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] }
+        { id: 'block', name: 'ブロック', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
+        { id: 'king', name: 'キング', opts: [['mode', [['coop', '🤝 協力'], ['vs', '⚔ 対戦']]], ['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]], ['map', [[0, '草原の道'], [1, '川ぞいの村'], [2, '月夜のうずまき'], [3, '砂漠のジグザグ'], [4, '雪山の近道']]], ['diff', [[1, 'ふつう'], [4, 'とてもかんたん'], [0, 'かんたん'], [2, 'むずかしい'], [3, '鬼']]]] }
     ];
     const RoomsUI = {
         pick: null, set: {},
@@ -329,6 +331,11 @@
             m.classList.remove('hidden');
             this.pick = null; this.renderCreate();
             if (window.Lobby) Lobby.mount(document.getElementById('rooms-lobby'), '*', { onCreate: () => { this.pick = this.pick ? null : 'shogi'; this.renderCreate(); } });
+        },
+        // その遊びを選んだ「部屋を作る」を出す（キングのホーム・キングの画面から）
+        openFor(game) {
+            this.open();
+            this.pick = game; this.set = {}; this.renderCreate();
         },
         close() {
             const m = document.getElementById('rooms-modal');

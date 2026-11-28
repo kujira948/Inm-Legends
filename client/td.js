@@ -7,11 +7,16 @@
 //   マップ5つ × 難しさ5つ。30ウェーブ守るとクリア（残りの城のHPで★1〜3）。実績12個
 //   👑 コイン（ウェーブ・クリアでもらう。難しさとステージで増える）→ 🎰 ガチャでユニットをアンロック（持っていたら 🧩かけら）
 //   📖 図鑑・🃏 デッキ（6体まで）・⬆ 強化（全体とユニットごと）。保存は inamu_td_save
+//   🌐 部屋（2026-11-28）: 🤝 協力（部屋を作った人＝host の画面でゲームを動かし、ほかの人は操作を送ってようすを受け取る。
+//      マナとスキルは1人ずつ・敵は人数で強くなる）／⚔ 対戦（それぞれのマップで守り、ウェーブを守ると相手に敵を送る。最後に残った人の勝ち）
+//      サーバーは server/extra-games-server.js（game: 'king'）。this.net に部屋の情報
 // =====================================================================
 (function () {
     'use strict';
     const GW = 16, GH = 9;
-    const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('td', k, o || { gap: 50 }); } catch (e) {} };
+    let sndHook = null, remote = false; // sndHook: 協力の host が、鳴らした音をほかの人に送る / remote: ほかの人の操作をしている間（メッセージ・エラー音を出さない）
+    const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('td', k, o || { gap: 50 }); } catch (e) {} if (sndHook) sndHook(k); };
+    const send = o => { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(o)); };
     const THEMES = {
         grass: { g1: '#4f9d4b', g2: '#489446', p1: '#cda56b', p2: '#c39a5e', edge: '#9c7a46', deco: ['#f6e05e', '#ff8fb1', '#ffffff'] },
         river: { g1: '#4a9a6a', g2: '#43905f', p1: '#c9b98a', p2: '#bfae7d', edge: '#8a7a52', deco: ['#7fd3ff', '#ffffff', '#b2f5ea'] },
@@ -183,7 +188,7 @@
         return cells;
     }
     function bar(x, px0, py0, w, f, col) { x.fillStyle = 'rgba(0,0,0,0.65)'; x.fillRect(px0, py0, w, 5); x.fillStyle = col; x.fillRect(px0 + 1, py0 + 1, Math.max(0, Math.min(1, f)) * (w - 2), 3); }
-    const err = () => { try { SoundManager.sfx('ui', 'error'); } catch (e) {} };
+    const err = () => { if (remote) return; try { SoundManager.sfx('ui', 'error'); } catch (e) {} };
 
     // ---------------- 👑 コイン・ガチャ・図鑑・デッキ・強化（この端末に保存） ----------------
     const STARTERS = ['RICE_BASIC', 'RICE_SPREAD', 'RICE_SHIELD_WOOD', 'COLA_STRAIGHT', 'SODA_SMALL'];
@@ -284,6 +289,7 @@
                         <div id="td-reward" class="td-reward"></div>
                         <div id="td-deck-mini" class="td-deck-mini"></div>
                         <button id="td-btn-start" class="bg-big td-start">▶ 出陣！</button>
+                        <button id="td-btn-room" class="td-room">🌐 部屋でみんなと遊ぶ（🤝 協力・⚔ 対戦）</button>
                     </div>
                     <div id="td-tab-other" class="td-tab-body" hidden></div>
                     <div class="bg-choice td-sub"><button id="td-btn-help">ℹ 遊び方</button><button id="td-btn-close">🏠 ホーム</button></div>
@@ -292,6 +298,7 @@
                     <div class="mg-top"><div class="mg-title" id="td-hud"></div>
                         <div class="bg-top-btns"><button id="td-btn-wave" title="次のウェーブ">▶ 次</button><button id="td-btn-speed" title="速さ">×1</button><button id="td-btn-pause" title="一時停止">⏸</button><button id="td-btn-exit" title="やめる">🚪</button></div></div>
                     <div id="td-next"></div>
+                    <div id="td-net" hidden></div>
                     <div id="td-wrap"><canvas id="td-canvas"></canvas><div id="td-banner"></div></div>
                     <div id="td-skills"></div>
                     <div id="td-panel"></div>
@@ -301,20 +308,22 @@
                 <div id="td-dialog" class="mg-dialog" hidden><div class="bg-panel" id="td-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
-            this.el = { root, setup: $('td-setup'), game: $('td-game'), canvas: $('td-canvas'), hud: $('td-hud'), next: $('td-next'), bar: $('td-bar'), panel: $('td-panel'), skills: $('td-skills'), msg: $('td-msg'), dialog: $('td-dialog'), dialogBody: $('td-dialog-body'), maps: $('td-maps'), diffs: $('td-diffs'), banner: $('td-banner'), coins: $('td-coins'), stars: $('td-stars'), owned: $('td-owned'), tabs: $('td-tabs'), tabStage: $('td-tab-stage'), tabOther: $('td-tab-other'), reward: $('td-reward'), deckMini: $('td-deck-mini') };
+            this.el = { root, setup: $('td-setup'), game: $('td-game'), canvas: $('td-canvas'), hud: $('td-hud'), next: $('td-next'), bar: $('td-bar'), panel: $('td-panel'), skills: $('td-skills'), msg: $('td-msg'), dialog: $('td-dialog'), dialogBody: $('td-dialog-body'), maps: $('td-maps'), diffs: $('td-diffs'), net: $('td-net'), banner: $('td-banner'), coins: $('td-coins'), stars: $('td-stars'), owned: $('td-owned'), tabs: $('td-tabs'), tabStage: $('td-tab-stage'), tabOther: $('td-tab-other'), reward: $('td-reward'), deckMini: $('td-deck-mini') };
             DIFF_ORDER.forEach(i => { const d = DIFFS[i]; const b = document.createElement('button'); b.textContent = d.name; const m = document.createElement('small'); m.textContent = ` 👑×${DIFF_MULT[i]}`; b.appendChild(m); b.dataset.i = i; this.el.diffs.appendChild(b); });
             this.el.tabs.onclick = e => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.tab; snd('place', { gap: 0 }); this.renderSetup(); } };
             this.el.diffs.onclick = e => { const b = e.target.closest('button'); if (b) { this.diff = +b.dataset.i; this.renderSetup(); } };
             this.el.maps.onclick = e => { const b = e.target.closest('.td-map'); if (b) { this.mapIdx = +b.dataset.i; this.renderSetup(); } };
             $('td-btn-start').onclick = () => this.start();
+            $('td-btn-room').onclick = () => { this.close(); if (window.RoomsUI) RoomsUI.openFor('king'); };
             $('td-btn-close').onclick = () => this.close();
             $('td-btn-help').onclick = () => this.dialog('📖 遊び方', '敵（かかし軍団）は道を通って城をねらってくる。城にたどり着かれると城のHPが減り、0になると負け。\n\n下の一覧からユニットを選び、草の上をタップして置く（盾は道の上）。置いた塔をタップすると、合成（強化）・覚醒・売却ができる。同じユニットを重ねて置いても合成。\n\n稲は撃つ、コーラは放物線で飛んで爆発（空のカラスには当たらない）、ソーダはまわりの塔を強くする、盾は敵を足止め。\n\n王様のスキル: ⚡ 雷（ボタンを押してから場所をタップ）、💚 城の修理、⏸ 時間停止。\n\nウェーブの終わりに、ためたマナの5%が利子でもらえる。30ウェーブ守ればクリア！\n\n👑 コイン: ウェーブを守るたびと、クリアでもらえる（難しいほど・後ろのステージほど多い。はじめてのクリアと★3はボーナス）。\n🎰 ガチャでユニットが仲間に。持っているユニットが出たら 🧩かけら。\n📖 図鑑でユニットを強化・デッキ（6体まで）を決める。⬆ 強化で全部の塔や城を強くできる。', [['OK', () => {}]]);
-            $('td-btn-exit').onclick = () => this.dialog('ステージをやめますか？', this.st ? `👑 ここまでのコイン +${this.st.earned}（もうもらっています）` : '', [['やめる', () => this.toSetup()], ['続ける', () => {}]]);
+            $('td-btn-exit').onclick = () => this.net ? this.dialog('部屋の対戦をぬけますか？', this.net.mode === 'vs' ? 'ぬけると負けになります。' : (this.net.host ? 'あなたは部屋を作った人なので、ぬけるとみんなのゲームが終わります。' : ''), [['ぬける', () => { this.leaveNet(); this.toSetup(); }], ['続ける', () => {}]])
+                : this.dialog('ステージをやめますか？', this.st ? `👑 ここまでのコイン +${this.st.earned}（もうもらっています）` : '', [['やめる', () => this.toSetup()], ['続ける', () => {}]]);
             $('td-btn-wave').onclick = () => this.nextWave(true);
             $('td-btn-speed').onclick = () => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 3 : 1; $('td-btn-speed').textContent = '×' + this.speed; };
             $('td-btn-pause').onclick = () => this.togglePause();
             this.el.canvas.addEventListener('click', e => this.clickCanvas(e));
-            window.addEventListener('keydown', e => { if (this.isOpen() && this.st && !this.el.game.hidden && (e.key === 'p' || e.key === 'P')) this.togglePause(); });
+            window.addEventListener('keydown', e => { if (this.isOpen() && this.st && !this.net && !this.el.game.hidden && (e.key === 'p' || e.key === 'P')) this.togglePause(); });
             window.addEventListener('resize', () => { if (this.isOpen() && this.st) this.layout(); });
             const hero = $('td-hero-cv').getContext('2d'); hero.imageSmoothingEnabled = false; hero.drawImage(castleSprite(), 0, 0);
         },
@@ -324,8 +333,8 @@
             this.el.root.hidden = false;
             this.toSetup();
         },
-        close() { cancelAnimationFrame(this.raf); this.raf = 0; this.st = null; if (this.el.root) this.el.root.hidden = true; if (window.Hub && Hub.current === 'king') Hub.renderRecords(); },
-        toSetup() { cancelAnimationFrame(this.raf); this.raf = 0; this.st = null; this.el.game.hidden = true; this.el.setup.hidden = false; this.el.dialog.hidden = true; this.renderSetup(); },
+        close() { if (this.net) this.leaveNet(); cancelAnimationFrame(this.raf); this.raf = 0; this.st = null; if (this.el.root) this.el.root.hidden = true; if (window.Hub && Hub.current === 'king') Hub.renderRecords(); },
+        toSetup() { if (this.net) this.leaveNet(); cancelAnimationFrame(this.raf); this.raf = 0; this.st = null; this.el.game.hidden = true; this.el.setup.hidden = false; this.el.dialog.hidden = true; this.renderSetup(); },
         drawPreview(cv, m) {
             const x = cv.getContext('2d'), th = THEMES[m.theme], cs = 10;
             const cells = pathCellsOf(m);
@@ -637,14 +646,17 @@
             this.st = { map, D, theme: THEMES[map.theme], pathCells, pts, segLen, total, deco, wave: 0, lives: D.lives + 2 * (g.castle || 0), maxLives: D.lives + 2 * (g.castle || 0), mana: D.mana + 15 * (g.mana || 0), regen: 1 + 0.15 * (g.regen || 0), cdMul: 1 - 0.04 * (g.skill || 0), mult: rewardMult(this.mapIdx, this.diff), earned: 0, deck: M.deck.slice(), ulv: Object.fromEntries(M.deck.map(k => [k, (M.units[k] || {}).lv || 0])), gups: { ...g }, towers: [], enemies: [], shots: [], fx: [], parts: [], nums: [], spawnQ: [], spawnT: 0, sel: null, pick: null, over: false, time: 0, waveActive: false, auto: 8, cleared: false, paused: false, skillCd: { thunder: 0, repair: 0, stop: 0 }, aiming: null, stopT: 0, shake: 0, castleFlash: 0, kills: 0 };
             this.speed = 1; this.el.root.querySelector('#td-btn-speed').textContent = '×1';
             this.el.root.querySelector('#td-btn-pause').textContent = '⏸';
+            this.el.root.querySelector('#td-btn-speed').hidden = !!this.net; this.el.root.querySelector('#td-btn-pause').hidden = !!this.net;
+            this.el.net.hidden = !this.net;
             this.el.setup.hidden = true; this.el.game.hidden = false; this.el.dialog.hidden = true;
             this.buildBar(); this.buildSkills(); this.layout(); this.renderNext(); this.renderPanel();
             this.say('ユニットを選んで、草の上に置こう。準備ができたら「▶ 次のウェーブ」');
             this.banner(`${map.name}（${D.name}）`);
+            if (this.net) this.netSetup();
             snd('wave', { gap: 0 });
             this.last = performance.now();
             cancelAnimationFrame(this.raf);
-            const loop = now => { this.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; if (!this.st) return; if (!this.st.paused) for (let i = 0; i < this.speed; i++) this.update(dt); this.draw(dt); };
+            const loop = now => { this.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; if (!this.st) return; if (this.isMirror()) this.mirrorTick(dt); else if (!this.st.paused) for (let i = 0; i < this.speed; i++) this.update(dt); this.draw(dt); if (this.net) this.netLoop(now); };
             this.raf = requestAnimationFrame(loop);
         },
         togglePause() { if (!this.st) return; this.st.paused = !this.st.paused; this.el.root.querySelector('#td-btn-pause').textContent = this.st.paused ? '▶' : '⏸'; this.say(this.st.paused ? '⏸ 一時停止中（もう一度押すと再開）' : ''); },
@@ -693,6 +705,7 @@
         },
         useSkill(sk) {
             const st = this.st; if (!st || st.over || st.skillCd[sk.id] > 0) return;
+            if (this.isMirror() && sk.id !== 'thunder') { this.cmd({ a: 'skill', id: sk.id }); return; }
             if (sk.id === 'thunder') { st.aiming = st.aiming === 'thunder' ? null : 'thunder'; st.pick = null; this.renderBar(); this.say(st.aiming ? '⚡ 雷を落とす場所をタップ' : ''); this.renderSkills(); return; }
             const end = st.pts[st.pts.length - 1];
             if (sk.id === 'repair') { if (st.lives >= st.maxLives) { this.say('城のHPはまんたんです。'); return; } st.lives = Math.min(st.maxLives, st.lives + 5); snd('heal', { gap: 0 }); this.burst(Math.min(GW - 0.5, end.x), end.y, '#7bed9f', 24); this.float(Math.min(GW - 0.5, end.x), end.y - 0.8, '+5 ❤', '#7bed9f'); }
@@ -707,8 +720,8 @@
             this.cell = Math.max(18, Math.floor(Math.min(vw / cols, vh / rows)));
             this.el.canvas.width = cols * this.cell; this.el.canvas.height = rows * this.cell;
         },
-        say(t) { this.el.msg.textContent = t || ''; },
-        banner(t) { const b = this.el.banner; b.textContent = t; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); },
+        say(t) { if (remote) return; this.el.msg.textContent = t || ''; },
+        banner(t) { if (this.netEv && this.net && this.net.host && this.net.mode === 'coop') this.netEv.push(['B', t]); const b = this.el.banner; b.textContent = t; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); },
         toast(t) { if (typeof Progress !== 'undefined' && Progress.toast) Progress.toast(t, true); else this.banner(t); },
 
         // ---------------- ウェーブ ----------------
@@ -743,10 +756,11 @@
         nextWave(early) {
             const st = this.st;
             if (!st || st.over || st.spawnQ.length) return;
+            if (this.isMirror()) { this.cmd({ a: 'wave' }); return; }
             if (early && st.waveActive) { st.mana += 5; this.float(2, 0.6, '早出し +💧5', '#9fe8ff'); }
             st.wave++;
             const w = st.wave;
-            const hp = (18 * Math.pow(1.17, w - 1) + w * 5) * st.D.hp;
+            const hp = (18 * Math.pow(1.17, w - 1) + w * 5) * st.D.hp * (this.net && this.net.mode === 'coop' ? 1 + 0.6 * (this.net.names.length - 1) : 1); // 協力は人数で強く
             st.spawnQ = this.waveList(w).map(t => ({ t, hp }));
             st.spawnT = 0; st.waveActive = true; st.auto = 10;
             if (w % 10 === 0) { snd('boss', { gap: 0 }); this.banner(`⚠ ウェーブ ${w}: かかし大王 が来る！`); st.shake = 0.6; }
@@ -767,9 +781,12 @@
             const st = this.st;
             if (!st || st.over) return;
             st.time += dt;
-            for (const k in st.skillCd) st.skillCd[k] = Math.max(0, st.skillCd[k] - dt);
+            for (const cd of (st.pcd || [st.skillCd])) for (const k in cd) cd[k] = Math.max(0, cd[k] - dt);
             if (st.stopT > 0) st.stopT -= dt;
-            st.mana += dt * (st.regen + st.towers.reduce((s, t) => s + (t.spec.mana || 0) * (t.awake ? 2 : 1), 0));
+            if (st.pm) st.pm.forEach((m, s) => { st.pm[s] += dt * (st.regen + st.towers.reduce((a, t) => a + (t.o === s ? (t.spec.mana || 0) * (t.awake ? 2 : 1) : 0), 0)); });
+            else st.mana += dt * (st.regen + st.towers.reduce((s, t) => s + (t.spec.mana || 0) * (t.awake ? 2 : 1), 0));
+            // ⚔ 対戦: 送られてきた敵
+            if (st.sendQ && st.sendQ.length) { st.sendT = (st.sendT || 0) - dt; if (st.sendT <= 0) { const q = st.sendQ.shift(); this.spawn(q.t, q.hp, 0); st.sendT = 0.45; } }
             if (st.spawnQ.length) {
                 st.spawnT -= dt;
                 if (st.spawnT <= 0) {
@@ -781,7 +798,8 @@
                 st.waveActive = false;
                 const interest = Math.min(30, Math.floor(st.mana * 0.05));
                 const bonus = Math.round((10 + st.wave * 2) * st.D.reward);
-                st.mana += bonus + interest;
+                if (st.pm) st.pm.forEach((m, i) => { st.pm[i] += bonus + Math.min(30, Math.floor(m * 0.05)); }); else st.mana += bonus + interest;
+                if (this.net && this.net.mode === 'vs') { const n = 2 + Math.floor(st.wave / 3); send({ type: 'xg_attack', n, wave: st.wave }); this.say(`⚔ ウェーブを守った！ 相手に敵を ${n}体 送った`); }
                 const cw = waveCoins(st.wave, st.mult); this.addCoins(cw);
                 this.float(GW / 2, 1, `ウェーブ ${st.wave} 防衛！ +💧${bonus}（利子 +${interest}） +👑${cw}`, '#ffe08a');
                 snd('coin', { gap: 0 });
@@ -789,7 +807,7 @@
                 if (window.Meta) Meta.emit('king', 'wave', { wave: st.wave });
                 if (st.wave >= 10) this.unlock('wave10');
                 if (st.wave >= 50) this.unlock('wave50');
-                if (st.wave === 30 && !st.cleared) this.clearStage();
+                if (st.wave === 30 && !st.cleared && !this.net) this.clearStage();
                 this.saveBest();
             } else if (!st.waveActive && st.wave > 0 && this.el.dialog.hidden) {
                 st.auto -= dt;
@@ -816,7 +834,7 @@
                     const dmgToShield = (E.size * 12 + st.wave) * dt * (e.t === 'boss' ? 4 : 1);
                     blk.hp -= dmgToShield; blk.hitT = 0.1;
                     if (blk.spec.reflect) this.damage(e, dmgToShield * blk.spec.reflect * 3, true);
-                    if (blk.spec.absorb) st.mana += dt * 0.5;
+                    if (blk.spec.absorb) { if (st.pm) st.pm[blk.o || 0] += dt * 0.5; else st.mana += dt * 0.5; }
                     if (blk.hp <= 0) { st.towers.splice(st.towers.indexOf(blk), 1); this.burst(blk.x + 0.5, blk.y + 0.5, '#c8a36b', 18); snd('blast'); if (st.sel === blk) { st.sel = null; this.renderPanel(); } }
                 } else e.d += e.speed * (1 - e.slow) * dt;
                 const q = this.posAt(e.d); e.x = q.x; e.y = q.y + (E.fly ? -0.25 : 0); e.dir = q.dir;
@@ -901,7 +919,7 @@
             for (const e of st.enemies) if (e.hp <= 0 && !e.escaped && !e.counted) {
                 e.counted = true; st.kills++;
                 const rw = Math.round((ENEMY[e.t].reward + Math.floor(st.wave / 5)) * st.D.reward);
-                st.mana += rw;
+                if (st.pm) st.pm.forEach((m, i) => { st.pm[i] += rw; }); else st.mana += rw;
                 this.float(e.x, e.y - 0.3, `+💧${rw}`, '#9fe8ff');
                 this.burst(e.x, e.y, e.t === 'boss' ? '#ff5f6d' : '#e8d39a', e.t === 'boss' ? 40 : 10);
                 snd('die', { gap: 50 });
@@ -917,13 +935,14 @@
             if (st.castleFlash > 0) st.castleFlash -= dt;
             if (st.lives <= 0 && !st.over) {
                 st.over = true; this.saveBest(); snd('castle', { gap: 0 }); try { if (window.SoundManager) SoundManager.sfx('ui', 'lose', { gap: 0 }); } catch (e) {}
+                if (this.net) { this.netOver(); return; }
                 this.dialog('🏰 城が落とされた…', `${st.map.name}（${st.D.name}）\nウェーブ ${st.wave} まで守りました。たおした敵: ${st.kills}体\n👑 もらったコイン: ${st.earned}`, [['もう一度', () => this.start()], ['ステージをえらぶ', () => this.toSetup()], ['🎰 ガチャ', () => { this.tab = 'gacha'; this.toSetup(); }]]);
             }
             if (st.towers.filter(t => t.lv >= 5).length >= 5) this.unlock('max5');
         },
         spawn(type, hp, d) {
             const E = ENEMY[type];
-            this.st.enemies.push({ t: type, hp, max: hp, d, speed: E.speed * (0.95 + Math.random() * 0.1), armor: E.armor + Math.floor(this.st.wave / 8), slowT: 0, slow: 0, poisonT: 0, poison: 0, burnT: 0, burn: 0, stunT: 0, hitT: 0, anim: Math.random() * 6, x: -1, y: 0, dir: 1 });
+            this.st.enemies.push({ id: (this._eid = (this._eid || 0) + 1), t: type, hp, max: hp, d, speed: E.speed * (0.95 + Math.random() * 0.1), armor: E.armor + Math.floor(this.st.wave / 8), slowT: 0, slow: 0, poisonT: 0, poison: 0, burnT: 0, burn: 0, stunT: 0, hitT: 0, anim: Math.random() * 6, x: -1, y: 0, dir: 1 });
         },
         hit(e, dmg, sp, t) {
             this.damage(e, dmg);
@@ -939,7 +958,7 @@
         },
         parts(x, y, c, n, sp) { for (let i = 0; i < n; i++) this.st.parts.push({ x, y, vx: (Math.random() - 0.5) * (sp || 2), vy: -Math.random() * (sp || 2), life: 0.4 + Math.random() * 0.4, c, s: 0.06 + Math.random() * 0.05 }); },
         burst(x, y, c, n) { this.parts(x, y, c, n, 3.2); },
-        float(x, y, text, c) { this.st.nums.push({ x, y, text, life: 1.4, c, big: true }); },
+        float(x, y, text, c) { if (this.netEv && this.net && this.net.host && this.net.mode === 'coop' && this.netEv.length < 40) this.netEv.push(['F', Math.round(x * 100) / 100, Math.round(y * 100) / 100, text, c]); this.st.nums.push({ x, y, text, life: 1.4, c, big: true }); },
         clearStage() {
             const st = this.st; st.cleared = true;
             const ratio = st.lives / st.maxLives, stars = ratio >= 0.75 ? 3 : ratio >= 0.4 ? 2 : 1;
@@ -968,8 +987,14 @@
             const r = this.el.canvas.getBoundingClientRect();
             let fx = (ev.clientX - r.left) / r.width * (this.portrait ? GH : GW), fy = (ev.clientY - r.top) / r.height * (this.portrait ? GW : GH);
             if (this.portrait) [fx, fy] = [fy, fx];
+            this.clickCell(fx, fy);
+        },
+        clickCell(fx, fy) {
+            const st = this.st; if (!st || st.over) return;
             const gx = Math.floor(fx), gy = Math.floor(fy);
             if (gx < 0 || gy < 0 || gx >= GW || gy >= GH) return;
+            if (st.aiming === 'thunder' && this.isMirror()) { st.aiming = null; this.cmd({ a: 'skill', id: 'thunder', x: Math.round(fx * 100) / 100, y: Math.round(fy * 100) / 100 }); this.say(''); this.renderSkills(); return; }
+            if (st.pick && this.isMirror()) { this.cmd({ a: 'place', k: st.pick, x: gx, y: gy }); return; }
             if (st.aiming === 'thunder') {
                 st.aiming = null; st.skillCd.thunder = SKILLS[0].cd * st.cdMul;
                 const dmg = 150 + st.wave * 28; let killed = 0;
@@ -990,7 +1015,7 @@
                 if ((sp.kind === 'block') !== onPath) { this.say(sp.kind === 'block' ? '盾は道の上に置きます。' : '道の上には置けません（盾だけ置けます）。'); err(); return; }
                 if (st.mana < sp.cost) { this.say('💧マナが足りません。'); err(); return; }
                 st.mana -= sp.cost;
-                st.towers.push({ key: st.pick, spec: sp, x: gx, y: gy, lv: 1, cd: 0, hp: sp.hp || 0, maxHp: sp.hp || 0, spent: sp.cost, haste: 0, power: 0, recoil: 0, hitT: 0, placed: st.time });
+                st.towers.push({ o: st.me || 0, key: st.pick, spec: sp, x: gx, y: gy, lv: 1, cd: 0, hp: sp.hp || 0, maxHp: sp.hp || 0, spent: sp.cost, haste: 0, power: 0, recoil: 0, hitT: 0, placed: st.time });
                 snd('place', { gap: 0 }); this.parts(gx + 0.5, gy + 0.8, '#cfe8b0', 8, 1.5);
                 this.renderBar();
                 return;
@@ -1002,6 +1027,7 @@
         awakenCost(t) { return Math.round(t.spec.cost * 6); },
         upgrade(t) {
             const st = this.st;
+            if (this.isMirror()) { this.cmd({ a: 'up', x: t.x, y: t.y }); return; }
             if (t.lv >= 5) { this.say(t.awake ? 'もう最強です（覚醒ずみ）。' : 'Lv5です。「覚醒」でさらに強くなれます。'); return; }
             const c = this.upgradeCost(t);
             if (st.mana < c) { this.say(`💧マナが足りません（合成に ${c}）。`); err(); return; }
@@ -1013,6 +1039,7 @@
         },
         awaken(t) {
             const st = this.st, c = this.awakenCost(t);
+            if (this.isMirror()) { this.cmd({ a: 'awake', x: t.x, y: t.y }); return; }
             if (t.lv < 5 || t.awake) return;
             if (st.mana < c) { this.say(`💧マナが足りません（覚醒に ${c}）。`); err(); return; }
             st.mana -= c; t.spent += c; t.awake = true;
@@ -1040,9 +1067,16 @@
             if (t.lv < 5) { const up = document.createElement('button'); up.className = 'td-up'; up.textContent = `⬆ 合成（💧${this.upgradeCost(t)}）`; up.onclick = () => this.upgrade(t); btns.appendChild(up); }
             else if (!t.awake) { const aw = document.createElement('button'); aw.className = 'td-awake'; aw.textContent = `✨ 覚醒（💧${this.awakenCost(t)}）`; aw.onclick = () => this.awaken(t); btns.appendChild(aw); }
             const sell = document.createElement('button'); sell.className = 'td-sell'; sell.textContent = `売る（💧${Math.floor(t.spent * 0.6)}）`;
-            sell.onclick = () => { st.mana += Math.floor(t.spent * 0.6); st.towers.splice(st.towers.indexOf(t), 1); st.sel = null; snd('coin', { gap: 0 }); this.renderPanel(); this.renderBar(); };
+            sell.onclick = () => this.sell(t);
+            if (st.pm && (t.o || 0) !== st.me) { sell.disabled = true; sell.textContent = `${(this.net.names[t.o || 0] || '').slice(0, 8)} の塔`; }
             btns.appendChild(sell);
             P.append(info, btns);
+        },
+        sell(t) {
+            const st = this.st;
+            if (st.pm && (t.o || 0) !== st.me) { this.say('ほかの人の塔は売れません。'); err(); return; }
+            if (this.isMirror()) { this.cmd({ a: 'sell', x: t.x, y: t.y }); return; }
+            st.mana += Math.floor(t.spent * 0.6); st.towers.splice(st.towers.indexOf(t), 1); if (st.sel === t) st.sel = null; snd('coin', { gap: 0 }); this.renderPanel(); this.renderBar();
         },
         dialog(title, text, buttons) {
             const body = this.el.dialogBody; body.innerHTML = '';
@@ -1162,9 +1196,195 @@
             x.restore();
             const next = !st.waveActive && st.wave > 0 ? `（次まで ${Math.ceil(st.auto)}秒）` : '';
             this.el.hud.textContent = `🏰 ウェーブ ${st.wave}${next}　❤ ${Math.max(0, st.lives)}/${st.maxLives}　💧 ${Math.floor(st.mana)}`;
+            if (this.net && this._t % 15 === 0) this.renderNet();
             if ((this._t = (this._t || 0) + 1) % 10 === 0) { this.renderBar(); this.renderSkills(); if (st.sel && st.sel.spec.kind === 'block') this.renderPanel(); }
         }
     };
+    // =====================================================================
+    // 🌐 部屋（協力・対戦）
+    // =====================================================================
+    Object.assign(TD, {
+        isMirror() { return !!(this.net && this.net.mode === 'coop' && !this.net.host); },
+        cmd(c) { send({ type: 'xg_cmd', cmd: c }); snd('place', { gap: 60 }); },
+        specFor(seat, key) { const s = this.specsBy && this.specsBy[seat]; return (s && s[key]) || upgradedSpec(key, 0, {}); },
+        netSetup() {
+            const st = this.st, N = this.net;
+            st.me = N.seat; this.netEv = []; this._snapT = 0; this._stateT = 0;
+            this.specsBy = this.specsBy || {}; this.specsBy[N.seat] = this.specs;
+            if (N.mode === 'coop') {
+                // マナとスキルは1人ずつ。st.mana・st.skillCd は「自分の分」
+                st.pm = N.names.map(() => st.mana); st.pcd = N.names.map(() => ({ thunder: 0, repair: 0, stop: 0 }));
+                Object.defineProperty(st, 'mana', { get() { return this.pm[this.me]; }, set(v) { this.pm[this.me] = v; }, configurable: true });
+                Object.defineProperty(st, 'skillCd', { get() { return this.pcd[this.me]; }, set(v) { this.pcd[this.me] = v; }, configurable: true });
+                sndHook = N.host ? (k => { if (this.netEv.length < 60 && !this.netEv.some(e => e[0] === 'S' && e[1] === k)) this.netEv.push(['S', k]); }) : null;
+            } else { st.sendQ = []; sndHook = null; }
+            send({ type: 'xg_hello', prof: { deck: st.deck, ulv: st.ulv, gups: st.gups } });
+            this.say(N.mode === 'coop' ? `🤝 ${N.names.length}人で協力！ みんなで城を守ろう（マナは1人ずつ・敵は人数で強い）` : `⚔ ${N.names.length}人で対戦！ ウェーブを守ると相手に敵を送る。最後まで城が残った人の勝ち`);
+            this.renderNet();
+        },
+        netLoop(now) {
+            const N = this.net, st = this.st;
+            if (!N || !st || N.ended) return;
+            if (N.mode === 'coop' && N.host && now - this._snapT >= 100) { this._snapT = now; this.netSnap(); }
+            if (N.mode === 'vs' && now - this._stateT >= 1000) { this._stateT = now; send({ type: 'xg_state', wave: st.wave, lives: Math.max(0, st.lives), max: st.maxLives, kills: st.kills }); }
+        },
+        // host: 画面のようすを、ほかの人へ（1秒に10回）
+        netSnap() {
+            const st = this.st, r2 = v => Math.round(v * 100) / 100;
+            const s = {
+                w: st.wave, l: st.lives, ml: st.maxLives, wa: st.waveActive ? 1 : 0, au: r2(st.auto), so: r2(st.stopT), k: st.kills, q: st.spawnQ.length,
+                pm: st.pm.map(m => Math.floor(m)), cd: st.pcd.map(c => [r2(c.thunder), r2(c.repair), r2(c.stop)]),
+                tw: st.towers.map(t => [t.key, t.x, t.y, t.lv, t.awake ? 1 : 0, Math.round(t.hp), Math.round(t.maxHp), t.o || 0, t.spent, t.hitT > 0 ? 1 : 0]),
+                en: st.enemies.map(e => [e.id, e.t, r2(e.x), r2(e.y), Math.round(e.hp), Math.round(e.max), e.dir, (e.slowT > 0 ? 1 : 0) | (e.stunT > 0 ? 2 : 0) | (e.hitT > 0 ? 4 : 0)]),
+                sh: st.shots.filter(x => !(x.delay > 0)).slice(0, 80).map(x => x.shell ? [1, r2(x.x0), r2(x.y0), r2(x.x1), r2(x.y1), r2(x.t), x.dur, x.sp.slow ? 1 : 0] : [0, r2(x.x), r2(x.y), r2(x.ang), x.sp.poison ? 1 : 0]),
+                fx: st.fx.slice(-30).map(f => f.bolt ? ['b', r2(f.x), r2(f.y), r2(f.t), f.max] : [f.line ? 'l' : f.boom ? 'o' : 'c', r2(f.x), r2(f.y), r2(f.r || 0), r2(f.t), f.max, f.c, r2(f.x2 || 0), r2(f.y2 || 0)]),
+                ev: this.netEv.splice(0)
+            };
+            send({ type: 'xg_snap', s: JSON.stringify(s) });
+        },
+        // ほかの人の画面: host から来たようすを入れる（敵は前の場所から次の場所へなめらかに動かす）
+        applySnap(s) {
+            const st = this.st; if (!st) return;
+            const prevW = st.wave, prevWa = st.waveActive;
+            if (s.l < st.lives) { st.castleFlash = 0.35; st.shake = Math.max(st.shake, 0.25); }
+            st.wave = s.w; st.lives = s.l; st.maxLives = s.ml; st.waveActive = !!s.wa; st.auto = s.au; st.stopT = s.so; st.kills = s.k;
+            st.pm = s.pm; st.pcd = s.cd.map(c => ({ thunder: c[0], repair: c[1], stop: c[2] })); st.spawnQ = new Array(s.q).fill(null);
+            const old = new Map(st.towers.map(t => [t.x + ',' + t.y, t]));
+            st.towers = s.tw.map(([key, x, y, lv, aw, hp, mh, o, spent, hit]) => {
+                let t = old.get(x + ',' + y);
+                if (!t || t.key !== key) t = { key, x, y, placed: st.time, cd: 0, recoil: 0, haste: 0, power: 0, hitT: 0 };
+                Object.assign(t, { spec: this.specFor(o, key), lv, hp, maxHp: mh, o, spent });
+                if (hit) t.hitT = 0.1;
+                if (aw && !t.awake) { t.awake = true; const a = awakenSprite(key); t.awakeSprite = a && a.sprite; t.awakeName = a && a.name; }
+                return t;
+            });
+            if (st.sel) st.sel = st.towers.find(t => t.x === st.sel.x && t.y === st.sel.y) || null;
+            const now = performance.now(), em = new Map(st.enemies.map(e => [e.id, e])), seen = new Set();
+            st.enemies = s.en.map(([id, t, x, y, hp, max, dir, fl]) => {
+                seen.add(id);
+                let e = em.get(id);
+                if (!e) e = { id, t, x, y, px: x, py: y, anim: Math.random() * 6 }; else { e.px = e.x; e.py = e.y; }
+                Object.assign(e, { tx: x, ty: y, lt: now, hp, max, dir, slowT: fl & 1 ? 1 : 0, stunT: fl & 2 ? 1 : 0 });
+                if (fl & 4) e.hitT = 0.08;
+                return e;
+            });
+            for (const [id, e] of em) if (!seen.has(id)) this.burst(e.x, e.y, e.t === 'boss' ? '#ff5f6d' : '#e8d39a', e.t === 'boss' ? 30 : 8);
+            st.shots = s.sh.map(a => a[0] ? { shell: true, x0: a[1], y0: a[2], x1: a[3], y1: a[4], t: a[5], dur: a[6], sp: { slow: !!a[7] }, spin: 0 } : { x: a[1], y: a[2], ang: a[3], sp: { poison: !!a[4] } });
+            st.fx = s.fx.map(a => a[0] === 'b' ? { bolt: true, x: a[1], y: a[2], t: a[3], max: a[4] } : { line: a[0] === 'l', boom: a[0] === 'o', x: a[1], y: a[2], r: a[3], t: a[4], max: a[5], c: a[6], x2: a[7], y2: a[8] });
+            for (const ev of s.ev || []) { if (ev[0] === 'B') this.banner(ev[1]); else if (ev[0] === 'F') this.float(ev[1], ev[2], ev[3], ev[4]); else if (ev[0] === 'S') snd(ev[1], { gap: 40 }); }
+            if (prevWa && !st.waveActive && st.wave > 0) { this.addCoins(waveCoins(st.wave, st.mult)); if (window.Meta) Meta.emit('king', 'wave', { wave: st.wave }); }
+            if (s.w !== prevW) this.renderNext();
+            if (st.sel && (this._selT = (this._selT || 0) + 1) % 3 === 0) this.renderPanel();
+        },
+        mirrorTick(dt) {
+            const st = this.st, now = performance.now();
+            st.time += dt;
+            for (const e of st.enemies) { const f = Math.min(1, (now - e.lt) / 110); e.x = e.px + (e.tx - e.px) * f; e.y = e.py + (e.ty - e.py) * f; if (!(st.stopT > 0)) e.anim += dt * 6; if (e.hitT > 0) e.hitT -= dt; }
+            for (const s of st.shots) if (s.shell) s.t = Math.min(s.dur, s.t + dt);
+            for (const f of st.fx) f.t -= dt; st.fx = st.fx.filter(f => f.t > 0);
+            for (const t of st.towers) if (t.hitT > 0) t.hitT -= dt;
+            for (const c of st.pcd || []) for (const k in c) c[k] = Math.max(0, c[k] - dt);
+            for (const p of st.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 3 * dt; p.life -= dt; } st.parts = st.parts.filter(p => p.life > 0);
+            for (const n of st.nums) { n.y -= dt * 0.8; n.life -= dt; } st.nums = st.nums.filter(n => n.life > 0);
+            if (st.shake > 0) st.shake -= dt; if (st.castleFlash > 0) st.castleFlash -= dt;
+        },
+        // host: ほかの人の操作を、その人のマナ・ユニットで行う
+        remoteCmd(seat, c) {
+            const st = this.st;
+            if (!st || st.over || !this.specsBy[seat] || seat === this.net.seat || typeof c !== 'object' || !c) return;
+            const keep = { me: st.me, specs: this.specs, pick: st.pick, aiming: st.aiming, sel: st.sel };
+            remote = true; st.me = seat; this.specs = this.specsBy[seat];
+            try {
+                const ix = Number.isInteger(c.x) && Number.isInteger(c.y), t = ix ? st.towers.find(q => q.x === c.x && q.y === c.y) : null;
+                if (c.a === 'place' && ix && this.specs[c.k]) { st.pick = c.k; st.aiming = null; this.clickCell(c.x + 0.5, c.y + 0.5); }
+                else if (c.a === 'up' && t) this.upgrade(t);
+                else if (c.a === 'awake' && t) this.awaken(t);
+                else if (c.a === 'sell' && t) this.sell(t);
+                else if (c.a === 'wave') this.nextWave(true);
+                else if (c.a === 'skill') {
+                    const sk = SKILLS.find(s => s.id === c.id);
+                    if (sk && sk.id === 'thunder') { if (!(st.skillCd.thunder > 0) && isFinite(c.x) && isFinite(c.y)) { st.aiming = 'thunder'; st.pick = null; this.clickCell(+c.x, +c.y); } }
+                    else if (sk) this.useSkill(sk);
+                }
+            } catch (e) {}
+            remote = false; st.me = keep.me; this.specs = keep.specs; st.pick = keep.pick; st.aiming = keep.aiming;
+            st.sel = keep.sel && st.towers.includes(keep.sel) ? keep.sel : null;
+            this.renderPanel(); this.renderBar(); this.renderSkills();
+        },
+        // ⚔ 対戦: 送られてきた敵（送った人のウェーブの強さ）
+        receive(n, w, from) {
+            const st = this.st; if (!st || st.over || !st.sendQ) return;
+            const types = ['normal', 'fast', 'swarm', 'tank', 'crow', 'healer'], kinds = Math.min(types.length, 2 + Math.floor(w / 5));
+            const base = (18 * Math.pow(1.17, w - 1) + w * 5) * st.D.hp * 0.9;
+            for (let i = 0; i < n; i++) { const t = types[i % kinds]; st.sendQ.push({ t, hp: base * ENEMY[t].hp }); }
+            this.banner(`⚔ ${this.net.names[from] || '相手'} から敵が ${n}体 来る！`); snd('boss', { gap: 0 }); st.shake = 0.3;
+        },
+        netOver() {
+            const st = this.st, N = this.net;
+            if (N.mode === 'coop') { if (N.host) send({ type: 'xg_over', wave: st.wave, kills: st.kills }); }
+            else { send({ type: 'xg_dead' }); this.dialog('🏰 城が落とされた…', `ウェーブ ${st.wave} まで守りました。
+ほかの人の結果を待っています…`, [['ぬける', () => { this.leaveNet(); this.toSetup(); }]]); }
+        },
+        leaveNet() {
+            if (!this.net) return;
+            if (!this.net.ended) send({ type: 'xg_leave' });
+            this.net = null; sndHook = null; remote = false;
+            if (this.el.net) this.el.net.hidden = true;
+        },
+        renderNet() {
+            const N = this.net, st = this.st, box = this.el.net; if (!N || !st || !box) return;
+            box.innerHTML = '';
+            N.names.forEach((nm, i) => {
+                const d = document.createElement('span'); d.className = 'td-net-p' + (i === N.seat ? ' me' : '');
+                if (N.mode === 'coop') d.textContent = `${i === N.seat ? '👤' : '👥'} ${nm}${i === N.seat ? '（あなた）' : ''}　💧${Math.floor((st.pm || [])[i] || 0)}${N.left && N.left[i] ? '（ぬけた）' : ''}`;
+                else { const o = i === N.seat ? { wave: st.wave, lives: Math.max(0, st.lives), max: st.maxLives } : (N.opp[i] || {}); const ko = N.alive[i] === false; d.classList.toggle('ko', ko); d.textContent = `${i === N.seat ? '👤' : '⚔'} ${nm}${i === N.seat ? '（あなた）' : ''}　${ko ? '💀 KO' : `❤ ${o.lives ?? '-'}/${o.max ?? '-'}・ウェーブ ${o.wave ?? 0}`}`; }
+                box.appendChild(d);
+            });
+        },
+        onServer(d) {
+            if (d.game !== 'king') return;
+            const N = this.net;
+            switch (d.type) {
+                case 'xg_start':
+                    if (!this.el.root) this.init();
+                    if (window.Lobby) { Lobby.started(); }
+                    if (window.closeOtherGames) closeOtherGames(this);
+                    if (this.net) this.leaveNet();
+                    this.el.root.hidden = false;
+                    this.mapIdx = Math.max(0, Math.min(MAPS.length - 1, d.map | 0)); this.diff = DIFFS[d.diff] ? d.diff : 1;
+                    this.specsBy = {};
+                    this.net = { mode: d.mode === 'vs' ? 'vs' : 'coop', seat: d.seat, host: d.seat === d.host, names: d.names, opp: {}, alive: d.names.map(() => true), left: {}, ended: false };
+                    this.start();
+                    break;
+                case 'xg_hello': if (N && d.prof && Array.isArray(d.prof.deck)) { const p = d.prof; this.specsBy[d.seat] = Object.fromEntries(p.deck.filter(k => typeof k === 'string' && unitDef(k).name).slice(0, DECK_MAX).map(k => [k, upgradedSpec(k, (p.ulv || {})[k] || 0, p.gups || {})])); if (d.seat === N.seat) this.specsBy[d.seat] = this.specs; } break;
+                case 'xg_cmd': if (N && N.mode === 'coop' && N.host) this.remoteCmd(d.seat, d.cmd); break;
+                case 'xg_snap': if (this.isMirror() && this.st) { try { this.applySnap(JSON.parse(d.s)); } catch (e) {} } break;
+                case 'xg_state': if (N) { N.opp[d.seat] = { wave: d.wave, lives: d.lives, max: d.max, kills: d.kills }; } break;
+                case 'xg_garbage': if (N && N.mode === 'vs') this.receive(d.n, d.wave, d.from); break;
+                case 'xg_sent': if (N && d.to !== N.seat) this.say(`⚔ ${N.names[d.from]} → ${N.names[d.to]} に敵 ${d.n}体`); break;
+                case 'xg_ko': if (N) { N.alive[d.seat] = false; if (d.seat !== N.seat) this.banner(`💥 ${N.names[d.seat]} の城が落ちた！`); this.renderNet(); } break;
+                case 'xg_left': if (N) { N.left[d.seat] = true; this.say(`🚪 ${N.names[d.seat]} がぬけました（塔はそのまま）`); this.renderNet(); } break;
+                case 'xg_end': {
+                    if (!N || !this.st) return;
+                    N.ended = true; this.st.over = true;
+                    const st = this.st, back = [['部屋の一覧へ', () => { this.leaveNet(); this.close(); if (window.RoomsUI) RoomsUI.openFor('king'); }], ['キングへ', () => { this.leaveNet(); this.toSetup(); }]];
+                    if (d.coop) {
+                        try { if (window.SoundManager) SoundManager.sfx('ui', d.hostLeft ? 'error' : 'lose', { gap: 0 }); } catch (e) {}
+                        this.dialog(d.hostLeft ? '部屋を作った人がぬけました' : '🏰 城が落とされた…', d.hostLeft ? 'ゲームはここで終わりです。' : `みんなで ウェーブ ${d.wave} まで守りました！
+たおした敵: ${d.kills}体
+👑 もらったコイン: ${st.earned}`, back);
+                    } else {
+                        const win = d.winner === N.seat;
+                        try { if (window.SoundManager) SoundManager.sfx('ui', win ? 'win' : 'lose', { gap: 0 }); } catch (e) {}
+                        if (win) this.addCoins(Math.round(50 * st.mult));
+                        this.dialog(win ? '🏆 あなたの勝ち！' : d.winner >= 0 ? `🏆 ${N.names[d.winner]} の勝ち` : '引き分け', `ウェーブ ${st.wave}・たおした敵 ${st.kills}体${win ? `
+👑 勝ったボーナス +${Math.round(50 * st.mult)}` : ''}`, back);
+                    }
+                    break;
+                }
+            }
+        }
+    });
     TD.ACH_LIST = ACH;
     window.TowerDefense = TD;
 })();

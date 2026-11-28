@@ -164,6 +164,28 @@ module.exports = async function browserTest() {
         await A(`document.getElementById('hub-wall-toggle').click(); 1`); await sleep(400);
         ok(await A(`document.body.classList.contains('hub-closed') && document.getElementById('hub-list').classList.contains('closed')`), 'ホーム: 右のゲームの一覧をしまえる');
         await A(`document.getElementById('hub-wall-toggle').click(); 1`);
+        // 🏰 キングの部屋: 協力（host の画面で動かし、ほかの人の操作が届く）・対戦（敵を送る・最後に残った人の勝ち）
+        for (const mode of ['coop', 'vs']) {
+            await A(`Lobby.create('king', { mode: '${mode}', n: 2, map: 0, diff: 4 }); 1`); await sleep(600);
+            await B(`document.querySelector('#rooms-lobby .lb-join').click(); 1`); await sleep(600);
+            await A(`document.querySelector('#rooms-lobby .lb-start').click(); 1`); await sleep(1500);
+            const hostA = await A(`!!(TowerDefense.net && TowerDefense.net.host)`), H = hostA ? A : B, C = hostA ? B : A;
+            if (mode === 'coop') {
+                await C(`(() => { const T = TowerDefense, st = T.st; st.pick = Object.keys(T.specs)[0]; T.clickCell(4.5, 2.5); T.nextWave(true); })(); 1`); await sleep(1500);
+                ok(await H(`TowerDefense.st.towers.some(t => t.x === 4 && t.y === 2 && t.o === 1) && TowerDefense.st.wave === 1 && TowerDefense.st.pm[1] < TowerDefense.st.pm[0]`)
+                    && await C(`TowerDefense.isMirror() && TowerDefense.st.towers.length === 1 && TowerDefense.st.wave === 1 && TowerDefense.st.enemies.length > 0`), 'キングの部屋（協力）: ほかの人が置いた塔とウェーブが、みんなの画面に出る（マナは1人ずつ）');
+                await H(`TowerDefense.st.lives = 0; 1`); await sleep(1200);
+                ok(await C(`document.getElementById('td-dialog-body').textContent.includes('ウェーブ 1 まで守りました')`), 'キングの部屋（協力）: 城が落ちると、みんなに結果が出る');
+            } else {
+                await H(`(() => { const T = TowerDefense; T.nextWave(true); T.st.spawnQ = []; })(); 1`); await sleep(300);
+                await H(`TowerDefense.st.enemies.forEach(e => e.hp = 0); 1`); await sleep(1500);
+                ok(await C(`TowerDefense.st.enemies.length + (TowerDefense.st.sendQ || []).length >= 2`), 'キングの部屋（対戦）: ウェーブを守ると、相手に敵が送られる');
+                await C(`TowerDefense.st.lives = 0; 1`); await sleep(1200);
+                ok(await H(`document.getElementById('td-dialog-body').textContent.includes('あなたの勝ち')`), 'キングの部屋（対戦）: 最後まで城が残った人の勝ち');
+            }
+            await A(`TowerDefense.close(); 1`); await B(`TowerDefense.close(); 1`); await sleep(400);
+        }
+        await A(`Hub.select('inamu'); 1`); await B(`Hub.select('inamu'); 1`);
         const bId = await B(`myPlayerId`);
         await A(`DM.open(${JSON.stringify(bId)}, 'Ren'); DM.el.input.value = 'やあ'; DM.send(); 1`); await sleep(500);
         ok((await B(`[...DM.convs.values()].map(c => c.msgs.map(m => m.text).join()).join()`)) === 'やあ' && await A(`DM.convs.get(${JSON.stringify(bId)}).msgs[0].me === true`), '個人チャット: オンラインの人にだけ届く');
