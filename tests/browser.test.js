@@ -156,6 +156,13 @@ module.exports = async function browserTest() {
         await A(`TowerDefense.close(); localStorage.removeItem('inamu_idle'); IdleFarm.open(); 1`);
         await A(`(() => { const r = IdleFarm.el.scene.getBoundingClientRect(); for (let i = 0; i < 20; i++) IdleFarm.tap(r.left + 50, r.top + 50); IdleFarm.buy(0); })(); 1`);
         ok(await A(`IdleFarm.s.owned[0] === 1 && IdleFarm.rps() > 0`), '放置農園: タップしてお米をため、働き手を雇える');
+        ok(await A(`(() => { const F = IdleFarm; Object.assign(F.s, { rice: 5e9, total: 5e10, owned: [50, 40, 30, 20, 10, 5, 2, 0, 0, 0], seeds: 25, spent: 10, rebirths: 6 }); F.tick();
+            F.startResearch('prod'); F.s.resCur.end = Date.now() - 1; F.tick(); const res = F.s.res.prod === 1;
+            const keep = F.s.owned[0]; F.askChallenge('c4'); document.querySelector('#if-dialog-body button').click(); const fresh = F.s.chal === 'c4' && F.s.rice === 0;
+            F.s.rice = 1e9; F.buyN = 0; F.buy(0); const cap = F.s.owned[0] === 10; F.s.total = 2e7; F.tick(); const won = !!F.s.chals.c4 && !F.s.chal && F.s.owned[0] === keep; F.el.dialog.hidden = true;
+            F.askTenchi(); document.querySelector('#if-dialog-body button').click(); const ten = F.s.ears === 1 && F.s.seeds === 0 && F.s.res.prod === 1 && F.s.tenchis === 1;
+            F.s.auto.reb = true; F.s.auto.rebN = 1; F.s.total = 1e11; F.tick(); const reb = F.s.rebirths === 7 && F.s.seeds > 0;
+            return res && fresh && cap && won && ten && reb; })()`), '農園: 研究・チャレンジ（終わると前の農園にもどる）・天地返し・自動で転生');
         await A(`IdleFarm.close(); RhythmGame.open(); RhythmGame.songIdx = 0; RhythmGame.diff = 0; RhythmGame.start(); 1`);
         await A(`window.__rh = setInterval(() => { const R = RhythmGame, P = R.play; if (!P) return; const t = R.now(); for (const n of P.notes) if (!n.done && !n.holding && Math.abs(n.t - t) < 0.02) { R.hit(n.lane, n.type === 'flick'); if (n.type === 'hold') setTimeout(() => R.release(n.lane), (n.end - n.t) * 1000 + 30); } }, 8); 1`);
         await sleep(5000);

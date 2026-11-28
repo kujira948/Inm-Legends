@@ -6,6 +6,10 @@
 //   転生: お米をたくさんとったら最初からやり直し、種もみをもらう（使わない種もみ1つで生産+5%）
 //          種もみで「種もみの木」の力を覚える（自動タップ・値引き・閉じている間の時間を長く…）
 //   実績20個（1つで生産+1%）。閉じている間も増える（ふつうは8時間・半分の速さ）
+//   🧪 研究所: 時間がたつと終わる研究（閉じている間も進む）。ずっと続く力
+//   🤖 自動化: 働き手・強化を自動で買う、決めた数の種もみで自動で転生（転生の回数で使えるようになる）
+//   🏆 チャレンジ: しばりのある回（今の回は取っておき、終わると戻る）。クリアでずっと続くごほうび
+//   🌌 天地返し: 2段目の転生。種もみ・種もみの木も最初にもどるかわりに 🌾黄金の稲穂（使わない1つで生産+50%）、黄金の木で強い力
 //   記録はこの端末（localStorage）に保存
 // =====================================================================
 (function () {
@@ -57,8 +61,37 @@
         ['tap3', '指の達人', '10000回タップ', s => s.clicks >= 10000], ['gold1', 'キメラを見た', 'シークレットキメラを1回つかまえる', s => (s.golden || 0) >= 1],
         ['gold2', 'キメラ使い', 'シークレットキメラを10回', s => (s.golden || 0) >= 10], ['gold3', 'キメラの友', 'シークレットキメラを50回', s => (s.golden || 0) >= 50],
         ['reb1', '生まれ変わり', '転生する', s => s.rebirths >= 1], ['reb2', '輪廻の農家', '5回転生する', s => s.rebirths >= 5],
-        ['seed1', '種もみ集め', '種もみを10', s => (s.seeds + (s.spent || 0)) >= 10], ['lab', '研究所の主', 'シークレット研究所を雇う', s => s.owned[9] >= 1]
+        ['seed1', '種もみ集め', '種もみを10', s => (s.seeds + (s.spent || 0)) >= 10], ['lab', '研究所の主', 'シークレット研究所を雇う', s => s.owned[9] >= 1],
+        ['res1', '研究者', '研究のLvを合わせて10', s => Object.values(s.res || {}).reduce((a, b) => a + b, 0) >= 10], ['chal1', '挑戦者', 'チャレンジを1つクリア', s => Object.keys(s.chals || {}).length >= 1],
+        ['chal5', '全部のりこえた', 'チャレンジを全部クリア', s => Object.keys(s.chals || {}).length >= 5], ['ten1', '天地返し', '天地返しをする', s => (s.tenchis || 0) >= 1]
     ];
+    // 🧪 研究（Lvごとに時間がのびる。base 秒 × 1.7^Lv）
+    const RESEARCH = [
+        { id: 'prod', icon: '🌾', name: '品種改良', desc: '生産 +10%', max: 10, base: 60 },
+        { id: 'tap', icon: '👆', name: '鎌をとぐ', desc: 'タップ +25%', max: 10, base: 45 },
+        { id: 'cost', icon: '🏷', name: 'やとい方の工夫', desc: '働き手の値段 -2%', max: 10, base: 90 },
+        { id: 'seed', icon: '🌱', name: '種もみの研究', desc: 'もらえる種もみ +5%', max: 10, base: 120 },
+        { id: 'offline', icon: '🌙', name: '夜の見回り', desc: '閉じている間に増える時間 +1時間', max: 8, base: 100 },
+        { id: 'golden', icon: '✨', name: 'キメラの研究', desc: 'シークレットキメラのボーナス +10%', max: 10, base: 80 }
+    ];
+    // 🏆 チャレンジ（goal: この回でとったお米）
+    const CHALLENGES = [
+        { id: 'c1', name: '田植えだけ', rule: '雇えるのは「田植えの稲」だけ', goal: 1e6, reward: 'タップの力 ×3' },
+        { id: 'c2', name: '強化なし', rule: '「⬆ 強化」が買えない', goal: 1e8, reward: '生産 ×1.5' },
+        { id: 'c3', name: '冷夏', rule: '生産が 1/10', goal: 1e8, reward: 'もらえる種もみ +25%' },
+        { id: 'c4', name: '少数精鋭', rule: '働き手はどれも10人まで', goal: 1e7, reward: '働き手の値段 -5%' },
+        { id: 'c5', name: '大急ぎ', rule: '15分以内に（時間切れで失敗）', goal: 1e9, reward: '研究の速さ ×1.5', limit: 900 }
+    ];
+    // 🌌 黄金の木（黄金の稲穂で覚える）
+    const EPERKS = [
+        { id: 'e_seed', name: '豊かな土', cost: 1, desc: 'もらえる種もみ ×2' },
+        { id: 'e_keep', name: '受けつぐ知恵', cost: 2, desc: '天地返ししても、種もみの木を覚えたまま' },
+        { id: 'e_cheap', name: '村の人気者', cost: 3, desc: '働き手の値段の上がり方がゆるくなる（1.15倍 → 1.13倍）' },
+        { id: 'e_lab', name: '大研究所', cost: 4, desc: '研究の速さ ×2' },
+        { id: 'e_gold', name: '黄金の田', cost: 5, desc: 'シークレットキメラのボーナス ×3' },
+        { id: 'e_start', name: '開拓者', cost: 8, desc: '転生・天地返しのあと、お米 🌾100万 から始まる' }
+    ];
+    const RUN_KEYS = ['rice', 'total', 'owned', 'ups', 'clickUps'];
     const UNITS = [[1e44, '載'], [1e40, '正'], [1e36, '澗'], [1e32, '溝'], [1e28, '穣'], [1e24, '𥝱'], [1e20, '垓'], [1e16, '京'], [1e12, '兆'], [1e8, '億'], [1e4, '万']];
     function fmt(n) {
         if (!isFinite(n)) return '∞';
@@ -68,7 +101,7 @@
         return String(Math.floor(n));
     }
     function totalOwned(s) { return s.owned.reduce((a, b) => a + b, 0); }
-    function fresh(seeds) { return { rice: 0, total: 0, allTime: 0, clicks: 0, owned: PRODUCERS.map(() => 0), ups: {}, clickUps: 0, seeds: seeds || 0, spent: 0, perks: {}, ach: {}, golden: 0, rebirths: 0, played: 0, last: Date.now(), started: Date.now() }; }
+    function fresh(seeds) { return { rice: 0, total: 0, allTime: 0, clicks: 0, owned: PRODUCERS.map(() => 0), ups: {}, clickUps: 0, seeds: seeds || 0, spent: 0, perks: {}, ach: {}, golden: 0, rebirths: 0, played: 0, last: Date.now(), started: Date.now(), res: {}, resCur: null, chals: {}, chal: null, chalT: 0, chalSave: null, auto: { buy: false, ups: false, reb: false, rebN: 10 }, ears: 0, earsSpent: 0, eperks: {}, tenchis: 0, seen: {} }; }
     const seasonIdx = () => Math.floor(Date.now() / (4 * 60 * 1000)) % 4;
 
     const IF = {
@@ -76,14 +109,14 @@
         isOpen() { return !!(this.el.root && !this.el.root.hidden); },
         activityKey() { return 'idle'; },
         load() {
-            try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && Array.isArray(d.owned)) { const f = fresh(); this.s = Object.assign(f, d); while (this.s.owned.length < PRODUCERS.length) this.s.owned.push(0); this.s.perks = this.s.perks || {}; this.s.ach = this.s.ach || {}; return; } } catch (e) {}
+            try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && Array.isArray(d.owned)) { const f = fresh(); this.s = Object.assign(f, d); while (this.s.owned.length < PRODUCERS.length) this.s.owned.push(0); this.s.perks = this.s.perks || {}; this.s.ach = this.s.ach || {}; this.s.auto = Object.assign(f.auto, d.auto || {}); return; } } catch (e) {}
             this.s = fresh();
         },
         save() { if (!this.s) return; this.s.last = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.s)); } catch (e) {} },
         homeRecords() {
             if (!this.s) this.load();
             const s = this.s;
-            return [['お米（これまで）', fmt(s.allTime)], ['1秒に', fmt(this.rps())], ['働き手', `${totalOwned(s)}人`], ['種もみ', `${s.seeds}（使った ${s.spent || 0}）`], ['転生', `${s.rebirths}回`], ['実績', `${Object.keys(s.ach || {}).length} / ${ACH.length}`]];
+            return [['お米（これまで）', fmt(s.allTime)], ['1秒に', fmt(this.rps())], ['働き手', `${totalOwned(s)}人`], ['種もみ', `${s.seeds}（使った ${s.spent || 0}）`], ['転生', `${s.rebirths}回`], ...(s.tenchis ? [['🌌 天地返し', `${s.tenchis}回・稲穂 ${s.ears}`]] : []), ['🧪 研究', `Lv ${Object.values(s.res || {}).reduce((a, b) => a + b, 0)}`], ['🏆 チャレンジ', `${Object.keys(s.chals || {}).length} / ${CHALLENGES.length}`], ['実績', `${Object.keys(s.ach || {}).length} / ${ACH.length}`]];
         },
         season() { return SEASONS[seasonIdx()]; },
         seasonMul(v) { return v * (this.s.perks.seasons ? 2 : 1); },
@@ -91,16 +124,30 @@
         achMult() { return 1 + Object.keys(this.s.ach || {}).length * 0.01; },
         globalMult() { let m = 1; for (const g of GLOBAL_UPS) if (g.mult && this.s.ups[g.id]) m *= g.mult; return m; },
         prodMult(i) { let m = 1; for (const ms of MILESTONES) if (this.s.ups[i + ':' + ms]) m *= 2; return m; },
-        allMult() { return this.seedMult() * this.achMult() * this.globalMult() * (1 + this.seasonMul(this.season().prod)); },
+        rl(id) { return (this.s.res || {})[id] || 0; },
+        earMult() { return 1 + (this.s.ears || 0) * 0.5; },
+        allMult() { return this.seedMult() * this.achMult() * this.globalMult() * this.earMult() * (1 + 0.1 * this.rl('prod')) * (this.s.chals.c2 ? 1.5 : 1) * (this.s.chal === 'c3' ? 0.1 : 1) * (1 + this.seasonMul(this.season().prod)); },
+        goldenMult() { return (this.s.ups.g_sickle ? 2 : 1) * (1 + 0.1 * this.rl('golden')) * (this.s.eperks.e_gold ? 3 : 1); },
+        labSpeed() { return (this.s.eperks.e_lab ? 2 : 1) * (this.s.chals.c5 ? 1.5 : 1); },
+        resTime(r) { return r.base * Math.pow(1.7, this.rl(r.id)) / this.labSpeed(); },
+        canHire(i) { const c = this.s.chal; if (c === 'c1' && i > 0) return false; if (c === 'c4' && this.s.owned[i] >= 10) return false; return true; },
+        unlocked(t) {
+            const s = this.s;
+            if (t === 'lab') return s.allTime >= 1e6 || s.rebirths > 0 || (s.tenchis || 0) > 0;
+            if (t === 'auto') return s.rebirths >= 1 || (s.tenchis || 0) > 0;
+            if (t === 'chal' || t === 'tenchi') return s.rebirths >= 3 || (s.tenchis || 0) > 0;
+            return true;
+        },
+        earsAvailable() { const e = s => s.seeds + (s.spent || 0); return Math.floor(Math.pow(e(this.s) / 20, 0.7)); },
         rpsOf(i) { return PRODUCERS[i].rps * this.s.owned[i] * this.prodMult(i) * this.allMult(); },
         rps() { let r = 0; for (let i = 0; i < PRODUCERS.length; i++) r += this.rpsOf(i); return r * (Date.now() < this.boost.until ? this.boost.mult : 1); },
         clickPower() {
-            const base = (1 + this.s.clickUps) * Math.pow(2, Math.floor(this.s.clickUps / 5)) * this.seedMult() * this.achMult() * (this.s.perks.pray ? 3 : 1);
+            const base = (1 + this.s.clickUps) * Math.pow(2, Math.floor(this.s.clickUps / 5)) * this.seedMult() * this.achMult() * this.earMult() * (this.s.perks.pray ? 3 : 1) * (this.s.chals.c1 ? 3 : 1) * (1 + 0.25 * this.rl('tap'));
             return (base + this.rps() * 0.01 * Math.min(10, this.s.clickUps + 1)) * (1 + this.seasonMul(this.season().tap));
         },
-        cost(i, n) { const p = PRODUCERS[i]; let c = 0; for (let k = 0; k < n; k++) c += p.cost * Math.pow(1.15, this.s.owned[i] + k); return Math.ceil(c * (this.s.perks.haggle ? 0.9 : 1)); },
-        maxBuy(i) { let n = 0; while (n < 1000 && this.cost(i, n + 1) <= this.s.rice) n++; return n; },
-        seedsAvailable() { return Math.floor(Math.sqrt(this.s.total / 1e8)); },
+        cost(i, n) { const p = PRODUCERS[i], gr = this.s.eperks.e_cheap ? 1.13 : 1.15; let c = 0; for (let k = 0; k < n; k++) c += p.cost * Math.pow(gr, this.s.owned[i] + k); return Math.ceil(c * (this.s.perks.haggle ? 0.9 : 1) * (1 - 0.02 * this.rl('cost')) * (this.s.chals.c4 ? 0.95 : 1)); },
+        maxBuy(i) { let n = 0; const cap = this.s.chal === 'c4' ? Math.max(0, 10 - this.s.owned[i]) : 1000; while (n < cap && this.cost(i, n + 1) <= this.s.rice) n++; return n; },
+        seedsAvailable() { if (this.s.chal) return 0; return Math.floor(Math.sqrt(this.s.total / 1e8) * (this.s.eperks.e_seed ? 2 : 1) * (1 + 0.05 * this.rl('seed')) * (this.s.chals.c3 ? 1.25 : 1)); },
         upgrades() {
             const out = [];
             PRODUCERS.forEach((p, i) => MILESTONES.forEach(ms => { if (this.s.owned[i] >= ms && !this.s.ups[i + ':' + ms]) out.push({ id: i + ':' + ms, name: `${p.name} ×2`, desc: `${p.name}が${ms}人になった記念。力が2倍`, cost: p.cost * ms * 8 * Math.pow(2.5, MILESTONES.indexOf(ms)), icon: p.k }); }));
@@ -117,19 +164,19 @@
                 <div class="mg-top"><div class="mg-title">🌾 いなむー農園</div><div class="bg-top-btns"><button id="if-btn-help" title="遊び方">ℹ</button><button id="if-btn-close" title="ホームへ">🏠</button></div></div>
                 <div id="if-scene-wrap"><canvas id="if-scene"></canvas>
                     <div id="if-hud"><div id="if-rice"></div><div id="if-rps"></div></div>
-                    <div id="if-season"></div><div id="if-boost"></div>
+                    <div id="if-season"></div><div id="if-boost"></div><div id="if-chalbar" hidden></div>
                     <div id="if-tapnote">👆 田んぼをタップしてお米をとろう</div>
                 </div>
-                <div id="if-tabs"><button data-t="workers">👥 働き手</button><button data-t="ups">⬆ 強化</button><button data-t="seeds">🌱 種もみ</button><button data-t="ach">🏅 実績</button><button data-t="stats">📊 記録</button></div>
+                <div id="if-tabs"><button data-t="workers">👥 働き手</button><button data-t="ups">⬆ 強化</button><button data-t="seeds">🌱 種もみ</button><button data-t="lab">🧪 研究</button><button data-t="auto">🤖 自動</button><button data-t="chal">🏆 挑戦</button><button data-t="tenchi">🌌 天地返し</button><button data-t="ach">🏅 実績</button><button data-t="stats">📊 記録</button></div>
                 <div id="if-panel"></div>
                 <div id="if-golden" hidden></div>
                 <div id="if-dialog" class="mg-dialog" hidden><div class="bg-panel" id="if-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
-            this.el = { root, scene: $('if-scene'), rice: $('if-rice'), rps: $('if-rps'), season: $('if-season'), boostEl: $('if-boost'), tapnote: $('if-tapnote'), tabs: $('if-tabs'), panel: $('if-panel'), golden: $('if-golden'), dialog: $('if-dialog'), dialogBody: $('if-dialog-body') };
+            this.el = { root, scene: $('if-scene'), rice: $('if-rice'), rps: $('if-rps'), season: $('if-season'), boostEl: $('if-boost'), tapnote: $('if-tapnote'), tabs: $('if-tabs'), panel: $('if-panel'), chalbar: $('if-chalbar'), golden: $('if-golden'), dialog: $('if-dialog'), dialogBody: $('if-dialog-body') };
             $('if-btn-close').onclick = () => this.close();
-            $('if-btn-help').onclick = () => this.dialog('🌾 遊び方', '上の田んぼをタップしてお米をとろう。お米で「働き手」（ユニット）を雇うと、自動でお米が増えていく。\n\n働き手が10・25・50…人になると「強化」で力が2倍に。ときどき飛んでくるシークレットキメラをタップするとボーナス！\n\n季節は4分ごとに変わり、季節ごとにボーナスがある（春: 生産+10%、夏: タップ+50%、秋: 生産+25%、冬: タップ×2）。\n\nお米をたくさんとったら「転生」で最初からやり直し、種もみをもらう。使わない種もみ1つで生産+5%。種もみで「種もみの木」の力を覚えることもできる。\n\n実績1つで生産+1%。閉じている間も増える。', [['OK', () => {}]]);
-            this.el.tabs.onclick = e => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.t; this.renderPanel(true); sfx('buy', { gap: 0 }); } };
+            $('if-btn-help').onclick = () => this.dialog('🌾 遊び方', '上の田んぼをタップしてお米をとろう。お米で「働き手」（ユニット）を雇うと、自動でお米が増えていく。\n\n働き手が10・25・50…人になると「強化」で力が2倍に。ときどき飛んでくるシークレットキメラをタップするとボーナス！\n\n季節は4分ごとに変わり、季節ごとにボーナスがある（春: 生産+10%、夏: タップ+50%、秋: 生産+25%、冬: タップ×2）。\n\nお米をたくさんとったら「転生」で最初からやり直し、種もみをもらう。使わない種もみ1つで生産+5%。種もみで「種もみの木」の力を覚えることもできる。\n\n実績1つで生産+1%。閉じている間も増える。\n\n🧪 研究: 時間がたつと終わって、ずっと続く力になる（閉じていても進む）。\n🤖 自動: 転生すると使える。働き手や強化を自動で買い、決めた数の種もみで自動で転生。\n🏆 チャレンジ: しばりのある回。今の農園は取っておかれ、終わるともどる。クリアでずっと続くごほうび。\n🌌 天地返し: 種もみをたくさん集めたら、種もみも最初にもどして 🌾黄金の稲穂 をもらう。使わない稲穂1つで生産+50%、黄金の木で強い力。', [['OK', () => {}]]);
+            this.el.tabs.onclick = e => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.t; b.classList.remove('if-new'); this.renderPanel(true); sfx('buy', { gap: 0 }); } };
             this.el.scene.addEventListener('pointerdown', e => { e.preventDefault(); this.tap(e.clientX, e.clientY); });
             this.el.golden.onclick = () => this.catchGolden();
             this.el.panel.addEventListener('click', e => {
@@ -137,8 +184,16 @@
                 const up = e.target.closest('[data-up]'); if (up) { this.buyUp(up.dataset.up); return; }
                 const pk = e.target.closest('[data-perk]'); if (pk) { this.buyPerk(pk.dataset.perk); return; }
                 const bn = e.target.closest('[data-n]'); if (bn) { this.buyN = +bn.dataset.n; this.renderPanel(true); return; }
+                const rs = e.target.closest('[data-res]'); if (rs) { this.startResearch(rs.dataset.res); return; }
+                const au = e.target.closest('[data-auto]'); if (au) { this.toggleAuto(au.dataset.auto); return; }
+                const rn = e.target.closest('[data-rebn]'); if (rn) { this.s.auto.rebN = Math.max(1, Math.round(this.s.auto.rebN * (+rn.dataset.rebn))); sfx('buy', { gap: 0 }); this.renderPanel(true); return; }
+                const ch = e.target.closest('[data-chal]'); if (ch) { this.askChallenge(ch.dataset.chal); return; }
+                const ep = e.target.closest('[data-eperk]'); if (ep) { this.buyEPerk(ep.dataset.eperk); return; }
+                if (e.target.closest('#if-btn-chalquit')) { this.dialog('チャレンジをやめますか？', 'この回の前の農園にもどります（チャレンジのごほうびはもらえません）。', [['やめる', () => this.endChallenge(false)], ['続ける', () => {}]]); return; }
+                if (e.target.closest('#if-btn-tenchi')) { this.askTenchi(); return; }
                 if (e.target.closest('#if-btn-rebirth')) this.askRebirth();
             });
+            this.el.chalbar.addEventListener('click', e => { if (e.target.closest('button')) { this.tab = 'chal'; this.renderPanel(true); } });
             document.addEventListener('visibilitychange', () => { if (this.s) this.save(); });
             window.addEventListener('beforeunload', () => { if (this.s) this.save(); });
             window.addEventListener('resize', () => { if (this.isOpen()) this.layout(); });
@@ -151,7 +206,7 @@
             this.el.root.hidden = false;
             this.layout();
             const s = this.s;
-            const cap = (s.perks.early ? 16 : 8) * 3600;
+            const cap = ((s.perks.early ? 16 : 8) + this.rl('offline')) * 3600;
             const away = Math.min(cap, (Date.now() - (s.last || Date.now())) / 1000);
             if (away > 30) {
                 const gain = this.rps() * away * (s.perks.barn ? 1 : 0.5);
@@ -188,7 +243,8 @@
             this.el.boostEl.textContent = Date.now() < this.boost.until ? `✨ 生産×${this.boost.mult}（あと${Math.ceil((this.boost.until - Date.now()) / 1000)}秒）` : '';
             this.el.tapnote.style.opacity = s.clicks < 10 ? 1 : 0;
             if (seasonIdx() !== this.lastSeason) { this.lastSeason = seasonIdx(); sfx('season', { gap: 0 }); this.toast(`${se.icon} ${se.name}になった！ ${se.desc}`); this.plants = null; }
-            if ((this._t = (this._t || 0) + dt) > 0.3) { this._t = 0; this.renderPanel(false); this.checkAch(); }
+            if ((this._t = (this._t || 0) + dt) > 0.3) { this._t = 0; this.tick(); this.renderPanel(false); this.checkAch(); }
+            if (s.chal) s.chalT = (s.chalT || 0) + dt;
             // シークレットキメラが飛んでくる
             if (!this.golden && Date.now() > this.nextGolden) this.spawnGolden();
             if (this.golden) {
@@ -215,7 +271,9 @@
             this.harvest = 0.25; this.harvestX = x;
         },
         buy(i) {
-            const n = this.buyN || Math.max(1, this.maxBuy(i));
+            if (!this.canHire(i)) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} this.toastSmall(this.s.chal === 'c1' ? '🏆 チャレンジ中: 田植えの稲だけ' : '🏆 チャレンジ中: 10人まで'); return; }
+            let n = this.buyN || Math.max(1, this.maxBuy(i));
+            if (this.s.chal === 'c4') n = Math.min(n, 10 - this.s.owned[i]);
             const c = this.cost(i, n);
             if (this.s.rice < c) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             this.s.rice -= c; this.s.owned[i] += n;
@@ -225,6 +283,7 @@
         },
         buyUp(id) {
             const u = this.upgrades().find(x => x.id === id);
+            if (this.s.chal === 'c2') { this.toastSmall('🏆 チャレンジ中: 強化は買えません'); try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             if (!u || this.s.rice < u.cost) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             this.s.rice -= u.cost;
             if (id === 'click') this.s.clickUps++; else this.s.ups[id] = true;
@@ -238,6 +297,100 @@
             s.seeds -= p.cost; s.spent = (s.spent || 0) + p.cost; s.perks[id] = true;
             sfx('upgrade', { gap: 0 }); this.toast(`🌱 「${p.name}」を覚えた！`);
             this.renderPanel(true);
+        },
+        // 0.3秒ごと: 研究・自動化・チャレンジ・新しく使えるようになったもの
+        tick() {
+            const s = this.s;
+            if (s.resCur && Date.now() >= s.resCur.end) {
+                const r = RESEARCH.find(x => x.id === s.resCur.id);
+                s.res[s.resCur.id] = (s.res[s.resCur.id] || 0) + 1; s.resCur = null;
+                if (r) { sfx('upgrade', { gap: 0 }); this.toast(`🧪 研究完了！「${r.name}」Lv${s.res[r.id]}（${r.desc}）`); }
+                this.renderPanel(true);
+            }
+            if (this.unlocked('auto')) {
+                let bought = false;
+                if (s.auto.buy) for (let i = PRODUCERS.length - 1; i >= 0; i--) {
+                    const locked = s.owned[i] === 0 && i > 0 && s.owned[i - 1] === 0;
+                    if (locked) continue;
+                    let k = 0; while (k < 50 && this.canHire(i) && this.cost(i, 1) <= s.rice) { s.rice -= this.cost(i, 1); s.owned[i]++; k++; bought = true; }
+                }
+                if (s.auto.ups && s.chal !== 'c2') for (const u of this.upgrades()) if (u.cost <= s.rice) { s.rice -= u.cost; if (u.id === 'click') s.clickUps++; else s.ups[u.id] = true; bought = true; }
+                if (bought && this.tab !== 'workers') this._upKey = null;
+                if (s.auto.reb && !s.chal) { const gain = this.seedsAvailable() - (s.seeds + (s.spent || 0)); if (gain >= s.auto.rebN) this.doRebirth(gain, true); }
+            }
+            if (s.chal) {
+                const c = CHALLENGES.find(x => x.id === s.chal);
+                const bar = this.el.chalbar; bar.hidden = false;
+                bar.innerHTML = '';
+                const t = document.createElement('span'); t.textContent = `🏆 ${c.name}: 🌾${fmt(s.total)} / ${fmt(c.goal)}${c.limit ? `・のこり ${Math.max(0, Math.ceil(c.limit - s.chalT))}秒` : ''}`;
+                const b = document.createElement('button'); b.textContent = 'ℹ';
+                bar.append(t, b);
+                if (s.total >= c.goal) this.endChallenge(true);
+                else if (c.limit && s.chalT >= c.limit) this.endChallenge(false, '⏰ 時間切れ…');
+            } else this.el.chalbar.hidden = true;
+            s.seen = s.seen || {};
+            const news = [];
+            for (const [t, name] of [['lab', '🧪 研究所'], ['auto', '🤖 自動化'], ['chal', '🏆 チャレンジ'], ['tenchi', '🌌 天地返し']]) {
+                const ok = this.unlocked(t);
+                const btn = this.el.tabs.querySelector(`[data-t="${t}"]`); if (btn) btn.hidden = !ok;
+                if (ok && !s.seen[t]) { s.seen[t] = 1; news.push(name); if (btn) btn.classList.add('if-new'); }
+            }
+            if (news.length) { this.toast(`🔓 ${news.join('・')} が使えるようになった！`); sfx('golden', { gap: 0 }); }
+        },
+        startResearch(id) {
+            const s = this.s, r = RESEARCH.find(x => x.id === id);
+            if (!r || s.resCur || this.rl(id) >= r.max) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
+            s.resCur = { id, end: Date.now() + this.resTime(r) * 1000, dur: this.resTime(r) };
+            sfx('buy', { gap: 0 }); this.save(); this.renderPanel(true);
+        },
+        toggleAuto(k) { this.s.auto[k] = !this.s.auto[k]; sfx('buy', { gap: 0 }); this.renderPanel(true); },
+        askChallenge(id) {
+            const c = CHALLENGES.find(x => x.id === id), s = this.s;
+            if (!c || s.chal) return;
+            this.dialog(`🏆 ${c.name}`, `しばり: ${c.rule}
+めあて: この回で 🌾${fmt(c.goal)} とる
+ごほうび: ${c.reward}（ずっと）
+
+今の農園（お米・働き手・強化）は取っておかれ、終わるともどります。チャレンジ中は転生できません。`, [['はじめる', () => {
+                s.chalSave = JSON.parse(JSON.stringify(RUN_KEYS.reduce((o, k) => (o[k] = s[k], o), {})));
+                const f = fresh(); RUN_KEYS.forEach(k => { s[k] = f[k]; });
+                s.chal = id; s.chalT = 0;
+                sfx('season', { gap: 0 }); this.toast(`🏆 チャレンジ「${c.name}」スタート！`); this.save(); this.renderPanel(true);
+            }], ['やめる', () => {}]]);
+        },
+        endChallenge(win, why) {
+            const s = this.s, c = CHALLENGES.find(x => x.id === s.chal);
+            if (!c) return;
+            const first = win && !s.chals[c.id];
+            if (win) s.chals[c.id] = Date.now();
+            if (s.chalSave) RUN_KEYS.forEach(k => { if (s.chalSave[k] !== undefined) s[k] = s.chalSave[k]; });
+            s.chal = null; s.chalSave = null; s.chalT = 0; this.el.chalbar.hidden = true;
+            this.save(); this.renderPanel(true);
+            if (win) { sfx('rebirth', { gap: 0 }); this.dialog(`🏆 チャレンジクリア！`, `「${c.name}」をのりこえた！
+${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもうもらっています）'}
+
+前の農園にもどりました。`, [['やった！', () => {}]]); }
+            else this.toast(`${why || '🏆 チャレンジをやめた'}。前の農園にもどりました`);
+        },
+        buyEPerk(id) {
+            const p = EPERKS.find(x => x.id === id), s = this.s;
+            if (!p || s.eperks[id] || s.ears < p.cost) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
+            s.ears -= p.cost; s.earsSpent = (s.earsSpent || 0) + p.cost; s.eperks[id] = true;
+            sfx('upgrade', { gap: 0 }); this.toast(`🌌 「${p.name}」を覚えた！`); this.renderPanel(true);
+        },
+        askTenchi() {
+            const s = this.s, gain = this.earsAvailable();
+            if (gain <= 0 || s.chal) return;
+            this.dialog('🌌 天地返しをしますか？', `お米・働き手・強化に加えて、種もみ・種もみの木${s.eperks.e_keep ? '（「受けつぐ知恵」で、木は残る）' : ''}・転生も最初にもどります。
+研究・チャレンジ・自動化・実績はそのまま。
+
+そのかわり 🌾黄金の稲穂 が ${gain} 増えます（使わない稲穂1つで生産+50%）。`, [['天地返し！', () => {
+                const keep = { ears: s.ears + gain, earsSpent: s.earsSpent || 0, eperks: s.eperks, tenchis: (s.tenchis || 0) + 1, ach: s.ach, golden: s.golden, rebirths: s.rebirths, allTime: s.allTime, clicks: s.clicks, played: s.played, res: s.res, resCur: s.resCur, chals: s.chals, auto: s.auto, seen: s.seen, perks: s.eperks.e_keep ? s.perks : {} };
+                this.s = Object.assign(fresh(), keep);
+                if (this.s.perks.memory) { this.s.owned[0] = 10; this.s.owned[1] = 5; }
+                if (this.s.eperks.e_start) this.s.rice = 1e6;
+                this.save(); sfx('rebirth', { gap: 0 }); this.flash = 1.5; this.toast('🌌 天と地がひっくり返った！ 黄金の稲穂を手に入れた'); this.renderPanel(true);
+            }], ['やめる', () => {}]]);
         },
         checkAch() {
             const s = this.s;
@@ -258,24 +411,38 @@
             this.golden = null; this.el.golden.hidden = true;
             this.nextGolden = Date.now() + this.goldenGap();
             this.s.golden = (this.s.golden || 0) + 1;
-            const sickle = this.s.ups.g_sickle ? 2 : 1;
+            const sickle = Math.round(this.goldenMult() * 10) / 10;
             const roll = Math.random();
             if (roll < 0.4) { this.boost = { mult: 7 * sickle, until: Date.now() + 30000 }; this.toast(`✨ 30秒間、生産が${7 * sickle}倍！`); }
             else if (roll < 0.55) { this.boost = { mult: 3 * sickle, until: Date.now() + 60000 }; this.toast(`🌾 大豊作！ 60秒間、生産が${3 * sickle}倍！`); }
             else { const g = Math.max(this.rps() * 900, this.clickPower() * 50) * sickle; this.earn(g); this.toast(`✨ ボーナス 🌾${fmt(g)}！`); }
             sfx('catch', { gap: 0 });
         },
-        toast(t) { const d = document.createElement('div'); d.className = 'if-toast'; d.textContent = t; this.el.root.appendChild(d); setTimeout(() => d.remove(), 2800); },
+        // 大きなお知らせは1つずつ順番に（重ならないように）
+        toast(t) { (this._tq = this._tq || []).push(t); if (!this._tqBusy) this.nextToast(); },
+        nextToast() {
+            const t = this._tq.shift();
+            if (t === undefined) { this._tqBusy = false; return; }
+            this._tqBusy = true;
+            const d = document.createElement('div'); d.className = 'if-toast'; d.textContent = t; this.el.root.appendChild(d);
+            setTimeout(() => { d.remove(); this.nextToast(); }, this._tq.length ? 1300 : 2800);
+        },
         toastSmall(t) { const d = document.createElement('div'); d.className = 'if-toast small'; d.textContent = t; this.el.root.appendChild(d); setTimeout(() => d.remove(), 1400); },
         askRebirth() {
             const s = this.s, sa = this.seedsAvailable(), earned = s.seeds + (s.spent || 0), gain = sa - earned;
             if (gain <= 0) return;
-            this.dialog('🌱 転生しますか？', `お米・働き手・強化は最初にもどります（種もみの木・実績はそのまま）。\nそのかわり種もみが ${gain} 増えます。`, [['転生する', () => {
-                const keep = { seeds: s.seeds + gain, spent: s.spent || 0, perks: s.perks, ach: s.ach, golden: s.golden, rebirths: s.rebirths + 1, allTime: s.allTime, clicks: s.clicks, played: s.played };
-                this.s = Object.assign(fresh(), keep);
-                if (this.s.perks.memory) { this.s.owned[0] = 10; this.s.owned[1] = 5; }
-                this.save(); sfx('rebirth', { gap: 0 }); this.toast('🌱 生まれ変わった！'); this.renderPanel(true);
-            }], ['やめる', () => {}]]);
+            this.dialog('🌱 転生しますか？', `お米・働き手・強化は最初にもどります（種もみの木・実績はそのまま）。\nそのかわり種もみが ${gain} 増えます。`, [['転生する', () => this.doRebirth(gain)], ['やめる', () => {}]]);
+        },
+        doRebirth(gain, auto) {
+            const s = this.s;
+            if (gain <= 0 || s.chal) return;
+            const keep = { seeds: s.seeds + gain, spent: s.spent || 0, perks: s.perks, ach: s.ach, golden: s.golden, rebirths: s.rebirths + 1, allTime: s.allTime, clicks: s.clicks, played: s.played, res: s.res, resCur: s.resCur, chals: s.chals, auto: s.auto, ears: s.ears, earsSpent: s.earsSpent, eperks: s.eperks, tenchis: s.tenchis, seen: s.seen };
+            this.s = Object.assign(fresh(), keep);
+            if (this.s.perks.memory) { this.s.owned[0] = 10; this.s.owned[1] = 5; }
+            if (this.s.eperks.e_start) this.s.rice = 1e6;
+            this.save(); sfx('rebirth', { gap: 0 }); this.flash = 0.8;
+            if (auto) this.toastSmall(`🤖 自動で転生（種もみ +${gain}）`); else this.toast('🌱 生まれ変わった！');
+            this.renderPanel(true);
         },
         dialog(title, text, buttons) {
             const body = this.el.dialogBody; body.innerHTML = '';
@@ -291,6 +458,7 @@
             else spr = typeof ASSETS !== 'undefined' && ASSETS[k];
             return spr || null;
         },
+        dur(sec) { sec = Math.ceil(sec); return sec >= 3600 ? `${Math.floor(sec / 3600)}時間${Math.floor(sec % 3600 / 60)}分` : sec >= 60 ? `${Math.floor(sec / 60)}分${sec % 60}秒` : `${sec}秒`; },
         iconURL(k) { this._icons = this._icons || {}; if (this._icons[k]) return this._icons[k]; const s = this.icon(k); return s ? (this._icons[k] = s.toDataURL()) : ''; },
 
         // ---------------- 下の欄（タブ） ----------------
@@ -346,6 +514,75 @@
                     PERKS.forEach(p => { const b = mk('button', 'if-perk' + (s.perks[p.id] ? ' got' : s.seeds < p.cost ? ' poor' : '')); b.dataset.perk = p.id; b.append(mk('b', '', (s.perks[p.id] ? '✅ ' : '') + p.name), mk('span', '', p.desc), mk('span', 'if-item-cost', s.perks[p.id] ? '覚えた' : `🌱${p.cost}`)); tree.appendChild(b); });
                     P.appendChild(tree);
                 }
+            } else if (this.tab === 'lab') {
+                const key = JSON.stringify([s.res, s.resCur && s.resCur.id]);
+                if (full || key !== this._labKey) {
+                    this._labKey = key; P.innerHTML = '';
+                    P.appendChild(mk('div', 'if-sub', `🧪 研究所（1つずつ。時間がたつと終わる・閉じていても進む）${this.labSpeed() > 1 ? `・速さ ×${this.labSpeed()}` : ''}`));
+                    const g = mk('div', 'if-labs');
+                    RESEARCH.forEach(r => {
+                        const lv = this.rl(r.id), max = lv >= r.max, cur = s.resCur && s.resCur.id === r.id;
+                        const b = mk('button', 'if-lab' + (cur ? ' cur' : '') + (max ? ' got' : '') + (s.resCur && !cur ? ' poor' : '')); b.dataset.res = r.id;
+                        b.append(mk('span', 'if-up-ic', r.icon));
+                        const tx = mk('div', 'if-up-text');
+                        tx.append(mk('b', '', `${r.name} Lv${lv}/${r.max}`), mk('span', '', `${r.desc}（今 ${lv}回分）`));
+                        const bar = mk('i', 'if-lab-bar'); bar.appendChild(mk('i')); tx.appendChild(bar);
+                        tx.appendChild(mk('span', 'if-item-cost if-lab-time', max ? 'MAX' : cur ? '' : `⏱ ${this.dur(this.resTime(r))}`));
+                        b.appendChild(tx); g.appendChild(b);
+                    });
+                    P.appendChild(g);
+                }
+                if (s.resCur) {
+                    const b = P.querySelector(`[data-res="${s.resCur.id}"]`);
+                    if (b) { const left = Math.max(0, (s.resCur.end - Date.now()) / 1000), f = 1 - left / (s.resCur.dur || 1); b.querySelector('.if-lab-bar i').style.width = (f * 100) + '%'; b.querySelector('.if-lab-time').textContent = `🧪 研究中… のこり ${this.dur(left)}`; }
+                }
+            } else if (this.tab === 'auto') {
+                const key = JSON.stringify(s.auto) + s.rebirths;
+                if (full || key !== this._autoKey) {
+                    this._autoKey = key; P.innerHTML = '';
+                    P.appendChild(mk('div', 'if-sub', '🤖 自動化（転生の回数で使えるようになる・ずっと続く）'));
+                    const g = mk('div', 'if-autos');
+                    const T = s.tenchis > 0;
+                    [['buy', '👥 働き手を自動で雇う', '高い働き手から、買えるだけ雇う', T || s.rebirths >= 1, '転生1回'], ['ups', '⬆ 強化を自動で買う', '買える強化を安いものから買う', T || s.rebirths >= 2, '転生2回'], ['reb', '🌱 自動で転生', `種もみが ${s.auto.rebN} 以上増えるとき、自動で転生`, T || s.rebirths >= 5, '転生5回']].forEach(([k, name, desc, ok, need]) => {
+                        const r = mk('div', 'if-auto' + (ok ? '' : ' poor'));
+                        const tx = mk('div', 'if-up-text'); tx.append(mk('b', '', name), mk('span', '', ok ? desc : `🔒 ${need}で使える`));
+                        r.appendChild(tx);
+                        if (k === 'reb' && ok) { const nb = mk('div', 'if-rebn'); [['0.5', '－'], ['2', '＋']].forEach(([m, t]) => { const x = mk('button', '', t); x.dataset.rebn = m; nb.appendChild(x); }); nb.insertBefore(mk('b', '', `🌱${s.auto.rebN}`), nb.lastChild); r.appendChild(nb); }
+                        if (ok) { const sw = mk('button', 'if-switch' + (s.auto[k] ? ' on' : ''), s.auto[k] ? 'ON' : 'OFF'); sw.dataset.auto = k; r.appendChild(sw); }
+                        g.appendChild(r);
+                    });
+                    P.appendChild(g);
+                }
+            } else if (this.tab === 'chal') {
+                const key = JSON.stringify([s.chals, s.chal]);
+                if (full || key !== this._chalKey) {
+                    this._chalKey = key; P.innerHTML = '';
+                    P.appendChild(mk('div', 'if-sub', `🏆 チャレンジ ${Object.keys(s.chals).length}/${CHALLENGES.length}（今の農園は取っておかれ、終わるともどる）`));
+                    if (s.chal) { const q = mk('button', 'bg-big if-chalquit', '🚪 チャレンジをやめる'); q.id = 'if-btn-chalquit'; P.appendChild(q); }
+                    const g = mk('div', 'if-chals');
+                    CHALLENGES.forEach(c => {
+                        const got = !!s.chals[c.id], cur = s.chal === c.id;
+                        const b = mk('button', 'if-chal' + (got ? ' got' : '') + (cur ? ' cur' : '') + (s.chal && !cur ? ' poor' : '')); if (!s.chal) b.dataset.chal = c.id;
+                        const tx = mk('div', 'if-up-text');
+                        tx.append(mk('b', '', `${got ? '✅' : cur ? '▶' : '🏆'} ${c.name}`), mk('span', '', `しばり: ${c.rule}`), mk('span', '', `めあて: 🌾${fmt(c.goal)}`), mk('span', 'if-item-cost', `ごほうび: ${c.reward}`));
+                        b.appendChild(tx); g.appendChild(b);
+                    });
+                    P.appendChild(g);
+                }
+            } else if (this.tab === 'tenchi') {
+                const gain = this.earsAvailable(), key = `${s.ears}:${gain}:${Object.keys(s.eperks).length}:${!!s.chal}`;
+                if (full || key !== this._tenKey) {
+                    this._tenKey = key; P.innerHTML = '';
+                    const head = mk('div', 'if-seed-head if-ten-head');
+                    head.append(mk('div', 'if-seed-big', `🌾 黄金の稲穂 ${s.ears}`), mk('div', '', `使わない稲穂1つで生産・タップ +50%（今 ×${this.earMult().toFixed(1)}）・天地返し ${s.tenchis || 0}回`));
+                    const earned = s.seeds + (s.spent || 0), next = Math.ceil(20 * Math.pow(gain + 1, 1 / 0.7));
+                    const rb = mk('button', 'bg-big if-tenchi', s.chal ? 'チャレンジ中はできません' : gain > 0 ? `🌌 天地返し（稲穂 +${gain}）` : `天地返しには、種もみをもっと集める（今 ${earned} / ${next}）`);
+                    rb.id = 'if-btn-tenchi'; rb.disabled = gain <= 0 || !!s.chal;
+                    P.append(head, rb, mk('div', 'if-sub', '🌟 黄金の木（稲穂を使って、ずっと続く強い力を覚える）'));
+                    const tree = mk('div', 'if-tree');
+                    EPERKS.forEach(p => { const b = mk('button', 'if-perk if-eperk' + (s.eperks[p.id] ? ' got' : s.ears < p.cost ? ' poor' : '')); b.dataset.eperk = p.id; b.append(mk('b', '', (s.eperks[p.id] ? '✅ ' : '') + p.name), mk('span', '', p.desc), mk('span', 'if-item-cost', s.eperks[p.id] ? '覚えた' : `🌾${p.cost}`)); tree.appendChild(b); });
+                    P.appendChild(tree);
+                }
             } else if (this.tab === 'ach') {
                 const n = Object.keys(s.ach).length;
                 if (full || n !== this._achN) {
@@ -357,7 +594,7 @@
                 }
             } else if (this.tab === 'stats') {
                 P.innerHTML = '';
-                const rows = [['お米（これまでの合計）', fmt(s.allTime)], ['お米（この回）', fmt(s.total)], ['1秒に', fmt(this.rps())], ['タップ1回', fmt(this.clickPower())], ['タップした回数', s.clicks.toLocaleString()], ['働き手', `${totalOwned(s)}人`], ['シークレットキメラ', `${s.golden || 0}回つかまえた`], ['転生', `${s.rebirths}回`], ['遊んだ時間', `${Math.floor((s.played || 0) / 3600)}時間${Math.floor((s.played || 0) % 3600 / 60)}分`], ['生産の倍率', `×${this.allMult().toFixed(2)}`]];
+                const rows = [['お米（これまでの合計）', fmt(s.allTime)], ['お米（この回）', fmt(s.total)], ['1秒に', fmt(this.rps())], ['タップ1回', fmt(this.clickPower())], ['タップした回数', s.clicks.toLocaleString()], ['働き手', `${totalOwned(s)}人`], ['シークレットキメラ', `${s.golden || 0}回つかまえた`], ['転生', `${s.rebirths}回`], ['遊んだ時間', `${Math.floor((s.played || 0) / 3600)}時間${Math.floor((s.played || 0) % 3600 / 60)}分`], ['生産の倍率', `×${this.allMult().toFixed(2)}`], ['🌌 天地返し', `${s.tenchis || 0}回`], ['🧪 研究のLv', `${Object.values(s.res || {}).reduce((a, b) => a + b, 0)}`]];
                 const g = mk('div', 'if-stats');
                 rows.forEach(([a, b]) => { const r = mk('div', 'hub-rec'); r.append(mk('span', '', a), mk('b', '', b)); g.appendChild(r); });
                 P.appendChild(g);
@@ -422,6 +659,7 @@
                     if (spr) { x.save(); x.translate(xx, yy - bob); x.scale(dir, 1); x.drawImage(spr, -size / 2, -size / 2, size, size); x.restore(); }
                 }
             });
+            if (this.flash > 0) { this.flash -= dt; x.fillStyle = `rgba(255,236,150,${Math.min(0.8, this.flash * 0.6)})`; x.fillRect(0, 0, W, H); }
             if (dark > 0.3) { x.fillStyle = `rgba(255,220,120,${(dark - 0.3) * 0.5})`; for (let i = 0; i < 12; i++) { const fx = (i * 83 + t * 20) % W, fy = H * 0.6 + Math.sin(t + i) * 20 + (i % 3) * 20; x.beginPath(); x.arc(fx, fy, 2, 0, Math.PI * 2); x.fill(); } } // ホタル
             if (se.name === '冬') { x.fillStyle = 'rgba(255,255,255,0.85)'; for (let i = 0; i < 50; i++) { const fx = (i * 61 + Math.sin(t + i) * 20) % W, fy = (t * (20 + i % 10) + i * 40) % H; x.fillRect(fx, fy, 2, 2); } }
             if (se.name === '秋') { for (let i = 0; i < 10; i++) { const fx = (i * 113 + t * 30) % W, fy = (t * 25 + i * 70) % H; x.fillStyle = i % 2 ? '#e2733a' : '#f2c94c'; x.fillRect(fx, fy, 4, 3); } }

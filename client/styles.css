@@ -2073,3 +2073,37 @@ button.bk-mode { cursor: pointer; }
     .td-hero h2 { font-size: 1.15rem; }
     .td-hero canvas { width: 52px; height: 52px; }
 }
+
+/* ---------------- 🌾 農園: 研究所・自動化・チャレンジ・天地返し ---------------- */
+#if-tabs button.if-new { animation: ifnew 1s ease-in-out infinite alternate; border-color: #ffd700; }
+@keyframes ifnew { to { box-shadow: 0 0 12px rgba(255, 215, 0, 0.9); } }
+#if-chalbar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); background: rgba(80, 30, 0, 0.85); border: 2px solid #ffb347; color: #fff3c4; border-radius: 12px; padding: 3px 6px 3px 12px; font-weight: bold; font-size: 0.85rem; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+#if-chalbar button { background: #ffb347; color: #3a1a00; border: none; border-radius: 8px; padding: 2px 8px; font-weight: bold; }
+.if-labs, .if-chals { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; }
+.if-lab, .if-chal { display: flex; align-items: center; gap: 8px; text-align: left; background: #1d2b45; color: #fff; border: 1px solid #4a6fa5; border-radius: 10px; padding: 8px 10px; }
+.if-lab .if-up-text, .if-chal .if-up-text { flex: 1; min-width: 0; }
+.if-lab.cur { border-color: #7fd3ff; box-shadow: 0 0 10px rgba(127, 211, 255, 0.5); }
+.if-lab.got, .if-chal.got { border-color: #9fe39f; background: #1f4a2c; }
+.if-lab.poor, .if-chal.poor, .if-auto.poor { opacity: 0.5; }
+.if-chal { background: #3a2a14; border-color: #b8862b; }
+.if-chal.cur { border-color: #ffd700; box-shadow: 0 0 12px rgba(255, 215, 0, 0.6); }
+.if-lab-bar { display: block; height: 6px; background: rgba(0, 0, 0, 0.5); border-radius: 3px; overflow: hidden; margin: 3px 0; }
+.if-lab-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7fd3ff, #c3a6ff); transition: width 0.3s linear; }
+.if-lab.got .if-lab-bar i { width: 100%; background: #9fe39f; }
+.if-autos { display: flex; flex-direction: column; gap: 6px; max-width: 620px; margin: 0 auto; }
+.if-auto { display: flex; align-items: center; gap: 10px; background: #1b2e22; border: 1px solid #3d6a4a; border-radius: 10px; padding: 8px 12px; }
+.if-auto .if-up-text { flex: 1; }
+.if-switch { min-width: 64px; border: none; border-radius: 999px; padding: 7px 12px; font-weight: bold; background: #444; color: #ccc; }
+.if-switch.on { background: linear-gradient(#2fbf71, #1f8a50); color: #fff; box-shadow: 0 0 10px rgba(47, 191, 113, 0.6); }
+.if-rebn { display: flex; align-items: center; gap: 4px; }
+.if-rebn button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #3d6a4a; background: #163020; color: #fff; font-weight: bold; }
+.if-rebn b { min-width: 3.5em; text-align: center; color: #9fe39f; }
+.if-chalquit { margin: 0 auto 8px; display: block; background: linear-gradient(#a8541b, #6b3205); }
+.if-ten-head .if-seed-big { color: #ffd700; text-shadow: 0 0 12px rgba(255, 215, 0, 0.6); }
+.if-tenchi { margin: 0 auto 10px; display: block; max-width: 520px; background: linear-gradient(#8e6bff, #4b2fb3); box-shadow: 0 4px 0 #2b1a70; }
+.if-eperk { background: #2b2414; border-color: #b8962b; }
+.if-eperk.got { background: #4a3c10; border-color: #ffd700; }
+@media (max-width: 560px) {
+    #if-tabs button { padding: 5px 9px; font-size: 0.8rem; }
+    #if-chalbar { font-size: 0.72rem; }
+}
