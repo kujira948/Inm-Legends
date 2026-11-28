@@ -103,7 +103,7 @@
         }
         ghostY() { const c = this.cur; let y = c.y; while (this.fits(c.t, c.r, c.x, y + 1)) y++; return y; }
         softDrop() { const c = this.cur; if (this.fits(c.t, c.r, c.x, c.y + 1)) { c.y++; this.lastRot = false; return true; } return false; }
-        hardDrop() { if (this.dead) return; const y = this.ghostY(); if (y !== this.cur.y) this.lastRot = false; this.cur.y = y; this.lock(); }
+        hardDrop() { if (this.dead) return; const y = this.ghostY(), c = this.cur; this.events.push({ hard: { t: c.t, r: c.r, x: c.x, from: c.y, to: y } }); if (y !== c.y) this.lastRot = false; c.y = y; this.lock(); }
         doHold() {
             if (this.dead || !this.canHold) return;
             const t = this.cur.t;
@@ -129,9 +129,11 @@
             let above = true;
             for (const [cx, cy] of CELLS[c.t][c.r]) { const y = c.y + cy; if (y >= 0) this.board[y][c.x + cx] = c.t; if (y >= H - VIS) above = false; }
             this.pieces++;
+            this.events.push({ locked: { t: c.t, cells: CELLS[c.t][c.r].map(([cx, cy]) => [c.x + cx, c.y + cy - (H - VIS)]) } });
             // ライン消し
             const full = [];
             for (let y = 0; y < H; y++) if (this.board[y].every(v => v)) full.push(y);
+            const rows = full.map(y => ({ y: y - (H - VIS), cells: this.board[y].slice() }));
             for (const y of full) { this.board.splice(y, 1); this.board.unshift(new Array(W).fill(0)); }
             const n = full.length;
             let atk = 0;
@@ -142,7 +144,7 @@
                 atk = attackOf(n, !!ts, ts && ts.mini, special && this.b2b, this.combo, pc);
                 this.b2b = special ? true : false;
                 this.lines += n;
-                this.lastClear = { n, tspin: !!ts, mini: !!(ts && ts.mini), pc, combo: this.combo, b2b: special && this.b2b, at: this.time };
+                this.lastClear = { n, tspin: !!ts, mini: !!(ts && ts.mini), pc, combo: this.combo, b2b: special && this.b2b, at: this.time, rows };
                 this.events.push('clear');
                 // 来ているおじゃまを先に打ち消す
                 while (atk > 0 && this.pending.length) { const p = this.pending[0]; const k = Math.min(atk, p.lines); p.lines -= k; atk -= k; if (!p.lines) this.pending.shift(); }
@@ -490,13 +492,15 @@
             const g = this.me && this.me.g;
             if (!g || this.countdown > 0 || this.over || g.dead) { this.keys[k] = null; return; }
             if (!down) { this.keys[k] = null; return; }
-            if (k === 'left' || k === 'right') { this.keys.left = this.keys.right = null; this.keys[k] = { t: 0, rep: 0 }; g.move(k === 'left' ? -1 : 1); return; }
-            if (k === 'soft') { this.keys.soft = { t: 0 }; if (this.set.sdf >= 41) while (g.softDrop()); return; }
+            if (k === 'left' || k === 'right') { this.keys.left = this.keys.right = null; this.keys[k] = { t: 0, rep: 0 }; if (g.move(k === 'left' ? -1 : 1)) snd('bk', 'move', { gap: 25 }); return; }
+            if (k === 'soft') { this.keys.soft = { t: 0 }; if (this.set.sdf >= 41) while (g.softDrop()); snd('bk', 'soft', { gap: 40 }); return; }
             if (k === 'hard') { g.hardDrop(); return; }
-            if (k === 'cw') g.rotate(1);
-            else if (k === 'ccw') g.rotate(-1);
-            else if (k === '180') g.rotate(2);
-            else if (k === 'hold') g.doHold();
+            let ok = false;
+            if (k === 'cw') ok = g.rotate(1);
+            else if (k === 'ccw') ok = g.rotate(-1);
+            else if (k === '180') ok = g.rotate(2);
+            else if (k === 'hold') { const was = g.canHold; g.doHold(); if (was) snd('bk', 'hold', { gap: 0 }); return; }
+            if (ok) snd('bk', g.cur.t === 'T' && g.tspinCheck() ? 'rotspin' : 'rotate', { gap: 20 });
         },
         handleHeld(dt) {
             const g = this.me && this.me.g; if (!g) return;
@@ -505,8 +509,8 @@
                 const h = this.keys[k]; if (!h) continue;
                 h.t += dt * 1000;
                 if (h.t >= S.das) {
-                    if (S.arr === 0) { while (g.move(k === 'left' ? -1 : 1)); }
-                    else { h.rep += dt * 1000; while (h.rep >= S.arr) { h.rep -= S.arr; if (!g.move(k === 'left' ? -1 : 1)) break; } }
+                    if (S.arr === 0) { let m = false; while (g.move(k === 'left' ? -1 : 1)) m = true; if (m) snd('bk', 'move', { gap: 60 }); }
+                    else { h.rep += dt * 1000; while (h.rep >= S.arr) { h.rep -= S.arr; if (!g.move(k === 'left' ? -1 : 1)) break; snd('bk', 'move', { gap: 45 }); } }
                 }
             }
             if (this.keys.soft && S.sdf >= 41) while (g.softDrop());
@@ -529,6 +533,8 @@
                 } else l.g.tick(dt, !!this.keys.soft, Math.min(40, this.set.sdf));
             }
             this.handleEvents();
+            const vg = this.view && this.view.g;
+            if (vg && !vg.dead && vg.height() > 15) { this.dangerT = (this.dangerT || 0) - dt; if (this.dangerT <= 0) { this.dangerT = 0.9; snd('bk', 'danger', { gap: 0 }); } } else this.dangerT = 0;
             this.checkEnd();
         },
         // おじゃまを送る相手: 生きている相手からランダム
@@ -537,15 +543,41 @@
                 const evs = l.g.events; l.g.events = [];
                 const viewing = l === this.view;
                 for (const e of evs) {
-                    if (e === 'clear' && viewing) { const c = l.g.lastClear; snd('mj', c.n >= 4 || c.tspin ? 'riichi' : 'call'); this.showBanner(c); }
-                    else if (e === 'lock' && viewing) snd('mj', 'tile', { gap: 40 });
-                    else if (e === 'garbage' && viewing) { snd('event', 'boom', { gap: 80 }); if (this.set.shake) this.shakeT = 0.25; }
-                    else if (e && e.attack) {
+                    if (e === 'clear' && viewing) { const c = l.g.lastClear; this.clearFx(c); this.showBanner(c); }
+                    else if (e === 'lock' && viewing) snd('bk', 'lock', { gap: 40 });
+                    else if (e === 'garbage' && viewing) { snd('bk', 'garbage', { gap: 80 }); this.addFx({ k: 'garbage', dur: 450 }); if (this.set.shake) this.shakeT = 0.25; }
+                    else if (e === 'dead' && viewing) this.koFx(l.g);
+                    else if (e && e.hard && viewing) { this.addFx({ k: 'trail', dur: 220, ...e.hard }); snd('bk', 'hard', { gap: 0 }); if (this.set.shake) this.bumpT = 0.09; }
+                    else if (e && e.locked && viewing) this.addFx({ k: 'lockflash', dur: 180, cells: e.locked.cells });
+                    if (e && e.attack && viewing) { snd('bk', 'attack', { gap: 0 }); this.addFx({ k: 'atk', dur: 900, n: e.attack }); }
+                    if (e && e.attack) {
                         if (this.mode === 'online') send({ type: 'xg_attack', lines: e.attack, as: l.seat });
                         else { const tg = this.locals.filter(o => o !== l && !o.g.dead); if (tg.length) tg[Math.floor(Math.random() * tg.length)].g.receive(e.attack); }
                     }
                 }
             }
+        },
+        addFx(f) { f.at = performance.now(); (this.fx = this.fx || []).push(f); if (this.fx.length > 60) this.fx.shift(); },
+        burst(px, py, col, n, sp) { const P = this.bparts = this.bparts || []; for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = (sp || 1) * (60 + Math.random() * 260); P.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, life: 0.5 + Math.random() * 0.5, c: col, s: 2 + Math.random() * 3 }); } if (P.length > 700) P.splice(0, P.length - 700); },
+        clearFx(c) {
+            const cs = this.cell, ox = cs * (this.side || 5), oy = 2, pitch = 1 + 0.06 * Math.min(12, Math.max(0, c.combo || 0));
+            snd('bk', c.pc ? 'pc' : c.tspin ? 'tspin' : 'clear' + Math.min(4, c.n), { gap: 0, pitch });
+            if (c.b2b) setTimeout(() => snd('bk', 'b2b', { gap: 0 }), 120);
+            (c.rows || []).forEach(r => {
+                this.addFx({ k: 'row', dur: 320, y: r.y });
+                if (r.y >= 0) r.cells.forEach((v, i) => { if (v) this.burst(ox + (i + 0.5) * cs, oy + (r.y + 0.5) * cs, COLORS[v], c.n >= 4 || c.tspin ? 4 : 2, c.n >= 4 ? 1.4 : 1); });
+            });
+            if (c.pc) { this.addFx({ k: 'text', dur: 1600, text: 'ALL CLEAR!', rainbow: true }); for (let i = 0; i < 80; i++) this.burst(ox + Math.random() * W * cs, oy + Math.random() * VIS * cs, Object.values(COLORS)[i % 7], 1, 1.5); }
+            else if (c.tspin && c.n) this.addFx({ k: 'text', dur: 1000, text: `T-SPIN ${['', 'SINGLE', 'DOUBLE', 'TRIPLE'][c.n] || ''}`, col: '#c77dff' });
+            else if (c.n >= 4) this.addFx({ k: 'text', dur: 1000, text: 'QUAD!', col: '#5ee7ff' });
+            if (c.n >= 4 || (c.tspin && c.n >= 2) || c.pc) { if (this.set.shake) this.shakeT = Math.max(this.shakeT || 0, 0.18); }
+        },
+        koFx(g) {
+            snd('bk', 'ko', { gap: 0 });
+            const cs = this.cell, ox = cs * (this.side || 5), oy = 2;
+            for (let y = 0; y < VIS; y += 2) for (let i = 0; i < W; i += 2) { const v = g.board[H - VIS + y][i]; if (v) this.burst(ox + (i + 0.5) * cs, oy + (y + 0.5) * cs, COLORS[v], 1, 1.6); }
+            this.addFx({ k: 'text', dur: 1400, text: 'K.O.', col: '#ff6b81' });
+            if (this.set.shake) this.shakeT = 0.4;
         },
         showBanner(c) {
             const parts = [];
@@ -613,6 +645,8 @@
             x.setTransform(1, 0, 0, 1, 0, 0);
             x.clearRect(0, 0, c.width, c.height);
             if (this.shakeT > 0) { this.shakeT -= 1 / 60; x.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6); }
+            if (this.bumpT > 0) { this.bumpT -= 1 / 60; x.translate(0, 3); }
+            const now = performance.now(), fdt = Math.min(0.05, (now - (this._fl || now)) / 1000); this._fl = now;
             const sd = this.side || 5, ox = cs * sd, oy = 2;
             x.fillStyle = '#0b0e16'; x.fillRect(ox, oy, W * cs, VIS * cs);
             if (S.grid) {
@@ -628,6 +662,32 @@
                 }
                 for (const [cx, cy] of CELLS[g.cur.t][g.cur.r]) { const yy = g.cur.y + cy - (H - VIS); if (yy >= 0) block(x, ox + (g.cur.x + cx) * cs, oy + yy * cs, cs, COLORS[g.cur.t]); }
             }
+            // エフェクト
+            this.fx = (this.fx || []).filter(f => now - f.at < f.dur);
+            for (const f of this.fx) {
+                const k = (now - f.at) / f.dur;
+                if (f.k === 'trail') {
+                    for (const [cx, cy] of CELLS[f.t][f.r]) {
+                        const top = f.from + cy - (H - VIS), bot = f.to + cy - (H - VIS);
+                        if (bot < 0) continue;
+                        const y0 = oy + Math.max(0, top) * cs, y1 = oy + bot * cs;
+                        const gr = x.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, COLORS[f.t]);
+                        x.globalAlpha = (1 - k) * 0.55; x.fillStyle = gr; x.fillRect(ox + (f.x + cx) * cs + cs * 0.15, y0, cs * 0.7, y1 - y0); x.globalAlpha = 1;
+                    }
+                } else if (f.k === 'lockflash') {
+                    x.fillStyle = `rgba(255,255,255,${(1 - k) * 0.6})`;
+                    for (const [cx, cy] of f.cells) if (cy >= 0) x.fillRect(ox + cx * cs + 1, oy + cy * cs + 1, cs - 2, cs - 2);
+                } else if (f.k === 'row') {
+                    if (f.y < 0) continue;
+                    const e = 1 - Math.pow(1 - k, 3), wd = W * cs * (0.2 + 0.8 * e);
+                    x.fillStyle = `rgba(255,255,255,${(1 - k) * 0.85})`; x.fillRect(ox + (W * cs - wd) / 2, oy + f.y * cs + cs * 0.5 * e * 0.6, wd, cs * (1 - e * 0.6));
+                } else if (f.k === 'garbage') {
+                    const gr = x.createLinearGradient(0, oy + VIS * cs, 0, oy + VIS * cs * 0.55); gr.addColorStop(0, `rgba(255,60,80,${(1 - k) * 0.55})`); gr.addColorStop(1, 'rgba(255,60,80,0)');
+                    x.fillStyle = gr; x.fillRect(ox, oy, W * cs, VIS * cs);
+                }
+            }
+            // 危ない（高く積みすぎ）
+            if (!g.dead && g.height() > 15) { x.strokeStyle = `rgba(255,60,80,${0.5 + 0.4 * Math.sin(now / 150)})`; x.lineWidth = 4; x.strokeRect(ox - 2, oy - 2, W * cs + 4, VIS * cs + 4); }
             x.strokeStyle = '#5b6b8c'; x.lineWidth = 2; x.strokeRect(ox - 1, oy - 1, W * cs + 2, VIS * cs + 2);
             const pend = g.pendingTotal();
             if (pend) { x.fillStyle = '#ff4d5e'; const hgt = Math.min(VIS, pend) * cs; x.fillRect(ox - cs * 0.45, oy + VIS * cs - hgt, cs * 0.35, hgt); }
@@ -643,6 +703,24 @@
             if (this.mode === 'watch') { x.fillStyle = '#ffd700'; x.fillText(`👀 ${v.name}`, cs * 0.2, cs * 5.5); }
             if (this.countdown > 0) { x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(ox, oy, W * cs, VIS * cs); x.fillStyle = '#ffd700'; x.font = `bold ${cs * 3}px sans-serif`; x.textAlign = 'center'; x.fillText(String(Math.ceil(this.countdown - 0.4) || 'GO'), ox + W * cs / 2, oy + VIS * cs / 2); }
             if (g.dead) { x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(ox, oy, W * cs, VIS * cs); x.fillStyle = '#ff6b81'; x.font = `bold ${cs * 1.6}px sans-serif`; x.textAlign = 'center'; x.fillText('KO', ox + W * cs / 2, oy + VIS * cs / 2); }
+            // 火花・大きな文字・攻撃の数
+            const BP = this.bparts = (this.bparts || []).filter(p => p.life > 0);
+            for (const p of BP) { p.x += p.vx * fdt; p.y += p.vy * fdt; p.vy += 700 * fdt; p.life -= fdt; x.globalAlpha = Math.min(1, p.life * 2); x.fillStyle = p.c; x.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+            x.globalAlpha = 1;
+            for (const f of this.fx) {
+                const k = (now - f.at) / f.dur;
+                if (f.k === 'text') {
+                    const sc = k < 0.15 ? 0.6 + k / 0.15 * 0.6 : 1.2 - Math.min(0.2, (k - 0.15));
+                    x.save(); x.translate(ox + W * cs / 2, oy + VIS * cs * 0.4); x.scale(sc, sc); x.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+                    x.textAlign = 'center'; x.font = `bold ${Math.round(cs * 1.5)}px sans-serif`;
+                    if (f.rainbow) { const rg = x.createLinearGradient(-W * cs / 2, 0, W * cs / 2, 0); Object.values(COLORS).slice(0, 7).forEach((c, i) => rg.addColorStop(((i / 6) + now / 1200) % 1, c)); x.fillStyle = rg; } else x.fillStyle = f.col;
+                    x.shadowColor = '#000'; x.shadowBlur = 8; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(f.text, 0, 0); x.fillText(f.text, 0, 0);
+                    x.restore(); x.globalAlpha = 1; x.shadowBlur = 0;
+                } else if (f.k === 'atk') {
+                    x.globalAlpha = 1 - k; x.fillStyle = '#ffd166'; x.textAlign = 'center'; x.font = `bold ${Math.round(cs * 1.1)}px sans-serif`;
+                    x.fillText(`⚔ +${f.n}`, ox + W * cs + cs * (this.side || 5) / 2, oy + VIS * cs * (0.7 - k * 0.3)); x.globalAlpha = 1;
+                }
+            }
             for (const o of this.others()) {
                 const cv = this.oppCanvas[o.key]; if (!cv) continue;
                 if (o.local) drawMini(cv, o.local.g.snapshot(), o.local.g.dead, o.local.g.pendingTotal());

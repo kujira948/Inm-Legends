@@ -51,7 +51,8 @@ R8-main/
 │   ├── block.js                # 🟦 ブロック（落ちものパズル。ルール・CPU・画面・オンライン）
 │   ├── td.js                   # 🏰 いなむーディフェンス（タワーディフェンス）
 │   ├── idle.js                 # 🌾 いなむー農園（放置・育成ゲーム）
-│   ├── rhythm.js               # 🎵 リズム（音楽のない音ゲー）
+│   ├── rhythm.js               # 🎵 リズム（音ゲー）
+│   ├── music.js                # 🎶 曲を作って鳴らす・譜面・BGM
 │   └── styles.css              # レトロモダンなゲームUIデザイン・アニメーション
 │
 ├── server/                     # サーバー側（Node.js / Express / WebSocket）
@@ -346,7 +347,7 @@ R8-main/
 - **🟦 ブロック**（block.js）: 10×40（見えるのは20段）、7種類・7個ずつの袋、かべけり、ホールド、ネクスト5、ロックまで0.5秒（15回まで延長）、DAS/ARR（設定は `inamu_block_handling`）。Tスピン（4すみのうち3つ）、REN・B2B・全消しで送るおじゃまライン（`attackOf()`）。来ているおじゃまは消したときに先に相殺。CPU は置ける場所を全部ためして高さ・穴・でこぼこで点をつける。オンラインは部屋（2〜4人）: それぞれの画面で動かし、200msごとに `xg_state`（盤を200文字に）を中継、`xg_attack` はサーバーが生きている相手からランダムに1人へ `xg_garbage`、`xg_dead` で脱落、最後の1人が勝ち。40ラインの自己ベストは `inamu_block_40l`。
 - **🏰 いなむーディフェンス**（td.js）: 16×9のマス、マップ3つ。塔は `UNIT_TYPES` から `towerSpec()` で作る（稲=撃つ・コーラ=爆発・ソーダ=まわりを強く・盾=道に置いて足止め）。絵は `ASSETS`（main.js の `generateSprites()`）。同じユニットを重ねると合成（Lv5まで）。10ウェーブごとにボス、30ウェーブでクリア。最高記録は `inamu_td_best`。
 - **🌾 いなむー農園**（idle.js）: 働き手10種類（値段は1人ごとに1.15倍）、10・25・50…人で2倍の強化、タップの強化、飛んでくるシークレットキメラ（生産7倍30秒か、15分ぶん）。閉じている間は最大8時間・半分の速さ。転生で種もみ（√(この回にとったお米÷1億)）、1つで+10%。保存は `inamu_idle`（5秒ごと・閉じるとき）。
-- **🎵 リズム**（rhythm.js）: 4レーン（D F J K）。判定 PERFECT ±45ms・GREAT ±90ms・GOOD ±130ms。譜面は `makeChart(曲, 難しさ, seed)` で毎回同じ形をつくる（ランダム譜面は seed を毎回変える）。音は sfx.js の `rh`（拍と叩いた音）。自己ベストは `inamu_rhythm_best`、速さ・タイミング調整は `inamu_rhythm_set`。
+- **🎵 リズム**（rhythm.js）: 4レーン（D F J K）。判定 PERFECT ±35ms・GREAT ±70ms・GOOD ±100ms（③-28 で厳しくした）。譜面は `makeChart(曲, 難しさ, seed)` で毎回同じ形をつくる（ランダム譜面は seed を毎回変える）。音は sfx.js の `rh`（拍と叩いた音）。自己ベストは `inamu_rhythm_best`、速さ・タイミング調整は `inamu_rhythm_set`。
 
 ### ③-24 ゲームごとのホーム・個人チャット・キングディフェンスと農園の作り直し（2026-11-28）
 - **ゲームごとのホーム**（client/hub.js の `Hub`）: 右の一覧（`#hub-list`、ジャンル: テーブルゲーム／いなむー／ほかのゲーム）で選ぶと、いなむーレジェンズ以外は `.home-main` と `.home-rate` を隠し、`#game-home`（そのゲームのボタン・遊び方）と `#hub-records`（記録。レートはなし）を出す。選んだものは `inamu_home_game`。1000px以下は上の `.hub-bar` の「🎮 ゲームを選ぶ」で右から引き出し（`#hub-drawer`、#menu の外。#menu は transform があるため）。`Records`（同じファイル）にテーブルゲーム・ブロックの勝ち負けを `inamu_records` で記録（各ゲームの結果のところから `Records.add()`）。「⚔ 対戦する」の窓からはチェス・将棋・麻雀・ほかのゲームの欄を外した。
@@ -380,6 +381,14 @@ R8-main/
 - 倍率: `allMult()` に 稲穂（1つ+50%）・研究・チャレンジのごほうび、`cost()` に研究・黄金の木・c4、`seedsAvailable()` に 黄金の木・研究・c3（チャレンジ中は0）。
 - 天地返し `askTenchi()`: 稲穂 = floor((種もみの合計/20)^0.7)。種もみ・種もみの木（`e_keep` なら残る）・この回がもどる。研究・チャレンジ・自動化・実績は残る。
 - お知らせ `toast()` は順番に1つずつ出す。
+
+### ③-28 音楽・BGM・リズムとブロックの音とエフェクト（2026-11-28）
+- **大事な直し**: sfx.js の `SoundManager`・`Fx` は `const` なので `window.SoundManager` がなく、`if (window.SoundManager)` で鳴らしていたキング・農園・リズム・ブロック・チュートリアルの音が鳴っていなかった。sfx.js の最後で `window.SoundManager = SoundManager; window.Fx = Fx;`。
+- **🎶 music.js**（`window.Music`）: `SONGS`（march 112・cola 140・secret 172）、`STYLES`（ドラム・ベース・和音・メロディのリズムの形・楽器）、`PROGS`（コード進行）。`compose(曲)` → `{ events: [{ t, ch: kick/snare/clap/hat/crash/bass/chord/stab/lead, midi, dur, ... }], len, beat }`（同じ曲なら毎回同じ。メロディは2小節のモチーフをくり返し、強い拍は和音の音に合わせる）。`play(曲, { at, loop, vol, fadeIn })` は 40ms ごとに少し先まで予約して鳴らす（`stop(fade)`・`setVol`）。`randomSong(seed, bpm)`。
+- **譜面** `Music.chart(曲, 難しさ)`: メロディの音（EASY: 4分・NORMAL: 8分・HARD/EXPERT: 16分）にノーツ。レーンは音の上がり下がりで動く。長い音は長押し、区切りの頭・4小節の終わりはフリック。メロディのない小節はドラム、HARD以上はスネア・クラッシュで2つ押し、EXPERT はキックも。rhythm.js の `makeChart` は Music があればこれを使う。
+- **リズムの時間**: 曲を鳴らせるとき（AudioContext が running）は `now()` を曲の時計（`getOutputTimestamp`）に合わせる。鳴らせないときは前と同じ `performance.now()`。判定 ±35/70/100ms（MISS 130ms）。エフェクト: 拍で光る背景、押したレーンの光、火花、ミスの赤、判定の文字が飛び出す、50コンボごとのお祝い、長押し中の火花、FULL COMBO / ALL PERFECT の紙吹雪（結果はそのあと）。音は `rh`（レーンごとに高さが変わる・release・combo・fc・ap）。
+- **BGM** `Music.BGM`: 保存 `inamu_bgm {on, vol}`（はじめはOFF）。設定の `#check-bgm`・`#volume-bgm`。1秒ごとに `pick()`: リズム中は止める、ブロック・いなむーの試合 = secret、キング = cola、ほか = march。画面を押すまでは鳴らせない。
+- **ブロック**: `Game` の出来事に `{ hard }`（ハードドロップの前と後）・`{ locked }`（置いたマス）・`lastClear.rows`（消えた列）。`clearFx`・`koFx`・`addFx`（trail / lockflash / row / garbage / text / atk）、火花 `bparts`、高く積むと赤い枠と心臓の音。音は sfx.js の `bk`（移動・回転・Tスピンになる回転・ホールド・ハードドロップ・置く・1〜4列・Tスピン・B2B・全消し・おじゃま・攻撃・危ない・KO）。RENが続くと消す音が高くなる。
 
 ### ④ シールド系＆マナ回復系の独自特殊能力
 単なる耐久や回復量の大小ではなく、独自の固有スキルを持ちます：

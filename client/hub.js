@@ -99,7 +99,7 @@
             records: () => { const b = +(localStorage.getItem('inamu_block_40l') || 0); const r = Records.get('block'); return [['40ライン 自己ベスト', b ? fmtTime(b) : '－'], ['対戦', `${r.played}回`], ['勝ち', `${r.wins}回`]]; }
         },
         rhythm: {
-            icon: '🎵', name: 'リズム', sub: '音楽のない音ゲー。拍の音でリズムをとる', color: '#c08bff',
+            icon: '🎵', name: 'リズム', sub: 'オリジナル曲に合わせてノーツをたたく音ゲー', color: '#c08bff',
             buttons: [['▶ 曲をえらぶ', 'btn-gold', () => window.RhythmGame && RhythmGame.open()],
                 ['🎲 ランダム', 'btn-green', () => { if (window.RhythmGame) { RhythmGame.open(); RhythmGame.songIdx = 3; RhythmGame.diff = 1; RhythmGame.start(); } }]],
             howto: '上から来るノーツが下の線に重なった瞬間に押す。キーボードは D F J K、スマホはレーンをタップ。長押しノーツは終わりまで押し続ける。ピンクの矢印（フリック）は押すだけでもOK。',
