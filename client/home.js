@@ -2,7 +2,7 @@
 // 🏠 ホーム画面の欄（パソコン: 左にランキングとオンライン・オフライン、真ん中にゲームのホーム、
 //   その右にお知らせ（上）と全体チャット（下）、その右に部屋の一覧（いつも開いている）、右の壁にゲームの一覧（開け閉めできる））
 //   スマホ（せまい画面）は縦に並ぶ。ゲームの一覧は上の「🎮 ゲームを選ぶ」
-//   🏆 ランキング: サーバーの /api/score_ranking（今週・全体）。点は meta.js が計算して送る
+//   🏆 ランキング: サーバーの /api/score_ranking（全体ひとつだけ）。点は meta.js が計算して送る
 //   📢 お知らせ: 開発者のお知らせ（news_list）・アカウントの案内・更新情報
 // =====================================================================
 (function () {
@@ -19,7 +19,7 @@
     const token = () => { try { return localStorage.getItem('inamu_user_token') || ''; } catch (e) { return ''; } };
 
     const Home = {
-        news: [], rankKind: 'week', rankData: {}, wallOpen: true,
+        news: [], rankKind: 'all', rankData: {}, wallOpen: true,
         init() {
             const menu = document.getElementById('menu');
             if (!menu) return;
@@ -93,15 +93,12 @@
             R.innerHTML = '';
             const t = mk('div', '', 'home-panel-title', '🏆 ランキング');
             const how = mk('button', '', 'rank-how', 'ℹ'); how.title = '点の決め方';
-            how.onclick = () => window.Hub && Hub.popup('🏆 ランキングの点', '全部のゲームの点を合わせた数です。\n\n⏱ 遊んだ時間: 1分で1点（操作しているときだけ）\n🏅 実績: ★1=10点・★2=30点・★3=80点・★4=200点\n🏆 勝ち・クリア: いなむー・将棋・チェス・リバーシ・ブロックの勝ち 3点、麻雀のトップ 10点・和了 1点、ブロックの40ライン 5点、リズムのクリア 3点、キングの★ 10点、農園の転生 10点・天地返し 100点 など\n\n「今週」は月曜0時（日本時間）からふえた点です。');
+            how.onclick = () => window.Hub && Hub.popup('🏆 ランキングの点', '全部のゲームの点を合わせた数です。\n\n⏱ 遊んだ時間: 1分で1点（操作しているときだけ）\n🏅 実績: ★1=10点・★2=30点・★3=80点・★4=200点\n🏆 勝ち・クリア: いなむー・将棋・チェス・リバーシ・ブロックの勝ち 3点、麻雀のトップ 10点・和了 1点、ブロックの40ライン 5点、リズムのクリア 3点、キングの★ 10点、農園の転生 10点・天地返し 100点 など');
             t.appendChild(how); R.appendChild(t);
-            const tabs = mk('div', '', 'rank-tabs');
-            [['week', '📅 今週'], ['all', '👑 全体']].forEach(([k, l]) => { const b = mk('button', '', k === this.rankKind ? 'on' : '', l); b.onclick = () => { this.rankKind = k; this.renderRank(); this.loadRank(); }; tabs.appendChild(b); });
-            R.appendChild(tabs);
             const D = this.rankData[this.rankKind];
             const list = mk('div', '', 'home-list rank-list');
             if (!D) list.appendChild(mk('div', '', 'home-empty', '読み込み中…'));
-            else if (!D.list.length) list.appendChild(mk('div', '', 'home-empty', this.rankKind === 'week' ? '今週はまだだれもいません' : 'まだだれもいません'));
+            else if (!D.list.length) list.appendChild(mk('div', '', 'home-empty', 'まだだれもいません'));
             else D.list.forEach((r, i) => {
                 const row = mk('div', '', 'home-list-row rank-row' + (i < 3 ? ' top' + (i + 1) : ''));
                 row.append(mk('span', '', 'rank-no', i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}`), mk('span', '', 'name', r.name), mk('span', '', 'elo', r.score.toLocaleString()));
@@ -110,7 +107,7 @@
             R.appendChild(list);
             const mine = window.Meta ? Meta.score().total : 0;
             const me = D && D.me;
-            R.appendChild(mk('div', '', 'rank-me', me && me.rank ? `あなた: ${me.rank}位・${me.score.toLocaleString()}点` : `あなた: ${this.rankKind === 'week' ? '今週はまだ' : 'まだ'}（この端末で ${mine.toLocaleString()}点）`));
+            R.appendChild(mk('div', '', 'rank-me', me && me.rank ? `あなた: ${me.rank}位・${me.score.toLocaleString()}点` : `あなた: まだ（この端末で ${mine.toLocaleString()}点）`));
         },
 
         // ---------------- 📢 お知らせ ----------------

@@ -866,8 +866,6 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .home-empty { color: #777; }
 
-.home-waiting { color: #ddd; }
-.home-waiting span { color: #ffcc44; font-weight: bold; }
 
 #lobby-chat-messages {
     flex: 1;
@@ -2413,3 +2411,17 @@ x-ict { display: none !important; }
 .dbg-note { margin-top: 12px; padding: 6px 10px; background: rgba(255, 179, 71, 0.12); border: 1px solid rgba(255, 179, 71, 0.4); border-radius: 8px; color: #ffe0b0; font-size: 0.82rem; }
 .dbg-info { margin-top: 6px; font-size: 0.72rem; color: #9aa7c7; }
 .if-chal-tier { margin-top: 14px; }
+
+/* 🖱 スクロールバー（2026-11-28: ブラウザのふつうのものをやめて、画面に合う細いものに） */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: #3a4565; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: #56648c; }
+::-webkit-scrollbar-thumb:active { background-color: #6f80b0; }
+::-webkit-scrollbar-button { display: none; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: #3a4565 transparent; } }
+
+/* 👥 オンライン・オフライン: ふだんは名前だけ。カーソルを合わせると、いま何をしているか（最後に来た時間）とスコアが出る */
+#online-players-list .home-list-row, #offline-players-list .home-list-row { position: relative; }
+#online-players-list .pl-info, #offline-players-list .pl-info { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; gap: 5px; align-items: center; max-width: 100%; padding-left: 10px; background: linear-gradient(90deg, rgba(21, 27, 44, 0), #151b2c 10px); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+#online-players-list .home-list-row:hover .pl-info, #offline-players-list .home-list-row:hover .pl-info { opacity: 1; }

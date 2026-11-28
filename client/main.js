@@ -3226,10 +3226,8 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
                 const name = document.createElement('span');
                 name.className = 'name';
                 name.textContent = p.name + (p.id === myPlayerId ? '（あなた）' : '');
-                const right = document.createElement('span');
-                right.style.display = 'flex';
-                right.style.gap = '5px';
-                right.style.alignItems = 'center';
+                const right = document.createElement('span'); // いま何をしているか・スコアは、カーソルを合わせたときだけ出す
+                right.className = 'pl-info';
                 const badge = document.createElement('span');
                 const st = PLAYER_STATUS_LABEL[p.status] ? p.status : 'idle';
                 badge.className = 'status-badge status-' + st;
@@ -3248,10 +3246,6 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
         }
     }
 
-    if (waiting) {
-        const w = document.getElementById('waiting-count');
-        if (w) w.textContent = (waiting.rated || 0) + (waiting.unrated || 0);
-    }
 }
 
 // ⚪ オフラインの人（一度でも来たことがある全員）。ホームを見ているときに30秒ごとにもらう
@@ -3279,7 +3273,7 @@ function updateOfflinePlayersUI(players, now) {
         const li = document.createElement('li');
         li.className = 'home-list-row offline';
         const name = document.createElement('span'); name.className = 'name'; name.textContent = p.name;
-        const right = document.createElement('span'); right.style.display = 'flex'; right.style.gap = '5px'; right.style.alignItems = 'center';
+        const right = document.createElement('span'); right.className = 'pl-info'; // 最後に来た時間・スコアは、カーソルを合わせたときだけ出す
         const seen = document.createElement('span'); seen.className = 'status-badge status-offline'; seen.textContent = relTime(p.lastSeen, now);
         const elo = document.createElement('span'); elo.className = 'elo'; elo.textContent = `🏆${(p.score || 0).toLocaleString()}`; elo.title = 'ランキングの点（全部のゲーム）';
         right.append(seen, elo); li.append(name, right); frag.appendChild(li);
