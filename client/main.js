@@ -3189,7 +3189,8 @@ function sendRegisterPlayerName() {
         socket.send(JSON.stringify({
             type: 'register_player',
             name: name,
-            token: CloudSyncManager.token // レート表示用（サーバーは他の人には送らない）
+            token: CloudSyncManager.token, // レート表示用（サーバーは他の人には送らない）
+            device: window.Account ? Account.device() : '' // 👤 アカウント連携のお知らせに出す（スマホ・パソコン）
         }));
     }
 }
@@ -3568,6 +3569,11 @@ function connectToServer() {
 }
 
 function handleServerMessage(data) {
+    // 👤 アカウント連携（account.js）
+    if (typeof data.type === 'string' && (data.type.startsWith('acct_') || data.type.startsWith('cloud_'))) {
+        if (window.Account) Account.onServer(data);
+        return;
+    }
     // 🏠 部屋（lobby.js）
     if (data.type === 'lobby_list' || data.type === 'lobby_room' || data.type === 'lobby_error') {
         if (window.Lobby) Lobby.onServer(data);

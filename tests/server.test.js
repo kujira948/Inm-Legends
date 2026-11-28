@@ -210,6 +210,34 @@ module.exports = async function serverTest() {
         }
         const rk = await (await fetch(base + '/api/ranking')).json();
         ok(rk.length >= 2 && rk[0].elo >= rk[1].elo, 'ランキングが高い順');
+        // 👤 アカウント連携: 作る → ほかの端末でログイン（token と記録をもらう・前の端末に知らせ）→ あとの端末は選ぶ → 入れかわる
+        {
+            const t1 = 'acc_1_' + Date.now(), t2 = 'acc_2_' + Date.now();
+            const D1 = await client('Dev1', t1), D2 = await client('Dev2', t2); await sleep(150);
+            D1.send(JSON.stringify({ type: 'acct_create', name: 'ＣＩ太郎', pass: 'secret1' })); await sleep(250);
+            ok((last(D1, 'acct_ok') || {}).mode === 'create', 'アカウント: 作れる');
+            D1.send(JSON.stringify({ type: 'cloud_save', data: { inamu_idle: '{"rice":5}', bad_key: 'x' } })); await sleep(150);
+            D2.send(JSON.stringify({ type: 'acct_create', name: 'ci太郎', pass: 'xxxx' })); await sleep(250);
+            ok(/もう使われて/.test((last(D2, 'acct_error') || {}).reason || ''), 'アカウント: 同じ名前（全角・半角・大文字も同じ）は作れない');
+            D2.send(JSON.stringify({ type: 'acct_login', name: 'ci太郎', pass: 'wrong' })); await sleep(250);
+            ok(/ちがいます/.test((last(D2, 'acct_error') || {}).reason || ''), 'アカウント: パスワードがちがうと入れない');
+            D2.send(JSON.stringify({ type: 'acct_login', name: 'ci太郎', pass: 'secret1' })); await sleep(250);
+            const lg = last(D2, 'acct_ok') || {};
+            ok(lg.mode === 'login' && lg.token === t1 && lg.cloud && lg.cloud.data.inamu_idle === '{"rice":5}' && !lg.cloud.data.bad_key, 'アカウント: ログインすると token と記録がもらえる');
+            ok(/連携しました/.test((last(D1, 'acct_notice') || {}).text || ''), 'アカウント: 前からの端末にお知らせが届く');
+            const D3 = await client('Dev2', t1); await sleep(250);
+            const s3 = last(D3, 'acct_state') || {};
+            ok(s3.active === false && (last(D1, 'acct_state') || { active: true }).active !== false, 'アカウント: 先にいた端末が優先・あとの端末は選ぶ');
+            D3.send(JSON.stringify({ type: 'cloud_save', data: { inamu_idle: '{"rice":1}' } })); await sleep(150);
+            ok(!!last(D3, 'acct_error'), 'アカウント: 遊んでいない端末の記録は保存されない');
+            D3.send(JSON.stringify({ type: 'acct_take' })); await sleep(150);
+            ok(!!last(D1, 'acct_yield'), 'アカウント: 「この端末で遊ぶ」で前の端末に知らせる');
+            D1.send(JSON.stringify({ type: 'cloud_save', data: { inamu_idle: '{"rice":9}' }, final: true })); await sleep(200);
+            ok(((last(D3, 'acct_active') || {}).cloud || { data: {} }).data.inamu_idle === '{"rice":9}', 'アカウント: 前の端末の最新の記録を受け取って入れかわる');
+            D3.close(); await sleep(4400);
+            ok(!!last(D1, 'acct_free'), 'アカウント: 遊んでいた端末が閉じると、待っている端末に知らせる');
+            [D1, D2].forEach(w => w.close());
+        }
         // 画面とサービスワーカーに版の番号
         const html = await (await fetch(base + '/')).text();
         const ver = (html.match(/name="app-version" content="([0-9a-f]+)"/) || [])[1];

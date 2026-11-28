@@ -1751,7 +1751,7 @@ body { height: 100vh; height: 100dvh; }
 #dm-fab.has { background: #d6336c; border-color: #ffb3c9; animation: dmPulse 1s ease-in-out infinite alternate; width: auto; min-width: 56px; padding: 0 12px; border-radius: 28px; }
 #dm-fab.hidden { display: none; }
 @keyframes dmPulse { to { transform: scale(1.08); } }
-#menu.home-layout { grid-template-columns: 240px minmax(300px, 1fr) 270px 205px; }
+@media (min-width: 1001px) { #menu.home-layout { grid-template-columns: 240px minmax(300px, 1fr) 270px 205px; } }
 .hub-name { white-space: normal; overflow: visible; line-height: 1.25; font-size: 0.82rem; }
 .hub-btns .hub-btn { font-size: 1.05rem; padding: 12px 14px; color: #fff; border: none; border-radius: 12px; }
 .hub-btns .hub-btn.btn-gold { background: linear-gradient(#e0a800, #b07d00); box-shadow: 0 4px 0 #6d4d00; }
@@ -2107,3 +2107,33 @@ button.bk-mode { cursor: pointer; }
     #if-tabs button { padding: 5px 9px; font-size: 0.8rem; }
     #if-chalbar { font-size: 0.72rem; }
 }
+
+/* ---------------- 👤 アカウント連携 ---------------- */
+#btn-account { position: fixed; top: 10px; right: 10px; z-index: 1200; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(15, 21, 36, 0.92); color: #dfe8ff; border: 1px solid #4a5d8c; border-radius: 10px; padding: 8px 12px; font-weight: bold; font-size: 0.85rem; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+#btn-account.linked { border-color: #3fbf7f; color: #9ff0c4; }
+#btn-account[hidden] { display: none; }
+.acct-modal { position: fixed; inset: 0; z-index: 1500; background: rgba(0, 0, 0, 0.65); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.acct-modal[hidden] { display: none; }
+.acct-box { position: relative; width: min(92vw, 400px); background: #151c2e; border: 2px solid #4a5d8c; border-radius: 14px; padding: 18px 16px 14px; color: #e8eeff; text-align: center; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
+.acct-box h3 { margin: 0 0 10px; color: #ffd700; }
+.acct-x { position: absolute; top: 8px; right: 8px; background: none; border: none; color: #aaa; font-size: 1.2rem; cursor: pointer; }
+.acct-lead, .acct-small { font-size: 0.8rem; color: #b8c4e0; margin: 6px 0; text-align: left; }
+.acct-box input { display: block; width: 100%; box-sizing: border-box; margin: 6px 0; padding: 10px; border-radius: 8px; border: 1px solid #4a5d8c; background: #0d1220; color: #fff; font-size: 1rem; }
+.acct-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+.acct-btns button { flex: 1; min-width: 120px; border: none; border-radius: 10px; padding: 11px 10px; font-weight: bold; color: #fff; cursor: pointer; font-size: 0.92rem; }
+.acct-btns button:disabled { opacity: 0.5; cursor: default; }
+.acct-create { background: linear-gradient(#2f9e57, #1f7040); }
+.acct-login { background: linear-gradient(#3d7bd9, #22579a); }
+.acct-cancel { background: #5a4a3a; }
+.acct-warn { background: rgba(255, 170, 0, 0.12); border: 1px solid #b8862b; border-radius: 8px; padding: 8px; font-size: 0.82rem; color: #ffe0a0; text-align: left; }
+.acct-note { margin-top: 10px; font-size: 0.85rem; color: #ffd27e; font-weight: bold; }
+.acct-card { background: rgba(255, 255, 255, 0.05); border-radius: 10px; padding: 10px 12px; text-align: left; }
+.acct-name { font-size: 1.15rem; font-weight: bold; color: #9ff0c4; }
+#acct-overlay { position: fixed; inset: 0; z-index: 3000; background: rgba(5, 8, 18, 0.94); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#acct-overlay[hidden] { display: none; }
+#acct-overlay p { font-size: 0.9rem; color: #c8d2ee; }
+.acct-big { font-size: 3rem; margin-bottom: 4px; animation: tdbob 2s ease-in-out infinite; }
+.acct-notice { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 3100; width: min(92vw, 460px); display: flex; gap: 10px; align-items: center; background: #1d2b45; border: 2px solid #7fd3ff; border-radius: 12px; padding: 12px 14px; color: #fff; font-weight: bold; font-size: 0.9rem; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); animation: toastIn 0.3s ease-out; }
+.acct-notice div { flex: 1; text-align: left; }
+.acct-notice button { background: #3d7bd9; color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-weight: bold; }
+@media (max-width: 1000px) { #menu.home-layout { padding-top: 54px; } }

@@ -382,6 +382,13 @@ R8-main/
 - 天地返し `askTenchi()`: 稲穂 = floor((種もみの合計/20)^0.7)。種もみ・種もみの木（`e_keep` なら残る）・この回がもどる。研究・チャレンジ・自動化・実績は残る。
 - お知らせ `toast()` は順番に1つずつ出す。
 
+### ③-29 👤 アカウント連携（2026-11-28）
+- **サーバー** `server/accounts.js`（server.js で `Accounts.handle` / `onRegister` / `onClose`）。アカウントは token のデータにつける: `d.account = { name, key（NFKC・小文字）, salt, hash（scrypt）, created }`。遊びの記録は `d.cloud = { data: { inamu_…: 文字 }, at, by }`（512KBまで）。前の端末へのお知らせ（オフラインのとき）は `d.notices`。
+- ログイン `acct_login` が合うと、そのアカウントの token と cloud を返す → ブラウザは token を入れかえて記録を入れ、読みこみ直す。前からの端末へ `acct_notice`。パスワードは5回まちがえると5分ログインできない（1つの接続で1分に8回まで）。
+- **同じアカウントで2台**: `active`（token → 遊んでいる ws）。先につないだほうが active、あとの端末には `acct_state { active: false }` → 画面をおおって「この端末で遊ぶ／あっちで遊ぶ」。「この端末で遊ぶ」(`acct_take`) → 前の端末に `acct_yield` → 前の端末は最新の記録を `cloud_save final` で送る（3秒待つ）→ `acct_active { cloud }`。active の端末が閉じると、4秒たってもだれもつなぎ直さなければ、待っている端末に `acct_free`（自動で入れかわる）。記録の保存は active の端末だけ。
+- **ブラウザ** `client/account.js`（main.js より先に読む）。右上の `#btn-account`（ホームのときだけ）。受け継ぐのは `SYNC` で始まるキー（キング・農園・リズム・ブロック・記録・実績・ミッション・チュートリアル・デッキ・図鑑・名前など）。画質・音量・BGM・ゆれなどは受け継がない。この端末の情報は `inamu_account { name, syncAt }`。読みこみ直す前に `sessionStorage.inamu_pending_cloud` に入れ、起動したときに入れる（ほかのファイルが閉じるときに古いデータを書いても、あとから上書きする）。20秒ごと・画面をはなれたときに保存。ログアウトは新しいゲストの token になる。
+- ついでの直し: スマホでホームの中身が左に消えていた（`#menu.home-layout` の4列の指定がスマホの指定より後ろにあった → PCだけに）。スマホでは右上・左上のボタンのぶん上を空ける。
+
 ### ③-28 音楽・BGM・リズムとブロックの音とエフェクト（2026-11-28）
 - **大事な直し**: sfx.js の `SoundManager`・`Fx` は `const` なので `window.SoundManager` がなく、`if (window.SoundManager)` で鳴らしていたキング・農園・リズム・ブロック・チュートリアルの音が鳴っていなかった。sfx.js の最後で `window.SoundManager = SoundManager; window.Fx = Fx;`。
 - **🎶 music.js**（`window.Music`）: `SONGS`（march 112・cola 140・secret 172）、`STYLES`（ドラム・ベース・和音・メロディのリズムの形・楽器）、`PROGS`（コード進行）。`compose(曲)` → `{ events: [{ t, ch: kick/snare/clap/hat/crash/bass/chord/stab/lead, midi, dur, ... }], len, beat }`（同じ曲なら毎回同じ。メロディは2小節のモチーフをくり返し、強い拍は和音の音に合わせる）。`play(曲, { at, loop, vol, fadeIn })` は 40ms ごとに少し先まで予約して鳴らす（`stop(fade)`・`setVol`）。`randomSong(seed, bpm)`。
