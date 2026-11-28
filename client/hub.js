@@ -107,7 +107,7 @@
         farm: {
             icon: '🌾', name: 'いなむー農園', sub: 'お米をためて農園を大きくする、放置・育成ゲーム', color: '#7bed9f',
             tut: 'farm', buttons: [['▶ 農園へ行く', 'btn-gold', () => openFarm('workers')],
-                ['🌟 スキルツリー', 'btn-purple', () => openFarm('tree')],
+                ['🍀 スキルツリー', 'btn-purple', () => openFarm('tree')],
                 ['🌱 種もみ・転生', 'btn-green', () => openFarm('seeds')],
                 ['🧪 研究所', 'btn-blue', () => openFarm('lab')],
                 ['🏆 チャレンジ', 'btn-red', () => openFarm('chal')],

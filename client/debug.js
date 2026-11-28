@@ -65,13 +65,14 @@
                 ['🌾 お米 ×1000', () => this.farm((F, s) => F.earn(Math.max(1e6, s.rice * 999)), 'お米 ×1000')],
                 ['🌱 種もみ +100', () => this.farm((F, s) => { s.seeds += 100; s.seedsAll = (s.seedsAll || 0) + 100; }, '種もみ +100')],
                 ['🌾 黄金の稲穂 +10', () => this.farm((F, s) => { s.ears = (s.ears || 0) + 10; s.earsAll = (s.earsAll || 0) + 10; }, '黄金の稲穂 +10')],
+                ['🍀 実りの葉 +500', () => { const F = window.IdleFarm; if (!F) return; const w = JSON.parse(localStorage.getItem('inamu_idle_leaf') || '{}'); w.n = (w.n || 0) + 500; w.earned = (w.earned || 0) + 500; w.got = w.got || {}; localStorage.setItem('inamu_idle_leaf', JSON.stringify(w)); if (F.isOpen()) F.renderPanel(true); this.say('🍀 実りの葉 +500'); }],
                 ['💎 星の宝石 +5', () => this.farm((F, s) => { s.gems = (s.gems || 0) + 5; s.gemsAll = (s.gemsAll || 0) + 5; }, '星の宝石 +5')],
                 ['🔓 転生+10・天地返し+3', () => this.farm((F, s) => { s.rebirths += 10; s.tenchis = (s.tenchis || 0) + 3; }, '転生+10・天地返し+3（タブが開く）')],
                 ['🧪 研究を今すぐ終える', () => this.farm((F, s) => { if (s.resCur) s.resCur.end = Date.now() - 1; F.tick(); }, '研究を終えました')],
                 ['✨ キメラを呼ぶ', () => this.farm((F, s) => { if (F.isOpen()) { if (s.chal) throw new Error('チャレンジ中はキメラが来ません'); F.spawnGolden(); } else throw new Error('農園を開いてから押してください'); }, 'キメラを呼びました')],
                 ['⏩ 1時間すすめる', () => { const F = window.IdleFarm; if (!F) return; if (!F.s) F.load(); const open = F.isOpen(); if (open) F.close(); F.s.last = Date.now() - 3600 * 1000; try { localStorage.setItem('inamu_idle', JSON.stringify(F.s)); } catch (e) {} if (open) { F.open(); } this.say(open ? '🌾 1時間すすめました' : '🌾 次に農園を開くと、1時間たったことになります'); }],
                 ['🏆 チャレンジを今すぐクリア', () => this.farm((F, s) => { if (!s.chal) throw new Error('チャレンジ中ではありません'); F.endChallenge(true); }, 'チャレンジをクリアにしました')],
-                ['🗑 農園の記録を消す', ask('農園の記録（スキルの木もふくむ）を全部消しますか？', () => { if (window.IdleFarm && IdleFarm.isOpen()) IdleFarm.close(); localStorage.removeItem('inamu_idle'); localStorage.removeItem('inamu_idle_tree'); if (window.IdleFarm) IdleFarm.s = null; this.say('🗑 農園の記録を消しました'); }), true]
+                ['🗑 農園の記録を消す', ask('農園の記録（スキルの木・実りの葉もふくむ）を全部消しますか？', () => { if (window.IdleFarm && IdleFarm.isOpen()) IdleFarm.close(); localStorage.removeItem('inamu_idle'); localStorage.removeItem('inamu_idle_tree'); localStorage.removeItem('inamu_idle_leaf'); if (window.IdleFarm) IdleFarm.s = null; this.say('🗑 農園の記録を消しました'); }), true]
             ]);
             sec('🏰 キング', [
                 ['👑 コイン +10000', () => this.king(T => { T.addCoins(10000); }, 'コイン +10000')],

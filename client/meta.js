@@ -1,7 +1,8 @@
 // =====================================================================
 // 🌟 スター・実績（全部のゲーム）・📅 デイリーミッション・⏱ 遊んだ時間・🏆 ランキングの点
 //   スター: 全部のゲームで使える共通のお金。実績（難しさ ★1〜★4）とデイリーミッションでもらえる
-//           使い道: 農園のスキルツリー・キングのシークレットガチャ（これからスキンなども）
+//           使い道: キングのシークレットガチャ（これからスキンなども）
+//           農園の実績は 🍀実りの葉（農園のスキルツリーで使う・idle.js）がもらえるので、スターは少なめ（FARM_STARS）
 //   実績: いなむー（progress.js）・キング（td.js）・農園（idle.js）は、それぞれのファイルの実績に難しさをつける
 //         将棋・チェス・麻雀・リバーシ・ブロック・リズムの実績はここ（ACH_NEW）。それぞれ約20個
 //   ゲームからは Meta.emit(ゲーム, 出来事, データ) で知らせる → 記録（inamu_gstats）を数えて、実績とミッションを確かめる
@@ -15,6 +16,8 @@
     const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
     const TIER_STARS = [0, 5, 15, 40, 100];
+    const FARM_STARS = [0, 1, 3, 8, 20];
+    const starOf = a => (/^farm:/.test(a.key) ? FARM_STARS : TIER_STARS)[a.tier];
     const TIER_SCORE = [0, 10, 30, 80, 200];
     const GAME_NAMES = { inamu: '🥤 いなむーレジェンズ', king: '🏰 キングディフェンス', farm: '🌾 いなむー農園', shogi: '☗ 将棋', chess: '♟ チェス', mahjong: '🀄 麻雀', reversi: '⚫ リバーシ', block: '🟦 ブロック', rhythm: '🎵 リズム' };
     const GAME_ORDER = ['inamu', 'king', 'farm', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'];
@@ -267,7 +270,7 @@
     const DAILY_N = 10, DAILY_BONUS = 100, DAILY_BONUS_COINS = 300;
 
     const Meta = {
-        TIER_STARS, GAME_NAMES, GAME_ORDER, ACH_NEW,
+        TIER_STARS, FARM_STARS, TIERS_OLD, GAME_NAMES, GAME_ORDER, ACH_NEW,
         // ---------------- 🌟 スター ----------------
         wallet() { return Object.assign({ stars: 0, earned: 0, spent: 0, got: {} }, load(K.stars, {})); },
         stars() { return this.wallet().stars; },
@@ -298,12 +301,12 @@
             const w = this.wallet(); let add = 0; const names = [];
             for (const g of GAME_ORDER) for (const a of this.list(g)) {
                 if (!a.got || w.got[a.key]) continue;
-                w.got[a.key] = a.tier; add += TIER_STARS[a.tier]; names.push(a);
+                w.got[a.key] = a.tier; add += starOf(a); names.push(a);
             }
             if (!add) return;
             w.stars += add; w.earned += add; save(K.stars, w);
             if (silent || names.length > 3) this.toast(`🌟+${add}　実績 ${names.length}個のごほうび`);
-            else names.forEach(a => this.toast(`🏅 ${GAME_NAMES[a.id && a.key.split(':')[0]] || ''}「${a.name}」${'★'.repeat(a.tier)}　🌟+${TIER_STARS[a.tier]}`));
+            else names.forEach(a => this.toast(`🏅 ${GAME_NAMES[a.id && a.key.split(':')[0]] || ''}「${a.name}」${'★'.repeat(a.tier)}　🌟+${starOf(a)}`));
             if (!silent) names.forEach(() => this.emit('*', 'ach', {}));
             this.changed();
         },
@@ -416,7 +419,7 @@
         // ---------------- 画面: スターの欄・デイリー・実績 ----------------
         bar() {
             const b = document.createElement('div'); b.className = 'meta-bar';
-            const st = document.createElement('button'); st.className = 'meta-stars'; st.title = 'スター（実績・デイリーでもらえる。農園のスキルツリー・キングのシークレットガチャで使う）';
+            const st = document.createElement('button'); st.className = 'meta-stars'; st.title = 'スター（実績・デイリーでもらえる。キングのシークレットガチャで使う）';
             const dl = document.createElement('button'); dl.className = 'meta-daily';
             const ac = document.createElement('button'); ac.className = 'meta-ach'; ac.textContent = '🏅 実績';
             st.onclick = () => this.openAch(); dl.onclick = () => this.openDaily(); ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'inamu');
@@ -466,7 +469,7 @@
             const box = mk('div', 'ach-box'), w = this.wallet();
             let got = 0, all = 0;
             for (const g of GAME_ORDER) { const L = this.list(g); all += L.length; got += L.filter(a => a.got).length; }
-            box.appendChild(mk('div', 'daily-note', `🌟 ${w.stars.toLocaleString()}（これまでに ${w.earned.toLocaleString()}）・実績 ${got}/${all}。★の数で 🌟${TIER_STARS.slice(1).join('・')}`));
+            box.appendChild(mk('div', 'daily-note', `🌟 ${w.stars.toLocaleString()}（これまでに ${w.earned.toLocaleString()}）・実績 ${got}/${all}。★の数で 🌟${TIER_STARS.slice(1).join('・')}${this.achTab === 'farm' ? `（農園は 🌟${FARM_STARS.slice(1).join('・')} と 🍀実りの葉）` : ''}`));
             const tabs = mk('div', 'ach-tabs');
             GAME_ORDER.forEach(g => { const L = this.list(g); const b = mk('button', g === this.achTab ? 'on' : '', `${GAME_NAMES[g].split(' ')[0]} ${L.filter(a => a.got).length}/${L.length}`); b.title = GAME_NAMES[g]; b.onclick = () => { this.achTab = g; this.openAch(g); }; tabs.appendChild(b); });
             box.appendChild(tabs);
@@ -474,7 +477,7 @@
             this.list(this.achTab).forEach(a => {
                 const r = mk('div', 'ach-row' + (a.got ? ' got' : ''));
                 const t = mk('div', 'ach-t'); t.append(mk('b', '', (a.got ? '🏅 ' : '🔒 ') + a.name), mk('span', '', a.desc));
-                r.append(t, mk('span', 'ach-tier t' + a.tier, '★'.repeat(a.tier)), mk('span', 'ach-rw', `🌟${TIER_STARS[a.tier]}`));
+                r.append(t, mk('span', 'ach-tier t' + a.tier, '★'.repeat(a.tier)), mk('span', 'ach-rw', /^farm:/.test(a.key) && window.IdleFarm ? `🌟${FARM_STARS[a.tier]} 🍀${IdleFarm.LEAF_TIER[a.tier]}` : `🌟${starOf(a)}`));
                 list.appendChild(r);
             });
             box.appendChild(list);

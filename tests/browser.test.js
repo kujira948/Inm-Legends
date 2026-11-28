@@ -289,14 +289,20 @@ module.exports = async function browserTest() {
                 const D = Meta.dailyState(); D.list[0].done = true; D.list[0].prog = 99; localStorage.setItem('inamu_daily', JSON.stringify(D));
                 Meta.claim(D.list[0].id); const s2 = Meta.stars();
                 const w = Meta.wallet(); w.stars += 1000; localStorage.setItem('inamu_stars', JSON.stringify(w));
-                IdleFarm.open(); IdleFarm.tab = 'tree'; IdleFarm.renderPanel(true); const m0 = IdleFarm.allMult(); IdleFarm.buyTree('root'); const m1 = IdleFarm.allMult(); IdleFarm.close();
+                const lw = JSON.parse(localStorage.getItem('inamu_idle_leaf') || '{}'); lw.n = (lw.n || 0) + 1000; lw.got = lw.got || {}; localStorage.setItem('inamu_idle_leaf', JSON.stringify(lw));
+                IdleFarm.open(); IdleFarm.tab = 'tree'; IdleFarm.renderPanel(true); const m0 = IdleFarm.allMult(), st0 = Meta.stars(), lf0 = IdleFarm.leaves(); IdleFarm.buyTree('root'); const m1 = IdleFarm.allMult(), treeCost = { star: st0 - Meta.stars(), leaf: lf0 - IdleFarm.leaves() }; IdleFarm.close();
+                // 農園の実績: スターは少なめ（★1で🌟1）・🍀実りの葉（★1で🍀5）
+                const F = IdleFarm, fs = F.s; F.grantLeaves(); Meta.scan(true); delete fs.ach.rice1; const w2 = Meta.wallet(); delete w2.got['farm:rice1']; localStorage.setItem('inamu_stars', JSON.stringify(w2));
+                const lw2 = JSON.parse(localStorage.getItem('inamu_idle_leaf')); delete lw2.got.rice1; localStorage.setItem('inamu_idle_leaf', JSON.stringify(lw2));
+                fs.ach.rice1 = Date.now(); const fst0 = Meta.stars(), fl0 = F.leaves(); Meta.scan(true); const farmAch = { star: Meta.stars() - fst0, leaf: F.grantLeaves(), leaf2: F.leaves() - fl0, again: F.grantLeaves() };
                 TowerDefense.open(); TowerDefense.tab = 'gacha'; TowerDefense.renderSetup(); const before = Meta.stars(); TowerDefense.doPullSecret(1); const sec = Object.keys(TowerDefense.meta().units).filter(k => k.startsWith('S_')).length;
                 TowerDefense.tab = 'book'; TowerDefense.renderSetup(); TowerDefense.close();
-                return { add1: s1 - s0, got: got.join(','), claim: s2 - s1, tree: m1 / m0, secret: sec, spent: before - Meta.stars(), score: Meta.score().total };
+                return { add1: s1 - s0, got: got.join(','), claim: s2 - s1, tree: m1 / m0, treeCost, farmAch, secret: sec, spent: before - Meta.stars(), score: Meta.score().total };
             })()`);
             ok(r.add1 >= 5 + 5 + 15 + 15 && /play1/.test(r.got) && /fc/.test(r.got) && /rankS/.test(r.got), 'スター: リズムの実績がとれて、★の数だけスターがもらえる (+' + r.add1 + ')');
             ok(r.claim > 0, 'デイリーミッション: 終わったミッションの報酬を受け取れる (+' + r.claim + ')');
-            ok(Math.abs(r.tree - 1.1) < 0.001, '農園のスキルツリー: スターで覚えると強くなる（生産 ×1.1）');
+            ok(Math.abs(r.tree - 1.1) < 0.001 && r.treeCost.leaf === 2 && r.treeCost.star === 0, '農園のスキルツリー: 🍀実りの葉で覚えると強くなる（生産 ×1.1・スターは使わない）');
+            ok(r.farmAch.star === 1 && r.farmAch.leaf === 5 && r.farmAch.leaf2 === 5 && r.farmAch.again === 0, '農園の実績: スターは少なめ（★1で🌟1）・🍀実りの葉がもらえる（★1で🍀5・1回だけ） ' + JSON.stringify(r.farmAch));
             ok(r.secret === 1 && r.spent === 50, 'キング: スターでシークレットガチャを引ける');
             ok(r.score > 0, 'ランキングの点が計算される (' + r.score + ')');
             ok(await A(`(() => { Meta.openDaily(); const n = document.querySelectorAll('.daily-row').length; Meta.openAch('shogi'); const a = document.querySelectorAll('.ach-row').length; document.querySelector('#hub-popup button').click(); return n === 10 && a >= 18; })()`), 'デイリーは10個・将棋の実績が出る');

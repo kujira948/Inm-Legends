@@ -162,6 +162,7 @@
         no: `<circle cx="12" cy="12" r="9.2" fill="#e8554e"/><rect x="6" y="10.4" width="12" height="3.2" rx="1" fill="#fff" stroke="none"/>`,
         tools: `<path d="M14.5 3.5a4 4 0 0 0-4.8 5.3L3.6 14.9a1.8 1.8 0 0 0 2.5 2.5l6.1-6.1a4 4 0 0 0 5.3-4.8l-2.4 2.4-2.3-.6-.6-2.3z" fill="#c5cfdd"/><path d="M13.6 14.2l2-2 5.6 5.6a1.4 1.4 0 0 1-2 2z" fill="#e8554e"/><path d="M9.2 15.5l-3.8-3.8 1.6-1.6 3.8 3.8z" fill="#ffc531" stroke-width="1"/>`,
         trash: `<path d="M5.5 7h13l-1.2 13.2a1.6 1.6 0 0 1-1.6 1.4H8.3a1.6 1.6 0 0 1-1.6-1.4z" fill="#9fb3c8"/><rect x="3.5" y="4.4" width="17" height="2.8" rx="1" fill="#c5cfdd"/><path d="M9.5 4.4V2.6h5v1.8" fill="none" stroke-width="1.4"/><path d="M9.8 10v8M14.2 10v8" stroke="#5f6f88" stroke-width="1.3"/>`,
+        clover: `<path d="M12 12.5c1.2 3.2 1.4 6.2.6 9.2" stroke="#2f7a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/><g fill="#3fb85a"><path d="M12 11.6C9.6 11 7.4 9.6 7.6 7.2c.2-1.8 2.4-2.6 3.6-1.2.4-1.8 3-2 3.8-.2.8 2-1 4.4-3 5.8z"/><path d="M12.4 12c.6-2.4 2-4.6 4.4-4.4 1.8.2 2.6 2.4 1.2 3.6 1.8.4 2 3 .2 3.8-2 .8-4.4-1-5.8-3z"/><path d="M12 12.4c2.4.6 4.6 2 4.4 4.4-.2 1.8-2.4 2.6-3.6 1.2-.4 1.8-3 2-3.8.2-.8-2 1-4.4 3-5.8z" transform="rotate(0)"/><path d="M11.6 12c-.6 2.4-2 4.6-4.4 4.4-1.8-.2-2.6-2.4-1.2-3.6-1.8-.4-2-3-.2-3.8 2-.8 4.4 1 5.8 3z"/></g><circle cx="12" cy="12" r="1.3" fill="#8ee66a"/>`,
         pine: `<rect x="10.6" y="17.6" width="2.8" height="4.2" fill="#8a5a2b"/><path d="M12 2l4.4 5.4h-2.2l4.6 5.4h-2.4l4.6 5.4H3l4.6-5.4H5.2l4.6-5.4H7.6z" fill="#2f9e57"/><path d="M9.6 9.6l1.4-1.6M8.2 14.6l1.6-1.8" stroke="#8ee66a" stroke-width="1.2"/>`,
         disk: `<rect x="3" y="3" width="18" height="18" rx="2.4" fill="#3a7bd5"/><rect x="7" y="3" width="9.6" height="6" fill="#dfe6ee"/><rect x="6" y="12.6" width="12" height="8.4" rx="1" fill="#fff"/>`,
     };
@@ -182,7 +183,7 @@
         '🌊': 'wave', '💻': 'laptop', '🖥': 'monitor', '👻': 'ghost', '⌨': 'keyboard', '📶': 'signal', '🌸': 'sakura', '🌻': 'sunflower', '🍁': 'maple',
         '⛄': 'snowman', '☃': 'snowman', '💪': 'muscle', '🤝': 'handshake', '🦄': 'unicorn', '🌰': 'acorn', '🔱': 'trident', '🏗': 'crane', '🌳': 'tree',
         '☀': 'sun', '📡': 'antenna', '☕': 'coffee', '🎁': 'gift', '🏮': 'lantern', '🫧': 'bubbles', '🔊': 'speaker', '📷': 'camera', '🎨': 'palette',
-        '🖼': 'picture', '🍔': 'burger', '🌋': 'volcano', '❄': 'snow', '✏': 'pencil', '♟': 'pawn', '☗': 'shogi', '#️⃣': 'grid', '🚚': 'truck', '💾': 'disk', '🌠': 'comet', '💎': 'gem', '⛔': 'no', '🚫': 'no', '🛠': 'tools', '🔧': 'tools', '🗑': 'trash', '🌲': 'pine',
+        '🖼': 'picture', '🍔': 'burger', '🌋': 'volcano', '❄': 'snow', '✏': 'pencil', '♟': 'pawn', '☗': 'shogi', '#️⃣': 'grid', '🚚': 'truck', '💾': 'disk', '🌠': 'comet', '💎': 'gem', '⛔': 'no', '🚫': 'no', '🛠': 'tools', '🔧': 'tools', '🗑': 'trash', '🌲': 'pine', '🍀': 'clover',
     };
     const keys = Object.keys(E).sort((a, b) => b.length - a.length).map(k => k.replace(/[*]/g, '\\$&'));
     const RE = new RegExp('(?:' + keys.join('|') + ')\\uFE0F?', 'gu');

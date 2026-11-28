@@ -11,7 +11,7 @@
 //   🏆 チャレンジ: しばりのある回（今の回は取っておき、終わると戻る）。クリアでずっと続くごほうび
 //   🌌 天地返し: 2段目の転生。種もみ・種もみの木も最初にもどるかわりに 🌾黄金の稲穂（使わない1つで生産+50%）、黄金の木で強い力
 //   🌠 創世: 3段目の転生（2026-11-28）。黄金の稲穂・黄金の木も最初にもどるかわりに 💎星の宝石（使わない1つで生産・タップ+100%）、星の木
-//   🌟 スキル: 全部のゲームの🌟スターで覚える木（15）＋スキルの道（8本×25＝200）
+//   🍀 スキル: 農園の実績でもらえる「🍀 実りの葉」で覚える木（95）
 //   タップは1秒に20回まで（CPS 20）
 //   記録はこの端末（localStorage）に保存
 // =====================================================================
@@ -192,9 +192,15 @@
         { id: 's_prod', name: '創世の力', cost: 6, desc: '生産・タップ ×10' }
     ];
     const RUN_KEYS = ['rice', 'total', 'owned', 'ups', 'clickUps'];
-    // 🌟 スキルツリー（全部のゲームの実績・デイリーでもらえる🌟スターで覚える。転生・天地返しでも消えない）
+    // 🍀 スキルツリー（農園の実績でもらえる🍀実りの葉で覚える。転生・天地返し・創世でも消えない）
     //   x, y: 木の中の場所（列・段）。req: 先に覚えるもの（どれか1つでよい: any）
     const TREE_KEY = 'inamu_idle_tree';
+    // 🍀 実りの葉（2026-11-28）: 農園の実績を取るともらえる（★の数で 5・15・40・100）。スキルツリーはこれで覚える
+    //   got: 葉をもらった実績（前に取った実績の分も、はじめの1回でまとめてもらえる）
+    const LEAF_KEY = 'inamu_idle_leaf';
+    const LEAF_TIER = [0, 5, 15, 40, 100];
+    const leafW = () => { let w = null; try { w = JSON.parse(localStorage.getItem(LEAF_KEY) || 'null'); } catch (e) {} w = Object.assign({ n: 0, earned: 0, spent: 0 }, w || {}); w.got = w.got || {}; return w; };
+    const leafSave = w => { try { localStorage.setItem(LEAF_KEY, JSON.stringify(w)); } catch (e) {} };
     const STREE = [
         { id: 'root', icon: '🌱', name: '農園の心得', cost: 2, desc: '生産 +10%', x: 3, y: 0, req: [] },
         { id: 'p1', icon: '🟫', name: '肥えた土', cost: 4, desc: '生産 +15%', x: 1, y: 1, req: ['root'] },
@@ -311,6 +317,17 @@
         // 転生するたびに、種もみをもらうのに必要なお米が1.2倍（天地返し・創世でもどる）
         rebBase() { return 1e8 * Math.pow(1.2, this.s.rebRun || 0); },
         gemMult() { return (1 + (this.s.gems || 0)) * ((this.s.sperks || {}).s_prod ? 10 : 1); },
+        leaves() { return leafW().n; },
+        // 取った実績の分の葉をもらう（もらった数を返す）
+        grantLeaves() {
+            const s = this.s; if (!s) return 0;
+            const w = leafW(), T = (window.Meta && Meta.TIERS_OLD && Meta.TIERS_OLD.farm) || {}; let add = 0;
+            for (const [id, , , , tier] of ACH) if (s.ach[id] && !w.got[id]) { const v = LEAF_TIER[T[id] || tier || 1]; w.got[id] = v; add += v; }
+            if (!add) return 0;
+            w.n += add; w.earned += add; leafSave(w);
+            return add;
+        },
+        spendLeaves(n) { const w = leafW(); if (w.n < n) return false; w.n -= n; w.spent += n; leafSave(w); return true; },
         tree(id) { if (!this._tree) { try { this._tree = JSON.parse(localStorage.getItem(TREE_KEY) || '{}'); } catch (e) { this._tree = {}; } } return !!this._tree[id]; },
         treeProd() { let m = 1; if (this.tree('root')) m *= 1.1; if (this.tree('p1')) m *= 1.15; if (this.tree('p2')) m *= 1.25; if (this.tree('p3')) m *= 1 + 0.03 * this.s.owned.filter(n => n > 0).length; if (this.tree('p4')) m *= 1.5; if (this.tree('top')) m *= 2; return m * (1 + this.laneVal('P')); },
         earMult() { if (this.rule('earOff')) return 1; return 1 + (this.s.ears || 0) * this.chalRw('ear') * ((this.tree('s2') ? 0.75 : 0.5) + this.laneVal('E') + this.pv('n_ear')); },
@@ -363,7 +380,7 @@
                     <div id="if-season"></div><div id="if-boost"></div><div id="if-chalbar" hidden></div>
                     <div id="if-tapnote">👆 田んぼをタップしてお米をとろう</div>
                 </div>
-                <div id="if-tabs"><button data-t="workers">👥 働き手</button><button data-t="ups">⬆ 強化</button><button data-t="tree">🌟 スキル</button><button data-t="seeds">🌱 種もみ</button><button data-t="lab">🧪 研究</button><button data-t="auto">🤖 自動</button><button data-t="chal">🏆 挑戦</button><button data-t="tenchi">🌌 天地返し</button><button data-t="sousei">🌠 創世</button><button data-t="ach">🏅 実績</button><button data-t="stats">📊 記録</button></div>
+                <div id="if-tabs"><button data-t="workers">👥 働き手</button><button data-t="ups">⬆ 強化</button><button data-t="tree">🍀 スキル</button><button data-t="seeds">🌱 種もみ</button><button data-t="lab">🧪 研究</button><button data-t="auto">🤖 自動</button><button data-t="chal">🏆 挑戦</button><button data-t="tenchi">🌌 天地返し</button><button data-t="sousei">🌠 創世</button><button data-t="ach">🏅 実績</button><button data-t="stats">📊 記録</button></div>
                 <div id="if-panel"></div>
                 <div id="if-golden" hidden></div>
                 <div id="if-dialog" class="mg-dialog" hidden><div class="bg-panel" id="if-dialog-body"></div></div>`;
@@ -371,7 +388,7 @@
             const $ = id => root.querySelector('#' + id);
             this.el = { root, scene: $('if-scene'), rice: $('if-rice'), rps: $('if-rps'), season: $('if-season'), boostEl: $('if-boost'), tapnote: $('if-tapnote'), tabs: $('if-tabs'), panel: $('if-panel'), chalbar: $('if-chalbar'), golden: $('if-golden'), dialog: $('if-dialog'), dialogBody: $('if-dialog-body') };
             $('if-btn-close').onclick = () => this.close();
-            $('if-btn-help').onclick = () => this.dialog('🌾 遊び方', '上の田んぼをタップしてお米をとろう。お米で「働き手」（ユニット）を雇うと、自動でお米が増えていく。\n\n働き手が10・25・50…人になると「強化」で力が2倍に。ときどき飛んでくるシークレットキメラをタップするとボーナス！\n\n季節は4分ごとに変わり、季節ごとにボーナスがある（春: 生産+10%、夏: タップ+50%、秋: 生産+25%、冬: タップ×2）。\n\nお米をたくさんとったら「転生」で最初からやり直し、種もみをもらう。使わない種もみ1つで生産+5%。種もみで「種もみの木」の力を覚えることもできる。\n\n実績1つで生産+1%。閉じている間も増える。\n\n🧪 研究: 時間がたつと終わって、ずっと続く力になる（閉じていても進む）。\n🤖 自動: 転生すると使える。働き手や強化を自動で買い、決めた数の種もみで自動で転生。\n🏆 チャレンジ: しばりのある回。今の農園は取っておかれ、終わるともどる。クリアでずっと続くごほうび。\n🌌 天地返し: 種もみをたくさん集めたら、種もみも最初にもどして 🌾黄金の稲穂 をもらう。使わない稲穂1つで生産+50%、黄金の木で強い力。\n🌠 創世: 天地返しを3回すると使える。黄金の稲穂も最初にもどして 💎星の宝石 をもらう。使わない宝石1つで生産・タップ+100%、星の木でとても強い力。\n🌟 スキル: 全部のゲームの🌟スターで覚える。木を覚えると「スキルの道」（200こ）が開く。\n\nタップは1秒に20回まで。', [['OK', () => {}]]);
+            $('if-btn-help').onclick = () => this.dialog('🌾 遊び方', '上の田んぼをタップしてお米をとろう。お米で「働き手」（ユニット）を雇うと、自動でお米が増えていく。\n\n働き手が10・25・50…人になると「強化」で力が2倍に。ときどき飛んでくるシークレットキメラをタップするとボーナス！\n\n季節は4分ごとに変わり、季節ごとにボーナスがある（春: 生産+10%、夏: タップ+50%、秋: 生産+25%、冬: タップ×2）。\n\nお米をたくさんとったら「転生」で最初からやり直し、種もみをもらう。使わない種もみ1つで生産+5%。種もみで「種もみの木」の力を覚えることもできる。\n\n実績1つで生産+1%と 🍀実りの葉（★の数で 5・15・40・100）。閉じている間も増える。\n\n🧪 研究: 時間がたつと終わって、ずっと続く力になる（閉じていても進む）。\n🤖 自動: 転生すると使える。働き手や強化を自動で買い、決めた数の種もみで自動で転生。\n🏆 チャレンジ: しばりのある回。今の農園は取っておかれ、終わるともどる。クリアでずっと続くごほうび。\n🌌 天地返し: 種もみをたくさん集めたら、種もみも最初にもどして 🌾黄金の稲穂 をもらう。使わない稲穂1つで生産+50%、黄金の木で強い力。\n🌠 創世: 天地返しを3回すると使える。黄金の稲穂も最初にもどして 💎星の宝石 をもらう。使わない宝石1つで生産・タップ+100%、星の木でとても強い力。\n🍀 スキル: 農園の実績でもらえる 🍀実りの葉 で覚える（95こ）。転生しても消えない。\n\nタップは1秒に20回まで。', [['OK', () => {}]]);
             this.el.tabs.onclick = e => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.t; b.classList.remove('if-new'); this.renderPanel(true); sfx('buy', { gap: 0 }); } };
             this.el.scene.addEventListener('pointerdown', e => { e.preventDefault(); this.tap(e.clientX, e.clientY); });
             this.el.golden.onclick = () => this.catchGolden();
@@ -631,11 +648,11 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
         buyTree(id) {
             const n = nodeOf(id);
             if (!n || !this.treeCan(n)) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
-            if (!window.Meta || !Meta.spend(n.cost)) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} this.toastSmall('🌟 スターが足りません（どのゲームでも、実績・デイリーでもらえる）'); return; }
+            if (!this.spendLeaves(n.cost)) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} this.toastSmall('🍀 実りの葉が足りません（農園の実績でもらえる）'); return; }
             this._tree = null; const t = (() => { try { return JSON.parse(localStorage.getItem(TREE_KEY) || '{}'); } catch (e) { return {}; } })(); t[id] = Date.now();
             try { localStorage.setItem(TREE_KEY, JSON.stringify(t)); } catch (e) {}
             this._tree = null;
-            sfx('upgrade', { gap: 0 }); this.toast(`🌟 「${n.name}」を覚えた！（${n.desc}）`); this.flash = 0.6;
+            sfx('upgrade', { gap: 0 }); this.toast(`🍀 「${n.name}」を覚えた！（${n.desc}）`); this.flash = 0.6;
             this.renderPanel(true);
         },
         buySPerk(id) {
@@ -699,7 +716,8 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
         },
         checkAch() {
             const s = this.s;
-            for (const [id, name, , test] of ACH) if (!s.ach[id] && test(s, this)) { s.ach[id] = Date.now(); this.toast(`🏅 実績「${name}」（生産+1%）`); }
+            if (!this._leafOld) { this._leafOld = true; const a = this.grantLeaves(); if (a) this.toast(`🍀 今まで取った実績の分の「実りの葉」 +${a}`); }
+            for (const [id, name, , test] of ACH) if (!s.ach[id] && test(s, this)) { s.ach[id] = Date.now(); this.toast(`🏅 実績「${name}」（生産+1%・🍀+${this.grantLeaves()}）`); }
         },
         spawnGolden() {
             const keys = typeof SECRET_CHIMERAS !== 'undefined' ? Object.values(SECRET_CHIMERAS).map(c => c.id) : [];
@@ -831,10 +849,10 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                     const big = mk('div', 'if-tree'); BIG_PERKS.forEach(p => big.appendChild(perkBtn(p, true))); P.appendChild(big);
                 }
             } else if (this.tab === 'tree') {
-                const stars = window.Meta ? Meta.stars() : 0, key = stars + ':' + treeCount();
+                const stars = this.leaves(), key = stars + ':' + treeCount();
                 if (full || key !== this._treeKey) {
                     this._treeKey = key; P.innerHTML = '';
-                    P.appendChild(mk('div', 'if-sub', `🌟 スキルツリー（今 🌟${stars.toLocaleString()}・全部のゲームの実績とデイリーでもらえる・ずっと消えない）`));
+                    P.appendChild(mk('div', 'if-sub', `🍀 スキルツリー（今 🍀${stars.toLocaleString()}・🍀実りの葉は農園の実績でもらえる・ずっと消えない）`));
                     const wrap = mk('div', 'if-tree-wrap'), cols = 7, rows = TREE_H; wrap.style.aspectRatio = `${cols} / ${rows}`;
                     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'if-tree-lines'); svg.setAttribute('viewBox', `0 0 ${cols * 100} ${rows * 100}`); svg.setAttribute('preserveAspectRatio', 'none');
                     STREE.forEach(n => n.req.forEach(r => { const a = STREE.find(x => x.id === r); const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('x1', (a.x + 0.5) * 100); l.setAttribute('y1', (a.y + 0.5) * 100); l.setAttribute('x2', (n.x + 0.5) * 100); l.setAttribute('y2', (n.y + 0.5) * 100); l.setAttribute('class', this.tree(a.id) && this.tree(n.id) ? 'on' : this.tree(a.id) ? 'next' : ''); svg.appendChild(l); }));
@@ -844,7 +862,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                         const b = mk('button', 'if-tnode' + (got ? ' got' : can ? (stars >= n.cost ? ' can' : ' poor') : ' lock'));
                         b.dataset.tree = n.id; b.style.left = ((n.x + 0.5) / cols * 100) + '%'; b.style.top = ((n.y + 0.5) / rows * 100) + '%';
                         b.title = `${n.name}: ${n.desc}`;
-                        b.append(mk('span', 'if-tnode-ic', n.icon), mk('b', '', n.name), mk('span', 'if-tnode-d', n.desc), mk('span', 'if-item-cost', got ? '✅' : `🌟${n.cost}`));
+                        b.append(mk('span', 'if-tnode-ic', n.icon), mk('b', '', n.name), mk('span', 'if-tnode-d', n.desc), mk('span', 'if-item-cost', got ? '✅' : `🍀${n.cost}`));
                         wrap.appendChild(b);
                     });
                     P.appendChild(wrap);
@@ -962,14 +980,14 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                 const n = Object.keys(s.ach).length;
                 if (full || n !== this._achN) {
                     this._achN = n; P.innerHTML = '';
-                    P.appendChild(mk('div', 'if-sub', `🏅 実績 ${n}/${ACH.length}（1つで生産+1%、今 +${n}%）`));
+                    P.appendChild(mk('div', 'if-sub', `🏅 実績 ${n}/${ACH.length}（1つで生産+1%、今 +${n}%・🍀実りの葉も ★の数で 5・15・40・100）`));
                     const g = mk('div', 'if-achs');
                     ACH.forEach(([id, name, desc]) => { const d = mk('div', 'if-ach' + (s.ach[id] ? ' got' : '')); d.append(mk('b', '', (s.ach[id] ? '🏅 ' : '🔒 ') + name), mk('span', '', desc)); g.appendChild(d); });
                     P.appendChild(g);
                 }
             } else if (this.tab === 'stats') {
                 P.innerHTML = '';
-                const rows = [['お米（これまでの合計）', fmt(s.allTime)], ['お米（この回）', fmt(s.total)], ['1秒に', fmt(this.rps())], ['タップ1回', fmt(this.clickPower())], ['タップした回数', s.clicks.toLocaleString()], ['働き手', `${totalOwned(s)}人`], ['シークレットキメラ', `${s.golden || 0}回つかまえた`], ['転生', `${s.rebirths}回`], ['遊んだ時間', `${Math.floor((s.played || 0) / 3600)}時間${Math.floor((s.played || 0) % 3600 / 60)}分`], ['生産の倍率', `×${this.allMult().toFixed(2)}`], ['🌌 天地返し', `${s.tenchis || 0}回`], ['🌾 黄金の稲穂（これまで）', `${s.earsAll || 0}`], ['🌠 創世', `${s.souseis || 0}回`], ['💎 星の宝石（これまで）', `${s.gemsAll || 0}`], ['🧪 研究のLv', `${Object.values(s.res || {}).reduce((a, b) => a + b, 0)}`], ['🌟 覚えたスキル', `${treeCount()} / ${STREE.length}`]];
+                const rows = [['お米（これまでの合計）', fmt(s.allTime)], ['お米（この回）', fmt(s.total)], ['1秒に', fmt(this.rps())], ['タップ1回', fmt(this.clickPower())], ['タップした回数', s.clicks.toLocaleString()], ['働き手', `${totalOwned(s)}人`], ['シークレットキメラ', `${s.golden || 0}回つかまえた`], ['転生', `${s.rebirths}回`], ['遊んだ時間', `${Math.floor((s.played || 0) / 3600)}時間${Math.floor((s.played || 0) % 3600 / 60)}分`], ['生産の倍率', `×${this.allMult().toFixed(2)}`], ['🌌 天地返し', `${s.tenchis || 0}回`], ['🌾 黄金の稲穂（これまで）', `${s.earsAll || 0}`], ['🌠 創世', `${s.souseis || 0}回`], ['💎 星の宝石（これまで）', `${s.gemsAll || 0}`], ['🧪 研究のLv', `${Object.values(s.res || {}).reduce((a, b) => a + b, 0)}`], ['🌟 覚えたスキル', `${treeCount()} / ${STREE.length}`], ['🍀 実りの葉', `${leafW().n.toLocaleString()}（これまで ${leafW().earned.toLocaleString()}）`]];
                 const g = mk('div', 'if-stats');
                 rows.forEach(([a, b]) => { const r = mk('div', 'hub-rec'); r.append(mk('span', '', a), mk('b', '', b)); g.appendChild(r); });
                 P.appendChild(g);
@@ -1047,6 +1065,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
         }
     };
     IF.ACH_LIST = ACH;
+    IF.LEAF_TIER = LEAF_TIER;
     IF.achUnlocked = function () { if (!this.s) this.load(); return this.s.ach || {}; };
     window.IdleFarm = IF;
 })();
