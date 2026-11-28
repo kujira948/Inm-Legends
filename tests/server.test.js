@@ -208,7 +208,7 @@ module.exports = async function serverTest() {
             const D1 = await client('Dev1', t1), D2 = await client('Dev2', t2); await sleep(150);
             D1.send(JSON.stringify({ type: 'acct_create', name: 'ＣＩ太郎', pass: 'secret1' })); await sleep(250);
             ok((last(D1, 'acct_ok') || {}).mode === 'create', 'アカウント: 作れる');
-            D1.send(JSON.stringify({ type: 'cloud_save', data: { inamu_idle: '{"rice":5}', bad_key: 'x' } })); await sleep(150);
+            D1.send(JSON.stringify({ type: 'cloud_save', data: { inamu_idle: '{"rice":5}', bad_key: 'x' }, dev: 'devA' })); await sleep(150);
             D2.send(JSON.stringify({ type: 'acct_create', name: 'ci太郎', pass: 'xxxx' })); await sleep(250);
             ok(/もう使われて/.test((last(D2, 'acct_error') || {}).reason || ''), 'アカウント: 同じ名前（全角・半角・大文字も同じ）は作れない');
             D2.send(JSON.stringify({ type: 'acct_login', name: 'ci太郎', pass: 'wrong' })); await sleep(250);
@@ -220,6 +220,7 @@ module.exports = async function serverTest() {
             const D3 = await client('Dev2', t1); await sleep(250);
             const s3 = last(D3, 'acct_state') || {};
             ok(s3.active === false && (last(D1, 'acct_state') || { active: true }).active !== false, 'アカウント: 先にいた端末が優先・あとの端末は選ぶ');
+            ok(s3.cloudDev === 'devA', 'アカウント: どの端末が保存した記録かがわかる（自分の記録で読みこみ直さないため）');
             D3.send(JSON.stringify({ type: 'cloud_save', data: { inamu_idle: '{"rice":1}' } })); await sleep(150);
             ok(!!last(D3, 'acct_error'), 'アカウント: 遊んでいない端末の記録は保存されない');
             D3.send(JSON.stringify({ type: 'acct_take' })); await sleep(150);

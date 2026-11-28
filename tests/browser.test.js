@@ -133,6 +133,34 @@ module.exports = async function browserTest() {
         ok(await A(`!document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('inamu-records').textContent.includes('CPU') && getComputedStyle(document.querySelector('#menu .home-rate')).display === 'none'`), 'いなむーレジェンズのホーム: レートはなく、CPUに勝った時間などの記録が出る');
         // 🏠 ホームの欄: ランキング（今週・全体）・お知らせ（アカウントの案内）・部屋の一覧・右の壁のゲームの一覧（開け閉め）・オフライン
         ok(await A(`!!document.querySelector('#home-rank .rank-tabs') && document.querySelector('#home-news .news-guide') !== null && !!document.querySelector('#home-rooms #rooms-lobby .lb-create') && document.body.classList.contains('hub-open') && !!document.querySelector('.home-online #offline-players-list')`), 'ホーム: ランキング・お知らせ（アカウントの案内）・部屋の一覧・ゲームの一覧（開いている）・オフラインが出る');
+        // 🏠 ゲームのホームはまん中の列（左右の列は同じ幅）
+        ok(await A(`(() => { const m = document.querySelector('#menu .home-main').getBoundingClientRect(), b = document.getElementById('menu').getBoundingClientRect(), n = document.getElementById('home-news').getBoundingClientRect(), c = document.querySelector('.home-chat').getBoundingClientRect(); return Math.abs((m.left + m.right) / 2 - (b.left + b.right) / 2) < 3 && Math.abs(n.width - c.width) < 2; })()`), 'ホーム: ゲームのホームがまん中の列・左右の列は同じ幅');
+        // 🖱 カーソルを合わせてもボタンがずれない
+        {
+            const r0 = await A(`(() => { const r = document.getElementById('hub-wall-toggle').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, left: r.left }; })()`);
+            await br.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r0.x, y: r0.y }, A.sessionId); await sleep(300);
+            const r1 = await A(`(() => { const r = document.getElementById('hub-wall-toggle').getBoundingClientRect(); return { top: r.top, left: r.left, hover: document.getElementById('hub-wall-toggle').matches(':hover') }; })()`);
+            await br.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 }, A.sessionId);
+            ok(r1.hover && Math.abs(r1.top - r0.top) < 0.5 && Math.abs(r1.left - r0.left) < 0.5, 'ボタン: カーソルを合わせても位置がずれない');
+        }
+        // 🎨 絵文字はデザインしたアイコンに（文字の中・キャンバス）
+        {
+            const r = await A(`(async () => {
+                const keys = Object.keys(Icons.map()).sort((a, b) => b.length - a.length);
+                const re = new RegExp(keys.map(k => k.replace(/[*]/g, '\\$&')).join('|'), 'u');
+                const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let left = 0, n;
+                while ((n = w.nextNode())) { const p = n.parentElement; if (!p || p.closest('script,style,x-ict,.bg-piece,option') || !p.getClientRects().length) continue; if (re.test(n.nodeValue)) left++; }
+                const logo = document.querySelector('#home-rank .home-panel-title, #home-rank');
+                const d = document.createElement('div'); d.textContent = '🏆 テスト ⚡'; document.body.appendChild(d); await new Promise(r => setTimeout(r, 30));
+                const live = d.querySelectorAll('x-ic svg').length === 2 && d.textContent === '🏆 テスト ⚡'; d.remove();
+                const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d');
+                x.font = '32px sans-serif'; x.textBaseline = 'top'; x.fillStyle = '#000'; x.fillText('⭐', 0, 0);
+                const px = x.getImageData(17, 19, 1, 1).data;
+                return { left, logo: !!(logo && logo.querySelector('x-ic')), live, canvas: px[0] > 200 && px[1] > 150 && px[2] < 140 && px[3] > 200 };
+            })()`);
+            ok(r.left === 0 && r.logo && r.live, `アイコン: 画面の絵文字がアイコンに置きかわる（あとから出た文字も・残り ${r.left}）`);
+            ok(r.canvas, 'アイコン: キャンバスに書いた絵文字もアイコンの絵で描く');
+        }
         await A(`document.getElementById('hub-wall-toggle').click(); 1`); await sleep(400);
         ok(await A(`document.body.classList.contains('hub-closed') && document.getElementById('hub-list').classList.contains('closed')`), 'ホーム: 右のゲームの一覧をしまえる');
         await A(`document.getElementById('hub-wall-toggle').click(); 1`);

@@ -62,7 +62,7 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets }) {
         const cur = active.get(token);
         const isActive = !cur || cur === ws || cur.readyState !== WebSocket.OPEN;
         if (isActive) active.set(token, ws);
-        send(ws, { type: 'acct_state', name: d.account.name, active: isActive, other: isActive ? null : deviceOf(cur), cloudAt: (d.cloud && d.cloud.at) || 0 });
+        send(ws, { type: 'acct_state', name: d.account.name, active: isActive, other: isActive ? null : deviceOf(cur), cloudAt: (d.cloud && d.cloud.at) || 0, cloudDev: (d.cloud && d.cloud.dev) || '' });
         if (d.notices && d.notices.length) { d.notices.forEach(n => send(ws, { type: 'acct_notice', text: n.text, at: n.at })); d.notices = []; Store.setUser(token, d); }
     }
 
@@ -159,7 +159,7 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets }) {
             if (size > MAX_CLOUD) return send(ws, { type: 'acct_error', reason: '記録が大きすぎて保存できませんでした。' });
             out[k] = src[k];
         }
-        d.cloud = { data: out, at: now(), by: deviceOf(ws) };
+        d.cloud = { data: out, at: now(), by: deviceOf(ws), dev: typeof data.dev === 'string' ? data.dev.slice(0, 40) : '' };
         Store.setUser(token, d);
         send(ws, { type: 'cloud_saved', at: d.cloud.at });
         if (data.final && ws.acctWaitTake) { const f = ws.acctWaitTake; ws.acctWaitTake = null; f(); }

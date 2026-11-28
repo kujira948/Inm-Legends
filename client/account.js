@@ -35,6 +35,11 @@
         }
     } catch (e) {}
 
+    // この端末の番号（受け継がない）。自分で保存した記録を「ほかの端末の記録」とまちがえて読みこみ直さないため
+    let DEV = '';
+    try { DEV = localStorage.getItem('inamu_device_id') || ''; if (!DEV) { DEV = 'd' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); localStorage.setItem('inamu_device_id', DEV); } } catch (e) {}
+    const sameData = (a, b) => { const ka = Object.keys(a || {}).sort(), kb = Object.keys(b || {}).sort(); return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]); };
+
     const A = {
         state: 'none',      // none: 連携していない / active: この端末で遊んでいる / choose・waiting・yielded・switching: ほかの端末で遊んでいる
         other: '', lastSnap: null, note: '', busy: false,
@@ -53,9 +58,12 @@
             if (!this.info() || (this.state !== 'active' && !final)) return false;
             const snap = JSON.stringify(this.snapshot());
             if (!final && snap === this.lastSnap) return false;
-            if (this.send({ type: 'cloud_save', data: JSON.parse(snap), final: !!final })) { this.lastSnap = snap; return true; }
+            if (this.send({ type: 'cloud_save', data: JSON.parse(snap), final: !!final, dev: DEV })) { this.lastSnap = snap; return true; }
             return false;
         },
+        // 受け取った記録が、この端末で保存したもの・今と同じものなら、読みこみ直さずに使う
+        mine(cloud) { return !!cloud && ((DEV && cloud.dev === DEV) || sameData(cloud.data, this.snapshot())); },
+        markSynced(at) { const info = this.info(); if (info && at) { info.syncAt = at; this.setInfo(info); } },
         reloadWith(o) {
             try { sessionStorage.setItem(PENDING, JSON.stringify(o)); } catch (e) {}
             this.reloading = true;
@@ -70,13 +78,13 @@
                     this.setInfo({ name: d.name, syncAt: (info && info.syncAt) || 0 });
                     if (d.active) {
                         this.state = 'active'; this.hideOverlay();
-                        if (d.cloudAt > ((info && info.syncAt) || 0)) this.send({ type: 'cloud_get' });
-                        else this.upload();
+                        if (d.cloudAt > ((info && info.syncAt) || 0) && !(DEV && d.cloudDev === DEV)) this.send({ type: 'cloud_get' });
+                        else { this.markSynced(d.cloudAt); this.upload(); }
                     } else { this.state = 'choose'; this.other = d.other || 'ほかの端末'; this.showOverlay(); }
                     break;
                 case 'cloud_data':
-                    if (d.cloud && d.cloud.at > ((info && info.syncAt) || 0)) this.reloadWith({ cloud: d.cloud, name: info && info.name, msg: '☁ ほかの端末で遊んだ記録を読みこみました' });
-                    else this.upload();
+                    if (d.cloud && d.cloud.at > ((info && info.syncAt) || 0) && !this.mine(d.cloud)) this.reloadWith({ cloud: d.cloud, name: info && info.name, msg: '☁ ほかの端末で遊んだ記録を読みこみました' });
+                    else { if (d.cloud) this.markSynced(d.cloud.at); this.upload(); }
                     break;
                 case 'cloud_saved':
                     if (info) { info.syncAt = d.at; this.setInfo(info); }
@@ -96,8 +104,8 @@
                     this.state = 'yielded'; this.other = d.device || 'ほかの端末'; this.showOverlay();
                     break;
                 case 'acct_active':
-                    if (d.cloud && d.cloud.at > ((info && info.syncAt) || 0)) this.reloadWith({ cloud: d.cloud, name: info && info.name, msg: '📱 この端末で遊びます（最新の記録を読みこみました）' });
-                    else { this.state = 'active'; this.hideOverlay(); this.toast('📱 この端末で遊びます'); }
+                    if (d.cloud && d.cloud.at > ((info && info.syncAt) || 0) && !this.mine(d.cloud)) this.reloadWith({ cloud: d.cloud, name: info && info.name, msg: '📱 この端末で遊びます（最新の記録を読みこみました）' });
+                    else { if (d.cloud) this.markSynced(d.cloud.at); this.state = 'active'; this.hideOverlay(); this.toast('📱 この端末で遊びます'); }
                     break;
                 case 'acct_free':
                     if (this.state !== 'active') { this.state = 'switching'; this.showOverlay(); this.send({ type: 'acct_take' }); }
