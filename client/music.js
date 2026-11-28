@@ -8,11 +8,12 @@
 // =====================================================================
 (function () {
     'use strict';
-    const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+    const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], yo: [0, 2, 5, 7, 9] }; // yo: 和風の5つの音（ヨナ抜き）
     // コード進行（音階の何番目の音から作る和音か）
     const PROGS = {
         major: { A: [0, 4, 5, 3], B: [5, 3, 0, 4], C: [3, 4, 2, 5] },
-        minor: { A: [0, 5, 2, 6], B: [3, 0, 6, 2], C: [5, 6, 4, 4] }
+        minor: { A: [0, 5, 2, 6], B: [3, 0, 6, 2], C: [5, 6, 4, 4] },
+        yo: { A: [0, 3, 0, 4], B: [3, 2, 0, 1], C: [1, 3, 4, 0] }
     };
     function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
     const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -84,14 +85,59 @@
             }
         }
     };
+    // 🏮 和風（太鼓・拍子木・琴のような音）と ⚡ テクノ（四つ打ち）
+    STYLES.wa = {
+        lo: 0, hi: 9, start: 4, leadOct: 0,
+        rhythms: [[[0, 4], [4, 2], [6, 2], [8, 6], [14, 2]], [[0, 2], [2, 2], [4, 4], [8, 4], [12, 4]], [[0, 6], [6, 2], [8, 2], [10, 2], [12, 4]], [[0, 3], [3, 1], [4, 4], [8, 3], [11, 1], [12, 4]]],
+        end: [[0, 4], [4, 4], [8, 8]],
+        drums(add, i) {
+            if (i.sec === 'outro') { add(0, { ch: 'taiko' }); add(0, { ch: 'crash' }); return; }
+            add(0, { ch: 'taiko' }); add(8, { ch: 'taiko', v: 0.8 }); if (i.b % 2) add(14, { ch: 'taiko', v: 0.6 });
+            [4, 12].forEach(s => add(s, { ch: 'wood' }));
+            if (i.sec !== 'intro') [2, 6, 10, 14].forEach(s => add(s, { ch: 'wood', v: 0.45 }));
+            if (i.first && i.sec !== 'intro') add(0, { ch: 'crash', v: 0.7 });
+            if (i.fill) [12, 13, 14, 15].forEach((s, k) => add(s, { ch: 'taiko', v: 0.5 + k * 0.15 }));
+        },
+        bass: [[0, 'r', 6], [8, 'f', 6]],
+        chord: { at: [0], len: 16, pad: true },
+        inst: {
+            lead: [{ w: 'triangle', v: 0.09, d: 0.22, s: 0.12, r: 0.3 }, { w: 'sine', v: 0.03, oct: 12, d: 0.18, s: 0.08, r: 0.2 }],
+            bass: [{ w: 'sine', v: 0.15, d: 0.2, s: 0.6, r: 0.1 }],
+            chord: [{ w: 'sine', v: 0.014, a: 0.3, d: 0.4, s: 0.9, r: 0.5 }]
+        }
+    };
+    STYLES.neon = {
+        lo: 0, hi: 11, start: 4, leadOct: 12,
+        rhythms: [[[0, 1], [1, 1], [2, 1], [3, 1], [4, 2], [6, 2], [8, 1], [9, 1], [10, 2], [12, 2], [14, 2]], [[0, 2], [2, 2], [4, 2], [6, 2], [8, 4], [12, 2], [14, 2]], [[0, 3], [3, 3], [6, 2], [8, 3], [11, 3], [14, 2]], [[0, 2], [4, 2], [6, 2], [8, 2], [10, 2], [12, 4]]],
+        end: [[0, 2], [2, 2], [4, 4], [8, 8]],
+        drums(add, i) {
+            if (i.sec === 'outro') { add(0, { ch: 'kick' }); add(0, { ch: 'crash' }); return; }
+            [0, 4, 8, 12].forEach(s => add(s, { ch: 'kick' }));
+            if (i.sec === 'intro' && i.b < 2) return;
+            [4, 12].forEach(s => add(s, { ch: 'clap', v: 1.4 }));
+            [2, 6, 10, 14].forEach(s => add(s, { ch: 'hat', v: 1, open: true }));
+            for (let s = 1; s < 16; s += 2) add(s, { ch: 'hat', v: 0.3 });
+            if (i.first && i.sec !== 'intro') add(0, { ch: 'crash' });
+            if (i.fill) for (let s = 8; s < 16; s++) add(s, { ch: 'snare', v: 0.35 + (s - 8) * 0.08 });
+        },
+        bass: [[0, 'r', 1], [2, 'o', 2], [6, 'o', 2], [10, 'o', 2], [14, 'o', 2]],
+        chord: { at: [3, 11], len: 1 },
+        inst: {
+            lead: [{ w: 'square', v: 0.035, lp: 3500, d: 0.06, s: 0.5, r: 0.04 }, { w: 'sawtooth', v: 0.018, oct: 12, lp: 4000, d: 0.05, s: 0.3, r: 0.03 }],
+            bass: [{ w: 'sawtooth', v: 0.08, lp: 650, q: 6, d: 0.08, s: 0.4, r: 0.03 }],
+            chord: [{ w: 'sawtooth', v: 0.02, lp: 2400, d: 0.05, s: 0.3, r: 0.05 }]
+        }
+    };
     const SONGS = {
         march: { id: 'march', name: '田植えマーチ', bpm: 112, key: 60, scale: 'major', style: 'march', seed: 11, form: [['intro', 2], ['A', 8], ['B', 8], ['C', 4], ['A', 8], ['outro', 1]] },
         cola: { id: 'cola', name: 'コーラのあわ', bpm: 140, key: 65, scale: 'major', style: 'cola', seed: 23, form: [['intro', 4], ['A', 8], ['B', 8], ['A', 8], ['C', 4], ['B', 8], ['outro', 1]] },
-        secret: { id: 'secret', name: 'シークレット・ラッシュ', bpm: 172, key: 57, scale: 'minor', style: 'secret', seed: 37, form: [['intro', 4], ['A', 8], ['B', 8], ['A', 8], ['C', 8], ['B', 8], ['A', 8], ['outro', 1]] }
+        secret: { id: 'secret', name: 'シークレット・ラッシュ', bpm: 172, key: 57, scale: 'minor', style: 'secret', seed: 37, form: [['intro', 4], ['A', 8], ['B', 8], ['A', 8], ['C', 8], ['B', 8], ['A', 8], ['outro', 1]] },
+        matsuri: { id: 'matsuri', name: '稲むら祭り', bpm: 96, key: 62, scale: 'yo', style: 'wa', seed: 53, form: [['intro', 2], ['A', 8], ['B', 8], ['C', 4], ['A', 8], ['outro', 1]] },
+        neon: { id: 'neon', name: 'ネオン・チャージ', bpm: 190, key: 62, scale: 'minor', style: 'neon', seed: 71, form: [['intro', 4], ['A', 8], ['B', 8], ['A', 8], ['C', 8], ['B', 8], ['A', 8], ['outro', 1]] }
     };
     function randomSong(seed, bpm) {
-        const r = rng(seed * 7 + 3), style = ['march', 'cola', 'secret'][Math.floor(r() * 3)];
-        const scale = style === 'secret' || r() < 0.4 ? 'minor' : 'major';
+        const r = rng(seed * 7 + 3), style = ['march', 'cola', 'secret', 'wa', 'neon'][Math.floor(r() * 5)];
+        const scale = style === 'wa' ? 'yo' : style === 'secret' || style === 'neon' || r() < 0.4 ? 'minor' : 'major';
         return { id: 'random', name: 'ランダム曲', bpm, key: (scale === 'minor' ? 55 : 58) + Math.floor(r() * 7), scale, style, seed, form: [['intro', 2], ['A', 8], ['B', 8], ['A', 8], ['outro', 1]] };
     }
 
@@ -102,8 +148,9 @@
         if (cache[key]) return cache[key];
         const st = STYLES[def.style], sc = SCALES[def.scale], prog = PROGS[def.scale];
         const beat = 60 / def.bpm, s16 = beat / 4, barLen = beat * 4;
-        const deg = d => def.key + 12 * Math.floor(d / 7) + sc[((d % 7) + 7) % 7];
-        const isChordTone = (d, c) => [0, 2, 4].includes((((d - c) % 7) + 7) % 7);
+        const N = sc.length;
+        const deg = d => def.key + 12 * Math.floor(d / N) + sc[((d % N) + N) % N];
+        const isChordTone = (d, c) => [0, 2, 4].includes((((d - c) % N) + N) % N);
         const snap = (d, c) => { for (let k = 0; k < 4; k++) { if (isChordTone(d - k, c)) return d - k; if (isChordTone(d + k, c)) return d + k; } return d; };
         const events = [];
         const melodies = {};
@@ -123,7 +170,7 @@
                     if (d > st.hi) d = st.hi - (d - st.hi);
                     if (step % 4 === 0) d = snap(d, c);
                     const fin = last && k === rh.length - 1;
-                    if (fin) { d = Math.round(d / 7) * 7; if (d < st.lo) d += 7; if (d > st.hi) d -= 7; }
+                    if (fin) { d = Math.round(d / N) * N; if (d < st.lo) d += N; if (d > st.hi) d -= N; }
                     out.push({ b, step, len, d, fin });
                 });
             }
@@ -139,7 +186,7 @@
                 // ベース
                 const root = deg(c) - 24;
                 if (sec === 'outro') add(0, { ch: 'bass', midi: root, dur: barLen });
-                else if (!(sec === 'intro' && def.style === 'march' && b === 0)) st.bass.forEach(([s, w, len]) => add(s, { ch: 'bass', midi: w === 'r' ? root : w === 'o' ? root + 12 : deg(c + 4) - 24, dur: len * s16 * 0.9 }));
+                else if (!(sec === 'intro' && def.style === 'march' && b === 0)) st.bass.forEach(([s, w, len]) => add(s, { ch: 'bass', midi: w === 'r' ? root : w === 'o' ? root + 12 : root + 7, dur: len * s16 * 0.9 }));
                 // 和音
                 const tones = [c, c + 2, c + 4].map(x => deg(x) - 12);
                 if (sec === 'outro') tones.forEach(m => add(0, { ch: 'chord', midi: m, dur: barLen, pad: true }));
@@ -154,7 +201,7 @@
                 const k = sec + n, mel = melodies[k] || (melodies[k] = makeMelody(sec, n));
                 mel.forEach((m, mi) => events.push({ t: (start + m.b) * barLen + m.step * s16, bar: start + m.b, step: m.step, sec, ch: 'lead', midi: deg(m.d) + st.leadOct, d: m.d, steps: m.len, dur: m.len * s16 * 0.92, fin: m.fin, sb: m.b, first: mi === 0, lastInBar: !mel[mi + 1] || mel[mi + 1].b !== m.b, v: 1 }));
             }
-            if (sec === 'outro') events.push({ t: start * barLen, bar: start, step: 0, sec, ch: 'lead', midi: deg(7) + st.leadOct, d: 7, steps: 16, dur: barLen * 0.95, fin: true, v: 1 });
+            if (sec === 'outro') events.push({ t: start * barLen, bar: start, step: 0, sec, ch: 'lead', midi: deg(N) + st.leadOct, d: N, steps: 16, dur: barLen * 0.95, fin: true, v: 1 });
         });
         events.sort((a, b) => a.t - b.t);
         const out = { def, events, beat, s16, barLen, bars: bar, len: bar * barLen + (def.form[def.form.length - 1][0] === 'outro' ? 0.6 : 0), lo: st.lo, hi: st.hi };
@@ -167,7 +214,8 @@
         const comp = compose(def), beat = comp.beat;
         const R = rng(def.seed * 53 + diff * 11 + 7);
         const LANES = 4, notes = [];
-        const minGap = [beat * 0.98, beat * 0.48, beat * 0.24, beat * 0.24][diff];
+        // ノーツの間は、速い曲でも難しさごとに最低これだけあける（秒）
+        const minGap = Math.max([beat * 0.98, beat * 0.48, beat * 0.24, beat * 0.24][diff], [0.45, 0.3, 0.14, 0.1][diff]);
         const grid = [4, 2, 1, 1][diff], holdMin = [8, 8, 6, 6][diff];
         const span = comp.hi - comp.lo + 1;
         const laneOf = d => Math.max(0, Math.min(LANES - 1, Math.floor((d - comp.lo) / span * LANES)));
@@ -206,7 +254,10 @@
             lastT = e.t;
         }
         // ドラム（メロディのない小節・強い音で和音）
-        const drums = comp.events.filter(e => (e.ch === 'kick' || e.ch === 'snare' || e.ch === 'crash' || e.ch === 'hat') && e.t >= startAt && e.sec !== 'outro');
+        // 太鼓はキック、拍子木・手拍子はスネアとして数える
+        const asDrum = e => e.ch === 'taiko' ? Object.assign({}, e, { ch: 'kick' }) : (e.ch === 'wood' || e.ch === 'clap') ? Object.assign({}, e, { ch: 'snare', v: Math.min(1, e.v || 1) }) : e;
+        const drums = comp.events.map(asDrum).filter(e => (e.ch === 'kick' || e.ch === 'snare' || e.ch === 'crash' || e.ch === 'hat') && e.t >= startAt && e.sec !== 'outro')
+            .filter((e, i, a) => !(e.ch === 'snare' && a[i - 1] && a[i - 1].ch === 'snare' && Math.abs(a[i - 1].t - e.t) < 0.01));
         let lastD = -9;
         for (const e of drums) {
             const noLead = !leadBars.has(e.bar);
@@ -266,6 +317,15 @@
             }
             case 'snare': noise(ctx, out, t, 0.14, 0.16 * v, 'bandpass', 1900, 0.8); tone(ctx, out, t, 0.02, 190, { w: 'triangle', v: 0.08, d: 0.05, s: 0.2, r: 0.03 }, v); break;
             case 'clap': noise(ctx, out, t + 0.01, 0.09, 0.07 * v, 'bandpass', 1300, 1.5); break;
+            case 'taiko': {
+                const o = ctx.createOscillator(), g = ctx.createGain();
+                o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.3);
+                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+                o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.5); o.onended = () => { try { g.disconnect(); } catch (er) {} };
+                noise(ctx, out, t, 0.08, 0.08 * v, 'lowpass', 500);
+                break;
+            }
+            case 'wood': tone(ctx, out, t, 0.02, 1250, { w: 'triangle', v: 0.06, d: 0.03, s: 0.1, r: 0.02 }, v); noise(ctx, out, t, 0.03, 0.03 * v, 'bandpass', 2600, 3); break;
             case 'hat': noise(ctx, out, t, e.open ? 0.12 : 0.035, 0.035 * v, 'highpass', 8000); break;
             case 'crash': noise(ctx, out, t, 1.3, 0.06 * v, 'highpass', 5000); break;
             default: {
@@ -325,7 +385,8 @@
             if (!this.on || this.vol <= 0) return null;
             const open = n => window[n] && window[n].isOpen && window[n].isOpen();
             if (open('RhythmGame')) return null;
-            if (open('BlockGame')) return 'secret';
+            if (open('BlockGame')) return 'neon';
+            if (open('IdleFarm')) return 'matsuri';
             if (open('TowerDefense')) return 'cola';
             try { if (typeof gameState !== 'undefined' && gameState.isPlaying) return 'secret'; } catch (e) {}
             return 'march';

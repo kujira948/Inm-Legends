@@ -152,6 +152,24 @@ module.exports = async function browserTest() {
         await A(`Reversi.close(); BlockGame.open(); document.getElementById('bk-btn-40').click(); 1`); await sleep(2700);
         await A(`for (let i = 0; i < 6; i++) BlockGame.press('hard', true); 1`); await sleep(200);
         ok(await A(`BlockGame.me.g.pieces === 6 && !BlockGame.me.g.dead`), '落ちものパズル: 40ラインでブロックを落とせる');
+        {
+            const r = await A(`(() => {
+                const B = BlockGame, S = B.set;
+                const das = S.das === S.arr && S.das >= 100 && S.sdf === 30;
+                B.start('endless'); B.countdown = 0; const g = B.me.g;
+                const s0 = g.score; g.hardDrop(); const drop = g.score - s0;
+                for (let y = 0; y < 4; y++) for (let x = 0; x < 10; x++) g.board[g.board.length - 1 - y][x] = x === 0 ? 0 : 'G';
+                g.cur = { t: 'I', r: 1, x: -2, y: 10 }; const s1 = g.score; g.hardDrop(); const quad = g.score - s1;
+                B.elapsed = 100; B.garbT = 0; B.update(0.016);
+                return { das, drop, quad, pend: g.pendingTotal(), lines: g.lines };
+            })()`);
+            ok(r.das, 'ブロック: 横移動はずっと同じ速さ（DAS = ARR）・ソフトドロップ少し速く');
+            ok(r.drop > 0 && r.quad >= 800 && r.lines === 4, `ブロック: スコア（ハードドロップ +${r.drop}・クアッド +${r.quad}）`);
+            ok(r.pend >= 1, 'ブロック: エンドレスでは下からおじゃまがせり上がる');
+            await A(`BlockGame.me.g.dead = true; BlockGame.checkEnd(); 1`); await sleep(700);
+            ok(await A(`!!JSON.parse(localStorage.getItem('inamu_block_endless') || '{}').score && document.getElementById('bk-dialog-body').textContent.includes('スコア')`), 'ブロック: エンドレスの結果とベストスコア');
+            await A(`BlockGame.toSetup(); 1`);
+        }
         await A(`BlockGame.close(); TowerDefense.open(); document.getElementById('td-btn-start').click(); 1`);
         await A(`(() => { const T = TowerDefense, st = T.st; st.pick = 'RICE_BASIC'; const r = T.el.canvas.getBoundingClientRect(); T.clickCanvas({ clientX: r.left + 4.5 * r.width / 16, clientY: r.top + 2.5 * r.height / 9 }); st.pick = null; T.nextWave(true); T.speed = 3; })(); 1`); await sleep(2500);
         ok(await A(`TowerDefense.st.towers.length === 1 && TowerDefense.st.wave === 1 && TowerDefense.st.enemies.length + TowerDefense.st.spawnQ.length >= 0`), 'タワーディフェンス: 塔を置いてウェーブが始まる');
@@ -193,7 +211,24 @@ module.exports = async function browserTest() {
         await A(`window.__rh = setInterval(() => { const R = RhythmGame, P = R.play; if (!P) return; const t = R.now(); for (const n of P.notes) if (!n.done && !n.holding && Math.abs(n.t - t) < 0.02) { R.hit(n.lane, n.type === 'flick'); if (n.type === 'hold') setTimeout(() => R.release(n.lane), (n.end - n.t) * 1000 + 30); } }, 8); 1`);
         await sleep(5000);
         ok(await A(`RhythmGame.play.judge.perfect > 0 && RhythmGame.play.judge.miss === 0`), '音ゲー: タイミングよく押すと PERFECT になる');
-        await A(`clearInterval(__rh); RhythmGame.close(); 1`);
+        {
+            const r = await A(`(() => {
+                const R = RhythmGame; clearInterval(__rh);
+                R.songIdx = 4; R.diff = 3; R.start(); const P = R.play;
+                for (let i = 0; i < 30 && !P.ended; i++) R.mark('miss', 0);
+                const songs = document.querySelectorAll('#rh-songs button').length;
+                return { failed: !!P.failed, hp: P.hp, songs, title: R.el.title.textContent };
+            })()`);
+            ok(r.failed && r.hp === 0 && r.songs === 6 && /Lv\d+/.test(r.title), `音ゲー: 5曲＋ランダム・曲ごとのレベル・HPが0で失敗 (${r.title})`);
+            await sleep(2200);
+            ok(await A(`document.getElementById('rh-dialog-body').textContent.includes('FAILED')`), '音ゲー: 失敗の結果が出る');
+            await A(`RhythmGame.start({ calib: true }); window.__cal = setInterval(() => { const R = RhythmGame, P = R.play; if (!P || !P.calib) return; const t = R.now(); for (const n of P.notes) if (!n.done && t - n.t >= 0.03 && t - n.t < 0.06) R.hit(0); }, 4); 1`);
+            await sleep(6000);
+            const cal = await A(`(() => { const d = RhythmGame.play.diffs; return { n: d.length, mean: d.reduce((a, b) => a + b, 0) / d.length }; })()`);
+            ok(cal.n >= 5 && cal.mean > 0.025 && cal.mean < 0.07, `音ゲー: ずれを測ると平均が出る（${cal.n}回・平均 ${Math.round(cal.mean * 1000)}ms）`);
+            await A(`clearInterval(__cal); RhythmGame.close(); 1`);
+        }
+        await A(`try { clearInterval(__rh); } catch (e) {} RhythmGame.close(); 1`);
         // 🎓 チュートリアル（農園）: できたら次へ進み、終わると記録される
         await A(`localStorage.removeItem('inamu_idle'); Coach.farm(); 1`); await sleep(300);
         await A(`(() => { const r = IdleFarm.el.scene.getBoundingClientRect(); for (let i = 0; i < 15; i++) IdleFarm.tap(r.left + 60, r.top + 60); })(); 1`); await sleep(400);

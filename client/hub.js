@@ -32,6 +32,14 @@
     const fmtTime = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
     const boardRecords = g => { const r = Records.get(g); return [['対局', `${r.played}回`], ['勝ち', `${r.wins}回`], ['引き分け', `${r.draws || 0}回`], ['勝率', r.played ? `${Math.round(r.wins / r.played * 100)}%` : '－']]; };
     const openBoard = (g, then) => { if (window.BoardGames) { BoardGames.open(g); if (then) then(); } };
+    // キング・農園を、決めたタブで開く
+    const openKing = tab => { const T = window.TowerDefense; if (!T) return; T.tab = tab; T.open(); };
+    const openFarm = tab => {
+        const F = window.IdleFarm; if (!F) return;
+        F.open();
+        if (tab !== 'workers' && tab !== 'tree' && tab !== 'seeds' && !F.unlocked(tab)) { F.toastSmall(tab === 'lab' ? '🧪 研究所は、お米を100万とるか転生すると使える' : '🏆 チャレンジは、転生を3回すると使える'); tab = 'workers'; }
+        F.tab = tab; F.renderPanel(true);
+    };
     const scrollLobby = sel => setTimeout(() => { const e = document.querySelector(sel); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100);
 
     const GENRES = [
@@ -86,29 +94,41 @@
         },
         king: {
             icon: '🏰', name: 'キングディフェンス', sub: 'いなむーのユニットで、王様の城を守るタワーディフェンス', color: '#e1b12c',
-            tut: 'king', buttons: [['▶ ステージをえらぶ', 'btn-gold', () => window.TowerDefense && TowerDefense.open()], ['🎓 チュートリアル', 'btn-blue', () => window.Coach && Coach.king()]],
+            tut: 'king', buttons: [['▶ ステージをえらぶ', 'btn-gold', () => openKing('stage')],
+                ['🎰 ガチャ', 'btn-red', () => openKing('gacha')],
+                ['📖 図鑑・デッキ', 'btn-blue', () => openKing('book')],
+                ['⬆ 強化', 'btn-green', () => openKing('up')],
+                ['🏅 実績', 'btn-purple', () => openKing('ach')],
+                ['🎓 チュートリアル', 'btn-teal', () => window.Coach && Coach.king()]],
             howto: '道を通って城をねらうかかし軍団を、いなむーのユニットで止めよう。稲は撃つ、コーラは爆発、ソーダはまわりを強くする、盾は道で足止め。同じユニットを重ねると合成、Lv5で覚醒。王様のスキル（雷・回復・時間停止）も使える。',
             records: () => window.TowerDefense && TowerDefense.homeRecords ? TowerDefense.homeRecords() : []
         },
         farm: {
             icon: '🌾', name: 'いなむー農園', sub: 'お米をためて農園を大きくする、放置・育成ゲーム', color: '#7bed9f',
-            tut: 'farm', buttons: [['▶ 農園へ行く', 'btn-gold', () => window.IdleFarm && IdleFarm.open()], ['🎓 チュートリアル', 'btn-blue', () => window.Coach && Coach.farm()]],
+            tut: 'farm', buttons: [['▶ 農園へ行く', 'btn-gold', () => openFarm('workers')],
+                ['🌟 スキルツリー', 'btn-purple', () => openFarm('tree')],
+                ['🌱 種もみ・転生', 'btn-green', () => openFarm('seeds')],
+                ['🧪 研究所', 'btn-blue', () => openFarm('lab')],
+                ['🏆 チャレンジ', 'btn-red', () => openFarm('chal')],
+                ['🎓 チュートリアル', 'btn-teal', () => window.Coach && Coach.farm()]],
             howto: '田んぼをタップしてお米をとり、お米で働き手を雇うと自動で増えていく。強化で働き手が2倍に。閉じていても増える。たくさんとったら転生して種もみをもらい、種もみで強くなる。',
             records: () => window.IdleFarm && IdleFarm.homeRecords ? IdleFarm.homeRecords() : []
         },
         block: {
             icon: '🟦', name: 'ブロック', sub: 'ブロックを並べて消す、落ちものパズル', color: '#5fd8ff',
             buttons: [['⏱ 40ライン', 'btn-gold', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('40l'); } }],
+                ['♾ エンドレス', 'btn-purple', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('endless'); } }],
                 ['🤖 CPUと対戦', 'btn-green', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('cpu'); } }],
                 ['🌐 部屋で対戦', 'btn-red', () => { if (window.BlockGame) { BlockGame.open(); scrollLobby('#bk-lobby'); } }],
                 ['⚙ 設定', 'btn-blue', () => window.BlockGame && BlockGame.open()]],
             howto: '← → 移動、↓ ゆっくり、スペース 一気に落とす、↑/X 右回転、Z 左回転、A 180°、C/Shift ホールド（スマホは画面のボタン）。横1列そろえると消える。2列以上・Tスピン・RENで相手におじゃまラインを送れる。',
-            records: () => { const b = +(localStorage.getItem('inamu_block_40l') || 0); const r = Records.get('block'); return [['40ライン 自己ベスト', b ? fmtTime(b) : '－'], ['対戦', `${r.played}回`], ['勝ち', `${r.wins}回`]]; }
+            records: () => { const b = +(localStorage.getItem('inamu_block_40l') || 0); const r = Records.get('block'); const e = read('inamu_block_endless', {}); return [['40ライン 自己ベスト', b ? fmtTime(b) : '－'], ['♾ エンドレス 最高スコア', e.score ? `${e.score.toLocaleString()}（Lv${e.level}・${e.lines}ライン）` : '－'], ['対戦', `${r.played}回`], ['勝ち', `${r.wins}回`]]; }
         },
         rhythm: {
             icon: '🎵', name: 'リズム', sub: 'オリジナル曲に合わせてノーツをたたく音ゲー', color: '#c08bff',
             buttons: [['▶ 曲をえらぶ', 'btn-gold', () => window.RhythmGame && RhythmGame.open()],
-                ['🎲 ランダム', 'btn-green', () => { if (window.RhythmGame) { RhythmGame.open(); RhythmGame.songIdx = 3; RhythmGame.diff = 1; RhythmGame.start(); } }]],
+                ['⏱ ずれを測る', 'btn-blue', () => { if (window.RhythmGame) { RhythmGame.open(); RhythmGame.start({ calib: true }); } }],
+                ['🎲 ランダム', 'btn-green', () => { if (window.RhythmGame) { RhythmGame.open(); RhythmGame.songIdx = 99; RhythmGame.diff = 1; RhythmGame.start(); } }]],
             howto: '上から来るノーツが下の線に重なった瞬間に押す。キーボードは D F J K、スマホはレーンをタップ。長押しノーツは終わりまで押し続ける。ピンクの矢印（フリック）は押すだけでもOK。',
             records: () => { const b = read('inamu_rhythm_best', {}); const ks = Object.keys(b); const best = ks.reduce((m, k) => Math.max(m, b[k].score), 0); return [['遊んだ譜面', `${ks.length}つ`], ['最高スコア', best ? best.toLocaleString() : '－'], ['FULL COMBO', `${ks.filter(k => b[k].fc).length}つ`], ['ALL PERFECT', `${ks.filter(k => b[k].ap).length}つ`]]; }
         }
@@ -213,8 +233,21 @@
             H.append(logo, t, sub);
             const status = document.getElementById('server-status');
             if (status && !status.classList.contains('hidden')) { const s = document.createElement('div'); s.className = 'server-status'; s.textContent = status.textContent; H.appendChild(s); }
-            const btns = document.createElement('div'); btns.className = 'hub-btns';
+            // プレイヤー名（いなむーレジェンズの名前と同じ）・📅 デイリー
+            const nr = document.createElement('div'); nr.className = 'hub-name-row';
+            const lab = document.createElement('label'); lab.textContent = 'プレイヤー名:';
+            const ni = document.createElement('input'); ni.type = 'text'; ni.maxLength = 10; ni.placeholder = '名前を入力'; ni.className = 'hub-name-input';
+            const pn = document.getElementById('player-name'); ni.value = pn ? pn.value : '';
+            ni.oninput = () => { if (pn) { pn.value = ni.value; pn.dispatchEvent(new Event('input')); } };
+            ni.onchange = () => { if (pn) pn.dispatchEvent(new Event('change')); };
+            nr.append(lab, ni); H.appendChild(nr);
+            const btns = document.createElement('div'); btns.className = 'hub-btns' + ((G.buttons || []).length > 4 ? ' hub-btns-grid' : '');
             (G.buttons || []).forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.className = 'btn-big hub-btn ' + cls + (G.tut && label.startsWith('🎓') && window.Coach && !Coach.done(G.tut) ? ' hub-new' : ''); b.textContent = label; b.onclick = fn; btns.appendChild(b); });
+            const dl = document.createElement('button'); dl.className = 'btn-sub hub-how hub-daily';
+            const dc = window.Meta ? Meta.dailyCount() : { done: 0, n: 10, claimable: 0 };
+            dl.textContent = `📅 デイリーミッション ${dc.done}/${dc.n}`; dl.classList.toggle('has', dc.claimable > 0);
+            dl.onclick = () => window.Meta && Meta.openDaily();
+            btns.appendChild(dl);
             const how = document.createElement('button'); how.className = 'btn-sub hub-how'; how.textContent = 'ℹ 遊び方';
             how.onclick = () => Hub.popup(`📖 ${G.name}の遊び方`, G.howto || '');
             btns.appendChild(how);

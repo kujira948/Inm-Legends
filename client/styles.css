@@ -2313,3 +2313,25 @@ button.bk-mode { cursor: pointer; }
 #online-players-list .home-list-row .name, #offline-players-list .home-list-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #online-players-list .home-list-row > span:last-child, #offline-players-list .home-list-row > span:last-child { flex: none; min-width: 0; max-width: 62%; }
 #online-players-list .status-badge, #offline-players-list .status-badge { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 👤 パスワードを見るボタン（ブラウザの目のマークはかくす） */
+.acct-pw { position: relative; }
+.acct-pw input { padding-right: 52px !important; }
+.acct-box input::-ms-reveal, .acct-box input::-ms-clear { display: none; }
+.acct-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 40px; height: 34px; border-radius: 8px; border: 1px solid #7fa8ff; background: #e8eeff; color: #111; font-size: 1.1rem; cursor: pointer; padding: 0; line-height: 1; }
+.acct-eye:hover { background: #fff; }
+/* ゲームのホーム: 名前・ボタンが多いときは2列 */
+.hub-name-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; color: #cfd8ea; font-size: 0.9rem; }
+.hub-name-input { width: 150px; padding: 7px 10px; border-radius: 8px; border: 1px solid #3a4565; background: #0d1220; color: #fff; text-align: center; font-family: inherit; }
+.hub-btns.hub-btns-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hub-btns.hub-btns-grid > :first-child, .hub-btns.hub-btns-grid > .hub-how { grid-column: 1 / -1; }
+.hub-btns.hub-btns-grid .hub-btn:not(:first-child) { font-size: 0.92rem; padding: 10px 8px; }
+.hub-btns .hub-btn.btn-purple { background: linear-gradient(#8e5bd6, #5d2fa0) !important; box-shadow: 0 4px 0 #351763; }
+.hub-btns .hub-btn.btn-teal { background: linear-gradient(#21a39a, #13746d) !important; box-shadow: 0 4px 0 #0b4642; }
+.hub-btns .hub-daily { color: #ffe680 !important; border-color: #8a6d12 !important; }
+.hub-btns .hub-daily.has { background: #d6336c !important; color: #fff !important; border-color: #ffb3c9 !important; animation: dmPulse 1s ease-in-out infinite alternate; }
+
+/* 🎵 曲ごとのレベル・ずれを測る */
+#rh-songs button { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; }
+.rh-song-lv { font-size: 0.68rem; color: #c9b8ff; font-weight: normal; }
+.rh-calib-btn { background: linear-gradient(#3a7bd5, #2756a0) !important; color: #fff !important; }

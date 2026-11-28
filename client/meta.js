@@ -124,7 +124,9 @@
             ['cpu1', 'CPUに勝つ', 'CPUバトルで勝つ', 1, G => G.cpuWins >= 1],
             ['cpu5', '最強を倒す', '「さいきょう」CPUに勝つ', 4, G => G.cpuBest >= 5],
             ['cpu3x', '3対1', 'CPU3体のバトルで勝つ', 3, G => G.multiCpuWin >= 1],
-            ['online', 'オンラインの勝者', 'オンラインのバトルで勝つ', 2, G => G.onlineWins >= 1]
+            ['online', 'オンラインの勝者', 'オンラインのバトルで勝つ', 2, G => G.onlineWins >= 1],
+            ['end10k', 'エンドレス 1万点', 'エンドレスで10,000点', 2, G => G.endlessBest >= 10000],
+            ['end100k', 'エンドレス 10万点', 'エンドレスで100,000点', 4, G => G.endlessBest >= 100000]
         ],
         rhythm: [
             ['play1', 'はじめての1曲', '1曲遊ぶ', 1, G => G.played >= 1],
@@ -213,12 +215,14 @@
                 if (d.mode === '40l' && d.done) { inc(G, 'l40done'); mn(G, 'l40best', d.time); }
                 if (d.mode === 'cpu' && d.win) { inc(G, 'cpuWins'); mx(G, 'cpuBest', d.level || 0); if (d.cpus >= 3) inc(G, 'multiCpuWin'); }
                 if (d.mode === 'online' && d.win) inc(G, 'onlineWins');
+                if (d.mode === 'endless') { inc(G, 'endless'); mx(G, 'endlessBest', d.score || 0); mx(G, 'endlessLines', d.lines || 0); }
             }
         },
         rhythm: {
             result(G, d) {
                 inc(G, 'played');
                 if (d.random) inc(G, 'randomPlays');
+                if (d.failed) { inc(G, 'failed'); return; }
                 const clear = d.score >= 700000;
                 if (clear && !d.random) G['c_' + d.song] = true;
                 if (d.rank === 'S' || d.rank === 'A') inc(G, 'rankA');
@@ -396,7 +400,7 @@
             try { const st = window.Progress ? Progress.stats() : {}; S('inamu', (st.wins || 0) * 3 + (st.bossBest || 0) * 10); } catch (e) {}
             ['shogi', 'chess', 'reversi'].forEach(g => S(g, (G(g).wins || 0) * 3));
             S('mahjong', (G('mahjong').tops || 0) * 10 + (G('mahjong').agari || 0));
-            S('block', (G('block').l40done || 0) * 5 + (G('block').lines || 0) / 10 + ((G('block').cpuWins || 0) + (G('block').onlineWins || 0)) * 3);
+            S('block', (G('block').endlessBest || 0) / 500 + (G('block').l40done || 0) * 5 + (G('block').lines || 0) / 10 + ((G('block').cpuWins || 0) + (G('block').onlineWins || 0)) * 3);
             S('rhythm', (G('rhythm').clears || 0) * 3);
             try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; S('king', st * 10); } catch (e) {}
             S('farm', (G('farm').rebirths || 0) * 10 + (G('farm').tenchi || 0) * 100);
@@ -425,7 +429,11 @@
             b.querySelector('.meta-stars').textContent = `🌟 ${this.stars().toLocaleString()}`;
             const dl = b.querySelector('.meta-daily'); dl.textContent = `📅 デイリー ${c.done}/${c.n}`; dl.classList.toggle('has', c.claimable > 0);
         },
-        renderBar() { document.querySelectorAll('.meta-bar').forEach(b => this.fillBar(b)); },
+        renderBar() {
+            document.querySelectorAll('.meta-bar').forEach(b => this.fillBar(b));
+            const c = this.dailyCount();
+            document.querySelectorAll('.hub-daily').forEach(b => { b.textContent = `📅 デイリーミッション ${c.done}/${c.n}`; b.classList.toggle('has', c.claimable > 0); });
+        },
         popup(title, node) { if (window.Hub && Hub.popup) return Hub.popup(title, '', node); },
         openDaily() { this.popup('📅 デイリーミッション', this.dailyNode()); this._dailyOpen = true; },
         renderDaily() { const m = document.getElementById('hub-popup'); if (m && !m.classList.contains('hidden') && m.querySelector('.daily-box')) { const b = m.querySelector('.hub-popup-body'); b.innerHTML = ''; b.appendChild(this.dailyNode()); } this.renderBar(); },

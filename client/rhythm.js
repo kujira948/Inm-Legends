@@ -2,20 +2,32 @@
 // 🎵 リズム（音ゲー）
 //   4つのレーン（D F J K / スマホはレーンをタップ）。上から来るノーツを、判定ラインでタイミングよく押す
 //   ノーツ: タップ／長押し（終わりまで押し続ける）／フリック（押すだけでもよい。スマホは上にはらってもよい）
-//   判定: PERFECT ±35ms・GREAT ±70ms・GOOD ±100ms・それより外は MISS。スコアは100万点満点
+//   判定: PERFECT ±40ms・GREAT ±80ms・GOOD ±115ms・それより外は MISS。スコアは100万点満点
+//   HP: ミスで減る（難しいほど多く）・ミスしないと少しずつ回復・0になったら失敗（FAILED）
+//   ⏱ タイミングを測る: 一定の間かくで来るノーツを押して、ずれの平均を出す（そのまま調整に入れられる）
 //   曲は music.js が作るオリジナル曲。譜面は曲のメロディ・ドラムに合わせて作る（Music.chart）。
 //   時間は音の時計（AudioContext）に合わせる。音が出せないときは、ふつうの時計で動く
 // =====================================================================
 (function () {
     'use strict';
     const LANES = 4, KEYS = ['d', 'f', 'j', 'k'];
-    const WIN = { perfect: 0.035, great: 0.07, good: 0.10, miss: 0.13 };
+    const WIN = { perfect: 0.040, great: 0.080, good: 0.115, miss: 0.145 };
+    const HP_MISS = [5, 7, 9, 12], HP_GAIN = 0.6;
     const LANE_COL = ['#ff7eb6', '#7ec8ff', '#7effc2', '#ffd27e'];
     const SONGS = [
         { id: 'march', name: '田植えマーチ', bpm: 112, len: 64, seed: 11 },
         { id: 'cola', name: 'コーラのあわ', bpm: 140, len: 70, seed: 23 },
-        { id: 'secret', name: 'シークレット・ラッシュ', bpm: 172, len: 76, seed: 37 }
+        { id: 'secret', name: 'シークレット・ラッシュ', bpm: 172, len: 76, seed: 37 },
+        { id: 'matsuri', name: '🏮 稲むら祭り', bpm: 96, len: 78, seed: 53 },
+        { id: 'neon', name: '⚡ ネオン・チャージ', bpm: 190, len: 68, seed: 71 }
     ];
+    // 曲と難しさごとのレベル（1〜15）: ノーツの多さから
+    const LV_CACHE = {};
+    function levelOf(song, diff) {
+        const k = song.id + ':' + diff;
+        if (LV_CACHE[k]) return LV_CACHE[k];
+        try { const c = makeChart(song, diff, song.seed); const w = c.notes.reduce((a, n) => a + (n.type === 'hold' ? 1.4 : n.type === 'flick' ? 1.2 : 1), 0); return (LV_CACHE[k] = Math.max(1, Math.min(15, Math.round(w / Math.max(20, c.len - 3) * 2.3 + diff * 0.6)))); } catch (e) { return 1; }
+    }
     const DIFFS = [{ id: 'easy', name: 'EASY', col: '#7ed957' }, { id: 'normal', name: 'NORMAL', col: '#5ab8ff' }, { id: 'hard', name: 'HARD', col: '#ffb13b' }, { id: 'expert', name: 'EXPERT', col: '#ff4f6d' }];
     const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('rh', k, o || { gap: 0 }); } catch (e) {} };
     const LANE_PITCH = [1, 1.122, 1.26, 1.335];
@@ -81,7 +93,7 @@
                     <div class="bg-row"><span class="bg-label">難しさ</span><div class="bg-choice" id="rh-diffs"></div></div>
                     <div class="bg-note" id="rh-best"></div>
                     <div class="bg-row"><span class="bg-label">ノーツの速さ</span><div class="bg-choice"><button id="rh-spd-down">－</button><b id="rh-spd"></b><button id="rh-spd-up">＋</button></div></div>
-                    <div class="bg-row"><span class="bg-label">タイミング調整</span><div class="bg-choice"><button id="rh-off-down">早く</button><b id="rh-off"></b><button id="rh-off-up">遅く</button></div></div>
+                    <div class="bg-row"><span class="bg-label">タイミング調整</span><div class="bg-choice"><button id="rh-off-down">早く</button><b id="rh-off"></b><button id="rh-off-up">遅く</button><button id="rh-calib" class="rh-calib-btn">⏱ ずれを測る</button></div></div>
                     <button id="rh-btn-start" class="bg-big">▶ スタート</button>
                     <button id="rh-btn-close" class="bg-back">🏠 ホーム</button>
                 </div>
@@ -93,7 +105,7 @@
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('rh-setup'), game: $('rh-game'), canvas: $('rh-canvas'), title: $('rh-title'), songs: $('rh-songs'), diffs: $('rh-diffs'), best: $('rh-best'), dialog: $('rh-dialog'), dialogBody: $('rh-dialog-body') };
-            SONGS.concat([{ id: 'random', name: '🎲 ランダム曲' }]).forEach((s, i) => { const b = document.createElement('button'); b.textContent = s.name; b.dataset.i = i; this.el.songs.appendChild(b); });
+            SONGS.concat([{ id: 'random', name: '🎲 ランダム曲' }]).forEach((s, i) => { const b = document.createElement('button'); b.dataset.i = i; const n = document.createElement('span'); n.textContent = s.name; b.appendChild(n); if (s.id !== 'random') { const lv = document.createElement('small'); lv.className = 'rh-song-lv'; lv.textContent = `Lv ${levelOf(s, 0)}〜${levelOf(s, 3)}・BPM ${s.bpm}`; b.appendChild(lv); } this.el.songs.appendChild(b); });
             DIFFS.forEach((d, i) => { const b = document.createElement('button'); b.textContent = d.name; b.dataset.i = i; b.style.color = d.col; this.el.diffs.appendChild(b); });
             this.el.songs.onclick = e => { const b = e.target.closest('button'); if (b) { this.songIdx = +b.dataset.i; this.renderSetup(); } };
             this.el.diffs.onclick = e => { const b = e.target.closest('button'); if (b) { this.diff = +b.dataset.i; this.renderSetup(); } };
@@ -102,6 +114,7 @@
             $('rh-off-down').onclick = () => { this.offset = Math.round((this.offset - 0.01) * 100) / 100; this.saveSet(); };
             $('rh-off-up').onclick = () => { this.offset = Math.round((this.offset + 0.01) * 100) / 100; this.saveSet(); };
             $('rh-btn-start').onclick = () => this.start();
+            $('rh-calib').onclick = () => this.start({ calib: true });
             $('rh-btn-close').onclick = () => this.close();
             $('rh-btn-exit').onclick = () => this.toSetup();
             window.addEventListener('keydown', e => this.key(e, true));
@@ -127,7 +140,7 @@
         renderSetup() {
             const r = this.el.root;
             this.el.songs.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.i === this.songIdx));
-            this.el.diffs.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.i === this.diff));
+            this.el.diffs.querySelectorAll('button').forEach(b => { b.classList.toggle('on', +b.dataset.i === this.diff); const sg = SONGS[this.songIdx]; b.textContent = DIFFS[+b.dataset.i].name + (sg ? ` Lv${levelOf(sg, +b.dataset.i)}` : ''); });
             r.querySelector('#rh-spd').textContent = String(this.speed);
             r.querySelector('#rh-off').textContent = `${this.offset >= 0 ? '+' : ''}${Math.round(this.offset * 1000)}ms`;
             const song = SONGS[this.songIdx];
@@ -143,14 +156,16 @@
             this.dpr = dpr; this.W = w; this.H = h;
         },
 
-        start() {
+        start(opts) {
+            const calib = !!(opts && opts.calib);
+            if (!calib && this.songIdx > SONGS.length) this.songIdx = SONGS.length;
             const random = this.songIdx >= SONGS.length;
-            const song = random ? { id: 'random', name: 'ランダム曲', bpm: 100 + Math.floor(Math.random() * 80), len: 60, seed: Math.floor(Math.random() * 1e6) } : SONGS[this.songIdx];
-            const chart = makeChart(song, this.diff, song.seed);
+            const song = calib ? { id: 'calib', name: '⏱ ずれを測る', bpm: 100, seed: 1 } : random ? { id: 'random', name: 'ランダム曲', bpm: 100 + Math.floor(Math.random() * 80), len: 60, seed: Math.floor(Math.random() * 1e6) } : SONGS[this.songIdx];
+            const chart = calib ? { beat: 0.6, len: 2 + 24 * 0.6 + 1, notes: Array.from({ length: 24 }, (_, i) => ({ t: 2 + i * 0.6, lane: i % 2 ? 2 : 1, type: 'tap' })) } : makeChart(song, this.diff, song.seed);
             const total = chart.notes.reduce((s, n) => s + (n.type === 'hold' ? 2 : 1), 0);
-            this.play = { song, chart, total, notes: chart.notes.map(n => ({ ...n, done: false, holding: false })), judge: { perfect: 0, great: 0, good: 0, miss: 0 }, points: 0, combo: 0, maxCombo: 0, last: null, fx: [], t0: 0, nextBeat: 0, lanesDown: new Array(LANES).fill(false), flickMod: false, ended: false, parts: [], beams: new Array(LANES).fill(0), missAt: new Array(LANES).fill(0), mile: null, audioT0: 0 };
+            this.play = { song, chart, total, notes: chart.notes.map(n => ({ ...n, done: false, holding: false })), judge: { perfect: 0, great: 0, good: 0, miss: 0 }, points: 0, combo: 0, maxCombo: 0, last: null, fx: [], t0: 0, nextBeat: 0, lanesDown: new Array(LANES).fill(false), flickMod: false, ended: false, parts: [], beams: new Array(LANES).fill(0), missAt: new Array(LANES).fill(0), mile: null, audioT0: 0, hp: 100, calib, diffs: [] };
             this.el.setup.hidden = true; this.el.game.hidden = false; this.el.dialog.hidden = true;
-            this.el.title.textContent = `🎵 ${song.name}（${DIFFS[this.diff].name}）BPM ${song.bpm}`;
+            this.el.title.textContent = calib ? '⏱ ずれを測る（音に合わせて、線に重なったら押す）' : `🎵 ${song.name}（${DIFFS[this.diff].name} Lv${levelOf(song, this.diff)}）BPM ${song.bpm}`;
             this.layout();
             try { if (window.SoundManager) { SoundManager.init(); if (SoundManager.ctx) SoundManager.ctx.resume(); } } catch (e) {}
             this.play.t0 = performance.now() / 1000 + 1.2; // 1.2秒後に0秒
@@ -158,7 +173,12 @@
             // 曲（音が出せるときだけ）。時間は曲の時計に合わせる
             if (this.music) { this.music.stop(0.2); this.music = null; }
             const ctx = window.SoundManager && SoundManager.ctx;
-            if (window.Music && ctx && ctx.state === 'running') {
+            if (calib && ctx && ctx.state === 'running') {
+                // 一定の間かくの「カッ」という音（音の時計で正確に）
+                const at = ctx.currentTime + 1.2, out = SoundManager.getDest();
+                chart.notes.forEach(n => { const o = ctx.createOscillator(), g = ctx.createGain(), t = at + n.t; o.type = 'square'; o.frequency.value = 1760; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.07); });
+                this.play.audioT0 = at;
+            } else if (window.Music && ctx && ctx.state === 'running') {
                 const def = song.id === 'random' ? Music.randomSong(song.seed, song.bpm) : Music.SONGS[song.id];
                 if (def) { this.music = Music.play(def, { at: ctx.currentTime + 1.2, vol: 0.85 }); if (this.music) this.play.audioT0 = this.music.at; }
             }
@@ -181,8 +201,8 @@
         mark(g, lane) {
             const P = this.play;
             P.judge[g]++;
-            if (g === 'miss') { P.combo = 0; snd('miss', { gap: 60 }); }
-            else { P.combo++; P.maxCombo = Math.max(P.maxCombo, P.combo); P.points += { perfect: 1, great: 0.7, good: 0.4 }[g]; }
+            if (g === 'miss') { P.combo = 0; snd('miss', { gap: 60 }); P.hp -= HP_MISS[this.diff] || 7; P.hpHit = performance.now(); if (P.hp <= 0 && !P.ended) { P.hp = 0; this.fail(); } }
+            else { P.combo++; P.maxCombo = Math.max(P.maxCombo, P.combo); P.points += { perfect: 1, great: 0.7, good: 0.4 }[g]; P.hp = Math.min(100, P.hp + HP_GAIN * (g === 'good' ? 0.5 : 1)); }
             P.last = { g, at: performance.now() };
             if (g !== 'miss') { P.fx.push({ lane, at: performance.now(), g }); this.spark(lane, g); }
             else P.missAt[lane] = performance.now();
@@ -201,6 +221,15 @@
         hit(lane, flick) {
             const P = this.play; if (!P || P.ended) return;
             const t = this.now();
+            if (P.calib) {
+                // どのレーンでもよい。いちばん近いノーツとのずれを記録
+                const n = P.notes.filter(x => !x.done).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
+                if (!n || Math.abs(n.t - t) > 0.3) { snd('tick', { gap: 30 }); return; }
+                n.done = true; P.diffs.push(t - n.t);
+                const g = this.grade(n.t - t) || 'good'; P.last = { g, at: performance.now() }; P.fx.push({ lane: n.lane, at: performance.now(), g }); this.spark(n.lane, g);
+                snd(g, { gap: 0 });
+                return;
+            }
             const cand = P.notes.find(n => !n.done && !n.holding && n.lane === lane && Math.abs(n.t - t) <= WIN.miss);
             if (!cand) { snd('tick', { gap: 30 }); return; }
             const g = this.grade(cand.t - t) || 'miss';
@@ -279,9 +308,35 @@
                 }
                 // フリックを押したまま、はらわずに時間が過ぎた
                 if (n.type === 'flick' && n.pending !== undefined && t - n.t > WIN.good) { n.done = true; this.mark('good', n.lane); continue; }
-                if (t - n.t > WIN.miss) { n.done = true; this.mark('miss', n.lane); if (n.type === 'hold') this.mark('miss', n.lane); }
+                if (P.calib) { if (t - n.t > 0.3) n.done = true; continue; }
+                if (t - n.t > WIN.miss) { n.done = true; this.mark('miss', n.lane); if (n.type === 'hold' && !P.ended) this.mark('miss', n.lane); if (P.ended) return; }
             }
-            if (t > P.chart.len) this.finish();
+            if (t > P.chart.len) { if (P.calib) this.finishCalib(); else this.finish(); }
+        },
+        // HP が0: 曲を止めて失敗
+        fail() {
+            const P = this.play; P.ended = true; P.failed = true; P.endAt = performance.now(); P.endTag = 'FAILED';
+            if (this.music) { this.music.stop(0.8); this.music = null; }
+            snd('miss', { gap: 0 }); try { SoundManager.sfx('ui', 'lose', { gap: 0 }); } catch (e) {}
+            clearTimeout(this.resT);
+            this.resT = setTimeout(() => { if (this.play === P) this.showResult(); }, 1800);
+        },
+        finishCalib() {
+            const P = this.play; P.ended = true;
+            const d = P.diffs, n = d.length;
+            const mean = n ? d.reduce((a, b) => a + b, 0) / n : 0, sd = n ? Math.sqrt(d.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n) : 0;
+            const ms = v => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)}ms`;
+            const next = Math.round((this.offset + mean) * 1000) / 1000;
+            this.dialog('⏱ ずれの平均', n < 6 ? `押した回数が少ないので、うまく測れませんでした（${n}回）。もう一度ためしてください。` : `${n}回押しました。\n平均のずれ: ${ms(mean)}（${mean > 0 ? 'おそめ' : mean < 0 ? 'はやめ' : 'ぴったり'}）\nばらつき: ±${Math.round(sd * 1000)}ms\n\n今の調整 ${ms(this.offset)} → ${ms(next)} にすると、ずれがなくなります。`,
+                (n >= 6 ? [[`✅ ${ms(next)} にする`, () => { this.offset = next; this.saveSet(); this.toSetup(); }]] : []).concat([['🔁 もう一度', () => this.start({ calib: true })], ['もどる', () => this.toSetup()]]));
+        },
+        dialog(title, text, buttons) {
+            const body = this.el.dialogBody; body.innerHTML = '';
+            const h = document.createElement('h3'); h.textContent = title;
+            const p = document.createElement('p'); p.style.whiteSpace = 'pre-line'; p.textContent = text;
+            const row = document.createElement('div'); row.className = 'bg-choice';
+            buttons.forEach(([t, fn]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { this.el.dialog.hidden = true; fn(); }; row.appendChild(b); });
+            body.append(h, p, row); this.el.dialog.hidden = false;
         },
         finish() {
             const P = this.play; P.ended = true;
@@ -294,18 +349,18 @@
         showResult() {
             const P = this.play;
             const score = Math.round(1000000 * P.points / Math.max(1, P.total));
-            const rank = score >= 950000 ? 'S' : score >= 900000 ? 'A' : score >= 800000 ? 'B' : score >= 700000 ? 'C' : 'D';
-            const fc = P.judge.miss === 0, ap = fc && P.judge.great === 0 && P.judge.good === 0;
+            const rank = P.failed ? 'F' : score >= 950000 ? 'S' : score >= 900000 ? 'A' : score >= 800000 ? 'B' : score >= 700000 ? 'C' : 'D';
+            const fc = !P.failed && P.judge.miss === 0, ap = fc && P.judge.great === 0 && P.judge.good === 0;
             let nb = false;
-            if (P.song.id !== 'random') {
+            if (P.song.id !== 'random' && !P.failed) {
                 const b = this.bests(), k = P.song.id + ':' + this.diff;
                 if (!b[k] || score > b[k].score) { b[k] = { score, rank, fc, ap }; nb = true; try { localStorage.setItem('inamu_rhythm_best', JSON.stringify(b)); } catch (e) {} }
             }
             try { if (window.SoundManager) SoundManager.sfx('ui', rank === 'S' || rank === 'A' ? 'win' : 'achieve', { gap: 0 }); } catch (e) {}
-            if (window.Meta) Meta.emit('rhythm', 'result', { song: P.song.id, random: P.song.id === 'random', diff: this.diff, score, rank, fc, ap, maxCombo: P.maxCombo });
+            if (window.Meta) Meta.emit('rhythm', 'result', { song: P.song.id, random: P.song.id === 'random', diff: this.diff, score, rank, fc, ap, maxCombo: P.maxCombo, failed: !!P.failed });
             const body = this.el.dialogBody; body.innerHTML = '';
             const h = document.createElement('h3'); h.textContent = `${P.song.name}（${DIFFS[this.diff].name}）`;
-            const big = document.createElement('div'); big.className = 'rh-res-score'; big.textContent = `${score.toLocaleString()}　${rank}`;
+            const big = document.createElement('div'); big.className = 'rh-res-score'; big.textContent = P.failed ? `💔 FAILED（${score.toLocaleString()}）` : `${score.toLocaleString()}　${rank}`;
             const tag = document.createElement('div'); tag.className = 'rh-res-tag'; tag.textContent = (ap ? 'ALL PERFECT！' : fc ? 'FULL COMBO！' : '') + (nb ? '　自己ベスト更新！' : '');
             const tb = document.createElement('div'); tb.className = 'mj-deltas';
             [['PERFECT', P.judge.perfect], ['GREAT', P.judge.great], ['GOOD', P.judge.good], ['MISS', P.judge.miss], ['最大コンボ', P.maxCombo]].forEach(([a, b]) => { const r = document.createElement('div'); const x = document.createElement('span'); x.textContent = a; const y = document.createElement('b'); y.textContent = b; r.append(x, y); tb.appendChild(r); });
@@ -361,7 +416,7 @@
             x.beginPath(); x.moveTo(laneX(0, judgeY, 0), judgeY); x.lineTo(laneX(LANES - 1, judgeY, 1), judgeY); x.stroke(); x.shadowBlur = 0;
             const t = this.now();
             const span = 2.6 / (this.speed * 0.35 + 0.3); // 画面に見える秒数
-            const yOf = tt => { const f = 1 - (tt - t) / span; return topY + (judgeY - topY) * Math.pow(Math.max(0, f), 1.6); };
+            const yOf = tt => { const f = 1 - (tt - t) / span; return topY + (judgeY - topY) * Math.pow(Math.max(0, f), 1.3); };
             // 拍の線
             for (let b = Math.ceil(t / P.chart.beat); b * P.chart.beat < t + span; b++) {
                 if (b < 0) continue;
@@ -405,13 +460,27 @@
             for (let l = 0; l < LANES; l++) x.fillText(KEYS[l].toUpperCase(), laneX(l, h - 10, 0.5), h - 10);
             // コンボ・判定・スコア
             const score = Math.round(1000000 * P.points / Math.max(1, P.total));
-            x.textAlign = 'right'; x.font = 'bold 20px sans-serif'; x.fillStyle = '#fff'; x.fillText(score.toLocaleString().padStart(9, ' '), w - 12, 30);
-            if (P.combo >= 3) {
+            if (!P.calib) {
+                x.textAlign = 'right'; x.fillStyle = '#9aa7c7'; x.font = `bold ${Math.round(Math.max(12, h * 0.022))}px sans-serif`; x.fillText('SCORE', w - 14, 26);
+                x.fillStyle = '#fff'; x.font = `bold ${Math.round(Math.max(26, h * 0.06))}px sans-serif`; x.shadowColor = '#c08bff'; x.shadowBlur = 10; x.fillText(score.toLocaleString(), w - 14, 26 + Math.max(26, h * 0.06)); x.shadowBlur = 0;
+                // HP
+                const bw = Math.min(240, w * 0.34), bx = 14, by = 16, hpf = Math.max(0, P.hp) / 100, shake = P.hpHit && now - P.hpHit < 250 ? (Math.random() - 0.5) * 6 : 0;
+                x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(bx + shake, by, bw, 14);
+                x.fillStyle = hpf > 0.5 ? '#5fe08a' : hpf > 0.25 ? '#ffd166' : '#ff5f6d'; x.fillRect(bx + shake + 2, by + 2, (bw - 4) * hpf, 10);
+                x.strokeStyle = 'rgba(255,255,255,0.5)'; x.lineWidth = 1; x.strokeRect(bx + shake, by, bw, 14);
+                x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = 'bold 12px sans-serif'; x.fillText(`HP ${Math.ceil(Math.max(0, P.hp))}`, bx, by + 30);
+            } else {
+                const d = P.diffs, mean = d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0;
+                x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = `bold ${Math.round(Math.max(18, h * 0.035))}px sans-serif`;
+                x.fillText(d.length ? `平均のずれ ${mean >= 0 ? '+' : ''}${Math.round(mean * 1000)}ms（${d.length}回）` : '音に合わせて、線に重なったら押す', w / 2, h * 0.2);
+                if (d.length) { x.font = '14px sans-serif'; x.fillStyle = '#9aa7c7'; x.fillText(`さっき: ${d[d.length - 1] >= 0 ? '+' : ''}${Math.round(d[d.length - 1] * 1000)}ms（＋はおそい・－ははやい）`, w / 2, h * 0.2 + 24); }
+            }
+            if (P.combo >= 3 && !P.calib) {
                 const pop = P.last && P.last.g !== 'miss' ? Math.max(0, 1 - (now - P.last.at) / 120) : 0;
-                const fs = Math.round(h * 0.09 * (1 + pop * 0.18));
+                const fs = Math.round(h * 0.126 * (1 + pop * 0.18));
                 x.textAlign = 'center'; x.font = `bold ${fs}px sans-serif`;
                 const cg = x.createLinearGradient(0, h * 0.36 - fs, 0, h * 0.36); cg.addColorStop(0, '#ffffff'); cg.addColorStop(1, P.combo >= 100 ? '#ffd27e' : P.combo >= 50 ? '#ff8ae2' : '#c08bff');
-                x.fillStyle = cg; x.globalAlpha = 0.9; x.fillText(String(P.combo), w / 2, h * 0.36); x.font = 'bold 14px sans-serif'; x.fillText('COMBO', w / 2, h * 0.36 + 20); x.globalAlpha = 1;
+                x.fillStyle = cg; x.globalAlpha = 0.9; x.fillText(String(P.combo), w / 2, h * 0.38); x.font = 'bold 20px sans-serif'; x.fillText('COMBO', w / 2, h * 0.38 + 28); x.globalAlpha = 1;
             }
             if (P.last && now - P.last.at < 500) {
                 const age = now - P.last.at, sc = age < 90 ? 1.35 - age / 90 * 0.35 : 1;

@@ -159,7 +159,13 @@
                 const n = mk('input'); n.type = 'text'; n.placeholder = 'アカウント名（2〜16文字）'; n.maxLength = 16; n.autocomplete = 'username'; n.id = 'acct-name';
                 const p = mk('input'); p.type = 'password'; p.placeholder = 'パスワード（4文字以上）'; p.maxLength = 64; p.autocomplete = 'current-password'; p.id = 'acct-pass';
                 if (this._typed) { n.value = this._typed.n; p.value = this._typed.p; }
-                body.append(n, p);
+                // パスワードを見る・かくす（ブラウザの目のマークは背景と同じ色で見えにくいので、自分のボタンにする）
+                const pw = mk('div', 'acct-pw'), eye = mk('button', 'acct-eye', this._showPw ? '🙈' : '👁');
+                eye.type = 'button'; eye.title = this._showPw ? 'パスワードをかくす' : 'パスワードを見る';
+                if (this._showPw) p.type = 'text';
+                eye.onclick = () => { this._showPw = !this._showPw; p.type = this._showPw ? 'text' : 'password'; eye.textContent = this._showPw ? '🙈' : '👁'; eye.title = this._showPw ? 'パスワードをかくす' : 'パスワードを見る'; p.focus(); };
+                pw.append(p, eye);
+                body.append(n, pw);
                 const keep = () => { this._typed = { n: n.value, p: p.value }; };
                 n.oninput = keep; p.oninput = keep;
                 const row = mk('div', 'acct-btns');
