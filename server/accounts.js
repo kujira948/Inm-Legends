@@ -35,6 +35,10 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets }) {
     const fails = new Map();      // アカウント -> { n, until }
     const wsTries = new WeakMap();// ws -> [時刻...]
     const keyOf = name => String(name || '').normalize('NFKC').trim().toLowerCase();
+    // 🛠 アカウント「管理者」は開発者のもの（デバッグの画面・開発者コマンドがパスワードなしで使える）。
+    //   ほかの人が先に作らないように、この名前で新しく作るときは開発者パスワード（環境変数 ADMIN_KEY）がいる
+    const ADMIN_NAME = keyOf('管理者');
+    function isAdmin(ws) { const d = ws && ws.userToken ? accountOf(ws.userToken) : null; return !!(d && d.account && d.account.key === ADMIN_NAME); }
     // アカウント名 → token（必要なときに作り直す）
     function findToken(key) {
         for (const [t, d] of Store.users) if (d && d.account && d.account.key === key) return t;
@@ -62,7 +66,7 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets }) {
         const cur = active.get(token);
         const isActive = !cur || cur === ws || cur.readyState !== WebSocket.OPEN;
         if (isActive) active.set(token, ws);
-        send(ws, { type: 'acct_state', name: d.account.name, active: isActive, other: isActive ? null : deviceOf(cur), cloudAt: (d.cloud && d.cloud.at) || 0, cloudDev: (d.cloud && d.cloud.dev) || '' });
+        send(ws, { type: 'acct_state', name: d.account.name, admin: d.account.key === ADMIN_NAME, active: isActive, other: isActive ? null : deviceOf(cur), cloudAt: (d.cloud && d.cloud.at) || 0, cloudDev: (d.cloud && d.cloud.dev) || '' });
         if (d.notices && d.notices.length) { d.notices.forEach(n => send(ws, { type: 'acct_notice', text: n.text, at: n.at })); d.notices = []; Store.setUser(token, d); }
     }
 
@@ -98,11 +102,12 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets }) {
         if (d.account) return send(ws, { type: 'acct_error', reason: 'この端末は、もうアカウント「' + d.account.name + '」に連携しています。' });
         const key = keyOf(name);
         if (findToken(key)) return send(ws, { type: 'acct_error', reason: 'そのアカウント名は、もう使われています。' });
+        if (key === ADMIN_NAME && !(process.env.ADMIN_KEY && data.pass === process.env.ADMIN_KEY)) return send(ws, { type: 'acct_error', reason: 'その名前は使えません。' });
         const salt = crypto.randomBytes(16).toString('hex');
         d.account = { name, key, salt, hash: hash(data.pass, salt), created: now() };
         Store.setUser(token, d);
         active.set(token, ws); ws.acctToken = token;
-        send(ws, { type: 'acct_ok', mode: 'create', name });
+        send(ws, { type: 'acct_ok', mode: 'create', name, admin: key === ADMIN_NAME });
     }
 
     function login(ws, data) {
@@ -175,5 +180,5 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets }) {
         }
         return false;
     }
-    return { handle, onRegister, onClose, _active: active };
+    return { handle, onRegister, onClose, isAdmin, _active: active };
 };

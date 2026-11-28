@@ -43,6 +43,7 @@
     const A = {
         state: 'none',      // none: 連携していない / active: この端末で遊んでいる / choose・waiting・yielded・switching: ほかの端末で遊んでいる
         other: '', lastSnap: null, note: '', busy: false,
+        isAdmin() { const i = this.info(); return !!(i && i.admin); }, // サーバーが「管理者」のアカウントと言ったときだけ
         info() { try { return JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); } catch (e) { return null; } },
         setInfo(o) { try { if (o) localStorage.setItem(ACC_KEY, JSON.stringify(o)); else localStorage.removeItem(ACC_KEY); } catch (e) {} },
         device() {
@@ -75,7 +76,7 @@
             const info = this.info();
             switch (d.type) {
                 case 'acct_state':
-                    this.setInfo({ name: d.name, syncAt: (info && info.syncAt) || 0 });
+                    this.setInfo({ name: d.name, syncAt: (info && info.syncAt) || 0, admin: !!d.admin });
                     if (d.active) {
                         this.state = 'active'; this.hideOverlay();
                         if (d.cloudAt > ((info && info.syncAt) || 0) && !(DEV && d.cloudDev === DEV)) this.send({ type: 'cloud_get' });
@@ -91,7 +92,7 @@
                     break;
                 case 'acct_ok':
                     this.busy = false;
-                    if (d.mode === 'create') { this.setInfo({ name: d.name, syncAt: 0 }); this.state = 'active'; this.lastSnap = null; this.upload(); this.note = ''; this.toast(`✅ アカウント「${d.name}」を作りました`); this.renderPanel(); }
+                    if (d.mode === 'create') { this.setInfo({ name: d.name, syncAt: 0, admin: !!d.admin }); this.state = 'active'; this.lastSnap = null; this.upload(); this.note = ''; this.toast(`✅ アカウント「${d.name}」を作りました`); this.renderPanel(); }
                     else this.reloadWith({ token: d.token, cloud: d.cloud, name: d.name, msg: `✅ アカウント「${d.name}」に連携しました` });
                     break;
                 case 'acct_error':

@@ -160,6 +160,9 @@
         comet: `<path d="M3 21L13 11" stroke="#8fd3ff" stroke-width="2.4"/><path d="M5.5 21.5L14 13M2.5 18.5L11 10" stroke="#c8b8ff" stroke-width="1.4"/><g transform="translate(5.6 -2.4) scale(.78)"><polygon points="${STAR}" fill="#ffd94a"/></g>`,
         gem: `<path d="M7 3.5h10l4.5 5.5L12 21 2.5 9z" fill="#5ad2ff"/><path d="M2.5 9h19M7 3.5L9.5 9 12 21M17 3.5L14.5 9 12 21M9.5 9L12 3.5 14.5 9" fill="none" stroke="#1d6fa3" stroke-width="1"/><path d="M5.2 8.4L7.6 5.2" stroke="#e8fbff" stroke-width="1.3"/>`,
         no: `<circle cx="12" cy="12" r="9.2" fill="#e8554e"/><rect x="6" y="10.4" width="12" height="3.2" rx="1" fill="#fff" stroke="none"/>`,
+        tools: `<path d="M14.5 3.5a4 4 0 0 0-4.8 5.3L3.6 14.9a1.8 1.8 0 0 0 2.5 2.5l6.1-6.1a4 4 0 0 0 5.3-4.8l-2.4 2.4-2.3-.6-.6-2.3z" fill="#c5cfdd"/><path d="M13.6 14.2l2-2 5.6 5.6a1.4 1.4 0 0 1-2 2z" fill="#e8554e"/><path d="M9.2 15.5l-3.8-3.8 1.6-1.6 3.8 3.8z" fill="#ffc531" stroke-width="1"/>`,
+        trash: `<path d="M5.5 7h13l-1.2 13.2a1.6 1.6 0 0 1-1.6 1.4H8.3a1.6 1.6 0 0 1-1.6-1.4z" fill="#9fb3c8"/><rect x="3.5" y="4.4" width="17" height="2.8" rx="1" fill="#c5cfdd"/><path d="M9.5 4.4V2.6h5v1.8" fill="none" stroke-width="1.4"/><path d="M9.8 10v8M14.2 10v8" stroke="#5f6f88" stroke-width="1.3"/>`,
+        pine: `<rect x="10.6" y="17.6" width="2.8" height="4.2" fill="#8a5a2b"/><path d="M12 2l4.4 5.4h-2.2l4.6 5.4h-2.4l4.6 5.4H3l4.6-5.4H5.2l4.6-5.4H7.6z" fill="#2f9e57"/><path d="M9.6 9.6l1.4-1.6M8.2 14.6l1.6-1.8" stroke="#8ee66a" stroke-width="1.2"/>`,
         disk: `<rect x="3" y="3" width="18" height="18" rx="2.4" fill="#3a7bd5"/><rect x="7" y="3" width="9.6" height="6" fill="#dfe6ee"/><rect x="6" y="12.6" width="12" height="8.4" rx="1" fill="#fff"/>`,
     };
 
@@ -179,7 +182,7 @@
         '🌊': 'wave', '💻': 'laptop', '🖥': 'monitor', '👻': 'ghost', '⌨': 'keyboard', '📶': 'signal', '🌸': 'sakura', '🌻': 'sunflower', '🍁': 'maple',
         '⛄': 'snowman', '☃': 'snowman', '💪': 'muscle', '🤝': 'handshake', '🦄': 'unicorn', '🌰': 'acorn', '🔱': 'trident', '🏗': 'crane', '🌳': 'tree',
         '☀': 'sun', '📡': 'antenna', '☕': 'coffee', '🎁': 'gift', '🏮': 'lantern', '🫧': 'bubbles', '🔊': 'speaker', '📷': 'camera', '🎨': 'palette',
-        '🖼': 'picture', '🍔': 'burger', '🌋': 'volcano', '❄': 'snow', '✏': 'pencil', '♟': 'pawn', '☗': 'shogi', '#️⃣': 'grid', '🚚': 'truck', '💾': 'disk', '🌠': 'comet', '💎': 'gem', '⛔': 'no', '🚫': 'no',
+        '🖼': 'picture', '🍔': 'burger', '🌋': 'volcano', '❄': 'snow', '✏': 'pencil', '♟': 'pawn', '☗': 'shogi', '#️⃣': 'grid', '🚚': 'truck', '💾': 'disk', '🌠': 'comet', '💎': 'gem', '⛔': 'no', '🚫': 'no', '🛠': 'tools', '🔧': 'tools', '🗑': 'trash', '🌲': 'pine',
     };
     const keys = Object.keys(E).sort((a, b) => b.length - a.length).map(k => k.replace(/[*]/g, '\\$&'));
     const RE = new RegExp('(?:' + keys.join('|') + ')\\uFE0F?', 'gu');

@@ -231,6 +231,20 @@ module.exports = async function serverTest() {
             ok(!!last(D1, 'acct_free'), 'アカウント: 遊んでいた端末が閉じると、待っている端末に知らせる');
             [D1, D2].forEach(w => w.close());
         }
+        // 🛠 アカウント「管理者」: 開発者パスワードがないと作れない・作れたら管理者・チャットのコマンドがパスワードなしで使える
+        {
+            const M = await client('Kanri', 'acc_m_' + Date.now()); await sleep(150);
+            M.send(JSON.stringify({ type: 'acct_create', name: '管理者', pass: 'abcd1234' })); await sleep(250);
+            ok(/使えません/.test((last(M, 'acct_error') || {}).reason || ''), '管理者: 開発者パスワードがないと「管理者」は作れない');
+            M.send(JSON.stringify({ type: 'acct_create', name: '管理者', pass: 'test-admin-key' })); await sleep(250);
+            ok((last(M, 'acct_ok') || {}).admin === true, '管理者: 開発者パスワードで作ると管理者になる');
+            M.send(JSON.stringify({ type: 'lobby_chat', text: '/admin ヘルプ' })); await sleep(250);
+            ok(/使えるコマンド/.test((last(M, 'admin_result') || {}).text || ''), '管理者: チャットのコマンドがパスワードなしで使える');
+            const N = await client('Other', 'acc_n_' + Date.now()); await sleep(150);
+            N.send(JSON.stringify({ type: 'lobby_chat', text: '/admin ヘルプ' })); await sleep(250);
+            ok(/ちがいます/.test((last(N, 'admin_result') || {}).text || ''), '管理者でない人は、パスワードなしでは使えない');
+            [M, N].forEach(w => w.close());
+        }
         // 画面とサービスワーカーに版の番号
         const html = await (await fetch(base + '/')).text();
         const ver = (html.match(/name="app-version" content="([0-9a-f]+)"/) || [])[1];

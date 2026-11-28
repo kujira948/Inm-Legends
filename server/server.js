@@ -112,7 +112,7 @@ app.use(compression());
 //   index.html の中の main.js などに ?v=番号 を付けて配る → 古いファイルと新しいファイルがまざらない
 //   sw.js（サービスワーカー）にも同じ番号を入れて配る → 更新すると、端末に覚えたファイルも入れかわる
 const CLIENT_DIR = path.join(__dirname, '../client');
-const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'rhythm.js', 'hub.js', 'dm.js', 'coach.js', 'music.js', 'account.js', 'meta.js', 'home.js', 'icons.js'];
+const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'rhythm.js', 'hub.js', 'dm.js', 'coach.js', 'music.js', 'account.js', 'meta.js', 'home.js', 'icons.js', 'debug.js'];
 const readClient = f => { try { return fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8'); } catch (e) { return ''; } };
 const CLIENT_VERSION = crypto.createHash('sha1')
     .update(VERSIONED_ASSETS.concat(['index.html', 'sw.js', 'manifest.webmanifest']).map(readClient).join('\n'))
@@ -283,6 +283,7 @@ function handleLobbyChat(ws, data) {
 //   全開放        … 打った人の図鑑のシークレットを全部見つけたことにする
 //   消去 <名前>   … その名前のアカウント（オフラインの人だけ）を消す
 //   ヘルプ        … 使い方
+//   アカウント「管理者」でログインしている人は、パスワードなしで「/admin コマンド ...」と打てる
 // ===============================================================
 const Admin = {
     fails: new Map(),     // 接続ごとのまちがえた回数
@@ -296,13 +297,15 @@ const Admin = {
     },
     handle(ws, text) {
         const now = Date.now();
-        if (!process.env.ADMIN_KEY) { this.reply(ws, '開発者用コマンドは使えません（サーバーに ADMIN_KEY が設定されていません）。'); return; }
+        const byAcct = Accounts.isAdmin(ws);
+        if (!process.env.ADMIN_KEY && !byAcct) { this.reply(ws, '開発者用コマンドは使えません（サーバーに ADMIN_KEY が設定されていません）。'); return; }
         this.globalFails = this.globalFails.filter(t => now - t < 10 * 60 * 1000);
         const f = this.fails.get(ws) || { n: 0, until: 0 };
         if (f.until > now || this.globalFails.length >= 30) { this.reply(ws, 'しばらく使えません。時間をおいてください。'); return; }
         const parts = text.split(/\s+/);
-        const key = parts[1], cmd = (parts[2] || '').toLowerCase(), rest = parts.slice(3).join(' ').trim();
-        if (!this.keyOk(key)) {
+        let key = parts[1], cmd = (parts[2] || '').toLowerCase(), rest = parts.slice(3).join(' ').trim();
+        if (byAcct && !this.keyOk(key)) { cmd = (parts[1] || '').toLowerCase(); rest = parts.slice(2).join(' ').trim(); } // 管理者はパスワードなし
+        else if (!this.keyOk(key)) {
             f.n++; if (f.n >= 5) { f.until = now + 10 * 60 * 1000; f.n = 0; }
             this.fails.set(ws, f);
             this.globalFails.push(now);

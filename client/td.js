@@ -199,7 +199,7 @@
         { name: 'レア', star: '★★', col: '#5fd8ff', rate: 0.25, shards: 2 },
         { name: '激レア', star: '★★★', col: '#ffd700', rate: 0.05, shards: 3 },
         { name: 'シークレット', star: '✦', col: '#ff9ff3', rate: 0, shards: 3 }];
-    const SECRET_COST = 30, SECRET10_COST = 270;
+    const SECRET_COST = 50, SECRET10_COST = 450;
     const DIFF_MULT = { 4: 0.6, 0: 1, 1: 1.5, 2: 2.2, 3: 3 };
     const DIFF_COL = { 4: '#7bed9f', 0: '#2ecc71', 1: '#f6e05e', 2: '#ff9f43', 3: '#ff4d6d' };
     const STAGE_MULT = [1, 1.25, 1.5, 1.75, 2];
@@ -1386,5 +1386,6 @@
         }
     });
     TD.ACH_LIST = ACH;
+    TD.allUnitKeys = () => unitKeys().concat(secretKeys()); // 🛠 デバッグ用
     window.TowerDefense = TD;
 })();

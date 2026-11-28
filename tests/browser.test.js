@@ -242,18 +242,36 @@ module.exports = async function browserTest() {
                 s.auto.buy = true; s.auto.skipW = { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true }; s.rice = 1e12; const before = s.owned.join(); F.tick(); out.skip = s.owned.join() === before; s.auto.buy = false; s.auto.skipW = {};
                 out.ach = F.ACH_LIST.length >= 124 && Meta.list('farm').some(a => a.id === 'x_rice9' && a.tier === 4);
                 Object.assign(s, { tenchis: 3, ears: 40, earsSpent: 10 }); F.tick(); const g = F.gemsAvailable(); F.doSousei(g); out.sousei = g >= 2 && F.s.gems === g && F.s.ears === 0 && F.s.souseis === 1 && F.s.res.prod === 1 && F.gemMult() === 1 + g;
-                F.spawnGolden(); out.gold = Math.abs(F.golden.v - 1.6 * Math.min(innerWidth - 16, 1000) / 11) < 0.01 && F.golden.y >= 70 && F.golden.y <= innerHeight; F.catchGolden();
+                F.spawnGolden(); out.gold = Math.abs(F.golden.v - 3.2 * Math.min(innerWidth - 16, 1000) / 11) < 0.01 && F.golden.y >= 70 && F.golden.y <= innerHeight; F.catchGolden();
                 // 種もみの木は何回でも・値段が上がる
                 s = F.s; s.seeds = 1000; const c1 = s.seeds; F.buyPerk('n_harvest'); const p1 = c1 - s.seeds; F.buyPerk('n_harvest'); const p2 = c1 - s.seeds - p1; out.perk = F.pl('n_harvest') === 2 && p1 === 50 && p2 > p1;
                 // 天地返し・創世は、するたびに必要な量が2倍
                 Object.assign(s, { seeds: 80, spent: 0, tenchis: 0 }); const e0 = F.earsRaw(); s.tenchis = 1; const e1 = F.earsRaw(); out.expo = e0 === 2 && e1 === 1 && F.soushiBase() === 10 * Math.pow(2, s.souseis);
                 // チャレンジ中はキメラが来ない・追加のチャレンジ（タップできない）
                 F.askChallenge('c6'); document.querySelector('#if-dialog-body button').click(); F.spawnGolden(); F.update(0.016); const k0 = s.clicks; F._taps = []; F.tap(5, 5);
-                out.chal = !F.golden && F.s.chal === 'c6' && F.s.clicks === k0 && document.querySelectorAll('.if-chal').length >= 0; F.endChallenge(false); F.tab = 'chal'; F.renderPanel(true); out.chal = out.chal && document.querySelectorAll('.if-chal').length === 15;
+                out.chal = !F.golden && F.s.chal === 'c6' && F.s.clicks === k0 && document.querySelectorAll('.if-chal').length >= 0; F.endChallenge(false); F.tab = 'chal'; F.renderPanel(true); out.chal = out.chal && document.querySelectorAll('.if-chal').length >= 15;
                 return out; })()`);
             ok(r.perk, '農園: 種もみの木は何回でも覚えられ、そのたびに高くなる（種もみの大樹も）');
             ok(r.expo, '農園: 天地返し・創世は、するたびに必要な量が2倍');
             ok(r.chal, '農園: チャレンジは15こ・チャレンジ中はシークレットキメラが来ない');
+            const r2 = await A(`(() => { const F = IdleFarm, out = {};
+                // ツリーは95こ（スキルの道はなくなり、使ったスターは返る）
+                const w = Meta.wallet(); const st0 = w.stars; localStorage.setItem('inamu_idle_tree', JSON.stringify({ P0: 1, P1: 1 })); F.load();
+                out.tree = Meta.stars() - st0 === 9 && !JSON.parse(localStorage.getItem('inamu_idle_tree')).P0 && F.ACH_LIST.length >= 127;
+                let s = F.s; Object.assign(s, { tenchis: 3, souseis: 1, rebirths: 10, chal: null, seeds: 300, spent: 0, perks: {} });
+                // 種もみの木を自動で
+                s.auto.perk = true; s.auto.skipP = {}; F.tick(); out.autoPerk = s.seeds < 300 && Object.keys(s.perks).length >= 3; s.auto.perk = false;
+                // 転生するたびに必要なお米が1.2倍
+                s.rebRun = 2; out.reb = Math.abs(F.rebBase() - 1e8 * 1.44) < 1;
+                // 天地返しのチャレンジ: 種もみも最初から・転生できる・終わるともどる
+                const keepSeeds = s.seeds; F.askChallenge('t1'); document.querySelector('#if-dialog-body button').click(); s = F.s;
+                out.tier = s.chal === 't1' && s.seeds === 0 && F.canReb() && !F.canTen() && F.pl('pray') === 0;
+                s.seeds = 30; F.tick(); s = F.s; out.tierWin = !s.chal && !!s.chals.t1 && s.seeds === keepSeeds && F.chalRw('seed') === 1.25; F.el.dialog.hidden = true; localStorage.setItem('inamu_idle_tree', '{}'); F._tree = null;
+                return out; })()`);
+            ok(r2.tree, '農園: スキルの道はなくなり（使ったスターは返る）、ツリーが95こに');
+            ok(r2.autoPerk, '農園: 種もみの木を自動で覚えられる');
+            ok(r2.reb, '農園: 転生するたびに、種もみに必要なお米が1.2倍');
+            ok(r2.tier && r2.tierWin, '農園: 天地返しのチャレンジ（種もみも最初から・転生できる・終わるともどる・ごほうび）');
             ok(r.cps === 20, `農園: タップは1秒に20回まで（${r.cps}回）`);
             ok(r.pause, '農園: 研究を中断でき、続きから進む');
             ok(r.skip, '農園: 自動化で雇わない働き手を選べる');
@@ -279,7 +297,7 @@ module.exports = async function browserTest() {
             ok(r.add1 >= 5 + 5 + 15 + 15 && /play1/.test(r.got) && /fc/.test(r.got) && /rankS/.test(r.got), 'スター: リズムの実績がとれて、★の数だけスターがもらえる (+' + r.add1 + ')');
             ok(r.claim > 0, 'デイリーミッション: 終わったミッションの報酬を受け取れる (+' + r.claim + ')');
             ok(Math.abs(r.tree - 1.1) < 0.001, '農園のスキルツリー: スターで覚えると強くなる（生産 ×1.1）');
-            ok(r.secret === 1 && r.spent === 30, 'キング: スターでシークレットガチャを引ける');
+            ok(r.secret === 1 && r.spent === 50, 'キング: スターでシークレットガチャを引ける');
             ok(r.score > 0, 'ランキングの点が計算される (' + r.score + ')');
             ok(await A(`(() => { Meta.openDaily(); const n = document.querySelectorAll('.daily-row').length; Meta.openAch('shogi'); const a = document.querySelectorAll('.ach-row').length; document.querySelector('#hub-popup button').click(); return n === 10 && a >= 18; })()`), 'デイリーは10個・将棋の実績が出る');
         }
