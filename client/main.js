@@ -3207,6 +3207,28 @@ function updateMyEloDisplay() {
 
 const PLAYER_STATUS_LABEL = { idle: '待機中', waiting: '対戦待ち', playing: '対戦中' };
 
+// 👥 オンライン・オフラインの行を押したとき
+//   マウス: クリックで open（個人チャット）。スマホ（指・ペン）: タップで「何をしているか・スコア」を出す／消す、長くおす（0.5秒）と open
+let shownPlayerRow = null; // タップして情報を出している行（リストを作り直しても出したまま）
+function rowPress(li, open) {
+    let timer = 0, touch = false, long = false;
+    const cancel = () => { clearTimeout(timer); timer = 0; };
+    li.addEventListener('pointerdown', e => {
+        touch = e.pointerType !== 'mouse'; long = false; cancel();
+        if (touch && open) timer = setTimeout(() => { timer = 0; long = true; li.classList.remove('pressing'); try { if (navigator.vibrate) navigator.vibrate(15); } catch (er) {} open(); }, 500);
+        if (touch && open) li.classList.add('pressing');
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => li.addEventListener(ev, () => { cancel(); li.classList.remove('pressing'); }));
+    li.addEventListener('contextmenu', e => { if (touch) e.preventDefault(); });
+    li.addEventListener('click', () => {
+        if (!touch) { if (open) open(); return; }
+        if (long) return;
+        const on = !li.classList.contains('show');
+        document.querySelectorAll('#online-players-list .show, #offline-players-list .show').forEach(x => x.classList.remove('show'));
+        li.classList.toggle('show', on); shownPlayerRow = on ? li.dataset.row : null;
+    });
+}
+
 function updateOnlinePlayersUI(hostName, players, waiting) {
     const countElem = document.getElementById('online-count');
     const listElem = document.getElementById('online-players-list');
@@ -3239,8 +3261,11 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
                 elo.title = 'ランキングの点（全部のゲーム）';
                 right.append(badge, elo);
                 li.append(name, right);
-                // 💌 押すと個人チャット（自分以外）
-                if (p.id !== myPlayerId && window.DM) { li.classList.add('dm-able'); li.title = `${p.name} に個人チャット`; li.onclick = () => DM.open(p.id, p.name); }
+                // 💌 個人チャット（自分以外）: マウスはクリック・スマホは長くおす（タップは、何をしているか・スコアを出すだけ）
+                if (p.id !== myPlayerId && window.DM) { li.classList.add('dm-able'); li.title = `${p.name} に個人チャット（スマホは長くおす）`; rowPress(li, () => DM.open(p.id, p.name)); }
+                else rowPress(li, null);
+                if (shownPlayerRow === 'on:' + p.id) li.classList.add('show');
+                li.dataset.row = 'on:' + p.id;
                 listElem.appendChild(li);
             });
         }
@@ -3276,7 +3301,9 @@ function updateOfflinePlayersUI(players, now) {
         const right = document.createElement('span'); right.className = 'pl-info'; // 最後に来た時間・スコアは、カーソルを合わせたときだけ出す
         const seen = document.createElement('span'); seen.className = 'status-badge status-offline'; seen.textContent = relTime(p.lastSeen, now);
         const elo = document.createElement('span'); elo.className = 'elo'; elo.textContent = `🏆${(p.score || 0).toLocaleString()}`; elo.title = 'ランキングの点（全部のゲーム）';
-        right.append(seen, elo); li.append(name, right); frag.appendChild(li);
+        right.append(seen, elo); li.append(name, right);
+        li.dataset.row = 'off:' + p.name; if (shownPlayerRow === li.dataset.row) li.classList.add('show'); rowPress(li, null);
+        frag.appendChild(li);
     });
     list.appendChild(frag);
 }

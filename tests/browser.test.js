@@ -191,6 +191,18 @@ module.exports = async function browserTest() {
         await A(`DM.open(${JSON.stringify(bId)}, 'Ren'); DM.el.input.value = 'やあ'; DM.send(); 1`); await sleep(500);
         ok((await B(`[...DM.convs.values()].map(c => c.msgs.map(m => m.text).join()).join()`)) === 'やあ' && await A(`DM.convs.get(${JSON.stringify(bId)}).msgs[0].me === true`), '個人チャット: オンラインの人にだけ届く');
         await A(`DM.close(); 1`); await B(`DM.close(); 1`);
+        // 📱 スマホ: 名前をタップしても個人チャットは開かない（何をしているか・スコアが出る）。長くおすと開く
+        {
+            const tap = await A(`(async () => {
+                const li = [...document.querySelectorAll('#online-players-list .home-list-row.dm-able')][0]; if (!li) return { none: true };
+                const ev = (t, o) => li.dispatchEvent(new PointerEvent(t, Object.assign({ pointerType: 'touch', bubbles: true }, o || {})));
+                ev('pointerdown'); ev('pointerup'); li.click();
+                const out = { show: li.classList.contains('show'), dm: !DM.isOpen() };
+                ev('pointerdown'); await new Promise(r => setTimeout(r, 650)); ev('pointerup'); li.click();
+                out.longOpen = DM.isOpen() && !!DM.cur; DM.close();
+                return out; })()`);
+            ok(tap.show && tap.dm && tap.longOpen, 'スマホ: 名前をタップすると情報が出る（個人チャットは開かない）・長くおすと個人チャット ' + JSON.stringify(tap));
+        }
         // 🏠 部屋の一覧（全部のゲーム）: 作る → ほかの人の一覧に出る
         await A(`RoomsUI.open(); document.querySelector('#rooms-lobby .lb-create').click(); [...document.querySelectorAll('.rooms-game')].find(b => b.textContent.includes('リバーシ')).click(); document.querySelector('#rooms-create .lb-create').click(); 1`);
         await B(`RoomsUI.open(); 1`); await sleep(700);
@@ -322,6 +334,16 @@ module.exports = async function browserTest() {
             ok(r.farmAch.star === 1 && r.farmAch.leaf === 5 && r.farmAch.leaf2 === 5 && r.farmAch.again === 0, '農園の実績: スターは少なめ（★1で🌟1）・🍀実りの葉がもらえる（★1で🍀5・1回だけ） ' + JSON.stringify(r.farmAch));
             ok(r.secret === 1 && r.spent === 50, 'キング: スターでシークレットガチャを引ける');
             ok(r.score > 0, 'ランキングの点が計算される (' + r.score + ')');
+            // 🏅 実績を20こずつ追加（全部のゲーム）・キングは記録から取れる実績がある
+            const ac = await A(`(() => { const n = {}; for (const g of Meta.GAME_ORDER) n[g] = Meta.list(g).length;
+                const s = TowerDefense.meta(); s.coins = 20000; TowerDefense.writeSave(s); TowerDefense.checkAch();
+                const k = Meta.list('king').find(a => a.id === 'coins10k'), f = Meta.list('farm').find(a => a.id === 'x_reb7');
+                return { n, king: !!(k && k.got && k.tier === 2), farm: !!(f && f.tier === 4), mj: Meta.list('mahjong').some(a => a.id === 'haitei' && a.tier === 3) }; })()`);
+            const want = { inamu: 46, king: 32, farm: 147, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 40 };
+            ok(Object.keys(want).every(g => ac.n[g] === want[g]) && ac.king && ac.farm && ac.mj, '実績: どのゲームにも20こずつ増えた ' + JSON.stringify(ac.n));
+            // 🎻 曲に楽器を足しても、譜面は前と同じ
+            ok(await A(`(() => { let s = 0; for (const k of ['march', 'cola', 'secret', 'matsuri', 'neon']) for (let d = 0; d < 4; d++) for (const n of Music.chart(Music.SONGS[k], d).notes) s = (s * 31 + Math.round(n.t * 1000) + n.lane * 7 + n.type.length + (n.end ? Math.round(n.end * 1000) : 0)) % 1000000007; return s; })()`) === 396509533, 'リズム: 曲に楽器を足しても、譜面は前と同じ');
+            ok(await A(`(() => { const c = Music.compose(Music.SONGS.matsuri).events; return ['koto', 'shime', 'kane', 'shami', 'harm'].every(ch => c.some(e => e.ch === ch)) && ['bell', 'harm', 'ghost', 'str'].every(ch => Music.compose(Music.SONGS.march).events.some(e => e.ch === ch)); })()`), 'リズム: 曲ごとに楽器が増えている（祭り: 琴・三味線・締太鼓・鉦・篠笛 / マーチ: グロッケン・クラリネット・小太鼓・ストリングス）');
             ok(await A(`(() => { Meta.openDaily(); const n = document.querySelectorAll('.daily-row').length; Meta.openAch('shogi'); const a = document.querySelectorAll('.ach-row').length; document.querySelector('#hub-popup button').click(); return n === 10 && a >= 18; })()`), 'デイリーは10個・将棋の実績が出る');
         }
         await A(`IdleFarm.close(); RhythmGame.open(); RhythmGame.songIdx = 0; RhythmGame.diff = 0; RhythmGame.start(); 1`);

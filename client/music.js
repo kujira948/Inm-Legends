@@ -1,7 +1,10 @@
 // =====================================================================
 // 🎶 音楽（ファイルを使わず、ブラウザの中で作るオリジナル曲）
 //   Music.compose(曲) で「いつ・どの楽器が・どの音を鳴らすか」の一覧を作り、Music.play() で鳴らす
-//   曲: 田植えマーチ（march）・コーラのあわ（cola）・シークレット・ラッシュ（secret）。ランダム曲も作れる
+//   曲: 田植えマーチ（march）・コーラのあわ（cola）・シークレット・ラッシュ（secret）・稲むら祭り（matsuri）・ネオン・チャージ（neon）。ランダム曲も作れる
+//   🎻 2026-11-29: 曲ごとに楽器を増やした（グロッケン・クラリネット・エレピ・ギター・琴・三味線・締太鼓・鉦・アルペジオ・ストリングス など）。
+//      増やした楽器は extra / leadExtra で足す（メロディとドラムの音は前と同じなので、リズムの譜面は変わらない）。
+//      鳴らすときは、楽器ごとの道（左右・残響・やまびこ）を通して、最後にまとめて音の大きさをそろえる（mixer）
 //   リズムの譜面は Music.chart(曲, 難しさ) で、曲のメロディ・ドラムの音に合わせて作る
 //   BGM: ほかのゲームやホームで流す（はじめはOFF。設定の「BGM」でON・大きさ）。保存は inamu_bgm
 //   sfx.js（SoundManager）の後に読み込む
@@ -34,12 +37,7 @@
                 if (i.fill) for (let s = 8; s < 16; s++) add(s, { ch: 'snare', v: 0.35 + (s - 8) * 0.08 });
             },
             bass: [[0, 'r', 4], [4, 'f', 4], [8, 'r', 4], [12, 'f', 4]],
-            chord: { at: [2, 6, 10, 14], len: 1 },
-            inst: {
-                lead: [{ w: 'square', v: 0.05, lp: 3200, d: 0.08, s: 0.6, r: 0.06 }, { w: 'triangle', v: 0.025, oct: 12, d: 0.1, s: 0.4, r: 0.05 }],
-                bass: [{ w: 'triangle', v: 0.16, d: 0.12, s: 0.6, r: 0.05 }],
-                chord: [{ w: 'triangle', v: 0.022, d: 0.05, s: 0.3, r: 0.04 }]
-            }
+            chord: { at: [2, 6, 10, 14], len: 1 }
         },
         cola: {
             lo: 0, hi: 11, start: 2, leadOct: 0,
@@ -55,13 +53,7 @@
                 if (i.fill) [12, 13, 14, 15].forEach((s, k) => add(s, { ch: 'snare', v: 0.5 + k * 0.12 }));
             },
             bass: [[0, 'r', 2], [2, 'o', 2], [4, 'r', 2], [6, 'o', 2], [8, 'r', 2], [10, 'o', 2], [12, 'f', 2], [14, 'o', 2]],
-            chord: { at: [0], len: 16, pad: true, stab: [6, 14] },
-            inst: {
-                lead: [{ w: 'triangle', v: 0.07, d: 0.15, s: 0.5, r: 0.12 }, { w: 'sine', v: 0.03, oct: 12, d: 0.08, s: 0.2, r: 0.1 }],
-                bass: [{ w: 'sawtooth', v: 0.07, lp: 700, d: 0.1, s: 0.5, r: 0.04 }],
-                chord: [{ w: 'sine', v: 0.018, a: 0.15, d: 0.3, s: 0.8, r: 0.4 }],
-                stab: [{ w: 'triangle', v: 0.02, d: 0.05, s: 0.2, r: 0.04, oct: 12 }]
-            }
+            chord: { at: [0], len: 16, pad: true, stab: [6, 14] }
         },
         secret: {
             lo: 0, hi: 11, start: 4, leadOct: 12,
@@ -77,12 +69,7 @@
                 if (i.fill) for (let s = 8; s < 16; s++) add(s, { ch: 'snare', v: 0.4 + (s - 8) * 0.07 });
             },
             bass: [[0, 'r', 3], [3, 'r', 3], [6, 'r', 2], [8, 'f', 2], [10, 'r', 3], [13, 'o', 3]],
-            chord: { at: [0], len: 16, pad: true },
-            inst: {
-                lead: [{ w: 'sawtooth', v: 0.04, lp: 2600, d: 0.08, s: 0.6, r: 0.05 }, { w: 'square', v: 0.018, oct: -12, lp: 1800, d: 0.08, s: 0.5, r: 0.05 }],
-                bass: [{ w: 'sawtooth', v: 0.08, lp: 520, q: 4, d: 0.12, s: 0.5, r: 0.04 }],
-                chord: [{ w: 'sawtooth', v: 0.012, lp: 1100, a: 0.08, d: 0.3, s: 0.7, r: 0.3 }]
-            }
+            chord: { at: [0], len: 16, pad: true }
         }
     };
     // 🏮 和風（太鼓・拍子木・琴のような音）と ⚡ テクノ（四つ打ち）
@@ -99,12 +86,7 @@
             if (i.fill) [12, 13, 14, 15].forEach((s, k) => add(s, { ch: 'taiko', v: 0.5 + k * 0.15 }));
         },
         bass: [[0, 'r', 6], [8, 'f', 6]],
-        chord: { at: [0], len: 16, pad: true },
-        inst: {
-            lead: [{ w: 'triangle', v: 0.09, d: 0.22, s: 0.12, r: 0.3 }, { w: 'sine', v: 0.03, oct: 12, d: 0.18, s: 0.08, r: 0.2 }],
-            bass: [{ w: 'sine', v: 0.15, d: 0.2, s: 0.6, r: 0.1 }],
-            chord: [{ w: 'sine', v: 0.014, a: 0.3, d: 0.4, s: 0.9, r: 0.5 }]
-        }
+        chord: { at: [0], len: 16, pad: true }
     };
     STYLES.neon = {
         lo: 0, hi: 11, start: 4, leadOct: 12,
@@ -121,13 +103,115 @@
             if (i.fill) for (let s = 8; s < 16; s++) add(s, { ch: 'snare', v: 0.35 + (s - 8) * 0.08 });
         },
         bass: [[0, 'r', 1], [2, 'o', 2], [6, 'o', 2], [10, 'o', 2], [14, 'o', 2]],
-        chord: { at: [3, 11], len: 1 },
-        inst: {
-            lead: [{ w: 'square', v: 0.035, lp: 3500, d: 0.06, s: 0.5, r: 0.04 }, { w: 'sawtooth', v: 0.018, oct: 12, lp: 4000, d: 0.05, s: 0.3, r: 0.03 }],
-            bass: [{ w: 'sawtooth', v: 0.08, lp: 650, q: 6, d: 0.08, s: 0.4, r: 0.03 }],
-            chord: [{ w: 'sawtooth', v: 0.02, lp: 2400, d: 0.05, s: 0.3, r: 0.05 }]
-        }
+        chord: { at: [3, 11], len: 1 }
     };
+    // ================= 🎻 楽器（音色）と、増やすパート =================
+    //   楽器: w 波の形・v 大きさ・a/d/s/r 音の形・oct 高さ（半音）・lp こもらせる・q 強調・fe [はじめ, 終わり, 秒] こもり方が変わる
+    //         det [セント...] 少しずらした音を重ねる（厚くなる）・vib [速さ, 深さ(セント), かかるまで] ゆらす・fm [比, 深さ, 秒] 鐘やエレピの音
+    //         dist ひずみ（ギター）・bend はじめに少し高い音から下がる・br 息の音
+    //   mix: 楽器ごとの道。pan 左右・rv 残響・dl やまびこ・vol 大きさ。rev 残響全体
+    //   extra(X, 小節): 小節ごとにパートを足す。leadExtra(X, メロディの音, 小節): メロディに合わせて足す
+    const inSec = (bi, ...s) => s.includes(bi.sec);
+    const main = bi => inSec(bi, 'A', 'B', 'C');
+    Object.assign(STYLES.march, {
+        inst: {
+            lead: [{ w: 'sawtooth', det: [-6, 6], v: 0.032, fe: [700, 2600, 0.07], q: 1, a: 0.02, d: 0.15, s: 0.75, r: 0.08, vib: [5.2, 8, 0.25] }, { w: 'square', v: 0.01, oct: 12, lp: 2600, d: 0.1, s: 0.5, r: 0.05 }],
+            bass: [{ w: 'triangle', v: 0.15, d: 0.12, s: 0.6, r: 0.06 }, { w: 'sawtooth', v: 0.022, lp: 420, d: 0.1, s: 0.5, r: 0.05 }],
+            chord: [{ w: 'sawtooth', det: [-5, 5], v: 0.013, lp: 1300, a: 0.01, d: 0.08, s: 0.5, r: 0.05 }],
+            bell: [{ w: 'sine', fm: [3.5, 1.2, 0.3], v: 0.032, d: 0.45, s: 0, r: 0.25 }],
+            harm: [{ w: 'square', v: 0.014, lp: 1500, a: 0.02, d: 0.1, s: 0.8, r: 0.06, vib: [5, 6, 0.3] }],
+            str: [{ w: 'sawtooth', det: [-8, 0, 8], v: 0.007, lp: 1800, a: 0.3, d: 0.3, s: 0.8, r: 0.4 }]
+        },
+        mix: { rev: 0.45, lead: { rv: 0.18 }, bell: { pan: 0.3, rv: 0.35, dl: 0.12 }, harm: { pan: -0.3, rv: 0.2 }, chord: { pan: 0.15, rv: 0.15 }, str: { pan: -0.1, rv: 0.45 }, bass: { rv: 0.05 }, snare: { rv: 0.12 }, ghost: { pan: 0.12, rv: 0.06 }, hat: { pan: 0.2 }, crash: { pan: -0.2, rv: 0.2 }, cym: { pan: 0.25, rv: 0.25 }, _: { rv: 0.12 } },
+        extra(X, bi) {
+            if (main(bi)) [3, 7, 10, 11, 15].forEach(s => X.add(bi, s, { ch: 'ghost', v: 0.28 }));       // 小太鼓のこまかい音（行進）
+            if (inSec(bi, 'B', 'C', 'outro')) X.tones(bi, -12).forEach(m => X.add(bi, 0, { ch: 'str', midi: m, dur: X.barLen * 0.98 }));
+            if (inSec(bi, 'C')) [0, 8].forEach(s => X.add(bi, s, { ch: 'cym', v: s ? 0.6 : 1 }));       // 合わせシンバル
+            if (bi.sec === 'outro') X.tones(bi, 12).forEach((m, k) => X.add(bi, k, { ch: 'bell', midi: m, dur: 1 }));
+        },
+        leadExtra(X, e, bi) {
+            if (inSec(bi, 'A', 'C') && (e.step % 4 === 0 || e.steps >= 4)) X.lead(e, 'bell', 12, { dur: Math.min(e.dur, 0.5), v: 0.9 });  // グロッケン
+            if (inSec(bi, 'B', 'C')) X.lead(e, 'harm', 0, { third: true });                                                          // クラリネット（3度下）
+        }
+    });
+    Object.assign(STYLES.cola, {
+        inst: {
+            lead: [{ w: 'square', v: 0.02, lp: 3000, d: 0.12, s: 0.5, r: 0.1, vib: [6, 10, 0.2] }, { w: 'triangle', v: 0.04, d: 0.15, s: 0.5, r: 0.12 }, { w: 'sine', v: 0.014, oct: 12, d: 0.08, s: 0.2, r: 0.1 }],
+            bass: [{ w: 'sawtooth', v: 0.055, fe: [1400, 350, 0.12], q: 3, d: 0.1, s: 0.5, r: 0.04 }, { w: 'sine', v: 0.06, d: 0.15, s: 0.7, r: 0.05 }],
+            chord: [{ w: 'sawtooth', det: [-9, 0, 9], v: 0.006, lp: 1500, a: 0.3, d: 0.4, s: 0.8, r: 0.5 }],
+            stab: [{ w: 'sine', fm: [1, 1.6, 0.25], v: 0.026, d: 0.3, s: 0.2, r: 0.15, oct: 12 }],
+            ep: [{ w: 'sine', fm: [1, 1.8, 0.3], v: 0.026, d: 0.35, s: 0.25, r: 0.2 }, { w: 'sine', fm: [14, 0.25, 0.05], v: 0.005, d: 0.05, s: 0, r: 0.05 }],
+            arp: [{ w: 'sawtooth', v: 0.016, fe: [5000, 700, 0.15], q: 2, d: 0.12, s: 0, r: 0.06 }],
+            bell: [{ w: 'sine', fm: [3.5, 1, 0.3], v: 0.022, d: 0.35, s: 0, r: 0.2 }]
+        },
+        mix: { rev: 0.45, lead: { rv: 0.2, dl: 0.12 }, ep: { pan: -0.3, rv: 0.2 }, arp: { pan: 0.35, rv: 0.15, dl: 0.3 }, chord: { rv: 0.4 }, stab: { pan: 0.2, rv: 0.2 }, bell: { pan: 0.3, rv: 0.35, dl: 0.2 }, shaker: { pan: 0.4 }, tamb: { pan: -0.35, rv: 0.1 }, hat: { pan: 0.15 }, clap: { rv: 0.15 }, _: { rv: 0.1 } },
+        extra(X, bi) {
+            if (main(bi)) {
+                [[0, 1], [3, 0.7], [6, 0.8], [10, 0.7]].forEach(([s, v]) => X.tones(bi, 0).forEach(m => X.add(bi, s, { ch: 'ep', midi: m, dur: X.s16 * 2.5, v })));  // エレピ
+                for (let s = 0; s < 16; s++) X.add(bi, s, { ch: 'shaker', v: s % 2 ? 0.5 : 0.9 });
+            }
+            if (inSec(bi, 'B', 'C')) { const T = X.tones(bi, 12).concat([X.deg(bi.c + 7) + 12]), pat = [0, 1, 2, 3, 2, 1, 2, 3]; const st = bi.sec === 'C' ? 1 : 2; for (let s = 0, k = 0; s < 16; s += st, k++) X.add(bi, s, { ch: 'arp', midi: T[pat[k % 8]], dur: X.s16 * 1.5, v: s % 4 ? 0.7 : 1 }); }
+            if (inSec(bi, 'B')) [4, 12].forEach(s => X.add(bi, s, { ch: 'tamb' }));
+            if (bi.sec === 'outro') X.tones(bi, 12).forEach((m, k) => X.add(bi, k * 2, { ch: 'bell', midi: m, dur: 1.2 }));
+        },
+        leadExtra(X, e, bi) { if (inSec(bi, 'B')) X.lead(e, 'bell', 12, { dur: Math.min(e.dur, 0.4), v: 0.6 }); }
+    });
+    Object.assign(STYLES.secret, {
+        inst: {
+            lead: [{ w: 'sawtooth', det: [-10, 10], v: 0.024, lp: 3200, q: 1, d: 0.08, s: 0.7, r: 0.06, vib: [6, 12, 0.18] }, { w: 'square', v: 0.011, oct: -12, lp: 1800, d: 0.08, s: 0.5, r: 0.05 }],
+            bass: [{ w: 'sawtooth', v: 0.065, fe: [1100, 380, 0.1], q: 5, d: 0.12, s: 0.5, r: 0.04 }, { w: 'sine', v: 0.05, d: 0.12, s: 0.7, r: 0.04 }],
+            chord: [{ w: 'sawtooth', det: [-12, 0, 12], v: 0.006, lp: 1400, a: 0.15, d: 0.3, s: 0.8, r: 0.35 }],
+            gtr: [{ w: 'sawtooth', det: [-8, 8], v: 0.014, dist: 5, lp: 2400, d: 0.05, s: 0.6, r: 0.04 }],
+            arp: [{ w: 'square', v: 0.011, lp: 4000, d: 0.05, s: 0.3, r: 0.03 }],
+            str: [{ w: 'sawtooth', det: [-7, 7], v: 0.008, lp: 2200, a: 0.2, d: 0.3, s: 0.9, r: 0.4, vib: [5, 6, 0.4] }]
+        },
+        mix: { rev: 0.4, lead: { rv: 0.15, dl: 0.12 }, arp: { pan: 0.3, rv: 0.1, dl: 0.25 }, str: { pan: -0.2, rv: 0.4 }, chord: { rv: 0.3 }, ride: { pan: 0.3, rv: 0.1 }, tom: { rv: 0.2 }, riser: { rv: 0.3 }, hat: { pan: 0.2 }, _: { rv: 0.1 } },
+        extra(X, bi) {
+            const r = X.deg(bi.c) - 12;
+            const pw = (s, dur, v) => [r, r + 7, r + 12].forEach((m, k) => X.add(bi, s, { ch: 'gtr', midi: m, dur, v: v * (k === 2 ? 0.6 : 1) }));   // パワーコード
+            if (inSec(bi, 'A')) for (let s = 0; s < 16; s += 2) pw(s, X.s16 * 1.1, s % 4 ? 0.75 : 1);
+            if (inSec(bi, 'B')) { pw(0, X.s16 * 7.5, 1); pw(8, X.s16 * 7.5, 0.9); }
+            if (inSec(bi, 'B', 'C')) { X.tones(bi, -12).forEach(m => X.add(bi, 0, { ch: 'str', midi: m, dur: X.barLen * 0.98 })); const T = X.tones(bi, 12).concat([X.deg(bi.c + 7) + 12]); for (let s = 0; s < 16; s++) X.add(bi, s, { ch: 'arp', midi: T[s % 4], dur: X.s16 * 0.8, v: s % 4 ? 0.65 : 1 }); }
+            if (inSec(bi, 'C')) [0, 4, 8, 12].forEach(s => X.add(bi, s, { ch: 'ride' }));
+            if (bi.fill) [12, 13, 14, 15].forEach((s, k) => X.add(bi, s, { ch: 'tom', f: [220, 180, 150, 120][k] }));
+            X.riser(bi, ['B', 'C']);
+        }
+    });
+    Object.assign(STYLES.wa, {
+        inst: {
+            lead: [{ w: 'sine', v: 0.07, a: 0.04, d: 0.2, s: 0.6, r: 0.25, vib: [5.5, 18, 0.25], br: 0.25 }, { w: 'triangle', v: 0.018, oct: 12, a: 0.04, d: 0.15, s: 0.3, r: 0.2 }],
+            bass: [{ w: 'sine', v: 0.14, d: 0.2, s: 0.6, r: 0.1 }, { w: 'triangle', v: 0.025, oct: 12, d: 0.1, s: 0.2, r: 0.05 }],
+            chord: [{ w: 'sine', det: [-6, 6], v: 0.009, a: 0.4, d: 0.4, s: 0.9, r: 0.6 }, { w: 'triangle', v: 0.004, oct: 12, a: 0.5, d: 0.4, s: 0.8, r: 0.6 }],
+            koto: [{ w: 'sawtooth', v: 0.022, fe: [4200, 900, 0.18], q: 1.5, d: 0.35, s: 0, r: 0.2, bend: 1.012 }, { w: 'triangle', v: 0.028, d: 0.4, s: 0, r: 0.2 }],
+            shami: [{ w: 'sawtooth', v: 0.02, fe: [3000, 600, 0.07], q: 4, d: 0.12, s: 0, r: 0.06, bend: 1.02 }],
+            harm: [{ w: 'sine', v: 0.028, a: 0.03, d: 0.15, s: 0.6, r: 0.2, vib: [6, 20, 0.2], br: 0.3 }]
+        },
+        mix: { rev: 0.6, lead: { rv: 0.35, dl: 0.1 }, koto: { pan: -0.3, rv: 0.35 }, shami: { pan: 0.3, rv: 0.15 }, harm: { pan: 0.2, rv: 0.4, dl: 0.15 }, chord: { rv: 0.5 }, shime: { pan: 0.25, rv: 0.1 }, kane: { pan: -0.2, rv: 0.3 }, taiko: { rv: 0.25 }, wood: { pan: -0.1, rv: 0.15 }, _: { rv: 0.15 } },
+        extra(X, bi) {
+            if (inSec(bi, 'A', 'C', 'intro')) { const pat = [0, 2, 4, 5, 4, 2, 1, 2]; for (let k = 0; k < 8; k++) X.add(bi, k * 2, { ch: 'koto', midi: X.deg(bi.c + pat[k]), dur: X.s16 * 3, v: k % 2 ? 0.7 : 1 }); }  // 琴
+            if (inSec(bi, 'B')) [0, 3, 6, 8, 11, 14].forEach((s, k) => X.add(bi, s, { ch: 'shami', midi: X.deg(bi.c + (k % 2 ? 2 : 0)) - 12, dur: X.s16, v: k % 2 ? 0.7 : 1 }));  // 三味線
+            if (main(bi)) { (bi.fill ? [2, 3, 6, 8, 9, 10, 11, 12, 13, 14, 15] : [2, 3, 6, 10, 11, 14]).forEach(s => X.add(bi, s, { ch: 'shime', v: s % 4 === 2 ? 0.9 : 0.6 })); }  // 締太鼓
+            if (inSec(bi, 'B', 'C')) [0, 4, 8, 12].forEach((s, k) => X.add(bi, s, { ch: 'kane', v: [1, 0.5, 0.8, 0.5][k] })); else if (inSec(bi, 'A')) [0, 8].forEach(s => X.add(bi, s, { ch: 'kane', v: 0.7 }));  // 鉦
+        },
+        leadExtra(X, e, bi) { if (inSec(bi, 'B')) X.lead(e, 'harm', 12, { v: 0.7 }); }  // 篠笛（オクターブ上）
+    });
+    Object.assign(STYLES.neon, {
+        inst: {
+            lead: [{ w: 'sawtooth', det: [-15, -5, 5, 15], v: 0.02, lp: 4200, q: 1, d: 0.06, s: 0.6, r: 0.06 }, { w: 'square', v: 0.009, oct: 12, lp: 5000, d: 0.05, s: 0.3, r: 0.03 }],
+            bass: [{ w: 'sawtooth', v: 0.055, fe: [2600, 260, 0.11], q: 11, d: 0.08, s: 0.4, r: 0.03 }, { w: 'sine', v: 0.05, oct: -12, d: 0.08, s: 0.6, r: 0.03 }],
+            chord: [{ w: 'sawtooth', det: [-10, 10], v: 0.013, fe: [4000, 1200, 0.08], d: 0.06, s: 0.3, r: 0.06 }],
+            pump: [{ w: 'sawtooth', det: [-12, 0, 12], v: 0.007, lp: 2000, a: 0.12, d: 0.1, s: 0.9, r: 0.04 }],
+            arp: [{ w: 'square', v: 0.01, fe: [6000, 1500, 0.06], d: 0.05, s: 0.2, r: 0.03 }]
+        },
+        mix: { rev: 0.4, lead: { rv: 0.2, dl: 0.2 }, arp: { pan: 0.4, rv: 0.1, dl: 0.35 }, pump: { pan: -0.15, rv: 0.3 }, chord: { pan: 0.2, rv: 0.2 }, riser: { rv: 0.4 }, ride: { pan: 0.3, rv: 0.1 }, hat: { pan: 0.15 }, clap: { rv: 0.15 }, _: { rv: 0.1 } },
+        extra(X, bi) {
+            if (main(bi)) [0, 4, 8, 12].forEach(s => X.tones(bi, 0).forEach(m => X.add(bi, s, { ch: 'pump', midi: m, dur: X.beat * 0.85 })));   // キックに合わせて息をするパッド
+            if (inSec(bi, 'B', 'C')) { const T = X.tones(bi, 12).concat([X.deg(bi.c + 7) + 12]); for (let s = 0; s < 16; s++) X.add(bi, s, { ch: 'arp', midi: T[s % 4] + (s >= 8 && bi.sec === 'C' ? 12 : 0), dur: X.s16 * 0.8, v: s % 4 ? 0.6 : 1 }); }
+            if (inSec(bi, 'C')) [0, 4, 8, 12].forEach(s => X.add(bi, s, { ch: 'ride', v: 0.8 }));
+            X.riser(bi, ['B', 'C']);
+            if (bi.first && inSec(bi, 'B', 'C')) X.add(bi, 0, { ch: 'boom' });
+        }
+    });
     const SONGS = {
         march: { id: 'march', name: '田植えマーチ', bpm: 112, key: 60, scale: 'major', style: 'march', seed: 11, form: [['intro', 2], ['A', 8], ['B', 8], ['C', 4], ['A', 8], ['outro', 1]] },
         cola: { id: 'cola', name: 'コーラのあわ', bpm: 140, key: 65, scale: 'major', style: 'cola', seed: 23, form: [['intro', 4], ['A', 8], ['B', 8], ['A', 8], ['C', 4], ['B', 8], ['outro', 1]] },
@@ -177,10 +261,12 @@
             return out;
         };
         let bar = 0;
+        const bars = []; // 小節の情報（あとでパートを足すのに使う）
         def.form.forEach(([sec, n], si) => {
             const last = si === def.form.length - 1, start = bar;
             for (let b = 0; b < n; b++, bar++) {
                 const c = prog[sec] ? prog[sec][b % 4] : 0, t0 = bar * barLen;
+                bars.push({ bar, sec, b, n, c, t0, fill: b === n - 1 && !last && sec !== 'outro', first: b === 0 });
                 const add = (step, o) => events.push(Object.assign({ t: t0 + step * s16, bar, step, sec, v: 1 }, o));
                 st.drums(add, { sec, b, n, fill: b === n - 1 && !last && sec !== 'outro', first: b === 0 });
                 // ベース
@@ -203,6 +289,21 @@
             }
             if (sec === 'outro') events.push({ t: start * barLen, bar: start, step: 0, sec, ch: 'lead', midi: deg(N) + st.leadOct, d: N, steps: 16, dur: barLen * 0.95, fin: true, v: 1 });
         });
+        // 🎻 増やすパート（別の乱数を使い、メロディ・ドラムの音は変えない）
+        if (st.extra || st.leadExtra) {
+            const X = {
+                deg, N, s16, barLen, beat, R: rng(def.seed * 977 + 5),
+                add(bi, step, o) { events.push(Object.assign({ t: bi.t0 + step * s16, bar: bi.bar, step, sec: bi.sec, v: 1 }, o)); },
+                tones(bi, oct) { return [bi.c, bi.c + 2, bi.c + 4].map(x => deg(x) + (oct || 0)); },
+                // メロディの音に合わせて、ほかの楽器を鳴らす（oct: 半音・third: 3度下）
+                lead(e, ch, oct, o) { o = o || {}; const shift = e.midi - deg(e.d); events.push({ t: e.t, bar: e.bar, step: e.step, sec: e.sec, ch, midi: (o.third ? deg(e.d - 2) + shift : e.midi) + (oct || 0), dur: o.dur || e.dur, v: o.v || 1 }); },
+                // 次の小節から secs の区切りが始まるとき、ザーッと上がる音
+                riser(bi, secs) { const nx = bars[bi.bar + 1]; if (nx && nx.first && secs.includes(nx.sec)) X.add(bi, 0, { ch: 'riser', dur: barLen }); }
+            };
+            const leads = events.filter(e => e.ch === 'lead');
+            if (st.extra) bars.forEach(bi => st.extra(X, bi));
+            if (st.leadExtra) leads.forEach(e => st.leadExtra(X, e, bars[e.bar]));
+        }
         events.sort((a, b) => a.t - b.t);
         const out = { def, events, beat, s16, barLen, bars: bar, len: bar * barLen + (def.form[def.form.length - 1][0] === 'outro' ? 0.6 : 0), lo: st.lo, hi: st.hi };
         cache[key] = out;
@@ -281,53 +382,135 @@
     }
 
     // ---------------- 鳴らす ----------------
+    // 残響（部屋のひびき）: ザーッという音が少しずつ小さくなるものを作って、たたみこむ
+    const IRS = new WeakMap();
+    function impulse(ctx) {
+        if (IRS.has(ctx)) return IRS.get(ctx);
+        const sec = 2.4, len = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+        IRS.set(ctx, buf); return buf;
+    }
+    const CURVES = {};
+    function distCurve(k) { if (CURVES[k]) return CURVES[k]; const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); } return (CURVES[k] = c); }
+    // 楽器ごとの道（左右・残響・やまびこ）→ まとめて音の大きさをそろえる
+    function mixer(ctx, dest, def, mix) {
+        mix = mix || {};
+        const beat = 60 / def.bpm;
+        const master = ctx.createGain(); master.gain.value = 0.72; // 楽器が増えた分、前の曲と同じくらいの大きさに
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
+        master.connect(comp); comp.connect(dest);
+        const rev = ctx.createConvolver(); rev.buffer = impulse(ctx);
+        const revOut = ctx.createGain(); revOut.gain.value = mix.rev === undefined ? 0.45 : mix.rev; rev.connect(revOut); revOut.connect(master);
+        const dly = ctx.createDelay(2); dly.delayTime.value = Math.min(1.9, beat * 0.75);
+        const fb = ctx.createGain(); fb.gain.value = 0.32; const dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2800;
+        dly.connect(dlp); dlp.connect(fb); fb.connect(dly);
+        const dOut = ctx.createGain(); dOut.gain.value = 0.5; dlp.connect(dOut); dOut.connect(master);
+        const strips = {};
+        function strip(ch) {
+            if (strips[ch]) return strips[ch];
+            const m = mix[ch] || mix._ || {};
+            const g = ctx.createGain(); g.gain.value = m.vol === undefined ? 1 : m.vol;
+            let out = g;
+            if (m.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = m.pan; g.connect(p); out = p; }
+            out.connect(master);
+            if (m.rv) { const sg = ctx.createGain(); sg.gain.value = m.rv; out.connect(sg); sg.connect(rev); }
+            if (m.dl) { const sg = ctx.createGain(); sg.gain.value = m.dl; out.connect(sg); sg.connect(dly); }
+            return (strips[ch] = g);
+        }
+        return { master, strip };
+    }
     function tone(ctx, out, t, dur, freq, o, vel) {
-        const osc = ctx.createOscillator(); osc.type = o.w || 'sine'; osc.frequency.setValueAtTime(freq, t);
-        const g = ctx.createGain(), a = o.a || 0.005, dd = o.d || 0.08, s = o.s === undefined ? 0.7 : o.s, r = o.r || 0.05, v = (o.v || 0.05) * (vel || 1);
-        const hold = Math.max(a + dd, dur);
+        const dets = o.det || [0];
+        const a = o.a || 0.005, dd = o.d || 0.08, s = o.s === undefined ? 0.7 : o.s, r = o.r || 0.05;
+        const v = (o.v || 0.05) * (vel || 1) / Math.sqrt(dets.length);
+        const hold = Math.max(a + dd, dur), end = t + hold + r + 0.05;
+        const g = ctx.createGain();
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(v, t + a);
         g.gain.exponentialRampToValueAtTime(Math.max(0.0001, v * s), t + a + dd);
         g.gain.setValueAtTime(Math.max(0.0001, v * s), t + hold);
         g.gain.exponentialRampToValueAtTime(0.0001, t + hold + r);
-        let node = osc;
-        if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; if (o.q) f.Q.value = o.q; osc.connect(f); node = f; }
-        node.connect(g); g.connect(out);
-        osc.start(t); osc.stop(t + hold + r + 0.05);
-        osc.onended = () => { try { g.disconnect(); } catch (e) {} };
+        let into = g;
+        if (o.lp || o.fe) {
+            const f = ctx.createBiquadFilter(); f.type = 'lowpass'; if (o.q) f.Q.value = o.q;
+            if (o.fe) { f.frequency.setValueAtTime(o.fe[0], t); f.frequency.exponentialRampToValueAtTime(o.fe[1], t + o.fe[2]); } else f.frequency.value = o.lp;
+            f.connect(into); into = f;
+        }
+        if (o.dist) { const ws = ctx.createWaveShaper(); ws.curve = distCurve(o.dist); ws.connect(into); into = ws; }
+        let vib = null;
+        if (o.vib) {
+            const l = ctx.createOscillator(); l.frequency.value = o.vib[0];
+            vib = ctx.createGain(); vib.gain.setValueAtTime(0, t); vib.gain.linearRampToValueAtTime(o.vib[1], t + (o.vib[2] || 0.15));
+            l.connect(vib); l.start(t); l.stop(end);
+        }
+        let fm = null;
+        if (o.fm) {
+            const m = ctx.createOscillator(); m.frequency.value = freq * o.fm[0];
+            fm = ctx.createGain(); fm.gain.setValueAtTime(freq * o.fm[1], t); fm.gain.exponentialRampToValueAtTime(Math.max(0.01, freq * o.fm[1] * 0.04), t + (o.fm[2] || 0.4));
+            m.connect(fm); m.start(t); m.stop(end);
+        }
+        let first = null;
+        for (const dc of dets) {
+            const osc = ctx.createOscillator(); osc.type = o.w || 'sine';
+            if (o.bend) { osc.frequency.setValueAtTime(freq * o.bend, t); osc.frequency.exponentialRampToValueAtTime(freq, t + 0.06); } else osc.frequency.setValueAtTime(freq, t);
+            if (dc) osc.detune.value = dc;
+            if (vib) vib.connect(osc.detune);
+            if (fm) fm.connect(osc.frequency);
+            osc.connect(into); osc.start(t); osc.stop(end);
+            first = first || osc;
+        }
+        if (o.br) noise(ctx, out, t, Math.min(0.3, hold), v * o.br, 'bandpass', Math.min(8000, freq * 2), 1.5);
+        g.connect(out);
+        first.onended = () => { try { g.disconnect(); } catch (e) {} };
     }
-    function noise(ctx, out, t, dur, v, type, freq, q) {
-        const src = ctx.createBufferSource(); src.buffer = SoundManager.noiseBuffer();
-        const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q) f.Q.value = q;
+    function noise(ctx, out, t, dur, v, type, freq, q, freq2) {
+        const src = ctx.createBufferSource(); src.buffer = SoundManager.noiseBuffer(); src.loop = true;
+        const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); if (freq2) f.frequency.exponentialRampToValueAtTime(freq2, t + dur); if (q) f.Q.value = q;
         const g = ctx.createGain();
         g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
         src.connect(f); f.connect(g); g.connect(out);
         src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.05);
         src.onended = () => { try { g.disconnect(); } catch (e) {} };
     }
-    function voice(ctx, out, e, t, inst) {
-        const v = e.v || 1;
+    // 高さが下がる太鼓の音（キック・タム・太鼓など）
+    function drum(ctx, out, t, f0, f1, len, v, bend) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + (bend || len * 0.6));
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.03); o.onended = () => { try { g.disconnect(); } catch (er) {} };
+    }
+    function voice(ctx, mx, e, t, inst) {
+        const v = e.v || 1, out = mx.strip(e.ch);
         switch (e.ch) {
-            case 'kick': {
-                const o = ctx.createOscillator(), g = ctx.createGain();
-                o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
-                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.42 * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-                o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.25); o.onended = () => { try { g.disconnect(); } catch (er) {} };
+            case 'kick': drum(ctx, out, t, 160, 44, 0.24, 0.46 * v, 0.12); noise(ctx, out, t, 0.014, 0.1 * v, 'highpass', 2500); break;
+            case 'snare': case 'ghost': {
+                const k = e.ch === 'ghost' ? 0.6 : 1;
+                drum(ctx, out, t, 230, 160, 0.07, 0.11 * v * k);
+                noise(ctx, out, t, 0.16, 0.15 * v * k, 'bandpass', 1900, 0.8);
+                noise(ctx, out, t, 0.07, 0.05 * v * k, 'highpass', 6000);
                 break;
             }
-            case 'snare': noise(ctx, out, t, 0.14, 0.16 * v, 'bandpass', 1900, 0.8); tone(ctx, out, t, 0.02, 190, { w: 'triangle', v: 0.08, d: 0.05, s: 0.2, r: 0.03 }, v); break;
-            case 'clap': noise(ctx, out, t + 0.01, 0.09, 0.07 * v, 'bandpass', 1300, 1.5); break;
-            case 'taiko': {
-                const o = ctx.createOscillator(), g = ctx.createGain();
-                o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.3);
-                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-                o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.5); o.onended = () => { try { g.disconnect(); } catch (er) {} };
-                noise(ctx, out, t, 0.08, 0.08 * v, 'lowpass', 500);
-                break;
-            }
+            case 'clap': [0, 0.011, 0.022].forEach(d => noise(ctx, out, t + d, 0.03, 0.05 * v, 'bandpass', 1300, 1.5)); noise(ctx, out, t + 0.03, 0.12, 0.04 * v, 'bandpass', 1300, 1.2); break;
+            case 'taiko': drum(ctx, out, t, 120, 52, 0.5, 0.5 * v, 0.3); noise(ctx, out, t, 0.08, 0.08 * v, 'lowpass', 500); break;
+            case 'shime': drum(ctx, out, t, 330, 230, 0.12, 0.2 * v); noise(ctx, out, t, 0.04, 0.06 * v, 'bandpass', 1500, 2); break;
             case 'wood': tone(ctx, out, t, 0.02, 1250, { w: 'triangle', v: 0.06, d: 0.03, s: 0.1, r: 0.02 }, v); noise(ctx, out, t, 0.03, 0.03 * v, 'bandpass', 2600, 3); break;
+            case 'kane': tone(ctx, out, t, 0.05, 1850, { w: 'sine', fm: [2.76, 2.5, 0.2], v: 0.035, d: 0.25, s: 0, r: 0.15 }, v); noise(ctx, out, t, 0.05, 0.02 * v, 'highpass', 6000); break;
             case 'hat': noise(ctx, out, t, e.open ? 0.12 : 0.035, 0.035 * v, 'highpass', 8000); break;
-            case 'crash': noise(ctx, out, t, 1.3, 0.06 * v, 'highpass', 5000); break;
+            case 'shaker': noise(ctx, out, t, 0.05, 0.022 * v, 'bandpass', 6500, 1.2); break;
+            case 'tamb': noise(ctx, out, t, 0.14, 0.04 * v, 'highpass', 8000); noise(ctx, out, t, 0.08, 0.03 * v, 'bandpass', 11000, 2); break;
+            case 'ride': noise(ctx, out, t, 0.5, 0.03 * v, 'bandpass', 7000, 0.8); tone(ctx, out, t, 0.02, 3300, { w: 'sine', v: 0.01, d: 0.3, s: 0, r: 0.1 }, v); break;
+            case 'crash': case 'cym': noise(ctx, out, t, e.ch === 'cym' ? 0.9 : 1.3, (e.ch === 'cym' ? 0.05 : 0.06) * v, 'highpass', 5000); break;
+            case 'tom': drum(ctx, out, t, e.f || 150, (e.f || 150) * 0.6, 0.28, 0.32 * v); break;
+            case 'boom': drum(ctx, out, t, 90, 32, 0.9, 0.4 * v, 0.5); noise(ctx, out, t, 0.9, 0.04 * v, 'lowpass', 900, 0, 200); break;
+            case 'riser': {
+                // だんだん大きく・高くなるザーッという音（次の区切りの前）
+                const d = e.dur || 1, src = ctx.createBufferSource(); src.buffer = SoundManager.noiseBuffer(); src.loop = true;
+                const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(7000, t + d);
+                const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05 * v, t + d * 0.95); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+                src.connect(f); f.connect(g); g.connect(out); src.start(t); src.stop(t + d + 0.05); src.onended = () => { try { g.disconnect(); } catch (er) {} };
+                break;
+            }
             default: {
                 const list = inst[e.ch] || inst.lead;
                 for (const o of list) tone(ctx, out, t, e.dur || 0.1, mtof(e.midi + (o.oct || 0)), o, v);
@@ -339,9 +522,10 @@
         opts = opts || {};
         const SM = window.SoundManager; if (!SM) return null;
         SM.init();
-        const ctx = SM.ctx; if (!ctx) return null;
-        const comp = compose(def), inst = STYLES[def.style].inst;
-        const g = ctx.createGain(); g.connect(SM.getDest());
+        const ctx = opts.ctx || SM.ctx; if (!ctx) return null; // opts.ctx: 音を先に作っておくとき（テスト）
+        const comp = compose(def), sty = STYLES[def.style], inst = sty.inst;
+        const g = ctx.createGain(); g.connect(opts.dest || SM.getDest());
+        const mx = mixer(ctx, g, def, sty.mix);
         const vol = opts.vol === undefined ? 0.8 : opts.vol;
         const at = opts.at || ctx.currentTime + 0.1;
         g.gain.setValueAtTime(opts.fadeIn ? 0.0001 : vol, ctx.currentTime);
@@ -350,24 +534,24 @@
         const ev = comp.events;
         const pump = () => {
             if (stopped) return;
-            const now = ctx.currentTime, horizon = now + (document.hidden ? 1.5 : 0.3);
+            const now = ctx.currentTime, horizon = now + (opts.horizon || (document.hidden ? 1.5 : 0.3));
             for (;;) {
                 if (i >= ev.length) { if (opts.loop) { i = 0; base += comp.len + (opts.gap || 0); } else break; }
                 const e = ev[i], t = base + e.t;
                 if (t > horizon) break;
-                if (t >= now - 0.03) voice(ctx, g, e, Math.max(t, now), inst);
+                if (t >= now - 0.03) voice(ctx, mx, e, Math.max(t, now), inst);
                 i++;
             }
         };
         pump();
-        const timer = setInterval(pump, 40);
+        const timer = opts.horizon ? 0 : setInterval(pump, 40);
         return {
             at, comp,
             stop(fade) {
                 if (stopped) return; stopped = true; clearInterval(timer);
                 const f = fade === undefined ? 0.4 : fade, n = ctx.currentTime;
                 try { g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), n); g.gain.exponentialRampToValueAtTime(0.0001, n + Math.max(0.02, f)); } catch (e) {}
-                setTimeout(() => { try { g.disconnect(); } catch (e) {} }, (f + 1.5) * 1000);
+                setTimeout(() => { try { g.disconnect(); } catch (e) {} }, (f + 3) * 1000);
             },
             setVol(v) { try { g.gain.setTargetAtTime(Math.max(0.0001, v), ctx.currentTime, 0.1); } catch (e) {} }
         };

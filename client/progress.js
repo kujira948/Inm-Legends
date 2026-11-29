@@ -33,7 +33,28 @@ const ACHIEVEMENTS = [
     ['event', 'イベント参加', 'イベント戦（週替わりルール）で勝つ', S => S.eventWins >= 1],
     ['boss5', '5人抜き', 'ボスラッシュで5人抜く', S => S.bossBest >= 5],
     ['boss10', 'ボスラッシュ制覇', 'ボスラッシュで10人全員に勝つ', S => S.bossBest >= 10],
-    ['mission10', 'ミッション達成', 'デイリーミッションを合わせて10個クリアする', S => S.missionsDone >= 10]
+    ['mission10', 'ミッション達成', 'デイリーミッションを合わせて10個クリアする', S => S.missionsDone >= 10],
+    // 🏅 2026-11-29 に20こ追加（5番目は★の数）
+    ['games50', '試合の常連', '合わせて50試合する（練習場以外）', S => S.games >= 50, 2],
+    ['games300', '歴戦の勇者', '合わせて300試合する', S => S.games >= 300, 4],
+    ['wins30', '30勝', '合わせて30回勝つ', S => S.wins >= 30, 2],
+    ['wins100', '100勝', '合わせて100回勝つ', S => S.wins >= 100, 3],
+    ['online50', 'オンラインの住人', 'オンライン対戦を50回する', S => S.online >= 50, 3],
+    ['onwin50', 'オンラインの覇者', 'オンライン対戦で50回勝つ', S => S.onlineWins >= 50, 4],
+    ['merge1000', '合成の達人', '合成を1000回する', S => S.merges >= 1000, 3],
+    ['merge5000', '合成の神', '合成を5000回する', S => S.merges >= 5000, 4],
+    ['throw500', 'コーラの名投手', 'コーラを500回投げる', S => S.throws >= 500, 2],
+    ['throw3000', 'コーラの神', 'コーラを3000回投げる', S => S.throws >= 3000, 4],
+    ['kill5000', '破壊神', '敵のユニットを5000体たおす', S => S.kills >= 5000, 3],
+    ['kill30000', '終末の王', '敵のユニットを30000体たおす', S => S.kills >= 30000, 4],
+    ['placed1000', '大軍の将', 'ユニットを合わせて1000体置く', S => S.placed >= 1000, 2],
+    ['placed10000', '無限の軍勢', 'ユニットを合わせて10000体置く', S => S.placed >= 10000, 4],
+    ['streak5', '5連勝', '5回続けて勝つ（練習場以外）', S => S.bestStreak >= 5, 3],
+    ['streak10', '10連勝', '10回続けて勝つ（練習場以外）', S => S.bestStreak >= 10, 4],
+    ['event10', 'イベントの常連', 'イベント戦で10回勝つ', S => S.eventWins >= 10, 3],
+    ['final10', '？？？の主', '「？？？」を10回作る', S => S.finals >= 10, 4],
+    ['secret20', '図鑑の旅人', 'シークレットを20体見つける', () => Progress.discovered() >= Math.min(20, Progress.totalSecrets()), 3],
+    ['mission50', 'ミッションの達人', 'デイリーミッションを合わせて50個クリアする', S => S.missionsDone >= 50, 3]
 ];
 
 // 称号（⭐ = クリアしたミッションの数 ＋ 実績の数×2）
@@ -238,3 +259,5 @@ function setupProgressUI() {
     Progress.bind();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupProgressUI); else setupProgressUI();
+// ほかのファイル（meta.js・hub.js・account.js）は window.Progress で使う（const だけでは window に入らないので、2026-11-29 まで いなむーの実績が全体の実績に出ていなかった）
+window.Progress = Progress;

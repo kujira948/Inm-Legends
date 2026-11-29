@@ -29,7 +29,8 @@
         try { const c = makeChart(song, diff, song.seed); const w = c.notes.reduce((a, n) => a + (n.type === 'hold' ? 1.4 : n.type === 'flick' ? 1.2 : 1), 0); return (LV_CACHE[k] = Math.max(1, Math.min(15, Math.round(w / Math.max(20, c.len - 3) * 2.3 + diff * 0.6)))); } catch (e) { return 1; }
     }
     const DIFFS = [{ id: 'easy', name: 'EASY', col: '#7ed957' }, { id: 'normal', name: 'NORMAL', col: '#5ab8ff' }, { id: 'hard', name: 'HARD', col: '#ffb13b' }, { id: 'expert', name: 'EXPERT', col: '#ff4f6d' }];
-    const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('rh', k, o || { gap: 0 }); } catch (e) {} };
+    // 押した音は、ほかの音が多くても必ず鳴らす（important）
+    const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('rh', k, Object.assign({ gap: 0, important: true }, o || {})); } catch (e) {} };
     const LANE_PITCH = [1, 1.122, 1.26, 1.335];
     const JCOL = { perfect: '#ffe36e', great: '#ff8ae2', good: '#7ec8ff', miss: '#ff5f6d' };
     function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -180,7 +181,7 @@
                 this.play.audioT0 = at;
             } else if (window.Music && ctx && ctx.state === 'running') {
                 const def = song.id === 'random' ? Music.randomSong(song.seed, song.bpm) : Music.SONGS[song.id];
-                if (def) { this.music = Music.play(def, { at: ctx.currentTime + 1.2, vol: 0.85 }); if (this.music) this.play.audioT0 = this.music.at; }
+                if (def) { this.music = Music.play(def, { at: ctx.currentTime + 1.2, vol: 0.75 }); if (this.music) this.play.audioT0 = this.music.at; }
             }
             const loop = () => { this.raf = requestAnimationFrame(loop); this.update(); this.draw(); };
             cancelAnimationFrame(this.raf);

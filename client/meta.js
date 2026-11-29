@@ -56,8 +56,30 @@
         ['streak3', '3連勝', '3回続けて勝つ', 2, G => G.bestStreak >= 3],
         ['streak5', '5連勝', '5回続けて勝つ', 3, G => G.bestStreak >= 5],
         ['fast', '速攻', '2人の対局で、合わせて50手以内に勝つ', 3, G => G.fastWin > 0 && G.fastWin <= 50],
-        ['draw', '痛み分け', '引き分けになる', 2, G => G.draws >= 1]
+        ['draw', '痛み分け', '引き分けになる', 2, G => G.draws >= 1],
+        // 🏅 2026-11-29 に20こ追加
+        ['play30', `${jp}の常連`, '30回対局する', 2, G => G.played >= 30],
+        ['play300', `${jp}ひとすじ`, '300回対局する', 4, G => G.played >= 300],
+        ['win25', '25勝', '合わせて25回勝つ', 2, G => G.wins >= 25],
+        ['win200', '200勝', '合わせて200回勝つ', 4, G => G.wins >= 200],
+        ['cpuw10', 'CPUキラー', 'CPUに合わせて10回勝つ', 2, G => (G.cpuWins || 0) >= 10],
+        ['cpu3x5', '「ふつう」は卒業', '「ふつう」CPUに5回勝つ', 2, G => (G.cpuW3 || 0) >= 5],
+        ['cpu4x5', '強敵の天敵', '「つよい」CPUに5回勝つ', 3, G => (G.cpuW4 || 0) >= 5],
+        ['cpu5x3', '最強をこえる', '「さいきょう」CPUに3回勝つ', 4, G => (G.cpuW5 || 0) >= 3],
+        ['cpu5x10', `真の${piece}`, '「さいきょう」CPUに10回勝つ', 4, G => (G.cpuW5 || 0) >= 10],
+        ['cpuall', '全員に勝った', '5つの強さのCPUすべてに勝つ', 3, G => [1, 2, 3, 4, 5].every(l => G['cpuW' + l])],
+        ['online10', 'オンラインの常連', 'ほかの人と10回対局する', 2, G => G.online >= 10],
+        ['online50', 'オンラインの住人', 'ほかの人と50回対局する', 3, G => G.online >= 50],
+        ['onwin30', 'オンラインの王者', 'ほかの人に30回勝つ', 4, G => G.onlineWins >= 30],
+        ['multi10', '十字の常連', '3人・4人で10回対局する', 2, G => G.multiPlayed >= 10],
+        ['multiw5', '乱戦の勝者', '3人・4人の対局で5回勝つ', 3, G => G.multiWins >= 5],
+        ['streak10', '10連勝', '10回続けて勝つ', 4, G => G.bestStreak >= 10],
+        ['fast30', '電光石火', '2人の対局で、合わせて30手以内に勝つ', 4, G => G.fastWin > 0 && G.fastWin <= 30],
+        ['long150', '粘り勝ち', '2人の対局で、合わせて150手以上かかって勝つ', 3, G => (G.longWin || 0) >= 150],
+        ['draw5', '引き分けの名手', '引き分けを5回', 3, G => G.draws >= 5],
+        ['lose10', '七転び八起き', '合わせて10回負ける（負けるほど強くなる）', 1, G => (G.losses || 0) >= 10]
     ];
+    const SONG5 = ['march', 'cola', 'secret', 'matsuri', 'neon'];
     const ACH_NEW = {
         shogi: boardAch('将棋', '名人'),
         chess: boardAch('チェス', 'グランドマスター'),
@@ -82,7 +104,28 @@
             ['ittsu', '一気通貫', '一気通貫で和了る', 2, G => G.y_一気通貫],
             ['sanshoku', '三色同順', '三色同順で和了る', 2, G => G.y_三色同順],
             ['sanma', '三人麻雀', '3人で遊ぶ', 1, G => G.sanma >= 1],
-            ['online', 'オンライン卓', 'ほかの人と遊ぶ', 1, G => G.online >= 1]
+            ['online', 'オンライン卓', 'ほかの人と遊ぶ', 1, G => G.online >= 1],
+            // 🏅 2026-11-29 に20こ追加
+            ['play10', '麻雀好き', '最後まで10回遊ぶ', 1, G => G.played >= 10],
+            ['play50', '卓の主', '最後まで50回遊ぶ', 3, G => G.played >= 50],
+            ['top3', 'トップ3回', '1位に3回なる', 2, G => G.tops >= 3],
+            ['top30', 'トップの帝王', '1位に30回なる', 4, G => G.tops >= 30],
+            ['agari10', '和了10回', '合わせて10回和了る', 1, G => G.agari >= 10],
+            ['agari300', '和了300回', '合わせて300回和了る', 4, G => G.agari >= 300],
+            ['tsumo30', 'ツモの達人', 'ツモで30回和了る', 2, G => G.tsumo >= 30],
+            ['ron30', 'ロンの達人', 'ロンで30回和了る', 2, G => G.ron >= 30],
+            ['riichi10', 'リーチの鬼', 'リーチして10回和了る', 2, G => G.riichiWin >= 10],
+            ['yakuman3', '役満3回', '役満で3回和了る', 4, G => G.yakuman >= 3],
+            ['pinfu', '平和', '平和で和了る', 1, G => G.y_平和],
+            ['tanyao', '断幺九', '断幺九で和了る', 1, G => G.y_断幺九],
+            ['iipeiko', '一盃口', '一盃口で和了る', 1, G => G.y_一盃口],
+            ['yakuhai', '役牌', '役牌（白・發・中）で和了る', 1, G => G['y_役牌 白'] || G['y_役牌 發'] || G['y_役牌 中']],
+            ['chanta', '混全帯幺九', '混全帯幺九で和了る', 3, G => G.y_混全帯幺九],
+            ['junchan', '純全帯幺九', '純全帯幺九で和了る', 3, G => G.y_純全帯幺九],
+            ['ryanpeiko', '二盃口', '二盃口で和了る', 4, G => G.y_二盃口],
+            ['shosangen', '小三元', '小三元で和了る', 3, G => G.y_小三元],
+            ['sananko', '三暗刻', '三暗刻で和了る', 3, G => G.y_三暗刻],
+            ['haitei', '海底摸月', '最後の牌をツモって和了る', 3, G => G.y_海底摸月]
         ],
         reversi: [
             ['play1', 'はじめてのリバーシ', '1回対局する（交代で遊ぶ以外）', 1, G => G.played >= 1],
@@ -104,7 +147,28 @@
             ['disc50', '石の海', '自分の石を50個以上にして勝つ', 2, G => G.maxDiscs >= 50],
             ['streak3', '3連勝', '3回続けて勝つ', 2, G => G.bestStreak >= 3],
             ['streak5', '5連勝', '5回続けて勝つ', 3, G => G.bestStreak >= 5],
-            ['draw', '引き分け', '32対32', 3, G => G.draws >= 1]
+            ['draw', '引き分け', '32対32', 3, G => G.draws >= 1],
+            // 🏅 2026-11-29 に20こ追加
+            ['play30', 'リバーシの常連', '30回対局する', 2, G => G.played >= 30],
+            ['play300', '石ひとすじ', '300回対局する', 4, G => G.played >= 300],
+            ['win25', '25勝', '合わせて25回勝つ', 2, G => G.wins >= 25],
+            ['win100', '100勝', '合わせて100回勝つ', 3, G => G.wins >= 100],
+            ['win200', '200勝', '合わせて200回勝つ', 4, G => G.wins >= 200],
+            ['online10', 'オンラインの常連', 'ほかの人と10回対局する', 2, G => G.online >= 10],
+            ['onwin10', 'オンラインの強者', 'ほかの人に10回勝つ', 3, G => G.onlineWins >= 10],
+            ['onwin30', 'オンラインの王者', 'ほかの人に30回勝つ', 4, G => G.onlineWins >= 30],
+            ['cpu3x5', '「ふつう」は卒業', '「ふつう」CPUに5回勝つ', 2, G => (G.cpuW3 || 0) >= 5],
+            ['cpu4x5', '強敵の天敵', '「つよい」CPUに5回勝つ', 3, G => (G.cpuW4 || 0) >= 5],
+            ['cpu5x3', '最強をこえる', '「さいきょう」CPUに3回勝つ', 4, G => (G.cpuW5 || 0) >= 3],
+            ['cpuall', '全員に勝った', '5つの強さのCPUすべてに勝つ', 3, G => [1, 2, 3, 4, 5].every(l => G['cpuW' + l])],
+            ['streak10', '10連勝', '10回続けて勝つ', 4, G => G.bestStreak >= 10],
+            ['perfect3', 'パーフェクト3回', '相手の石を0にして3回勝つ', 4, G => G.perfect >= 3],
+            ['big5', '圧勝の名人', '40個以上の差で5回勝つ', 3, G => G.bigWin >= 5],
+            ['close5', '接戦の名人', '2個以内の差で5回勝つ', 3, G => G.closeWin >= 5],
+            ['disc60', 'ほとんど自分の色', '自分の石を60個以上にして勝つ', 3, G => G.maxDiscs >= 60],
+            ['margin50', '大差', '50個以上の差で勝つ', 3, G => (G.maxMargin || 0) >= 50],
+            ['lose10', '七転び八起き', '合わせて10回負ける（負けるほど強くなる）', 1, G => (G.losses || 0) >= 10],
+            ['draw3', '引き分け3回', '32対32を3回', 4, G => G.draws >= 3]
         ],
         block: [
             ['l40', 'はじめての40ライン', '40ラインを最後まで', 1, G => G.l40done >= 1],
@@ -129,7 +193,28 @@
             ['cpu3x', '3対1', 'CPU3体のバトルで勝つ', 3, G => G.multiCpuWin >= 1],
             ['online', 'オンラインの勝者', 'オンラインのバトルで勝つ', 2, G => G.onlineWins >= 1],
             ['end10k', 'エンドレス 1万点', 'エンドレスで10,000点', 2, G => G.endlessBest >= 10000],
-            ['end100k', 'エンドレス 10万点', 'エンドレスで100,000点', 4, G => G.endlessBest >= 100000]
+            ['end100k', 'エンドレス 10万点', 'エンドレスで100,000点', 4, G => G.endlessBest >= 100000],
+            // 🏅 2026-11-29 に20こ追加
+            ['l40_10', '40ラインの常連', '40ラインを10回最後まで', 2, G => G.l40done >= 10],
+            ['l40_150', '2分30秒の壁', '40ラインを2分30秒以内', 2, G => G.l40best > 0 && G.l40best <= 150],
+            ['l40_45', '45秒の壁', '40ラインを45秒以内', 4, G => G.l40best > 0 && G.l40best <= 45],
+            ['lines5000', '5000ライン', '合わせて5000ライン消す', 3, G => G.lines >= 5000],
+            ['lines30000', '30000ライン', '合わせて30000ライン消す', 4, G => G.lines >= 30000],
+            ['quad10', 'クアッド10回', 'クアッドを10回', 2, G => G.quads >= 10],
+            ['quad200', 'クアッドの神', 'クアッドを200回', 4, G => G.quads >= 200],
+            ['tspin10', 'Tスピン10回', 'Tスピンで10回消す', 2, G => G.tspins >= 10],
+            ['tsd10', 'Tスピンダブル職人', 'Tスピンダブルを10回', 3, G => G.tsd >= 10],
+            ['tsd50', 'Tスピンダブルの神', 'Tスピンダブルを50回', 4, G => G.tsd >= 50],
+            ['tst5', 'Tスピントリプル職人', 'Tスピントリプルを5回', 4, G => G.tst >= 5],
+            ['pc5', '全消しの名人', '全消しを5回', 4, G => G.pcs >= 5],
+            ['ren15', '15REN', '15回続けて消す', 4, G => G.maxCombo >= 15],
+            ['b2b20', 'B2Bの達人', 'B2Bを20回', 3, G => G.b2bs >= 20],
+            ['cpu3', 'CPUハンター', '「ふつう」CPUに勝つ', 2, G => G.cpuBest >= 3],
+            ['cpu4', '強敵撃破', '「つよい」CPUに勝つ', 3, G => G.cpuBest >= 4],
+            ['cpuw10', 'CPUキラー', 'CPUバトルで10回勝つ', 3, G => G.cpuWins >= 10],
+            ['online5', 'オンラインの強者', 'オンラインのバトルで5回勝つ', 3, G => G.onlineWins >= 5],
+            ['end50k', 'エンドレス 5万点', 'エンドレスで50,000点', 3, G => G.endlessBest >= 50000],
+            ['endl200', 'エンドレス 200ライン', 'エンドレスの1回で200ライン消す', 3, G => G.endlessLines >= 200]
         ],
         rhythm: [
             ['play1', 'はじめての1曲', '1曲遊ぶ', 1, G => G.played >= 1],
@@ -151,7 +236,28 @@
             ['random5', 'ランダム好き', 'ランダム曲を5回', 1, G => G.randomPlays >= 5],
             ['allS', '3曲ともS', '3曲すべて NORMAL 以上でランクS', 3, G => G.sN_march && G.sN_cola && G.sN_secret],
             ['allFC', '3曲ともFULL COMBO', '3曲すべて FULL COMBO（どの難しさでも）', 4, G => G.fc_march && G.fc_cola && G.fc_secret],
-            ['ap3', 'PERFECTの達人', 'ALL PERFECT を3回', 4, G => G.ap >= 3]
+            ['ap3', 'PERFECTの達人', 'ALL PERFECT を3回', 4, G => G.ap >= 3],
+            // 🏅 2026-11-29 に20こ追加
+            ['matsuri', '稲むら祭り', '「稲むら祭り」をクリア', 1, G => G.c_matsuri],
+            ['neon', 'ネオン・チャージ', '「ネオン・チャージ」をクリア', 2, G => G.c_neon],
+            ['play300', '音ゲーの神', '300曲遊ぶ', 4, G => G.played >= 300],
+            ['clear50', '50曲クリア', '合わせて50回クリア（70万点以上）', 3, G => G.clears >= 50],
+            ['rankS10', 'ランクS 10回', 'ランクSを10回取る', 3, G => G.rankS >= 10],
+            ['fc10', 'FULL COMBO 10回', 'ミスなしで最後までを10回', 3, G => G.fc >= 10],
+            ['ap10', 'ALL PERFECT 10回', '全部 PERFECT を10回', 4, G => G.ap >= 10],
+            ['hard10', 'HARD 10回', 'HARD 以上を10回クリア', 3, G => G.hardClear >= 10],
+            ['expert10', 'EXPERT 10回', 'EXPERT を10回クリア', 4, G => G.expertClear >= 10],
+            ['expertS5', 'EXPERT S 5回', 'EXPERT でランクSを5回', 4, G => G.expertS >= 5],
+            ['combo400', '400コンボ', '400コンボ以上', 4, G => G.maxCombo >= 400],
+            ['random20', 'ランダムの旅人', 'ランダム曲を20回', 2, G => G.randomPlays >= 20],
+            ['all5', '5曲クリア', '5曲すべてクリア', 2, G => SONG5.every(s => G['c_' + s])],
+            ['allS5', '5曲ともS', '5曲すべて NORMAL 以上でランクS', 4, G => SONG5.every(s => G['sN_' + s])],
+            ['allFC5', '5曲ともFULL COMBO', '5曲すべて FULL COMBO（どの難しさでも）', 4, G => SONG5.every(s => G['fc_' + s])],
+            ['hardAll', '5曲ともHARD', '5曲すべて HARD 以上でクリア', 3, G => SONG5.every(s => G['hc_' + s])],
+            ['hardFC', 'HARD FULL COMBO', 'HARD 以上をミスなしで最後まで', 3, G => G.hardFC >= 1],
+            ['expertAP', 'EXPERT ALL PERFECT', 'EXPERT で全部 PERFECT', 4, G => G.expertAP >= 1],
+            ['score990', '99万点', '990,000点以上を取る', 3, G => G.maxScore >= 990000],
+            ['failed1', 'くじけない心', '1回失敗（FAILED）する', 1, G => G.failed >= 1]
         ]
     };
 
@@ -166,11 +272,11 @@
         if (d.n >= 3) inc(G, 'multiPlayed');
         if (d.win) {
             inc(G, 'wins'); inc(G, 'streak'); mx(G, 'bestStreak', G.streak);
-            if (d.mode === 'cpu') { mx(G, 'cpuBest', d.level || 0); inc(G, 'cpuWins'); }
+            if (d.mode === 'cpu') { mx(G, 'cpuBest', d.level || 0); inc(G, 'cpuWins'); inc(G, 'cpuW' + (d.level || 0)); }
             if (d.mode === 'online') inc(G, 'onlineWins');
             if (d.n >= 3) inc(G, 'multiWins');
-            if (d.n === 2 && d.ply) mn(G, 'fastWin', d.ply);
-        } else G.streak = 0;
+            if (d.n === 2 && d.ply) { mn(G, 'fastWin', d.ply); mx(G, 'longWin', d.ply); }
+        } else { G.streak = 0; if (!d.draw) inc(G, 'losses'); }
     }
     const REDUCE = {
         inamu: { result(G, m) { inc(G, 'played'); if (m.win) { inc(G, 'wins'); if (m.mode === 'cpu' && m.level) { G.cpuFast = G.cpuFast || {}; if (!G.cpuFast[m.level] || m.sec < G.cpuFast[m.level]) G.cpuFast[m.level] = Math.round(m.sec); } if (m.mode === 'online') inc(G, 'onlineWins'); } if (m.mode === 'online') inc(G, 'online'); } },
@@ -195,13 +301,14 @@
                 inc(G, 'played'); if (d.draw) inc(G, 'draws'); if (d.mode === 'online') inc(G, 'online');
                 if (d.win) {
                     inc(G, 'wins'); inc(G, 'streak'); mx(G, 'bestStreak', G.streak);
-                    if (d.mode === 'cpu') mx(G, 'cpuBest', d.level || 0);
+                    if (d.mode === 'cpu') { mx(G, 'cpuBest', d.level || 0); inc(G, 'cpuW' + (d.level || 0)); }
                     if (d.mode === 'online') inc(G, 'onlineWins');
+                    mx(G, 'maxMargin', (d.mine || 0) - (d.theirs || 0));
                     if (d.theirs === 0) inc(G, 'perfect');
                     if (d.mine - d.theirs >= 40) inc(G, 'bigWin');
                     if (d.mine - d.theirs <= 2) inc(G, 'closeWin');
                     mx(G, 'maxDiscs', d.mine || 0);
-                } else G.streak = 0;
+                } else { G.streak = 0; if (!d.draw) inc(G, 'losses'); }
             }
         },
         block: {
@@ -232,9 +339,12 @@
                 if (d.rank === 'S') { inc(G, 'rankS'); if (d.diff >= 1 && !d.random) G['sN_' + d.song] = true; }
                 if (d.fc) { inc(G, 'fc'); if (!d.random) G['fc_' + d.song] = true; }
                 if (d.ap) inc(G, 'ap');
-                if (clear) { inc(G, 'clears'); if (d.diff >= 2) inc(G, 'hardClear'); if (d.diff >= 3) inc(G, 'expertClear'); }
+                if (clear) { inc(G, 'clears'); if (d.diff >= 2) { inc(G, 'hardClear'); if (!d.random) G['hc_' + d.song] = true; } if (d.diff >= 3) inc(G, 'expertClear'); }
                 if (d.diff >= 3 && d.rank === 'S') inc(G, 'expertS');
                 if (d.diff >= 3 && d.fc) inc(G, 'expertFC');
+                if (d.diff >= 2 && d.fc) inc(G, 'hardFC');
+                if (d.diff >= 3 && d.ap) inc(G, 'expertAP');
+                mx(G, 'maxScore', d.score || 0);
                 mx(G, 'maxCombo', d.maxCombo || 0);
             }
         },
@@ -291,8 +401,8 @@
         list(game) {
             if (ACH_NEW[game]) { const G = this.G(game); return ACH_NEW[game].map(([id, name, desc, tier, test]) => { let got = false; try { got = !!test(G); } catch (e) {} return { key: game + ':' + id, id, name, desc, tier, got }; }); }
             const T = TIERS_OLD[game] || {};
-            if (game === 'inamu' && typeof ACHIEVEMENTS !== 'undefined' && window.Progress) { const U = Progress.unlocked(); return ACHIEVEMENTS.map(([id, name, desc]) => ({ key: 'inamu:' + id, id, name, desc, tier: T[id] || 1, got: !!U[id] })); }
-            if (game === 'king' && window.TowerDefense && TowerDefense.ACH_LIST) { const U = TowerDefense.ach(); return TowerDefense.ACH_LIST.map(a => ({ key: 'king:' + a.id, id: a.id, name: a.name, desc: a.desc, tier: T[a.id] || 1, got: !!U[a.id] })); }
+            if (game === 'inamu' && typeof ACHIEVEMENTS !== 'undefined' && window.Progress) { const U = Progress.unlocked(); return ACHIEVEMENTS.map(([id, name, desc, , tier]) => ({ key: 'inamu:' + id, id, name, desc, tier: T[id] || tier || 1, got: !!U[id] })); }
+            if (game === 'king' && window.TowerDefense && TowerDefense.ACH_LIST) { const U = TowerDefense.ach(); return TowerDefense.ACH_LIST.map(a => ({ key: 'king:' + a.id, id: a.id, name: a.name, desc: a.desc, tier: T[a.id] || a.tier || 1, got: !!U[a.id] })); }
             if (game === 'farm' && window.IdleFarm && IdleFarm.ACH_LIST) { const U = IdleFarm.achUnlocked(); return IdleFarm.ACH_LIST.map(([id, name, desc, , tier]) => ({ key: 'farm:' + id, id, name, desc, tier: T[id] || tier || 1, got: !!U[id] })); }
             return [];
         },

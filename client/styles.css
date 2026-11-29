@@ -2425,3 +2425,9 @@ x-ict { display: none !important; }
 #online-players-list .home-list-row, #offline-players-list .home-list-row { position: relative; }
 #online-players-list .pl-info, #offline-players-list .pl-info { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; gap: 5px; align-items: center; max-width: 100%; padding-left: 10px; background: linear-gradient(90deg, rgba(21, 27, 44, 0), #151b2c 10px); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 #online-players-list .home-list-row:hover .pl-info, #offline-players-list .home-list-row:hover .pl-info { opacity: 1; }
+
+/* 📱 スマホ: タップした行は情報を出す（.show）・長くおしている間は少し光る・長くおしても文字を選ばない */
+#online-players-list .home-list-row.show .pl-info, #offline-players-list .home-list-row.show .pl-info { opacity: 1; }
+#online-players-list .home-list-row, #offline-players-list .home-list-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#online-players-list .home-list-row.pressing { background: rgba(120, 160, 255, 0.22); transition: background 0.5s; }
+@media (hover: none) { #online-players-list .home-list-row:hover .pl-info, #offline-players-list .home-list-row:hover .pl-info { opacity: 0; } #online-players-list .home-list-row.show .pl-info, #offline-players-list .home-list-row.show .pl-info { opacity: 1; } }

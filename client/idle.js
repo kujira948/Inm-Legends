@@ -120,6 +120,28 @@
         A('x_chalS', '世界をこえた', '創世のチャレンジを全部クリア', s => CHALLENGES.filter(c => c.tier === 's').every(c => (s.chals || {})[c.id]), 4);
         A('x_eperks', '黄金の木の主', '黄金の木を全部覚える', s => EPERKS.every(p => s.eperks[p.id]), 4);
         A('x_sperks', '星の木の主', '星の木を全部覚える', s => SPERKS.every(p => (s.sperks || {})[p.id]), 4);
+        // 🏅 2026-11-29 に20こ追加
+        const perkLv = (s, list) => list.reduce((a, p) => a + ((s.perks || {})[p.id] || 0), 0);
+        A('x_leaf0', '葉っぱ集め', '🍀実りの葉を合わせて500もらう', () => leafW().earned >= 500, 3);
+        A('x_leaf1', '実りの森', '🍀実りの葉を合わせて3000もらう', () => leafW().earned >= 3000, 4);
+        A('x_own5', '五千人の農園', '働き手を5000人', s => totalOwned(s) >= 5000, 4);
+        A('x_sou4', '五十の世界', '創世を50回', s => (s.souseis || 0) >= 50, 4);
+        A('x_gem2', '星の宝石の山', '星の宝石を合わせて1000もらう', s => (s.gemsAll || 0) >= 1000, 4);
+        A('x_ten6', '天地の果て', '天地返しを250回', s => (s.tenchis || 0) >= 250, 4);
+        A('x_seed6', '種もみの宇宙', '種もみを合わせて100万もらう', s => (s.seedsAll || 0) >= 1e6, 4);
+        A('x_ear5', '黄金の宇宙', '黄金の稲穂を合わせて1万もらう', s => (s.earsAll || 0) >= 1e4, 4);
+        A('x_rps5', '1秒に1𥝱', `1秒に ${fmt(1e24)} とれる`, (s, F) => !!F && F.rps() >= 1e24, 4);
+        A('x_rps6', '1秒に1穣', `1秒に ${fmt(1e28)} とれる`, (s, F) => !!F && F.rps() >= 1e28, 4);
+        A('x_cp3', '星の指', `タップ1回で ${fmt(1e15)}`, (s, F) => !!F && F.clickPower() >= 1e15, 4);
+        A('x_perkLv', '種もみの森', '種もみの木と大樹のLvを合わせて100', s => perkLv(s, ALL_PERKS) >= 100, 3);
+        A('x_perkLv2', '種もみの大森林', '種もみの木と大樹のLvを合わせて300', s => perkLv(s, ALL_PERKS) >= 300, 4);
+        A('x_bigLv', '大樹の主', '種もみの大樹のLvを合わせて30', s => perkLv(s, BIG_PERKS) >= 30, 4);
+        A('x_play4', '五百時間の農家', '農園で500時間遊ぶ', s => (s.played || 0) >= 500 * 3600, 4);
+        A('x_tap4', '三百万回の指', '3,000,000回タップ', s => s.clicks >= 3e6, 4);
+        A('x_gold5', 'キメラの宇宙', 'シークレットキメラを5000回', s => (s.golden || 0) >= 5000, 4);
+        A('x_rice10', '米の向こう側', `お米を ${fmt(1e52)} とる`, s => s.allTime >= 1e52, 4);
+        A('x_chalAll', 'すべての試練', 'チャレンジを35こ全部クリア', s => CHALLENGES.every(c => (s.chals || {})[c.id]), 4);
+        A('x_reb7', '二千の命', '2000回転生する', s => s.rebirths >= 2000, 4);
     })();
     // 🧪 研究（Lvごとに時間がのびる。base 秒 × 1.7^Lv）
     const RESEARCH = [

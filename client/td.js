@@ -65,7 +65,28 @@
         { id: 'max5', name: '最強の布陣', desc: 'Lv5の塔を5つ同時に置く' },
         { id: 'thunder10', name: '天の怒り', desc: '1回の雷で8体以上たおす' },
         { id: 'wave50', name: '終わらない防衛', desc: 'ウェーブ50まで守る' },
-        { id: 'rich', name: '王国の金庫', desc: '💧マナを1000ためる' }
+        { id: 'rich', name: '王国の金庫', desc: '💧マナを1000ためる' },
+        // 🏅 2026-11-29 に20こ追加。test(記録, Meta の記録) が true になったら取れる（checkAch）。tier は★の数
+        { id: 'waves100', name: '百の防衛', desc: '合わせて100ウェーブ守る', tier: 1, test: (s, G) => (G.waves || 0) >= 100 },
+        { id: 'waves1000', name: '千の防衛', desc: '合わせて1000ウェーブ守る', tier: 3, test: (s, G) => (G.waves || 0) >= 1000 },
+        { id: 'waves5000', name: '永遠の守り', desc: '合わせて5000ウェーブ守る', tier: 4, test: (s, G) => (G.waves || 0) >= 5000 },
+        { id: 'clears5', name: '五つの勝利', desc: 'ステージを合わせて5回クリア', tier: 2, test: (s, G) => (G.clears || 0) >= 5 },
+        { id: 'clears30', name: '歴戦の王', desc: 'ステージを合わせて30回クリア', tier: 3, test: (s, G) => (G.clears || 0) >= 30 },
+        { id: 'bosses10', name: '大王の天敵', desc: 'かかし大王を10回たおす', tier: 2, test: s => (s.bosses || 0) >= 10 },
+        { id: 'bosses50', name: '大王狩り', desc: 'かかし大王を50回たおす', tier: 3, test: s => (s.bosses || 0) >= 50 },
+        { id: 'best75', name: '果てしない防衛', desc: 'ウェーブ75まで守る', tier: 3, test: s => Object.values(s.maps || {}).some(r => (r.best || 0) >= 75) },
+        { id: 'best100', name: '百のウェーブ', desc: 'ウェーブ100まで守る', tier: 4, test: s => Object.values(s.maps || {}).some(r => (r.best || 0) >= 100) },
+        { id: 'star3x5', name: '完ぺきな王国', desc: '★3のステージを5つ', tier: 3, test: s => Object.values(s.maps || {}).filter(r => r.stars >= 3).length >= 5 },
+        { id: 'star3all', name: '全ステージ★3', desc: '25ステージ全部を★3', tier: 4, test: s => MAPS.every((m, i) => DIFFS.every((d, j) => ((s.maps || {})[i + ':' + j] || {}).stars >= 3)) },
+        { id: 'oni', name: '鬼の王', desc: '「鬼」でクリア', tier: 3, test: s => MAPS.some((m, i) => ((s.maps || {})[i + ':3'] || {}).stars) },
+        { id: 'oniall', name: '鬼の国の王', desc: '5つのマップを全部「鬼」でクリア', tier: 4, test: s => MAPS.every((m, i) => ((s.maps || {})[i + ':3'] || {}).stars) },
+        { id: 'pulls50', name: 'ガチャ好き', desc: 'ガチャを合わせて50回', tier: 2, test: s => (s.pulls || 0) >= 50 },
+        { id: 'pulls300', name: 'ガチャの王', desc: 'ガチャを合わせて300回', tier: 3, test: s => (s.pulls || 0) >= 300 },
+        { id: 'allunits', name: '全員集合', desc: 'ユニットを全部仲間にする（シークレット以外）', tier: 3, test: s => unitKeys().length > 0 && unitKeys().every(k => (s.units || {})[k]) },
+        { id: 'secret1', name: 'ひみつの仲間', desc: 'シークレットのユニットを仲間にする', tier: 2, test: s => secretKeys().some(k => (s.units || {})[k]) },
+        { id: 'secret5', name: 'ひみつの軍団', desc: 'シークレットのユニットを5体仲間にする', tier: 4, test: s => secretKeys().filter(k => (s.units || {})[k]).length >= 5 },
+        { id: 'coins10k', name: '王国の宝物庫', desc: '👑コインを10000ためる', tier: 2, test: s => (s.coins || 0) >= 10000 },
+        { id: 'unitmax', name: '最強のしもべ', desc: 'ユニットを1体 Lv10 にする', tier: 3, test: s => Object.values(s.units || {}).some(u => (u.lv || 0) >= 10) }
     ];
 
     // ---------------- ドット絵（キャンバスで描いて覚える） ----------------
@@ -269,6 +290,11 @@
             if (a) this.toast(`🏅 実績解除！「${a.name}」`);
             snd('clear', { gap: 0 });
         },
+        // 記録から取れる実績（test のあるもの）をまとめて確かめる
+        checkAch() {
+            const s = this.save(), G = window.Meta ? Meta.G('king') : {}, got = s.ach || {};
+            for (const a of ACH) if (a.test && !got[a.id]) { let ok = false; try { ok = !!a.test(s, G); } catch (e) {} if (ok) this.unlock(a.id); }
+        },
         homeRecords() {
             const s = this.save(), m = s.maps || {};
             let cleared = 0, stars = 0, best = 0;
@@ -442,6 +468,7 @@
 
         // ---------------- 準備の画面（タブ） ----------------
         renderSetup() {
+            this.checkAch();
             const s = this.meta(), keys = unitKeys();
             this.tab = this.tab || 'stage';
             this.el.coins.textContent = `👑 ${s.coins.toLocaleString()}`;
@@ -807,6 +834,7 @@
                 if (window.Meta) Meta.emit('king', 'wave', { wave: st.wave });
                 if (st.wave >= 10) this.unlock('wave10');
                 if (st.wave >= 50) this.unlock('wave50');
+                this.checkAch();
                 if (st.wave === 30 && !st.cleared && !this.net) this.clearStage();
                 this.saveBest();
             } else if (!st.waveActive && st.wave > 0 && this.el.dialog.hidden) {
@@ -973,6 +1001,7 @@
             this.unlock('clear'); if (stars === 3) this.unlock('star3'); if (this.diff === 2 || this.diff === 3) this.unlock('hard');
             const all = MAPS.every((m, i) => DIFFS.some((d, j) => (s.maps[i + ':' + j] || {}).stars));
             if (all) this.unlock('all_maps');
+            this.checkAch();
             const total = got.reduce((a, x) => a + x[1], 0);
             this.addCoins(total);
             snd('clear', { gap: 0 });
