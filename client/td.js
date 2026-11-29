@@ -133,7 +133,7 @@
             case 'oct': poly(8, Math.PI / 8); break;
             case 'star': star(5, 0.45); break;
             case 'star8': star(8, 0.62); break;
-            case 'cross': case 'plus': { const w = r * (shape === 'plus' ? 0.36 : 0.32); x.beginPath(); x.rect(cx - w, cy - r * 0.95, w * 2, r * 1.9); x.rect(cx - r * 0.95, cy - w, r * 1.9, w * 2); break; }
+            case 'cross': case 'plus': { const w = r * (shape === 'plus' ? 0.36 : 0.32), L = r * 0.95; x.beginPath(); [[-w, -L], [w, -L], [w, -w], [L, -w], [L, w], [w, w], [w, L], [-w, L], [-w, w], [-L, w], [-L, -w], [-w, -w]].forEach(([a, b], i) => i ? x.lineTo(cx + a, cy + b) : x.moveTo(cx + a, cy + b)); x.closePath(); break; }
             default: x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2);
         }
     }
@@ -149,16 +149,18 @@
             ['#ff6a3d', '#3fa4ff', '#45d16e'].forEach((c, i) => { x.strokeStyle = c; x.lineWidth = r * 0.12; x.beginPath(); x.moveTo(cx - r * 0.55 + i * r * 0.1, cy + r * 0.35 - i * r * 0.22); x.lineTo(cx + r * 0.55 - i * r * 0.1, cy + r * 0.35 - i * r * 0.22); x.stroke(); });
         }
     }
-    // ユニットの絵（48×48）
+    // ユニットの絵（48×48）: 輪郭だけ（属性の色の線が光る・中はぬらない。2026-11-30）
     function unitSprite(key) {
         const k = 'u' + key; if (SPR[k]) return SPR[k];
-        const U = UNITS[key] || {};
+        const U = UNITS[key] || {}, E = ELEM[U.el] || ELEM.none, shape = U.shape || 'circle';
         const c = document.createElement('canvas'); c.width = 48; c.height = 48;
         const x = c.getContext('2d');
-        x.fillStyle = 'rgba(0,0,0,0.28)'; x.beginPath(); x.ellipse(24, 42, 15, 4.5, 0, 0, Math.PI * 2); x.fill();
-        paintShape(x, U.shape || 'circle', U.el || 'none', 24, 22, 17, 2.6);
-        // まん中の小さな光
-        x.fillStyle = 'rgba(255,255,255,0.75)'; x.beginPath(); x.arc(19, 16, 3, 0, Math.PI * 2); x.fill();
+        x.lineJoin = 'round';
+        shapePath(x, shape, 24, 23, 17);
+        x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 6; x.stroke();            // どの地面の上でも見えるように、うしろに暗い線
+        x.shadowColor = E.col; x.shadowBlur = 8; x.strokeStyle = E.col; x.lineWidth = 3.2; x.stroke(); // 属性の色の線（光る）
+        x.shadowBlur = 0; x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = 1; x.stroke();       // まん中に白い細い線
+        if (shape === 'prism') ['#ff6a3d', '#3fa4ff', '#45d16e'].forEach((col, i) => { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); x.moveTo(24 - 9 + i * 1.7, 29 - i * 3.6); x.lineTo(24 + 9 - i * 1.7, 29 - i * 3.6); x.stroke(); });
         SPR[k] = c; return c;
     }
     // 敵の絵（48×48・目がある）
@@ -202,18 +204,18 @@
     const UNITS = {
         TRI_FIRE: { name: 'ほのおの三角', shape: 'tri', el: 'fire', rar: 1, kind: 'shoot', cost: 45, dmg: 13, cd: 1.0, range: 3, good: ['grass'], bad: ['water'], sound: 'rice', desc: '火の玉を撃つ' },
         DIA_WATER: { name: 'みずのひし形', shape: 'diamond', el: 'water', rar: 1, kind: 'shoot', cost: 45, dmg: 13, cd: 1.0, range: 3, good: ['fire'], bad: ['grass'], sound: 'rice', desc: '水の弾を撃つ' },
-        SQ_GRASS: { name: 'くさの四角', shape: 'square', el: 'grass', rar: 1, kind: 'block', cost: 40, hp: 150, good: ['water'], bad: ['fire'], desc: '道に置くかべ。敵が止まって攻撃してくる（空の敵は止まらない）' },
-        CIR_LIGHT: { name: 'ひかりの円', shape: 'circle', el: 'light', rar: 1, kind: 'pulse', cost: 60, dmg: 11, cd: 1.5, range: 2, good: ['dark'], bad: ['light'], sound: 'frost', desc: 'まわり全部に光の波' },
-        HEX_NONE: { name: 'むの六角', shape: 'hex', el: 'none', rar: 1, kind: 'aura', cost: 70, range: 1.6, haste: 0.2, power: 0.15, desc: 'まわりの塔を速く・強くする' },
-        PEN_FIRE: { name: 'ほのおの五角', shape: 'pent', el: 'fire', rar: 2, kind: 'shell', cost: 75, dmg: 24, cd: 2.4, range: 3.8, splash: 1.1, good: ['grass'], bad: ['water'], sound: 'launch', desc: '放物線で飛んで爆発（空の敵には当たらない）' },
-        OCT_WATER: { name: 'こおりの八角', shape: 'oct', el: 'water', rar: 2, kind: 'pulse', cost: 70, dmg: 7, cd: 1.6, range: 2.1, slow: 0.45, good: ['fire'], bad: ['grass'], sound: 'frost', desc: 'まわりに冷気。敵がおそくなる' },
-        CROSS_GRASS: { name: 'くさの十字', shape: 'cross', el: 'grass', rar: 2, kind: 'shoot', cost: 65, dmg: 7, cd: 1.6, range: 3, splash: 1.0, poison: 12, good: ['water'], bad: ['fire'], sound: 'rice', desc: '当たったまわりに毒の霧（3秒）' },
-        STAR_DARK: { name: 'やみの星', shape: 'star', el: 'dark', rar: 2, kind: 'shoot', cost: 85, dmg: 42, cd: 2.4, range: 6, snipe: true, good: ['light'], bad: ['dark'], sound: 'laser', desc: '遠くの一番強い敵をねらい撃つ' },
-        RING_NONE: { name: 'むの輪', shape: 'ring', el: 'none', rar: 2, kind: 'shoot', cost: 60, dmg: 7, cd: 1.1, range: 3, burst: 3, sound: 'rice', desc: '3連射。どの属性の敵にもふつうのダメージ' },
-        WALL_WATER: { name: 'みずの壁', shape: 'rect', el: 'water', rar: 2, kind: 'block', cost: 55, hp: 190, regen: 3, good: ['fire'], bad: ['grass'], desc: '道に置くかべ。少しずつ回復する' },
-        PILLAR_LIGHT: { name: 'ひかりの柱', shape: 'pillar', el: 'light', rar: 3, kind: 'laser', cost: 105, dmg: 28, cd: 2.0, range: 4.5, good: ['dark'], bad: ['light'], sound: 'laser', desc: '一直線にまとめてつらぬくレーザー' },
-        HEPT_DARK: { name: 'やみの七角', shape: 'hept', el: 'dark', rar: 3, kind: 'shoot', cost: 100, dmg: 18, cd: 1.3, range: 3.4, chain: 3, good: ['light'], bad: ['dark'], sound: 'laser', desc: '4体にはねる弾（空の敵にも当たる）' },
-        PRISM: { name: 'にじのプリズム', shape: 'prism', el: 'none', rar: 3, kind: 'pulse', cost: 115, dmg: 15, cd: 1.8, range: 2.4, good: ['fire', 'water', 'grass'], bad: ['light', 'dark'], sound: 'frost', desc: 'にじの波。火・水・草に強く、光・闇に弱い' }
+        SQ_GRASS: { name: 'くさの四角', shape: 'square', el: 'grass', rar: 1, kind: 'block', cost: 40, hp: 150, good: ['water'], bad: ['fire'], desc: '道をふさぐかべ' },
+        CIR_LIGHT: { name: 'ひかりの円', shape: 'circle', el: 'light', rar: 1, kind: 'pulse', cost: 60, dmg: 11, cd: 1.5, range: 2, good: ['dark'], bad: ['light'], sound: 'frost', desc: 'まわりに光の波' },
+        HEX_NONE: { name: 'むの六角', shape: 'hex', el: 'none', rar: 1, kind: 'aura', cost: 70, range: 1.6, haste: 0.2, power: 0.15, desc: 'まわりの塔を強くする' },
+        PEN_FIRE: { name: 'ほのおの五角', shape: 'pent', el: 'fire', rar: 2, kind: 'shell', cost: 75, dmg: 24, cd: 2.4, range: 3.8, splash: 1.1, good: ['grass'], bad: ['water'], sound: 'launch', desc: '落ちて爆発（空には×）' },
+        OCT_WATER: { name: 'こおりの八角', shape: 'oct', el: 'water', rar: 2, kind: 'pulse', cost: 70, dmg: 7, cd: 1.6, range: 2.1, slow: 0.45, good: ['fire'], bad: ['grass'], sound: 'frost', desc: '冷気でおそくする' },
+        CROSS_GRASS: { name: 'くさの十字', shape: 'cross', el: 'grass', rar: 2, kind: 'shoot', cost: 65, dmg: 7, cd: 1.6, range: 3, splash: 1.0, poison: 12, good: ['water'], bad: ['fire'], sound: 'rice', desc: '毒の霧' },
+        STAR_DARK: { name: 'やみの星', shape: 'star', el: 'dark', rar: 2, kind: 'shoot', cost: 85, dmg: 42, cd: 2.4, range: 6, snipe: true, good: ['light'], bad: ['dark'], sound: 'laser', desc: '遠くの強い敵をねらう' },
+        RING_NONE: { name: 'むの輪', shape: 'ring', el: 'none', rar: 2, kind: 'shoot', cost: 60, dmg: 7, cd: 1.1, range: 3, burst: 3, sound: 'rice', desc: '3連射' },
+        WALL_WATER: { name: 'みずの壁', shape: 'rect', el: 'water', rar: 2, kind: 'block', cost: 55, hp: 190, regen: 3, good: ['fire'], bad: ['grass'], desc: '回復するかべ' },
+        PILLAR_LIGHT: { name: 'ひかりの柱', shape: 'pillar', el: 'light', rar: 3, kind: 'laser', cost: 105, dmg: 28, cd: 2.0, range: 4.5, good: ['dark'], bad: ['light'], sound: 'laser', desc: 'つらぬくレーザー' },
+        HEPT_DARK: { name: 'やみの七角', shape: 'hept', el: 'dark', rar: 3, kind: 'shoot', cost: 100, dmg: 18, cd: 1.3, range: 3.4, chain: 3, good: ['light'], bad: ['dark'], sound: 'laser', desc: '4体にはねる' },
+        PRISM: { name: 'にじのプリズム', shape: 'prism', el: 'none', rar: 3, kind: 'pulse', cost: 115, dmg: 15, cd: 1.8, range: 2.4, good: ['fire', 'water', 'grass'], bad: ['light', 'dark'], sound: 'frost', desc: 'にじの波' }
     };
     function towerSpec(key) {
         const U = UNITS[key] || {};
@@ -288,11 +290,11 @@
         if (s.kind === 'aura') return [['⚡ 速さアップ', Math.round(s.haste * 100) + '%'], ['⚔ 攻撃アップ', Math.round(s.power * 100) + '%'], ['🎯 範囲', s.range.toFixed(2)]];
         return [['⚔ 攻撃', Math.round(s.dmg)], ['⚡ 回/秒', (1 / s.cd).toFixed(2)], ['🎯 射程', s.range.toFixed(2)]];
     }
-    // 強い・弱いの文（図鑑・塔の情報・下の一覧）
+    // 強い・弱い（短く。アイコンだけ）
+    const elIcons = els => (els || []).map(e => ELEM[e].icon).join('') || '－';
     function matchText(s) {
-        if (s.kind === 'aura') return '属性なし（まわりの塔を強くする）';
-        if (s.kind === 'block') return `${ELEM[s.el].icon}${ELEM[s.el].name}のかべ　💪 ${elText(s.good)}の敵の攻撃は半分　💦 ${elText(s.bad)}の敵の攻撃は2倍`;
-        return `${ELEM[s.el].icon}${ELEM[s.el].name}　💪 強い: ${elText(s.good)}（×${ELEM_X.good}）　💦 弱い: ${elText(s.bad)}（×${ELEM_X.bad}）`;
+        if (s.kind === 'aura') return '属性なし';
+        return `${ELEM[s.el].icon}${ELEM[s.el].name}　強い ${elIcons(s.good)}　弱い ${elIcons(s.bad)}`;
     }
 
     const TD = {
@@ -362,7 +364,7 @@
             $('td-btn-start').onclick = () => { if (!this.unlocked(this.mapIdx)) { err(); return; } this.start(); };
             $('td-btn-room').onclick = () => { this.close(); if (window.RoomsUI) RoomsUI.openFor('king'); };
             $('td-btn-close').onclick = () => this.close();
-            $('td-btn-help').onclick = () => this.dialog('📖 遊び方', '敵（図形の軍団）は道を通って城をねらってくる。城にたどり着かれると城のHPが減り、0になると負け。\n\n下の一覧からユニットを選び、草の上をタップして置く（かべは道の上）。置いた塔をタップすると、合成（強化）・売却ができる。同じユニットを重ねて置いても合成。\n\n🔥💧🌿✨🌑 属性: 敵は全員、属性を持っている（色でわかる）。ユニットごとに強い属性（ダメージ ×2）と弱い属性（×0.4）がある。\n・火は草に強く、水に弱い\n・水は火に強く、草に弱い\n・草は水に強く、火に弱い\n・光と闇はおたがいに強く、同じ属性に弱い\n・⚪無は、どの敵にもふつう\n上の「次のウェーブ」で、次に来る敵の属性を見て、相性のいいユニットを置こう。\n\n王様のスキル: ⚡ 雷（ボタンを押してから場所をタップ）、💚 城の修理、⏸ 時間停止。\n\nマナ: 時間・敵をたおす・ウェーブを守ると増える。ウェーブの終わりに、ためたマナの3%が利子でもらえる。30ウェーブ守ればクリア！\n\n🗺 マップには難しさ（★1〜★5）がある。前のマップをクリアすると、次のマップが開く。\n👑 コイン: ウェーブを守るたびと、クリアでもらえる（難しいマップほど多い）。\n🎰 ガチャでユニットが仲間に。持っているユニットが出たら 🧩かけら。\n📖 図鑑でユニットを強化・デッキ（6体まで）を決める。⬆ 強化で全部の塔や城を強くできる。', [['OK', () => {}]]);
+            $('td-btn-help').onclick = () => this.dialog('📖 遊び方', '敵（図形の軍団）は道を通って城をねらってくる。城にたどり着かれると城のHPが減り、0になると負け。\n\n下の一覧からユニットを選び、草の上をタップして置く（かべは道の上）。置いた塔をタップすると、合成（強化）・売却ができる。同じユニットを重ねて置いても合成。\n\n🔥💧🌿✨🌑 属性: 強い相手に×2、弱い相手に×0.4。\n🔥→🌿→💧→🔥　✨⇄🌑\n「次のウェーブ」で敵の属性を見て選ぼう。\n\n王様のスキル: ⚡ 雷（ボタンを押してから場所をタップ）、💚 城の修理、⏸ 時間停止。\n\nマナ: 時間・敵をたおす・ウェーブを守ると増える。ウェーブの終わりに、ためたマナの3%が利子でもらえる。30ウェーブ守ればクリア！\n\n🗺 マップには難しさ（★1〜★5）がある。前のマップをクリアすると、次のマップが開く。\n👑 コイン: ウェーブを守るたびと、クリアでもらえる（難しいマップほど多い）。\n🎰 ガチャでユニットが仲間に。持っているユニットが出たら 🧩かけら。\n📖 図鑑でユニットを強化・デッキ（6体まで）を決める。⬆ 強化で全部の塔や城を強くできる。', [['OK', () => {}]]);
             $('td-btn-exit').onclick = () => this.net ? this.dialog('部屋の対戦をぬけますか？', this.net.mode === 'vs' ? 'ぬけると負けになります。' : (this.net.host ? 'あなたは部屋を作った人なので、ぬけるとみんなのゲームが終わります。' : ''), [['ぬける', () => { this.leaveNet(); this.toSetup(); }], ['続ける', () => {}]])
                 : this.dialog('ステージをやめますか？', this.st ? `👑 ここまでのコイン +${this.st.earned}（もうもらっています）` : '', [['やめる', () => this.toSetup()], ['続ける', () => {}]]);
             $('td-btn-wave').onclick = () => this.nextWave(true);
@@ -586,7 +588,7 @@
             // 属性の相性
             const ch = mk('div', 'td-chart');
             ch.appendChild(mk('b', '', '🔥💧🌿✨🌑 属性の相性'));
-            ch.appendChild(mk('span', '', '🔥火 → 🌿草 → 💧水 → 🔥火（矢印の先に強い）　✨光 ⇄ 🌑闇（おたがいに強い・同じ属性に弱い）　強い ×2・弱い ×0.4'));
+            ch.appendChild(mk('span', '', '🔥→🌿→💧→🔥　✨⇄🌑　強い×2・弱い×0.4'));
             O.appendChild(ch);
             // くわしく
             if (!this.bookSel || !UNITS[this.bookSel]) this.bookSel = s.deck[0] || keys[0];
@@ -598,7 +600,7 @@
             const rs = mk('span', 'td-rar', ` ${RARITY[rar].star}`); rs.style.color = RARITY[rar].col; nm.appendChild(rs);
             info.appendChild(nm);
             const sp0 = upgradedSpec(k, u ? u.lv : 0, s.gups);
-            info.appendChild(mk('div', 'td-detail-tags', `${ELEM[U.el].icon}${ELEM[U.el].name}・${roleOf(k)}・${RARITY[rar].name}・💧${sp0.cost}・${sp0.kind === 'block' ? '道に置く' : '草に置く'}`));
+            info.appendChild(mk('div', 'td-detail-tags', `${roleOf(k)}・💧${sp0.cost}`));
             info.appendChild(mk('div', 'td-detail-desc', sp0.desc));
             info.appendChild(mk('div', 'td-detail-match', matchText(sp0)));
             if (u) {
@@ -683,7 +685,7 @@
             this.el.net.hidden = !this.net;
             this.el.setup.hidden = true; this.el.game.hidden = false; this.el.dialog.hidden = true;
             this.buildBar(); this.buildSkills(); this.layout(); this.renderNext(); this.renderPanel();
-            this.say('ユニットを選んで、草の上に置こう。上の「次のウェーブ」で敵の属性を見て、強いユニットを！');
+            this.say('ユニットを選んで、草の上に置こう');
             this.banner(`${map.name}（${D.name}）`);
             if (this.net) this.netSetup();
             snd('wave', { gap: 0 });
@@ -706,7 +708,7 @@
                 const e = document.createElement('i'); e.className = 'td-unit-el'; e.textContent = ELEM[s.el].icon; b.appendChild(e);
                 if (s.ulv) { const l = document.createElement('b'); l.className = 'td-unit-lv'; l.textContent = 'Lv' + s.ulv; b.appendChild(l); }
                 b.title = `${s.name}: ${s.desc}\n${matchText(s)}`;
-                b.onclick = () => { const st = this.st; st.aiming = null; st.pick = st.pick === k ? null : k; st.sel = null; this.renderBar(); this.renderPanel(); if (st.pick) this.say(`${s.name}（💧${s.cost}）: ${matchText(s)}。${s.kind === 'block' ? '道の上' : '草の上'}をタップ`); };
+                b.onclick = () => { const st = this.st; st.aiming = null; st.pick = st.pick === k ? null : k; st.sel = null; this.renderBar(); this.renderPanel(); if (st.pick) this.say(`${s.name}　${s.kind === 'block' ? '道' : '草'}をタップ`); };
                 bar.appendChild(b);
             });
             this.renderBar();
@@ -1084,7 +1086,7 @@
             const st = this.st, P = this.el.panel;
             P.innerHTML = '';
             const t = st && st.sel;
-            if (!t) { const h = document.createElement('span'); h.className = 'td-hint'; h.textContent = '塔をタップすると、ここに強さ・属性の相性と「合成・売る」が出ます'; P.appendChild(h); return; }
+            if (!t) { const h = document.createElement('span'); h.className = 'td-hint'; h.textContent = '塔をタップで、合成・売る'; P.appendChild(h); return; }
             const sp = t.spec;
             const info = document.createElement('div'); info.className = 'td-info';
             const name = document.createElement('b'); name.textContent = `${ELEM[sp.el].icon} ${sp.name} ${'★'.repeat(t.lv)}${sp.ulv ? `（ユニットLv${sp.ulv}）` : ''}`;
