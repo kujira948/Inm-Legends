@@ -357,9 +357,9 @@ module.exports = async function browserTest() {
             ok(r2.reb, '農園: 転生・天地返し・創世に必要な量は、するたびに上がらない（100億・100・50）');
             // 🎉 イベント・♾ 無制限の強化・自動化の数・確認なしの転生
             ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keepChal = s.chal; s.chal = null; F.nextEvent = Infinity; s.ev = null;
-                const m0 = F.allMult(); F.startEvent('harvest'); out.ev = Math.abs(F.allMult() / m0 - 3) < 0.01 && !!F.evNow(); s.ev = null;
+                const m0 = F.allMultRaw(); F.startEvent('harvest'); out.ev = Math.abs(F.allMultRaw() / m0 - 3) < 0.01 && !!F.evNow(); s.ev = null;
                 const r0 = s.rice; F.startEvent('star'); out.star = s.rice >= r0; s.ev = null;
-                s.seeds = 1000; s.spent = s.spent || 0; s.infS = {}; const m1 = F.allMult(); F.buyInf('S:prod'); out.inf = F.infLv('S', 'prod') === 1 && s.seeds === 950 && Math.abs(F.allMult() / m1 * (1000 + 0) / 1000 - 1.1) < 0.2;
+                s.seeds = 1000; s.spent = s.spent || 0; s.infS = {}; const m1 = F.allMultRaw(); F.buyInf('S:prod'); out.inf = F.infLv('S', 'prod') === 1 && s.seeds === 950 && Math.abs(F.allMultRaw() / m1 * (1000 + 0) / 1000 - 1.1) < 0.2;
                 s.gems = 5; s.infG = {}; F.buyInf('G:all'); out.infG = F.infLv('G', 'all') === 1 && s.gems === 4;
                 delete s.auto.tenN; s.sperks.s_autoT = true; F.tab = 'auto'; F.renderPanel(true); const b = document.querySelector('[data-tenn="2"]'); if (b) b.click(); out.tenN = F.s.auto.tenN === 10;
                 s.chal = keepChal; return out; })()`).then(r => r.ev && r.star && r.inf && r.infG && r.tenN), '農園: イベント（大豊作で生産×3・流れ星）・無制限の強化（種もみ・宝石）・自動化の数が null にならない');
@@ -369,7 +369,7 @@ module.exports = async function browserTest() {
                 Object.assign(s, { souseis: 3, gems: 80, gemsSpent: 0, sperks: { s_prod: true }, infG: { all: 2 } }); F.tick();
                 const g = F.kakeraAvailable(); F.tab = 'cosmos'; F.renderPanel(true); document.getElementById('if-btn-cosmos').click(); const n = F.s;
                 out.cosmos = g === 2 && n.kakera === 2 && n.cosmos === 1 && n.gems === 0 && !n.sperks.s_prod && !(n.infG || {}).all && n.souseis === 3;
-                const m1 = F.allMult(); F.buyUPerk('u_prod'); out.uperk = F.s.uperks.u_prod && F.s.kakera === 1 && Math.abs(F.allMult() / m1 - 100) < 0.01;
+                const m1 = F.allMultRaw(); F.buyUPerk('u_prod'); out.uperk = F.s.uperks.u_prod && F.s.kakera === 1 && Math.abs(F.allMultRaw() / m1 - 100) < 0.01;
                 localStorage.setItem('inamu_idle', keep); F.load(); return out; })()`).then(r => r.noBonus && r.cosmos && r.uperk), '農園: 使わない種もみ・稲穂・宝石では強くならない・新宇宙（4段目の転生）で宇宙のかけら・宇宙の木');
             // ⬆ 強化を足した・転生以外の値段を下げた
             ok(await A(`(() => { const F = IdleFarm, s = F.s; F.nextEvent = Infinity; s.ev = null; const keep = JSON.stringify({ owned: s.owned, ups: s.ups, clickUps: s.clickUps, chal: s.chal });
@@ -397,7 +397,7 @@ module.exports = async function browserTest() {
                 Meta.claim(D.list[0].id); const s2 = Meta.stars();
                 const w = Meta.wallet(); w.stars += 1000; localStorage.setItem('inamu_stars', JSON.stringify(w));
                 const lw = JSON.parse(localStorage.getItem('inamu_idle_leaf') || '{}'); lw.n = (lw.n || 0) + 1000; lw.got = lw.got || {}; localStorage.setItem('inamu_idle_leaf', JSON.stringify(lw));
-                IdleFarm.open(); IdleFarm.tab = 'tree'; IdleFarm.renderPanel(true); const m0 = IdleFarm.allMult(), st0 = Meta.stars(), lf0 = IdleFarm.leaves(); IdleFarm.buyTree('root'); const m1 = IdleFarm.allMult(), treeCost = { star: st0 - Meta.stars(), leaf: lf0 - IdleFarm.leaves() }; IdleFarm.close();
+                IdleFarm.open(); IdleFarm.tab = 'tree'; IdleFarm.renderPanel(true); const m0 = IdleFarm.allMultRaw(), st0 = Meta.stars(), lf0 = IdleFarm.leaves(); IdleFarm.buyTree('root'); const m1 = IdleFarm.allMultRaw(), treeCost = { star: st0 - Meta.stars(), leaf: lf0 - IdleFarm.leaves() }; IdleFarm.close();
                 // 農園の実績: スターは少なめ（★1で🌟1）・🍀実りの葉（★1で🍀5）
                 const F = IdleFarm, fs = F.s; F.grantLeaves(); Meta.scan(true); delete fs.ach.rice1; const w2 = Meta.wallet(); delete w2.got['farm:rice1']; localStorage.setItem('inamu_stars', JSON.stringify(w2));
                 const lw2 = JSON.parse(localStorage.getItem('inamu_idle_leaf')); delete lw2.got.rice1; localStorage.setItem('inamu_idle_leaf', JSON.stringify(lw2));
