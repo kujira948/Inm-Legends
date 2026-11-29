@@ -2655,3 +2655,60 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .td-next-e canvas { image-rendering: auto; }
 .td-chart { display: flex; flex-direction: column; gap: 2px; background: rgba(0, 0, 0, 0.3); border: 1px solid #34482e; border-radius: 10px; padding: 6px 10px; margin: 6px 0; font-size: 0.78rem; color: #dfe8d4; }
 .td-detail-match { font-size: 0.78rem; color: #ffe8a8; margin: 2px 0; }
+
+/* ===== 🎨 スキン（2026-11-29・skins.js） ===== */
+#top-right .tr-skin { background: rgba(15, 21, 36, 0.92); border: 1px solid #8a5cd6; border-radius: 999px; padding: 6px 9px; font-size: 0.85rem; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+#top-right .tr-skin:hover { background: #1e2742; }
+.hub-skin { border-color: #8a5cd6 !important; }
+.sk-box { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; box-sizing: border-box; }
+.sk-head { font-size: 0.8rem; color: #ffe680; text-align: center; }
+.sk-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.sk-tab { position: relative; width: 42px; height: 38px; font-size: 1.15rem; border-radius: 10px; border: 2px solid #3a4566; background: #161c2c; cursor: pointer; }
+.sk-tab.on { border-color: #ffd700; background: #2a2440; }
+.sk-tab i { position: absolute; right: -4px; top: -6px; font-style: normal; font-size: 0.6rem; background: #8a5cd6; color: #fff; border-radius: 999px; padding: 0 5px; }
+.sk-title { text-align: center; font-weight: bold; color: #dfe8ff; }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.sk-card { display: flex; flex-direction: column; align-items: center; gap: 4px; background: #161c2c; border: 2px solid #2f3a5a; border-radius: 12px; padding: 8px; }
+.sk-card.own { border-color: #5a6fa8; }
+.sk-card.on { border-color: #ffd700; box-shadow: 0 0 10px rgba(255, 215, 0, 0.35); }
+.sk-card b { font-size: 0.85rem; color: #fff; }
+.sk-sw { width: 100%; height: 54px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.25); }
+.sk-sw-def { display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(45deg, #2a3350, #2a3350 8px, #222a44 8px, #222a44 16px); color: #9fb0d0; font-size: 0.8rem; }
+.sk-btn { width: 100%; border-radius: 8px; border: 1px solid #4a5d8c; background: #22305a; color: #fff; font-weight: bold; padding: 5px 4px; font-size: 0.8rem; cursor: pointer; }
+.sk-btn.buy { background: linear-gradient(#6b4fb8, #4b3290); border-color: #9b7cf0; }
+.sk-btn.sure { background: linear-gradient(#e0a020, #b07000); border-color: #ffd700; }
+.sk-btn.on { background: #2f5a3a; border-color: #5fbf6a; }
+.sk-btn:disabled { opacity: 0.55; cursor: default; }
+
+/* 将棋の盤と駒 */
+body[data-sk-shogi="kaya"] .bg-board-shogi.bg-two { background: linear-gradient(160deg, #f5c66e 0%, #e3a84a 55%, #c98a34 100%); box-shadow: 0 0 0 8px #8a5a22, 0 10px 24px rgba(60, 35, 15, 0.4); }
+body[data-sk-shogi="sakura"] .bg-board-shogi.bg-two { background: linear-gradient(160deg, #ffe4ee 0%, #ffcadb 55%, #f5b3c9 100%); border-color: #8a3a55; box-shadow: 0 0 0 8px #d9819f, 0 10px 24px rgba(90, 30, 50, 0.35); }
+body[data-sk-shogi="sakura"] .bg-piece-shogi { background: linear-gradient(175deg, #fff5f9 0%, #ffe0ec 70%, #f7c2d6 100%); }
+body[data-sk-shogi="ice"] .bg-board-shogi.bg-two { background: linear-gradient(160deg, #eefaff 0%, #cdeaf9 55%, #a9d8f5 100%); border-color: #2a5d80; box-shadow: 0 0 0 8px #6fa6cc, 0 10px 24px rgba(20, 60, 90, 0.35); }
+body[data-sk-shogi="ice"] .bg-board-shogi .bg-cell:not(.bg-void) { border-color: rgba(30, 70, 100, 0.7); }
+body[data-sk-shogi="ice"] .bg-piece-shogi { background: linear-gradient(175deg, #ffffff 0%, #e6f5ff 70%, #c7e6fa 100%); }
+body[data-sk-shogi="urushi"] .bg-board-shogi.bg-two { background: linear-gradient(160deg, #3a2020 0%, #241414 55%, #1a1010 100%); border-color: #d4af37; box-shadow: 0 0 0 8px #6b4e10, 0 10px 24px rgba(0, 0, 0, 0.55); }
+body[data-sk-shogi="urushi"] .bg-board-shogi .bg-cell:not(.bg-void) { border-color: rgba(212, 175, 55, 0.75); }
+body[data-sk-shogi="urushi"] .bg-star { background: #d4af37; }
+/* チェスの盤 */
+body[data-sk-chess="wood"] .bg-board-chess .bg-light { background: #f0d9b5; }
+body[data-sk-chess="wood"] .bg-board-chess .bg-dark { background: #b58863; }
+body[data-sk-chess="ocean"] .bg-board-chess .bg-light { background: #dbe9f5; }
+body[data-sk-chess="ocean"] .bg-board-chess .bg-dark { background: #4a7fb5; }
+body[data-sk-chess="marble"] .bg-board-chess .bg-light { background: linear-gradient(135deg, #ffffff, #e6e6e6); }
+body[data-sk-chess="marble"] .bg-board-chess .bg-dark { background: linear-gradient(135deg, #b0b0b0, #8a8a8a); }
+body[data-sk-chess="purple"] .bg-board-chess .bg-light { background: #ece0ff; }
+body[data-sk-chess="purple"] .bg-board-chess .bg-dark { background: #8a63d2; }
+body[data-sk-chess] .bg-light .bg-coord { color: rgba(0, 0, 0, 0.45); }
+body[data-sk-chess] .bg-dark .bg-coord { color: rgba(255, 255, 255, 0.75); }
+/* リバーシの盤 */
+body[data-sk-reversi="blue"] #rv-board { background: #1e5aa8; border-color: #0d2c55; }
+body[data-sk-reversi="wood"] #rv-board { background: #b07a3c; border-color: #5a3a1a; }
+body[data-sk-reversi="night"] #rv-board { background: #1b1f3a; border-color: #000; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 0 30px rgba(127, 140, 255, 0.25); }
+body[data-sk-reversi="night"] .rv-cell { border-color: rgba(127, 140, 255, 0.35); }
+body[data-sk-reversi="gold"] #rv-board { background: #c9a227; border-color: #6b4e00; }
+/* 麻雀の卓 */
+body[data-sk-mahjong="blue"] #mj-board { background: radial-gradient(circle at 50% 50%, #4f8fe0 0%, #3d7ccf 55%, #1f4f94 100%); }
+body[data-sk-mahjong="red"] #mj-board { background: radial-gradient(circle at 50% 50%, #d85c5c 0%, #c94a4a 55%, #7a1f1f 100%); }
+body[data-sk-mahjong="purple"] #mj-board { background: radial-gradient(circle at 50% 50%, #9b72e0 0%, #8a5cd6 55%, #4b2a8a 100%); }
+body[data-sk-mahjong="black"] #mj-board { background: radial-gradient(circle at 50% 50%, #4a4a4a 0%, #2a2a2a 55%, #111 100%); box-shadow: inset 0 0 0 calc(var(--S) * 0.012) #d4af37, inset 0 0 40px rgba(0, 0, 0, 0.45), 0 18px 30px rgba(0, 0, 0, 0.55); }

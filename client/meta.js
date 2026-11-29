@@ -587,9 +587,10 @@
             let w = document.getElementById('top-right');
             if (!w) {
                 w = document.createElement('div'); w.id = 'top-right';
-                const st = document.createElement('button'); st.className = 'tr-stars'; st.title = 'スター（実績・デイリーでもらえる。キングのシークレットガチャで使う）'; st.onclick = () => this.openAch();
+                const st = document.createElement('button'); st.className = 'tr-stars'; st.title = 'スター（実績・ミッションでもらえる。🎨スキンを買うのに使う）'; st.onclick = () => this.openAch();
+                const sk = document.createElement('button'); sk.className = 'tr-skin'; sk.textContent = '🎨'; sk.title = '🎨 スキン（🌟スターで買う・全部のゲーム）'; sk.onclick = () => window.Skins && Skins.open(window.Hub ? Hub.current : 'inamu');
                 const ac = document.createElement('button'); ac.className = 'tr-ach'; ac.textContent = '🏅 実績'; ac.title = '実績（全部のゲーム）'; ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'inamu');
-                w.append(st, ac); document.body.appendChild(w);
+                w.append(st, sk, ac); document.body.appendChild(w);
             }
             if (acc.parentElement !== w) w.appendChild(acc);
             w.hidden = acc.hidden;
@@ -599,7 +600,7 @@
         // ---------------- 画面: スターの欄・デイリー・実績 ----------------
         bar() {
             const b = document.createElement('div'); b.className = 'meta-bar';
-            const st = document.createElement('button'); st.className = 'meta-stars'; st.title = 'スター（実績・デイリーでもらえる。キングのシークレットガチャで使う）';
+            const st = document.createElement('button'); st.className = 'meta-stars'; st.title = 'スター（実績・ミッションでもらえる。🎨スキンを買うのに使う）';
             const dl = document.createElement('button'); dl.className = 'meta-daily';
             const ac = document.createElement('button'); ac.className = 'meta-ach'; ac.textContent = '🏅 実績';
             st.onclick = () => this.openAch(); dl.onclick = () => this.openDaily(); ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'inamu');

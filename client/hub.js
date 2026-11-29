@@ -252,6 +252,7 @@
             dl.textContent = `📅 ミッション ${dc.done}/${dc.n}`; dl.classList.toggle('has', dc.claimable > 0);
             dl.onclick = () => window.Meta && Meta.openDaily();
             btns.appendChild(dl);
+            if (window.Skins && Skins.CAT[this.current]) { const sk = document.createElement('button'); sk.className = 'btn-sub hub-how hub-skin'; sk.textContent = '🎨 スキン'; sk.onclick = () => Skins.open(this.current); btns.appendChild(sk); }
             const how = document.createElement('button'); how.className = 'btn-sub hub-how'; how.textContent = 'ℹ 遊び方';
             how.onclick = () => Hub.popup(`📖 ${G.name}の遊び方`, G.howto || '');
             btns.appendChild(how);

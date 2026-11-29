@@ -20,6 +20,7 @@
     const TYPES = 'IOTSZJL';
     // ブロックの色（オリジナル）
     const COLORS = { I: '#5fd8ff', O: '#ffd863', T: '#c48bff', S: '#7fe08e', Z: '#ff7d8e', J: '#7092ff', L: '#ffae63', G: '#7d8491' };
+    const BASE_COLORS = Object.assign({}, COLORS); // 🎨 スキンを外したときにもどす色
     function cells(type, rot) {
         const n = type === 'I' ? 4 : type === 'O' ? 4 : 3;
         let c = SHAPES[type].map(p => p.slice());
@@ -832,6 +833,7 @@
         if (ko) { x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#ff6b81'; x.font = `bold ${cs * 2}px sans-serif`; x.textAlign = 'center'; x.fillText('KO', cv.width / 2, cv.height / 2); }
     }
     BG.Game = Game; BG.KICK = KICK; BG.KICK_I = KICK_I; BG.KICK_180 = KICK_180; // テストで使う
+    BG.skin = pal => { Object.assign(COLORS, BASE_COLORS, pal || {}); }; // 🎨 スキン（ミノの色・skins.js）
     window.BlockGame = BG;
     window.BlockEngine = { Game, cpuStep, attackOf, CELLS };
 })();

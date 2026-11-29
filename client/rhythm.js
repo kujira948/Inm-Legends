@@ -14,6 +14,7 @@
     const WIN = { perfect: 0.040, great: 0.080, good: 0.115, miss: 0.145 };
     const HP_MISS = [5, 7, 9, 12], HP_GAIN = 0.6;
     const LANE_COL = ['#ff7eb6', '#7ec8ff', '#7effc2', '#ffd27e'];
+    const BASE_LANE = LANE_COL.slice(), BG_COL = ['#120a2a', '#2b1446']; // 🎨 スキン（skins.js）でかわる
     const SONGS = [
         { id: 'march', name: '田植えマーチ', bpm: 112, len: 64, seed: 11 },
         { id: 'cola', name: 'コーラのあわ', bpm: 140, len: 70, seed: 23 },
@@ -380,7 +381,7 @@
             const P = this.play; if (!P) return;
             const c = this.el.canvas, x = c.getContext('2d'), d = this.dpr, w = this.W, h = this.H;
             x.setTransform(d, 0, 0, d, 0, 0);
-            const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#120a2a'); g.addColorStop(1, '#2b1446');
+            const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, BG_COL[0]); g.addColorStop(1, BG_COL[1]);
             x.fillStyle = g; x.fillRect(0, 0, w, h);
             const judgeY = h * 0.84, topY = h * 0.04;
             const botW = w * 0.92, topW = w * 0.22;
@@ -519,6 +520,7 @@
             x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,0.7)'; x.fillRect(x1 + r, y - th * 0.15, x2 - x1 - 2 * r, Math.max(1, th * 0.18));
         }
     };
+    RG.skin = d => { LANE_COL.splice(0, 4, ...((d && d.lanes) || BASE_LANE)); BG_COL.splice(0, 2, ...((d && d.bg) || ['#120a2a', '#2b1446'])); };
     window.RhythmGame = RG;
     window.RhythmChart = makeChart;
 })();

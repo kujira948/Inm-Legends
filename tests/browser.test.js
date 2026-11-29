@@ -408,15 +408,16 @@ module.exports = async function browserTest() {
                 const F = IdleFarm, fs = F.s; F.grantLeaves(); Meta.scan(true); delete fs.ach.rice1; const w2 = Meta.wallet(); delete w2.got['farm:rice1']; localStorage.setItem('inamu_stars', JSON.stringify(w2));
                 const lw2 = JSON.parse(localStorage.getItem('inamu_idle_leaf')); delete lw2.got.rice1; localStorage.setItem('inamu_idle_leaf', JSON.stringify(lw2));
                 fs.ach.rice1 = Date.now(); const fst0 = Meta.stars(), fl0 = F.leaves(); Meta.scan(true); const farmAch = { star: Meta.stars() - fst0, leaf: F.grantLeaves(), leaf2: F.leaves() - fl0, again: F.grantLeaves() };
-                TowerDefense.open(); TowerDefense.tab = 'gacha'; TowerDefense.renderSetup(); const before = Meta.stars(); TowerDefense.doPullSecret(1); const sec = Object.keys(TowerDefense.meta().units).filter(k => k.startsWith('S_')).length;
-                TowerDefense.tab = 'book'; TowerDefense.renderSetup(); TowerDefense.close();
-                return { add1: s1 - s0, got: got.join(','), claim: s2 - s1, tree: m1 / m0, treeCost, farmAch, secret: sec, spent: before - Meta.stars(), score: Meta.score().total };
+                // 🎨 スキン: スターで買う・つける・標準にもどす（全部のゲームに4つずつ）
+                Meta.addStars(6000); const before = Meta.stars(); const okMono = Skins.buy('block', 'mono'), monoI = (Skins.data('block') || {}).I, okWood = Skins.buy('chess', 'wood'), chessAttr = document.body.dataset.skChess, noJewel = Skins.buy('block', 'jewel');
+                Skins.open('block'); const cards = document.querySelectorAll('.sk-card').length; Skins.equip('chess', null); const skin = { okMono, monoI, okWood, chessAttr, noJewel, cards, chessOff: !document.body.dataset.skChess, all: Skins.ORDER.every(g => Skins.CAT[g].items.length === 4), spent: before - Meta.stars() }; document.getElementById('hub-popup').classList.add('hidden');
+                return { add1: s1 - s0, got: got.join(','), claim: s2 - s1, tree: m1 / m0, treeCost, farmAch, skin, score: Meta.score().total };
             })()`);
             ok(r.add1 >= 5 + 5 + 15 + 15 && /play1/.test(r.got) && /fc/.test(r.got) && /rankS/.test(r.got), 'スター: リズムの実績がとれて、★の数だけスターがもらえる (+' + r.add1 + ')');
             ok(r.claim > 0, 'デイリーミッション: 終わったミッションの報酬を受け取れる (+' + r.claim + ')');
             ok(Math.abs(r.tree - 1.1) < 0.001 && r.treeCost.leaf === 1 && r.treeCost.star === 0, '農園のスキルツリー: 🍀実りの葉で覚えると強くなる（生産 ×1.1・スターは使わない）');
             ok(r.farmAch.star === 1 && r.farmAch.leaf === 5 && r.farmAch.leaf2 === 5 && r.farmAch.again === 0, '農園の実績: スターは少なめ（★1で🌟1）・🍀実りの葉がもらえる（★1で🍀5・1回だけ） ' + JSON.stringify(r.farmAch));
-            ok(r.secret === 1 && r.spent === 50, 'キング: スターでシークレットガチャを引ける');
+            ok(r.skin.okMono && r.skin.monoI === '#e8e8e8' && r.skin.okWood && r.skin.chessAttr === 'wood' && !r.skin.noJewel && r.skin.cards === 5 && r.skin.chessOff && r.skin.all && r.skin.spent === 3500, '🎨 スキン: スターで買って、つける・もどす（全部のゲームに4つずつ・高いものは買えない） ' + JSON.stringify(r.skin));
             ok(r.score > 0, 'ランキングの点が計算される (' + r.score + ')');
             // 🏅 実績を20こずつ追加（全部のゲーム）・キングは記録から取れる実績がある
             const ac = await A(`(() => { const n = {}; for (const g of Meta.GAME_ORDER) n[g] = Meta.list(g).length;
