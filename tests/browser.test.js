@@ -214,12 +214,14 @@ module.exports = async function browserTest() {
             const tap = await A(`(async () => {
                 const li = [...document.querySelectorAll('#online-players-list .home-list-row.dm-able')][0]; if (!li) return { none: true };
                 const ev = (t, o) => li.dispatchEvent(new PointerEvent(t, Object.assign({ pointerType: 'touch', bubbles: true }, o || {})));
-                ev('pointerdown'); ev('pointerup'); li.click();
-                const out = { show: li.classList.contains('show'), dm: !DM.isOpen() };
+                ev('pointerdown'); ev('pointerup'); li.click(); await new Promise(r => setTimeout(r, 500));
+                const pop = document.getElementById('hub-popup');
+                const out = { show: !pop.classList.contains('hidden') && pop.dataset.kind === 'profile' && !!pop.querySelector('.prof-name') && pop.querySelectorAll('.prof-game').length === 9 && !!pop.querySelector('.prof-dm'), dm: !DM.isOpen() };
+                pop.classList.add('hidden');
                 ev('pointerdown'); await new Promise(r => setTimeout(r, 650)); ev('pointerup'); li.click();
                 out.longOpen = DM.isOpen() && !!DM.cur; DM.close();
                 return out; })()`);
-            ok(tap.show && tap.dm && tap.longOpen, 'スマホ: 名前をタップすると情報が出る（個人チャットは開かない）・長くおすと個人チャット ' + JSON.stringify(tap));
+            ok(tap.show && tap.dm && tap.longOpen, '👤 名前を押すとプロフィールが開く（ゲームごとの点・個人チャットのボタン）・スマホで長くおすと個人チャット ' + JSON.stringify(tap));
         }
         // 🛠 開発者のツール（画面）: 権限があると🛠が出る・モデレーターには「この端末」のタブがない・サーバーが断ると知らせる
         {

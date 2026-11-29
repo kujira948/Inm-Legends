@@ -566,10 +566,17 @@
         },
         // ジャンルの点（inamu / table / other）
         genreScore(genre, sc) { sc = sc || this.score(); return (GENRE_GAMES[genre] || []).reduce((a, g) => a + (sc.parts[g] || 0), 0); },
+        // 👤 プロフィールに出す記録（実績の数・もらったスター・ゲームごとの遊んだ分・称号）
+        profile() {
+            let got = 0, all = 0; const play = {};
+            for (const g of GAME_ORDER) { for (const a of this.list(g)) { all++; if (a.got) got++; } play[g] = Math.floor(this.playTime(g) / 60); }
+            let title = ''; try { title = window.Progress ? Progress.title() : ''; } catch (e) {}
+            return { ach: [got, all], stars: this.wallet().earned || 0, play, title };
+        },
         reportScore() {
-            const sc = this.score(), key = JSON.stringify(sc.parts);
+            const sc = this.score(), prof = this.profile(), key = JSON.stringify([sc.parts, prof]);
             if (key === this._lastSent) return;
-            if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify({ type: 'score_report', total: sc.total, parts: sc.parts, ver: SCORE_VER })); this._lastSent = key; }
+            if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify({ type: 'score_report', total: sc.total, parts: sc.parts, ver: SCORE_VER, prof })); this._lastSent = key; }
         },
 
         // ---------------- 右上: 🌟 スター・🏅 実績（2026-11-29: ホームの上の欄をやめて、右上の 👤 のとなりに小さく） ----------------

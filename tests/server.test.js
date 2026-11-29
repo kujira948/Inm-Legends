@@ -299,6 +299,21 @@ module.exports = async function serverTest() {
             ok(!!cm && (await adm(M, 'chatdel', { id: cm.id })).ok && ((last(C, 'lobby_chat_delete') || {}).ids || []).includes(cm.id), '開発者のツール: 全体チャットを消せる（みんなの画面からも）');
             [M, N, Z, C].forEach(w => w.close());
         }
+        // ✏ 名前はかぶれない・「プレイヤー」は使えない／👤 プロフィール
+        {
+            const X = await client('Uniq', 'nm_x_' + Date.now()); await sleep(200);
+            const Y = await client('ｕｎｉｑ', 'nm_y_' + Date.now()); await sleep(200);
+            ok(/ほかの人が使っています/.test((last(Y, 'name_taken') || {}).reason || '') && !last(X, 'name_taken'), '名前: ほかの人と同じ名前は使えない（全角・半角、大文字・小文字も同じとみなす）');
+            Y.send(JSON.stringify({ type: 'register_player', name: 'プレイヤー', token: 'nm_y2_' + Date.now() })); await sleep(200);
+            ok(/使えません/.test((last(Y, 'name_taken') || {}).reason || ''), '名前: 「プレイヤー」は使えない');
+            X.send(JSON.stringify({ type: 'score_report', total: 120, ver: 2, parts: { block: 120 }, prof: { ach: [3, 40], stars: 77, play: { block: 30 }, title: '見習い' } })); await sleep(250);
+            Y.send(JSON.stringify({ type: 'profile_get', name: 'Uniq' })); await sleep(250);
+            const pr = (last(Y, 'profile') || {}).p || {};
+            ok(pr.name === 'Uniq' && pr.online && pr.score === 120 && pr.parts.block === 120 && pr.prof && pr.prof.ach[0] === 3 && pr.prof.play.block === 30 && pr.ranks.all.rank >= 1 && pr.me === false, '👤 プロフィール: 名前・オンライン・点・順位・実績・遊んだ分が見られる');
+            Y.send(JSON.stringify({ type: 'profile_get', name: 'だれもいない名前' })); await sleep(200);
+            ok(!!(last(Y, 'profile') || {}).error, '👤 プロフィール: いない人は「見つかりません」');
+            [X, Y].forEach(w => w.close());
+        }
         // 画面とサービスワーカーに版の番号
         const html = await (await fetch(base + '/')).text();
         const ver = (html.match(/name="app-version" content="([0-9a-f]+)"/) || [])[1];

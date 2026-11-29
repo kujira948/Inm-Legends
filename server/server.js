@@ -34,6 +34,18 @@ const RATING_SEASON = 2;
 function newUser() {
     return { elo: START_ELO, deck: null, discoveredChimeras: [], name: 'ゲスト', ratedGames: 0, season: RATING_SEASON };
 }
+// ✏ プレイヤー名（2026-11-29）: ほかの人と同じ名前は使えない（全角・半角、大文字・小文字、空白のちがいは同じとみなす）。
+//   「プレイヤー」（名前が空のときに付いていた名前）・「ゲスト」なども使えない
+const normName = n => String(n || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+const NAME_RESERVED = new Set(['プレイヤー', 'ゲスト', '匿名プレイヤー', 'お知らせ'].map(normName));
+function nameProblem(name, token) {
+    const k = normName(name);
+    if (!k) return '名前を入れてください。';
+    if (NAME_RESERVED.has(k)) return `「${name}」は使えません。ちがう名前にしてください。`;
+    for (const [t, d] of Store.users) if (t !== token && normName(d.name) === k) return `「${name}」は、ほかの人が使っています。ちがう名前にしてください。`;
+    for (const w of connectedPlayers.keys()) if (w.userToken !== token && w.nameOk && normName(w.playerName) === k) return `「${name}」は、ほかの人が使っています。ちがう名前にしてください。`;
+    return null;
+}
 // 👤 アカウントにログインした端末の、それまでのゲストの番号（token）。記録は消したので、もう作り直さない（サーバーを起動しなおすまで）
 const retiredGuests = new Set();
 function getOrCreateUser(token) {
@@ -113,6 +125,39 @@ function scoreOf(d, kind) {
     if (kind === 'week') return sc.wk === weekId() ? Math.max(0, sc.total - sc.base) : 0;
     if (typeof kind === 'string' && kind.startsWith('g:')) return (SCORE_GENRES[kind.slice(2)] || []).reduce((a, g) => a + ((sc.parts || {})[g] || 0), 0);
     return sc.total;
+}
+// 👤 プロフィール: 名前・オンラインか・ランキングの順位（全体・ジャンル別）・ゲームごとの点・遊んだ分・実績など
+let rankCache = { at: 0, lists: {} };
+function rankOf(token) {
+    if (Date.now() - rankCache.at > 5000) {
+        const lists = {};
+        for (const kind of ['all', 'g:inamu', 'g:table', 'g:other']) {
+            const arr = []; for (const [t, d] of Store.users) { const v = scoreOf(d, kind); if (v > 0) arr.push([t, v]); }
+            arr.sort((a, b) => b[1] - a[1]); lists[kind] = arr.map(x => x[0]);
+        }
+        rankCache = { at: Date.now(), lists };
+    }
+    const out = {};
+    for (const kind in rankCache.lists) { const i = rankCache.lists[kind].indexOf(token); out[kind] = { rank: i >= 0 ? i + 1 : null, of: rankCache.lists[kind].length }; }
+    return out;
+}
+function profileOf(ws, data) {
+    let t = null;
+    if (typeof data.id === 'string') for (const w of connectedPlayers.keys()) if (w.playerId === data.id) { t = w.userToken; break; }
+    if (!t && typeof data.name === 'string') {
+        const k = normName(data.name); let best = null, at = -1;
+        for (const [tt, d] of Store.users) if (normName(d.name) === k && (d.lastSeen || 0) > at) { best = tt; at = d.lastSeen || 0; }
+        t = best;
+    }
+    const d = t && Store.getUser(t);
+    if (!d) return { type: 'profile', error: 'その人は見つかりませんでした。', name: data.name || '' };
+    const on = [...connectedPlayers.keys()].find(w => w.userToken === t && w.readyState === WebSocket.OPEN);
+    const sc = d.score && d.score.ver === SCORE_VER ? d.score : null;
+    return { type: 'profile', p: {
+        name: d.name || 'ゲスト', id: on ? on.playerId : null, online: !!on, activity: on ? playerActivity(on) : null, lastSeen: d.lastSeen || 0,
+        acct: !!d.account, since: d.account ? d.account.created || 0 : 0, elo: typeof d.elo === 'number' ? d.elo : START_ELO,
+        score: sc ? sc.total : 0, parts: sc ? sc.parts || {} : {}, ranks: rankOf(t), prof: d.prof || null, me: t === ws.userToken
+    } };
 }
 app.get('/api/score_ranking', (req, res) => {
     const q = String(req.query.kind || '');
@@ -476,14 +521,16 @@ wss.on('connection', (ws) => {
             if (AdminTools.handle(ws, data)) return;
 
             switch (data.type) {
-                case 'register_player':
-                    if (data.name && data.name.trim() !== '') {
-                        ws.playerName = data.name.trim().slice(0, 20);
-                    }
+                case 'register_player': {
                     // レート表示用。トークンは他の人には送らない
                     if (typeof data.token === 'string' && /^[\w-]{1,64}$/.test(data.token)) {
                         ws.userToken = data.token;
                     }
+                    // ✏ 名前: かぶっている・使えない名前なら受けつけず、本人に名前を決め直してもらう
+                    const want = typeof data.name === 'string' ? data.name.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 20) : '';
+                    const bad = nameProblem(want, ws.userToken);
+                    if (bad) { if (!ws.nameOk) ws.playerName = 'ゲスト'; ws.send(JSON.stringify({ type: 'name_taken', name: want, reason: bad })); }
+                    else { ws.playerName = want; ws.nameOk = true; }
                     if (typeof data.device === 'string') ws.device = data.device.slice(0, 30);
                     if (!ws.connectedAt) ws.connectedAt = Date.now();
                     connectedPlayers.set(ws, { id: ws.playerId, name: ws.playerName });
@@ -491,6 +538,11 @@ wss.on('connection', (ws) => {
                     Accounts.onRegister(ws);
                     AdminTools.onRegister(ws);
                     broadcastOnlinePlayers();
+                    break;
+                }
+
+                case 'profile_get': // 👤 プロフィール（オンラインの人は id、ほかは名前でさがす）
+                    ws.send(JSON.stringify(profileOf(ws, data)));
                     break;
 
                 case 'score_report': { // 🏆 ランキングの点（ブラウザで計算）。急にふえすぎないように1回 +5000 まで・2秒に1回まで。ゲームごとの点（parts）も
@@ -512,6 +564,13 @@ wss.on('connection', (ws) => {
                     let sum = 0; for (const g of SCORE_GAMES) { const p = Math.max(0, Math.floor(Number(src[g]) || 0)); parts[g] = p; sum += p; }
                     if (sum > sc.total && sum > 0) { const k = sc.total / sum; for (const g of SCORE_GAMES) parts[g] = Math.floor(parts[g] * k); }
                     if (JSON.stringify(parts) !== JSON.stringify(sc.parts || {})) { sc.parts = parts; changed = true; }
+                    // 👤 プロフィールに出す記録（実績の数・もらったスター・ゲームごとの遊んだ分・称号）
+                    if (data.prof && typeof data.prof === 'object') {
+                        const p = data.prof, int = v => Math.max(0, Math.min(1e9, Math.floor(Number(v) || 0))), play = {};
+                        for (const g of SCORE_GAMES) play[g] = int((p.play || {})[g]);
+                        const prof = { ach: [int((p.ach || [])[0]), int((p.ach || [])[1])], stars: int(p.stars), play, title: String(p.title || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 12) };
+                        if (JSON.stringify(prof) !== JSON.stringify(d.prof || null)) { d.prof = prof; changed = true; }
+                    }
                     if (changed) { Store.setUser(ws.userToken, d); broadcastOnlinePlayers(); }
                     break;
                 }
@@ -855,6 +914,15 @@ setInterval(() => {
 
 Store.init().then(() => {
 applySeasonReset();
+// 🗑 「プレイヤー」という名前（名前が空のときに付いていた名前）のプレイヤーを消す。アカウントのある人は消さずに名前を空にする（次に来たとき、名前を決め直す）
+{
+    let del = 0, cleared = 0;
+    for (const [t, d] of [...Store.users]) {
+        if (normName(d.name) !== normName('プレイヤー')) continue;
+        if (d.account) { d.name = ''; Store.setUser(t, d); cleared++; } else if (Store.deleteUser(t)) del++;
+    }
+    if (del || cleared) console.log(`[プレイヤー] 「プレイヤー」という名前: ${del}人を消しました・アカウントのある${cleared}人は名前を空にしました`);
+}
 server.listen(port, '0.0.0.0', () => {
     console.log('==================================================');
     console.log('   いなむーレジェンズ サーバー起動');

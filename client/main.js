@@ -2189,12 +2189,10 @@ function init() {
 
     const nameInput = document.getElementById('player-name');
     if (nameInput) {
-        nameInput.addEventListener('input', () => {
-            savePlayerName();
-            sendRegisterPlayerName();
-        });
-        // 名前を決め終わったら、ランキングの名前も更新する
+        nameInput.addEventListener('input', () => savePlayerName());
+        // 名前を決め終わったら、サーバーに送る（ほかの人とかぶっていたら、決め直す画面が出る）・ランキングの名前も更新する
         nameInput.addEventListener('change', () => {
+            sendRegisterPlayerName();
             CloudSyncManager.save({ name: localStorage.getItem('inamu_player_name') || 'ゲスト' })
                 .then(() => CloudSyncManager.updateRankingDisplay());
         });
@@ -2836,7 +2834,8 @@ function savePlayerName() {
     if (!raw && NameGate.isOpen()) return;
     localStorage.setItem('inamu_player_name', nameInput);
     gameState.players[gameState.playerSide].name = nameInput;
-    if (raw && NameGate.isOpen()) NameGate.close();
+    // 名前を決める画面で決めたら、サーバーにも送る（かぶっていたら、また決め直す画面が出る）
+    if (raw && NameGate.isOpen()) { NameGate.close(); try { sendRegisterPlayerName(); } catch (e) {} }
 }
 
 // チェス・将棋・麻雀・ほかのゲームの画面が開いているか
@@ -2849,13 +2848,14 @@ const NameGate = {
     el() { return document.getElementById('name-modal'); },
     isOpen() { const m = this.el(); return !!(m && !m.classList.contains('hidden')); },
     needed() { try { return !(localStorage.getItem('inamu_player_name') || '').trim(); } catch (e) { return false; } },
-    open() {
+    open(msg, prev) {
         const m = this.el();
         if (!m) return;
         m.classList.remove('hidden');
         const inp = document.getElementById('name-modal-input');
         const ok = document.getElementById('name-modal-ok');
         const note = document.getElementById('name-modal-note');
+        if (msg) { note.textContent = msg; if (prev !== undefined) inp.value = prev; }
         const submit = () => {
             const v = (inp.value || '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
             if (!v) { note.textContent = '名前を入れてください。'; inp.focus(); return; }
@@ -3210,7 +3210,8 @@ const PLAYER_STATUS_LABEL = { idle: '待機中', waiting: '対戦待ち', playin
 // 👥 オンライン・オフラインの行を押したとき
 //   マウス: クリックで open（個人チャット）。スマホ（指・ペン）: タップで「何をしているか・スコア」を出す／消す、長くおす（0.5秒）と open
 let shownPlayerRow = null; // タップして情報を出している行（リストを作り直しても出したまま）
-function rowPress(li, open) {
+//   2026-11-29: 押す（マウス・指）→ 👤 プロフィール（そこから個人チャットも）。スマホで長くおす（0.5秒）→ 💌 個人チャット
+function rowPress(li, open, profile) {
     let timer = 0, touch = false, long = false;
     const cancel = () => { clearTimeout(timer); timer = 0; };
     li.addEventListener('pointerdown', e => {
@@ -3221,11 +3222,8 @@ function rowPress(li, open) {
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => li.addEventListener(ev, () => { cancel(); li.classList.remove('pressing'); }));
     li.addEventListener('contextmenu', e => { if (touch) e.preventDefault(); });
     li.addEventListener('click', () => {
-        if (!touch) { if (open) open(); return; }
         if (long) return;
-        const on = !li.classList.contains('show');
-        document.querySelectorAll('#online-players-list .show, #offline-players-list .show').forEach(x => x.classList.remove('show'));
-        li.classList.toggle('show', on); shownPlayerRow = on ? li.dataset.row : null;
+        if (profile) profile(); else if (open) open();
     });
 }
 
@@ -3262,8 +3260,9 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
                 right.append(badge, elo);
                 li.append(name, right);
                 // 💌 個人チャット（自分以外）: マウスはクリック・スマホは長くおす（タップは、何をしているか・スコアを出すだけ）
-                if (p.id !== myPlayerId && window.DM) { li.classList.add('dm-able'); li.title = `${p.name} に個人チャット（スマホは長くおす）`; rowPress(li, () => DM.open(p.id, p.name)); }
-                else rowPress(li, null);
+                const prof = () => window.Home && Home.openProfile({ id: p.id, name: p.name });
+                if (p.id !== myPlayerId && window.DM) { li.classList.add('dm-able'); li.title = `${p.name} のプロフィール（スマホは長くおすと個人チャット）`; rowPress(li, () => DM.open(p.id, p.name), prof); }
+                else { li.title = 'あなたのプロフィール'; rowPress(li, null, prof); }
                 if (shownPlayerRow === 'on:' + p.id) li.classList.add('show');
                 li.dataset.row = 'on:' + p.id;
                 listElem.appendChild(li);
@@ -3302,7 +3301,7 @@ function updateOfflinePlayersUI(players, now) {
         const seen = document.createElement('span'); seen.className = 'status-badge status-offline'; seen.textContent = relTime(p.lastSeen, now);
         const elo = document.createElement('span'); elo.className = 'elo'; elo.textContent = `🏆${(p.score || 0).toLocaleString()}`; elo.title = 'ランキングの点（全部のゲーム）';
         right.append(seen, elo); li.append(name, right);
-        li.dataset.row = 'off:' + p.name; if (shownPlayerRow === li.dataset.row) li.classList.add('show'); rowPress(li, null);
+        li.dataset.row = 'off:' + p.name; if (shownPlayerRow === li.dataset.row) li.classList.add('show'); rowPress(li, null, () => window.Home && Home.openProfile({ name: p.name })); li.title = `${p.name} のプロフィール`;
         frag.appendChild(li);
     });
     list.appendChild(frag);
@@ -3342,6 +3341,7 @@ function appendLobbyChatMessage(m) {
     const name = document.createElement('span');
     name.className = 'lobby-chat-name';
     name.textContent = String(m.name ?? '') + (typeof m.elo === 'number' ? `(${m.elo})` : '') + ':';
+    if (!m.announce && m.name) { name.classList.add('clickable'); name.title = `${m.name} のプロフィール`; name.onclick = () => window.Home && Home.openProfile({ name: m.name }); }
     row.append(time, name, document.createTextNode(' ' + String(m.text ?? '')));
     box.appendChild(row);
     while (box.children.length > 200) box.removeChild(box.firstChild); // 画面に出すのは200件まで
@@ -3599,6 +3599,10 @@ function handleServerMessage(data) {
     if (data.type === 'news_list') { if (window.Home) Home.setNews(data.list); return; }
     if (data.type === 'match_error') { if (typeof cancelMatchmaking === 'function') { try { cancelMatchmaking(); } catch (e) {} } if (typeof bigNotice === 'function') bigNotice(data.reason || '相手をさがせませんでした', '', 4000); return; }
     // 👤 アカウント連携（account.js）
+    // ✏ 名前がかぶっている・使えない名前 → 名前を決め直す
+    if (data.type === 'name_taken') { NameGate.open(data.reason, data.name); return; }
+    // 👤 プロフィール（home.js）
+    if (data.type === 'profile') { if (window.Home) Home.onProfile(data); return; }
     // 🛠 開発者のツール（debug.js）
     if (typeof data.type === 'string' && data.type.startsWith('adm_')) { if (window.Debug) Debug.onServer(data); return; }
     if (typeof data.type === 'string' && (data.type.startsWith('acct_') || data.type.startsWith('cloud_'))) {

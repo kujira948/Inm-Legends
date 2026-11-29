@@ -124,6 +124,7 @@
             else D.list.forEach((r, i) => {
                 const row = mk('div', '', 'home-list-row rank-row' + (i < 3 ? ' top' + (i + 1) : ''));
                 row.append(mk('span', '', 'rank-no', i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}`), mk('span', '', 'name', r.name), mk('span', '', 'elo', r.score.toLocaleString()));
+                row.classList.add('clickable'); row.title = `${r.name} のプロフィール`; row.onclick = () => this.openProfile({ name: r.name });
                 list.appendChild(row);
             });
             R.appendChild(list);
@@ -132,6 +133,67 @@
             const me = D && D.me;
             R.appendChild(mk('div', '', 'rank-me', me && me.rank ? `あなた: ${me.rank}位・${me.score.toLocaleString()}点` : `あなた: まだ（この端末で ${mine.toLocaleString()}点）`));
             return R;
+        },
+
+        // ---------------- 👤 プロフィール（名前を押すと開く） ----------------
+        //   サーバーに profile_get（オンラインの人は id、ほかは名前）→ profile が来たら中身を出す
+        openProfile(q) {
+            this.profQ = q || {};
+            const m = window.Hub && Hub.popup('👤 プロフィール', '', mk('div', '', 'home-empty', '読みこみ中…'));
+            if (m) m.dataset.kind = 'profile';
+            if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'profile_get', id: this.profQ.id || undefined, name: this.profQ.name || undefined }));
+            else this.onProfile({ error: 'サーバーにつながっていません。' });
+        },
+        onProfile(d) {
+            const m = document.getElementById('hub-popup');
+            if (!m || m.classList.contains('hidden') || m.dataset.kind !== 'profile') return;
+            const body = m.querySelector('.hub-popup-body'); body.innerHTML = '';
+            body.appendChild(d.error ? mk('div', '', 'home-empty', d.error) : this.profileNode(d.p));
+        },
+        profileNode(p) {
+            const G = [['inamu', '🥤', 'いなむーレジェンズ'], ['king', '🏰', 'キングディフェンス'], ['farm', '🌾', 'いなむー農園'], ['shogi', '☗', '将棋'], ['chess', '♟', 'チェス'], ['mahjong', '🀄', '麻雀'], ['reversi', '⚫', 'リバーシ'], ['block', '🟦', 'ブロック'], ['rhythm', '🎵', 'リズム']];
+            const box = mk('div', '', 'prof-box'), pr = p.prof || {};
+            const ago = ms => { if (!ms) return '不明'; const mm = Math.floor((Date.now() - ms) / 60000); return mm < 1 ? 'さっき' : mm < 60 ? `${mm}分前` : mm < 1440 ? `${Math.floor(mm / 60)}時間前` : `${Math.floor(mm / 1440)}日前`; };
+            const hm = min => min >= 60 ? `${Math.floor(min / 60)}時間${min % 60 ? (min % 60) + '分' : ''}` : `${min}分`;
+            // 名前・オンライン・称号
+            const head = mk('div', '', 'prof-head');
+            head.append(mk('div', '', 'prof-name', p.name + (p.me ? '（あなた）' : '')));
+            const sub = mk('div', '', 'prof-sub');
+            sub.append(mk('span', '', 'prof-dot' + (p.online ? ' on' : '')), mk('span', '', '', p.online ? `オンライン・${p.activity || 'ホーム'}` : `オフライン・${ago(p.lastSeen)}に来た`));
+            head.appendChild(sub);
+            const tags = mk('div', '', 'prof-tags');
+            if (pr.title) tags.appendChild(mk('span', '', 'prof-tag', `🏅 称号: ${pr.title}`));
+            if (p.acct) tags.appendChild(mk('span', '', 'prof-tag', `👤 アカウント${p.since ? '（' + new Date(p.since).toLocaleDateString('ja-JP') + 'から）' : ''}`));
+            head.appendChild(tags);
+            box.appendChild(head);
+            // ランキング（全体・ジャンル別）
+            const rk = mk('div', '', 'prof-ranks'), R = p.ranks || {};
+            [['all', '👑 全体'], ['g:inamu', '🥤 いなむー'], ['g:table', '🎲 テーブル'], ['g:other', '🎮 ほか']].forEach(([k, l]) => {
+                const r = R[k] || {}, c = mk('div', '', 'prof-rank');
+                c.append(mk('span', '', 'prof-rank-l', l), mk('b', '', '', r.rank ? `${r.rank}位` : '－'), mk('span', '', 'prof-rank-s', r.of ? `${r.of}人中` : ''));
+                rk.appendChild(c);
+            });
+            box.appendChild(rk);
+            // 数字
+            const nums = mk('div', '', 'prof-nums');
+            [[`🏆 ${(p.score || 0).toLocaleString()}`, 'ランキングの点'], [`🏅 ${(pr.ach || [0, 0])[0]} / ${(pr.ach || [0, 0])[1]}`, '実績'], [`🌟 ${(pr.stars || 0).toLocaleString()}`, 'これまでにもらったスター'], [`⚔ ${p.elo}`, 'いなむーのレート']]
+                .forEach(([v, l]) => { const c = mk('div', '', 'prof-num'); c.append(mk('b', '', '', v), mk('span', '', '', l)); nums.appendChild(c); });
+            box.appendChild(nums);
+            // ゲームごとの点と遊んだ分
+            box.appendChild(mk('div', '', 'prof-sec', '🎮 ゲームごと'));
+            const parts = p.parts || {}, play = pr.play || {}, max = Math.max(1, ...G.map(([g]) => parts[g] || 0));
+            G.forEach(([g, ic, nm]) => {
+                const row = mk('div', '', 'prof-game');
+                const bar = mk('i', '', 'prof-bar'); const f = mk('i'); f.style.width = Math.round((parts[g] || 0) / max * 100) + '%'; bar.appendChild(f);
+                row.append(mk('span', '', 'prof-g', `${ic} ${nm}`), bar, mk('span', '', 'prof-gv', `${(parts[g] || 0).toLocaleString()}点`), mk('span', '', 'prof-gt', play[g] ? hm(play[g]) : '－'));
+                box.appendChild(row);
+            });
+            // 個人チャット
+            if (p.online && !p.me && p.id && window.DM) {
+                const b = mk('button', '', 'prof-dm', '💌 個人チャット'); b.onclick = () => { const mm = document.getElementById('hub-popup'); if (mm) mm.classList.add('hidden'); DM.open(p.id, p.name); };
+                box.appendChild(b);
+            }
+            return box;
         },
 
         // ---------------- 📢 お知らせ ----------------
