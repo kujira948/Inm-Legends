@@ -1852,8 +1852,9 @@ body { height: 100vh; height: 100dvh; }
 .if-ach.got { opacity: 1; border-left: 3px solid #ffd700; }
 .if-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
 .if-toast.small { top: 30%; font-size: 1rem; padding: 8px 16px; border-color: #9fe39f; background: rgba(20, 60, 30, 0.95); }
-#if-golden { position: fixed; z-index: 1340; cursor: pointer; animation: ifglow 0.8s ease-in-out infinite alternate; }
+#if-golden { position: fixed; z-index: 1340; cursor: pointer; animation: ifglow 0.8s ease-in-out infinite alternate; padding: 10px; margin: -10px; touch-action: none; }
 #if-golden[hidden] { display: none; }
+.if-toast { pointer-events: none; } /* お知らせの下にあるキメラ・ボタンも押せるように */
 
 /* 🏠 ホームの箱は大きさを決めておく（中身がふえても伸びない。長いものは中でスクロール・別の画面） */
 @media (min-width: 1001px) {

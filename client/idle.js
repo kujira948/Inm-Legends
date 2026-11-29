@@ -435,7 +435,7 @@
             if ((s[D.cur] || 0) < c) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             s[D.cur] -= c; s[D.spent] = (s[D.spent] || 0) + c;
             s[D.key] = s[D.key] || {}; s[D.key][id] = (s[D.key][id] || 0) + 1;
-            this.save(); sfx('upgrade', { gap: 0 }); this.toast(`♾ 「${it.name}」Lv${s[D.key][id]}（${it.desc(it.unit * s[D.key][id])}）`); this.renderPanel(true);
+            this.save(); sfx('upgrade', { gap: 0 }); this.renderPanel(true);
         },
         // 🎉 イベントの力（起きていないときは 1）
         evNow() { const e = this.s && this.s.ev; return e && e.until > Date.now() ? EVENTS.find(x => x.id === e.id) : null; },
@@ -510,7 +510,8 @@
             $('if-btn-help').onclick = () => this.dialog('🌾 遊び方', '上の田んぼをタップしてお米をとろう。お米で「働き手」（ユニット）を雇うと、自動でお米が増えていく。\n\n働き手が10・25・50…人になると「強化」で力が2倍に。ときどき飛んでくるシークレットキメラをタップするとボーナス！\n\n季節は4分ごとに変わり、季節ごとにボーナスがある（春: 生産+10%、夏: タップ+50%、秋: 生産+25%、冬: タップ×2）。\n\nお米をたくさんとったら「転生」で最初からやり直し、種もみをもらう。種もみで「種もみの木」や「無限強化」を覚えて強くなる（使わずに持っているだけでは強くならない）。\n\n実績1つで生産+1%と 🍀実りの葉（★の数で 5・15・40・100）。閉じている間も増える。\n\n🧪 研究: 時間がたつと終わって、ずっと続く力になる（閉じていても進む）。\n🤖 自動: 転生すると使える。働き手や強化を自動で買い、決めた数の種もみで自動で転生。\n🏆 チャレンジ: しばりのある回。今の農園は取っておかれ、終わるともどる。クリアでずっと続くごほうび。\n🌌 天地返し: 種もみをたくさん集めたら、種もみも最初にもどして 🌾黄金の稲穂 をもらう。黄金の木と無限強化で強い力。\n🌠 創世: 天地返しを3回すると使える。黄金の稲穂も最初にもどして 💎星の宝石 をもらう。星の木と無限強化でとても強い力。\n🪐 新宇宙: 創世を3回すると使える。星の宝石も最初にもどして 🔮宇宙のかけら をもらう。宇宙の木と無限強化で、もっと強い力。\n🍀 スキル: 農園の実績でもらえる 🍀実りの葉 で覚える（95こ）。転生しても消えない。\n\nタップは1秒に20回まで。', [['OK', () => {}]]);
             this.el.tabs.onclick = e => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.t; b.classList.remove('if-new'); this.renderPanel(true); sfx('buy', { gap: 0 }); } };
             this.el.scene.addEventListener('pointerdown', e => { e.preventDefault(); this.tap(e.clientX, e.clientY); });
-            this.el.golden.onclick = () => this.catchGolden();
+            // 動いているので、click（押して・はなす）ではなく、押した瞬間につかまえる（2026-11-29 直し: タッチでつかまえられなかった）
+            this.el.golden.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.catchGolden(); });
             this.el.panel.addEventListener('click', e => {
                 const it = e.target.closest('[data-buy]'); if (it) { this.buy(+it.dataset.buy); return; }
                 const up = e.target.closest('[data-up]'); if (up) { this.buyUp(up.dataset.up); return; }
@@ -628,7 +629,8 @@
             this.harvest = 0.25; this.harvestX = x;
         },
         buy(i) {
-            if (!this.canHire(i)) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} this.toastSmall(['c1', 'c11'].includes(this.s.chal) ? '🏆 チャレンジ中: 田植えの稲だけ' : this.s.chal === 'c8' ? '🏆 チャレンジ中: 安い3種類だけ' : '🏆 チャレンジ中: 10人まで'); return; }
+            // 2026-11-29: 買ったとき・買えないときのお知らせは出さない（音だけ）
+            if (!this.canHire(i)) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             let n = this.buyN || Math.max(1, this.maxBuy(i));
             if (this.s.chal === 'c4' || this.s.chal === 'c12') n = Math.min(n, 10 - this.s.owned[i]);
             const c = this.cost(i, n);
@@ -636,17 +638,15 @@
             this.s.rice -= c; this.s.owned[i] += n;
             if (window.Meta) Meta.emit('farm', 'buy', { n });
             sfx('buy', { gap: 0 });
-            this.toastSmall(`${PRODUCERS[i].name} を ${n}人 雇った！`);
             this.renderPanel(true);
         },
         buyUp(id) {
             const u = this.upgrades().find(x => x.id === id);
-            if (this.upsBlocked()) { this.toastSmall('🏆 チャレンジ中: 強化は買えません'); try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
+            if (this.upsBlocked()) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             if (!u || this.s.rice < u.cost) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             this.s.rice -= u.cost;
             if (id === 'click') this.s.clickUps++; else this.s.ups[id] = true;
             sfx('upgrade', { gap: 0 });
-            this.toastSmall(`⬆ ${u.name}`);
             this.renderPanel(true);
         },
         // ♾ 無制限の強化のボタン（種もみ・黄金の稲穂・星の宝石のタブの下）
@@ -667,11 +667,11 @@
         buyPerk(id) {
             const p = ALL_PERKS.find(x => x.id === id), s = this.s;
             if (!p) return;
-            if (this.rule('perksOff')) { this.toastSmall('🏆 チャレンジ中: 種もみの木は使えません'); try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
+            if (this.rule('perksOff')) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             const lv = this.pl(id), c = perkCost(p, lv);
             if (s.seeds < c) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             s.seeds -= c; s.spent = (s.spent || 0) + c; s.perks[id] = lv + 1;
-            sfx('upgrade', { gap: 0 }); this.toastSmall(`🌱 「${p.name}」Lv${lv + 1}（${p.desc(lv + 1)}）`);
+            sfx('upgrade', { gap: 0 });
             this.renderPanel(true);
         },
         // 0.3秒ごと: 研究・自動化・チャレンジ・新しく使えるようになったもの
@@ -696,6 +696,12 @@
                     }
                     if (k) this._seedKey = null;
                 }
+                // ♾ 種もみの無限強化も（種もみの木の自動と同じスイッチ・くわしい設定で選べる）
+                if (s.auto.perk && this.perkAutoOk() && !this.rule('perksOff') && this.autoLayer('S', null)) this._seedKey = null;
+                // 🌌 黄金の木・🌠 星の木・🪐 宇宙の木と、それぞれの無限強化（その段階まで来たら使える）
+                if (s.auto.eup && this.unlocked('tenchi') && !this.rule('eperksOff')) this.autoLayer('E', EPERKS);
+                if (s.auto.sup && this.unlocked('sousei')) this.autoLayer('G', SPERKS);
+                if (s.auto.uup && this.unlocked('cosmos')) this.autoLayer('U', UPERKS);
                 if (s.auto.buy) for (let i = PRODUCERS.length - 1; i >= 0; i--) {
                     const locked = s.owned[i] === 0 && i > 0 && s.owned[i - 1] === 0;
                     if (locked || s.auto.skipW[i]) continue;
@@ -747,6 +753,23 @@
         },
         perkAutoOk() { return this.s.rebirths >= 8 || (this.s.tenchis || 0) > 0 || (this.s.souseis || 0) > 0; },
         upKind(id) { return id === 'click' ? 'click' : GLOBAL_UPS.some(g => g.id === id) ? 'g' : 'w' + id.split(':')[0]; },
+        // 🤖 転生系の強化を自動で買う: 木（1回ずつ）を安いものから、そのあと無限強化を安いものから。買えたら true
+        //   skipP（くわしい設定で OFF にしたもの）は買わない。キーは 木のid・'inf:S:prod' など
+        autoLayer(T, perks) {
+            const D = INF[T], s = this.s, own = { E: 'eperks', G: 'sperks', U: 'uperks' }[T], skip = s.auto.skipP || {};
+            let k = 0;
+            while (k < 40) {
+                let best = null, bc = Infinity;
+                if (perks) { s[own] = s[own] || {}; for (const p of perks) if (!s[own][p.id] && !skip[p.id] && p.cost <= (s[D.cur] || 0) && p.cost < bc) { best = { p }; bc = p.cost; } }
+                if (!best) for (const it of D.items) { if (skip['inf:' + T + ':' + it.id]) continue; const c = this.infCost(T, it); if (c <= (s[D.cur] || 0) && c < bc) { best = { it }; bc = c; } }
+                if (!best) break;
+                s[D.cur] -= bc; s[D.spent] = (s[D.spent] || 0) + bc;
+                if (best.p) s[own][best.p.id] = true; else { s[D.key] = s[D.key] || {}; s[D.key][best.it.id] = (s[D.key][best.it.id] || 0) + 1; }
+                k++;
+            }
+            if (k && this.tab !== 'auto') this._seedKey = this._tenKey = this._souKey = null;
+            return k > 0;
+        },
         toggleAuto(k) { this.s.auto[k] = !this.s.auto[k]; sfx('buy', { gap: 0 }); this.renderPanel(true); },
         // 段階ごとのチャレンジ: 転生（この回のお米）・天地返し（種もみも最初から）・創世（黄金の稲穂も最初から）
         chalKeys(c) { const t = c.tier || 'r'; return RUN_KEYS.concat(t === 'r' ? [] : ['seeds', 'spent', 'perks', 'rebRun', 'infS'], t === 's' ? ['ears', 'earsSpent', 'eperks', 'tenchis', 'infE'] : []); },
@@ -792,18 +815,18 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
         buyTree(id) {
             const n = nodeOf(id);
             if (!n || !this.treeCan(n)) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
-            if (!this.spendLeaves(n.cost)) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} this.toastSmall('🍀 実りの葉が足りません（農園の実績でもらえる）'); return; }
+            if (!this.spendLeaves(n.cost)) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             this._tree = null; const t = (() => { try { return JSON.parse(localStorage.getItem(TREE_KEY) || '{}'); } catch (e) { return {}; } })(); t[id] = Date.now();
             try { localStorage.setItem(TREE_KEY, JSON.stringify(t)); } catch (e) {}
             this._tree = null;
-            sfx('upgrade', { gap: 0 }); this.toast(`🍀 「${n.name}」を覚えた！（${n.desc}）`); this.flash = 0.6;
+            sfx('upgrade', { gap: 0 }); this.flash = 0.6;
             this.renderPanel(true);
         },
         buySPerk(id) {
             const p = SPERKS.find(x => x.id === id), s = this.s;
             if (!p || s.sperks[id] || s.gems < p.cost) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             s.gems -= p.cost; s.gemsSpent = (s.gemsSpent || 0) + p.cost; s.sperks[id] = true;
-            sfx('upgrade', { gap: 0 }); this.toast(`🌠 「${p.name}」を覚えた！`); this.renderPanel(true);
+            sfx('upgrade', { gap: 0 }); this.renderPanel(true);
         },
         // 転生などのあと、はじめのお米・働き手
         applyStart() {
@@ -817,7 +840,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
             const p = EPERKS.find(x => x.id === id), s = this.s;
             if (!p || s.eperks[id] || s.ears < p.cost) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             s.ears -= p.cost; s.earsSpent = (s.earsSpent || 0) + p.cost; s.eperks[id] = true;
-            sfx('upgrade', { gap: 0 }); this.toast(`🌌 「${p.name}」を覚えた！`); this.renderPanel(true);
+            sfx('upgrade', { gap: 0 }); this.renderPanel(true);
         },
         // 2026-11-29: 確認は出さない（押したらすぐ）
         askTenchi() { const gain = this.earsAvailable(); if (gain > 0 && this.canTen()) this.doTenchi(gain); },
@@ -865,8 +888,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
             s.uperks = s.uperks || {};
             if (!p || s.uperks[id] || (s.kakera || 0) < p.cost) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return; }
             s.kakera -= p.cost; s.kakeraSpent = (s.kakeraSpent || 0) + p.cost; s.uperks[id] = true;
-            this.save(); sfx('upgrade', { gap: 0 }); this.toast(`🪐 「${p.name}」を覚えた！（${p.desc}）`); this.renderPanel(true);
-            this.renderPanel(true);
+            this.save(); sfx('upgrade', { gap: 0 }); this.renderPanel(true);
         },
         checkAch() {
             const s = this.s;
@@ -1049,7 +1071,10 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                     P.appendChild(mk('div', 'if-sub', '🤖 自動化（転生の回数で使えるようになる・ずっと続く）'));
                     const g = mk('div', 'if-autos');
                     const T = s.tenchis > 0;
-                    [['buy', '👥 働き手を自動で雇う', '高い働き手から、買えるだけ雇う（下の「くわしい設定」で選べる）', T || s.rebirths >= 1, '転生1回'], ['ups', '⬆ 強化を自動で買う', '買える強化を安いものから買う（下の「くわしい設定」で選べる）', T || s.rebirths >= 2, '転生2回'], ['reb', '🌱 自動で転生', `種もみが ${s.auto.rebN} 以上増えるとき、自動で転生`, T || s.rebirths >= 5, '転生5回'], ['ten', '🌌 自動で天地返し', `黄金の稲穂が ${s.auto.tenN} 以上もらえるとき、自動で天地返し`, !!s.sperks.s_autoT, '星の木「自動の天地返し」'], ['sou', '🌠 自動で創世', `星の宝石が ${s.auto.souN || 3} 以上もらえるとき、自動で創世`, this.upk('u_autoS'), '宇宙の木「自動の創世」'], ['perk', '🌳 種もみの木を自動で覚える', '買える種もみの木・大樹を、安いものから覚える（下の「くわしい設定」で選べる）', this.perkAutoOk(), '転生8回']].forEach(([k, name, desc, ok, need]) => {
+                    [['buy', '👥 働き手を自動で雇う', '高い働き手から、買えるだけ雇う（下の「くわしい設定」で選べる）', T || s.rebirths >= 1, '転生1回'], ['ups', '⬆ 強化を自動で買う', '買える強化を安いものから買う（下の「くわしい設定」で選べる）', T || s.rebirths >= 2, '転生2回'], ['reb', '🌱 自動で転生', `種もみが ${s.auto.rebN} 以上増えるとき、自動で転生`, T || s.rebirths >= 5, '転生5回'], ['ten', '🌌 自動で天地返し', `黄金の稲穂が ${s.auto.tenN} 以上もらえるとき、自動で天地返し`, !!s.sperks.s_autoT, '星の木「自動の天地返し」'], ['sou', '🌠 自動で創世', `星の宝石が ${s.auto.souN || 3} 以上もらえるとき、自動で創世`, this.upk('u_autoS'), '宇宙の木「自動の創世」'], ['perk', '🌳 種もみの木を自動で覚える', '買える種もみの木・大樹・♾無限強化を、安いものから覚える（下の「くわしい設定」で選べる）', this.perkAutoOk(), '転生8回'],
+                        ['eup', '🌌 黄金の木・無限強化を自動で', '黄金の稲穂で、黄金の木（安いものから）と ♾黄金の無限強化を買う', this.unlocked('tenchi'), '天地返しが使えるようになる'],
+                        ['sup', '🌠 星の木・無限強化を自動で', '星の宝石で、星の木（安いものから）と ♾星の無限強化を買う', this.unlocked('sousei'), '創世が使えるようになる'],
+                        ['uup', '🪐 宇宙の木・無限強化を自動で', '宇宙のかけらで、宇宙の木（安いものから）と ♾宇宙の無限強化を買う', this.unlocked('cosmos'), '新宇宙が使えるようになる']].forEach(([k, name, desc, ok, need]) => {
                         const r = mk('div', 'if-auto' + (ok ? '' : ' poor'));
                         const tx = mk('div', 'if-up-text'); tx.append(mk('b', '', name), mk('span', '', ok ? desc : `🔒 ${need}で使える`));
                         r.appendChild(tx);
@@ -1073,8 +1098,17 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                         if (this.perkAutoOk()) {
                             const pk = mk('div', 'if-chips'); pk.appendChild(mk('b', 'if-chips-t', '🌳 自動で覚える種もみの木'));
                             ALL_PERKS.forEach(p => pk.appendChild(chip(p.name, !s.auto.skipP[p.id], 'skipp', p.id)));
+                            INF.S.items.forEach(it => pk.appendChild(chip('♾ ' + it.name, !s.auto.skipP['inf:S:' + it.id], 'skipp', 'inf:S:' + it.id)));
                             P.appendChild(pk);
                         }
+                        // 🌌🌠🪐 それぞれの木・無限強化で、自動で買うもの
+                        [['E', EPERKS, '🌌 自動で買う黄金の木・無限強化', 'tenchi'], ['G', SPERKS, '🌠 自動で買う星の木・無限強化', 'sousei'], ['U', UPERKS, '🪐 自動で買う宇宙の木・無限強化', 'cosmos']].forEach(([T, list, title, need]) => {
+                            if (!this.unlocked(need)) return;
+                            const c = mk('div', 'if-chips'); c.appendChild(mk('b', 'if-chips-t', title));
+                            list.forEach(p => c.appendChild(chip(p.name, !s.auto.skipP[p.id], 'skipp', p.id)));
+                            INF[T].items.forEach(it => c.appendChild(chip('♾ ' + it.name, !s.auto.skipP['inf:' + T + ':' + it.id], 'skipp', 'inf:' + T + ':' + it.id)));
+                            P.appendChild(c);
+                        });
                     }
                 }
             } else if (this.tab === 'chal') {
