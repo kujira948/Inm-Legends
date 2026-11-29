@@ -233,6 +233,8 @@
             ['expert', 'EXPERT クリア', 'EXPERT をクリア', 3, G => G.expertClear >= 1],
             ['expertS', 'EXPERT S', 'EXPERT でランクS', 4, G => G.expertS >= 1],
             ['expertFC', 'EXPERT FULL COMBO', 'EXPERT をミスなし', 4, G => G.expertFC >= 1],
+            ['master', 'MASTER クリア', 'MASTER をクリア', 4, G => G.masterClear >= 1],
+            ['append', 'APPEND クリア', '6レーンの APPEND をクリア', 4, G => G.appendClear >= 1],
             ['combo100', '100コンボ', '100コンボ以上', 2, G => G.maxCombo >= 100],
             ['combo300', '300コンボ', '300コンボ以上', 3, G => G.maxCombo >= 300],
             ['random5', 'ランダム好き', 'ランダム曲を5回', 1, G => G.randomPlays >= 5],
@@ -341,7 +343,7 @@
                 if (d.rank === 'S') { inc(G, 'rankS'); if (d.diff >= 1 && !d.random) G['sN_' + d.song] = true; }
                 if (d.fc) { inc(G, 'fc'); if (!d.random) G['fc_' + d.song] = true; }
                 if (d.ap) inc(G, 'ap');
-                if (clear) { inc(G, 'clears'); if (d.diff >= 2) { inc(G, 'hardClear'); if (!d.random) G['hc_' + d.song] = true; } if (d.diff >= 3) inc(G, 'expertClear'); }
+                if (clear) { inc(G, 'clears'); if (d.diff >= 2) { inc(G, 'hardClear'); if (!d.random) G['hc_' + d.song] = true; } if (d.diff >= 3) inc(G, 'expertClear'); if (d.diff >= 4) inc(G, 'masterClear'); if (d.diff >= 5) inc(G, 'appendClear'); }
                 if (d.diff >= 3 && d.rank === 'S') inc(G, 'expertS');
                 if (d.diff >= 3 && d.fc) inc(G, 'expertFC');
                 if (d.diff >= 2 && d.fc) inc(G, 'hardFC');

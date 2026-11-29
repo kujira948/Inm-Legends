@@ -394,6 +394,14 @@ R8-main/
 - **ホーム**（home.js `window.Home`）: パソコンは「ランキング（今週/全体）・オンライン＋オフライン｜ゲームのホーム（🌟の欄・ボタン・記録）｜📢お知らせ＋💬全体チャット｜🏠部屋の一覧（いつも開いている: `RoomsUI.mountPanel`）」、右の壁にゲームの一覧（`.hub-wall`・`#hub-wall-toggle` で開け閉め・来るたびに開いている）。1360px以下は部屋の一覧をチャットの下に。スマホは縦に並ぶ。お知らせは開発者の「お知らせ」（サーバーに残る `news_list`・store の `news`）・アカウントの案内（アカウントがない人だけ）・更新情報 `NOTES`。
 - テーブルゲームのボタンは「▶ 遊ぶ・🌐 部屋で対戦・👥 交代で遊ぶ」（すぐCPUと対戦はなくした）。`.btn-big` の赤（!important）に負けないように色を !important で。
 
+### ③-52 🎵 リズムの MASTER・APPEND・📮 意見箱（2026-11-30）
+- **MASTER**（diff 4）・**APPEND**（diff 5）: 譜面は music.js `chart`。MASTER はノーツの間を最短0.085秒・ドラムだけの小節は全部の音（クラッシュ以外）・メロディの小節もキックの頭と裏のハイハット（1小節おき）に和音・フリックが多い。和音は2つまで（`maxChord`）。EASY〜EXPERT の譜面は前と同じ（R() を呼ぶ順番も変えていない）。
+  - APPEND は **6レーン**（S D F J K L・rhythm.js の `LANES`・`KEYS` を start で切りかえる）。最短0.075秒・3つの和音・小節の頭のメロディに反対側の和音・裏のハイハットは毎小節。レーンの色は `laneCol`（4色をくり返す）。
+  - レベルは `levelOf`（MASTER から25まで・APPEND は+2）。実績 `master`・`append`（meta.js `masterClear`・`appendClear`）。
+- **📮 意見箱**: ホームの左のボタン → dm.js の `Feedback`（🐞 不具合・💡 要望・💬 その他、500文字まで）。サーバーは admin-tools.js `feedback`: 30秒に1回・1日10回まで（ユーザーの `fb`）、Store の feedback（MongoDB の meta `feedback`・ファイルは server/feedback.json で Git に入れない）に300件まで残す。
+  - 権限のある人（管理者・副管理者・モデレーター）がオンラインなら、すぐ `fb_new` → 💌 個人チャットに「📮 名前」で出る（相手がオンラインなら、そのまま返事できる）。オフラインだった人は、次につないだとき（`onRegister`）に、まだ見ていない分（`seen` に自分の pid がないもの・30件まで）が届く。
+  - 🛠 の「📮 意見箱」タブで一覧（action `fb`）・消す（`fbdel`・副管理者から）。
+
 ### ③-51 🎨 スキンは駒・石・牌・ミノ・ノーツに・相手にも見える・🏰 キングの見た目（2026-11-30）
 - **スキンの中身**（skins.js）: 将棋・チェスは駒、リバーシは石、麻雀は牌、ブロックはミノ（色 `pal`＋形 `st`: jelly・pixel・neon・gem）、リズムはノーツ（形 `st`: petal・bubble・flame・pixel＋レーンの色）、キングはマップの色。盤の色を変えるスキン（`body[data-sk-…]`）はなくした。id は前と同じ（中身だけ変えた）ので、前に買った人はそのまま使える。
 - **いなむー・農園にはスキンなし**。前に買った分は `Skins.refundOld()` が `OLD_COST` のスターを返す（`Meta.refund`）。main.js の BoardTheme・idle.js の景色は、スキンを見ない。

@@ -130,7 +130,7 @@
             buttons: [['▶ 曲をえらぶ', 'btn-gold', () => window.RhythmGame && RhythmGame.open()],
                 ['⏱ ずれを測る', 'btn-blue', () => { if (window.RhythmGame) { RhythmGame.open(); RhythmGame.start({ calib: true }); } }],
                 ['🎲 ランダム', 'btn-green', () => { if (window.RhythmGame) { RhythmGame.open(); RhythmGame.songIdx = 99; RhythmGame.diff = 1; RhythmGame.start(); } }]],
-            howto: '上から来るノーツが下の線に重なった瞬間に押す。キーボードは D F J K、スマホはレーンをタップ。長押しノーツは終わりまで押し続ける。ピンクの矢印（フリック）は押すだけでもOK。',
+            howto: '上から来るノーツが下の線に重なった瞬間に押す。キーボードは D F J K、スマホはレーンをタップ。長押しノーツは終わりまで押し続ける。ピンクの矢印（フリック）は押すだけでもOK。難しさは EASY〜MASTER と、6レーン（S D F J K L）の APPEND。',
             records: () => { const b = read('inamu_rhythm_best', {}); const ks = Object.keys(b); const best = ks.reduce((m, k) => Math.max(m, b[k].score), 0); return [['遊んだ譜面', `${ks.length}つ`], ['最高スコア', best ? best.toLocaleString() : '－'], ['FULL COMBO', `${ks.filter(k => b[k].fc).length}つ`], ['ALL PERFECT', `${ks.filter(k => b[k].ap).length}つ`]]; }
         }
     };

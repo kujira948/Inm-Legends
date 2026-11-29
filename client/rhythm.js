@@ -2,6 +2,7 @@
 // 🎵 リズム（音ゲー）
 //   4つのレーン（D F J K / スマホはレーンをタップ）。上から来るノーツを、判定ラインでタイミングよく押す
 //   ノーツ: タップ／長押し（終わりまで押し続ける）／フリック（押すだけでもよい。スマホは上にはらってもよい）
+//   難しさ: EASY・NORMAL・HARD・EXPERT・MASTER（16分・和音が多い）・APPEND（6レーン S D F J K L）。譜面は music.js の chart
 //   判定: PERFECT ±40ms・GREAT ±80ms・GOOD ±115ms・それより外は MISS。スコアは100万点満点
 //   HP: ミスで減る（難しいほど多く）・ミスしないと少しずつ回復・0になったら失敗（FAILED）
 //   ⏱ タイミングを測る: 一定の間かくで来るノーツを押して、ずれの平均を出す（そのまま調整に入れられる）
@@ -10,12 +11,17 @@
 // =====================================================================
 (function () {
     'use strict';
-    const LANES = 4, KEYS = ['d', 'f', 'j', 'k'];
+    // レーンの数は、APPEND だけ6つ（start で決める）
+    const KEYS4 = ['d', 'f', 'j', 'k'], KEYS6 = ['s', 'd', 'f', 'j', 'k', 'l'];
+    let LANES = 4, KEYS = KEYS4;
+    const APPEND = 5;
     const WIN = { perfect: 0.040, great: 0.080, good: 0.115, miss: 0.145 };
-    const HP_MISS = [5, 7, 9, 12], HP_GAIN = 0.6;
+    const HP_MISS = [5, 7, 9, 12, 13, 13], HP_GAIN = 0.6;
     const LANE_COL = ['#ff7eb6', '#7ec8ff', '#7effc2', '#ffd27e'];
     const BASE_LANE = LANE_COL.slice(), BG_COL = ['#120a2a', '#2b1446']; // 🎨 スキン（skins.js）でかわる
     let NOTE_ST = 'def'; // 🎨 ノーツの形（def / petal / bubble / flame / pixel）
+    // レーンの色（6レーンのときは、4色をくり返す）
+    const laneCol = l => LANE_COL[LANES === 6 ? [0, 1, 2, 3, 1, 0][l] : l];
     const SONGS = [
         { id: 'march', name: '田植えマーチ', bpm: 112, len: 64, seed: 11 },
         { id: 'cola', name: 'コーラのあわ', bpm: 140, len: 70, seed: 23 },
@@ -28,12 +34,12 @@
     function levelOf(song, diff) {
         const k = song.id + ':' + diff;
         if (LV_CACHE[k]) return LV_CACHE[k];
-        try { const c = makeChart(song, diff, song.seed); const w = c.notes.reduce((a, n) => a + (n.type === 'hold' ? 1.4 : n.type === 'flick' ? 1.2 : 1), 0); return (LV_CACHE[k] = Math.max(1, Math.min(15, Math.round(w / Math.max(20, c.len - 3) * 2.3 + diff * 0.6)))); } catch (e) { return 1; }
+        try { const c = makeChart(song, diff, song.seed); const w = c.notes.reduce((a, n) => a + (n.type === 'hold' ? 1.4 : n.type === 'flick' ? 1.2 : 1), 0); return (LV_CACHE[k] = Math.max(1, Math.min(diff >= 4 ? 25 : 15, Math.round(w / Math.max(20, c.len - 3) * 2.3 + diff * 0.6 + (diff >= APPEND ? 2 : 0))))); } catch (e) { return 1; }
     }
-    const DIFFS = [{ id: 'easy', name: 'EASY', col: '#7ed957' }, { id: 'normal', name: 'NORMAL', col: '#5ab8ff' }, { id: 'hard', name: 'HARD', col: '#ffb13b' }, { id: 'expert', name: 'EXPERT', col: '#ff4f6d' }];
+    const DIFFS = [{ id: 'easy', name: 'EASY', col: '#7ed957' }, { id: 'normal', name: 'NORMAL', col: '#5ab8ff' }, { id: 'hard', name: 'HARD', col: '#ffb13b' }, { id: 'expert', name: 'EXPERT', col: '#ff4f6d' }, { id: 'master', name: 'MASTER', col: '#c86bff' }, { id: 'append', name: 'APPEND', col: '#ff9df0' }];
     // 押した音は、ほかの音が多くても必ず鳴らす（important）
     const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('rh', k, Object.assign({ gap: 0, important: true }, o || {})); } catch (e) {} };
-    const LANE_PITCH = [1, 1.122, 1.26, 1.335];
+    const LANE_PITCH = [1, 1.122, 1.26, 1.335, 1.498, 1.682];
     const JCOL = { perfect: '#ffe36e', great: '#ff8ae2', good: '#7ec8ff', miss: '#ff5f6d' };
     function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
@@ -43,6 +49,7 @@
         return makeChartOld(song, diff, seed);
     }
     function makeChartOld(song, diff, seed) {
+        diff = Math.min(3, diff); // 曲がないときの古い作り方は EXPERT まで
         const r = rng((seed || song.seed) * 31 + diff * 7 + 1);
         const beat = 60 / song.bpm;
         const step = [1, 0.5, 0.5, 0.25][diff];             // 細かさ（拍）
@@ -91,7 +98,7 @@
             root.innerHTML = `
                 <div id="rh-setup" class="bg-panel">
                     <h2>🎵 リズム</h2>
-                    <div class="bg-rule">上から来るノーツが、下の線に重なった瞬間に押す。<b>キーボード</b>: D F J K。<b>スマホ</b>: レーンをタップ、長押しは指をはなさない。ピンクの矢印（フリック）は押すだけでも、上にはらってもOK。曲のメロディやドラムに合わせてノーツが来ます。</div>
+                    <div class="bg-rule">上から来るノーツが、下の線に重なった瞬間に押す。<b>キーボード</b>: D F J K（APPEND は S D F J K L の6レーン）。<b>スマホ</b>: レーンをタップ、長押しは指をはなさない。ピンクの矢印（フリック）は押すだけでも、上にはらってもOK。曲のメロディやドラムに合わせてノーツが来ます。</div>
                     <div class="bg-row"><span class="bg-label">曲</span><div class="bg-choice" id="rh-songs"></div></div>
                     <div class="bg-row"><span class="bg-label">難しさ</span><div class="bg-choice" id="rh-diffs"></div></div>
                     <div class="bg-note" id="rh-best"></div>
@@ -108,7 +115,7 @@
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('rh-setup'), game: $('rh-game'), canvas: $('rh-canvas'), title: $('rh-title'), songs: $('rh-songs'), diffs: $('rh-diffs'), best: $('rh-best'), dialog: $('rh-dialog'), dialogBody: $('rh-dialog-body') };
-            SONGS.concat([{ id: 'random', name: '🎲 ランダム曲' }]).forEach((s, i) => { const b = document.createElement('button'); b.dataset.i = i; const n = document.createElement('span'); n.textContent = s.name; b.appendChild(n); if (s.id !== 'random') { const lv = document.createElement('small'); lv.className = 'rh-song-lv'; lv.textContent = `Lv ${levelOf(s, 0)}〜${levelOf(s, 3)}・BPM ${s.bpm}`; b.appendChild(lv); } this.el.songs.appendChild(b); });
+            SONGS.concat([{ id: 'random', name: '🎲 ランダム曲' }]).forEach((s, i) => { const b = document.createElement('button'); b.dataset.i = i; const n = document.createElement('span'); n.textContent = s.name; b.appendChild(n); if (s.id !== 'random') { const lv = document.createElement('small'); lv.className = 'rh-song-lv'; lv.textContent = `Lv ${levelOf(s, 0)}〜${levelOf(s, APPEND)}・BPM ${s.bpm}`; b.appendChild(lv); } this.el.songs.appendChild(b); });
             DIFFS.forEach((d, i) => { const b = document.createElement('button'); b.textContent = d.name; b.dataset.i = i; b.style.color = d.col; this.el.diffs.appendChild(b); });
             this.el.songs.onclick = e => { const b = e.target.closest('button'); if (b) { this.songIdx = +b.dataset.i; this.renderSetup(); } };
             this.el.diffs.onclick = e => { const b = e.target.closest('button'); if (b) { this.diff = +b.dataset.i; this.renderSetup(); } };
@@ -164,6 +171,7 @@
             if (!calib && this.songIdx > SONGS.length) this.songIdx = SONGS.length;
             const random = this.songIdx >= SONGS.length;
             const song = calib ? { id: 'calib', name: '⏱ ずれを測る', bpm: 100, seed: 1 } : random ? { id: 'random', name: 'ランダム曲', bpm: 100 + Math.floor(Math.random() * 80), len: 60, seed: Math.floor(Math.random() * 1e6) } : SONGS[this.songIdx];
+            LANES = !calib && this.diff >= APPEND ? 6 : 4; KEYS = LANES === 6 ? KEYS6 : KEYS4; // APPEND は6レーン
             const chart = calib ? { beat: 0.6, len: 2 + 24 * 0.6 + 1, notes: Array.from({ length: 24 }, (_, i) => ({ t: 2 + i * 0.6, lane: i % 2 ? 2 : 1, type: 'tap' })) } : makeChart(song, this.diff, song.seed);
             const total = chart.notes.reduce((s, n) => s + (n.type === 'hold' ? 2 : 1), 0);
             this.play = { song, chart, total, notes: chart.notes.map(n => ({ ...n, done: false, holding: false })), judge: { perfect: 0, great: 0, good: 0, miss: 0 }, points: 0, combo: 0, maxCombo: 0, last: null, fx: [], t0: 0, nextBeat: 0, lanesDown: new Array(LANES).fill(false), flickMod: false, ended: false, parts: [], beams: new Array(LANES).fill(0), missAt: new Array(LANES).fill(0), mile: null, audioT0: 0, hp: 100, calib, diffs: [] };
@@ -409,7 +417,7 @@
                 const bk = P.lanesDown[l] ? 1 : Math.max(0, 1 - (now - P.beams[l]) / 220);
                 if (bk > 0) {
                     const by = judgeY - h * 0.45;
-                    const gr = x.createLinearGradient(0, judgeY, 0, by); gr.addColorStop(0, LANE_COL[l] + 'aa'); gr.addColorStop(1, LANE_COL[l] + '00');
+                    const gr = x.createLinearGradient(0, judgeY, 0, by); gr.addColorStop(0, laneCol(l) + 'aa'); gr.addColorStop(1, laneCol(l) + '00');
                     x.globalAlpha = bk * 0.8; x.fillStyle = gr;
                     x.beginPath(); x.moveTo(laneX(l, by, 0.08), by); x.lineTo(laneX(l, by, 0.92), by); x.lineTo(laneX(l, judgeY, 0.92), judgeY); x.lineTo(laneX(l, judgeY, 0.08), judgeY); x.closePath(); x.fill(); x.globalAlpha = 1;
                 }
@@ -443,7 +451,7 @@
                 }
                 const y = yOf(n.t);
                 if (y < topY || y > h) continue;
-                this.noteBar(x, laneX, n.lane, y, n.type === 'flick' ? '#ff6bd6' : LANE_COL[n.lane], judgeY, topY);
+                this.noteBar(x, laneX, n.lane, y, n.type === 'flick' ? '#ff6bd6' : laneCol(n.lane), judgeY, topY);
                 if (n.type === 'flick') { const cx = laneX(n.lane, y, 0.5), s = 6 + 10 * (y - topY) / (judgeY - topY); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(cx, y - s * 1.6); x.lineTo(cx - s, y - s * 0.4); x.lineTo(cx + s, y - s * 0.4); x.closePath(); x.fill(); }
             }
             // 叩いたときの光

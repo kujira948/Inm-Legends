@@ -138,7 +138,7 @@ module.exports = async function browserTest() {
         ok(await A(`!document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('inamu-records').textContent.includes('CPU') && getComputedStyle(document.querySelector('#menu .home-rate')).display === 'none'`), 'いなむーレジェンズのホーム: レートはなく、CPUに勝った時間などの記録が出る');
         // 🏠 ホームの欄: ランキング（今週・全体）・お知らせ（アカウントの案内）・部屋の一覧・右の壁のゲームの一覧（開け閉め）・オフライン
         ok(await A(`(async () => {
-            const btns = [...document.querySelectorAll('#home-btns .home-big-btn')]; if (btns.length !== 3) return false;
+            const btns = [...document.querySelectorAll('#home-btns .home-big-btn')]; if (btns.length !== 4 || !document.querySelector('#home-btns .hb-fb')) return false;
             const wait = () => new Promise(r => setTimeout(r, 400));
             btns[2].click(); await wait(); const pop = document.getElementById('hub-popup');
             const rank = !pop.classList.contains('hidden') && pop.querySelectorAll('.rank-tabs button').length === 4 && !!pop.querySelector('.rank-list');
@@ -147,7 +147,7 @@ module.exports = async function browserTest() {
             document.querySelector('#home-btns .hb-news').click(); await wait(); const news = !!pop.querySelector('.news-list') && !pop.querySelector('.news-guide') && !document.querySelector('#home-btns .hb-badge'); pop.classList.add('hidden');
             document.querySelector('#home-btns .hb-rooms').click(); await wait(); const rooms = !!document.querySelector('#rooms-modal:not(.hidden) #rooms-lobby .lb-create'); RoomsUI.close();
             return rank && genre && news && rooms && !document.getElementById('home-rank') && !document.getElementById('waiting-count') && document.body.classList.contains('hub-open') && !!document.querySelector('.home-online #offline-players-list');
-        })()`), 'ホーム: 部屋の一覧・お知らせ・ランキング（全体・ジャンル別）はボタン。押すと画面にリストが出る');
+        })()`), 'ホーム: 部屋の一覧・お知らせ・ランキング（全体・ジャンル別）・📮 意見箱はボタン。押すと画面にリストが出る');
         ok(await A(`(() => { const p = n => { const im = document.querySelector('x-ic.ic-' + n + ' img.ic-pic'); return !!im && /^data:image\\/png/.test(im.src); }; return ['shogi', 'pawn', 'mahjong', 'discB'].every(p) && ['shogi', 'pawn', 'mahjong', 'discB'].every(n => /^data:image\\/png/.test(Icons.picture(n) || '')); })()`), 'テーブルゲームのアイコンは、そのゲームの駒の絵（将棋・チェス・麻雀・リバーシ）');
         ok(await A(`(() => { const i = document.querySelector('#online-players-list .pl-info'); return !!i && getComputedStyle(i).opacity === '0' && /🏆/.test(i.textContent); })()`), 'ホーム: オンラインの人は名前だけ（何をしているか・スコアはカーソルを合わせると出る）');
         // 🏠 ゲームのホームはまん中の列（左右の列は同じ幅）
@@ -231,7 +231,7 @@ module.exports = async function browserTest() {
                 out.fab1 = !document.getElementById('dbg-fab').hidden;
                 Debug.open(); await new Promise(r => setTimeout(r, 500));
                 const tabs = [...document.querySelectorAll('#dbg-popup .dbg-tabs button')].map(b => b.textContent);
-                out.tabs = tabs.length === 3 && !tabs.some(t => t.includes('この端末'));
+                out.tabs = tabs.length === 4 && tabs.some(t => t.includes('意見箱')) && !tabs.some(t => t.includes('この端末'));
                 out.denied = /権限がありません/.test(document.querySelector('#dbg-popup .dbg-note').textContent);
                 Debug.close(); Debug.onServer({ type: 'adm_role', role: null });
                 // チャットを消す知らせ・長すぎるチャット
@@ -425,7 +425,7 @@ module.exports = async function browserTest() {
                 const s = TowerDefense.meta(); s.coins = 20000; TowerDefense.writeSave(s); TowerDefense.checkAch();
                 const k = Meta.list('king').find(a => a.id === 'coins10k'), f = Meta.list('farm').find(a => a.id === 'x_reb7');
                 return { n, king: !!(k && k.got && k.tier === 2), farm: !!(f && f.tier === 4), mj: Meta.list('mahjong').some(a => a.id === 'haitei' && a.tier === 3) }; })()`);
-            const want = { inamu: 46, king: 32, farm: 151, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 40 };
+            const want = { inamu: 46, king: 32, farm: 151, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
             ok(Object.keys(want).every(g => ac.n[g] === want[g]) && ac.king && ac.farm && ac.mj, '実績: どのゲームにも20こずつ増えた ' + JSON.stringify(ac.n));
             // 🎻 曲に楽器を足しても、譜面は前と同じ
             ok(await A(`(() => { let s = 0; for (const k of ['march', 'cola', 'secret', 'matsuri', 'neon']) for (let d = 0; d < 4; d++) for (const n of Music.chart(Music.SONGS[k], d).notes) s = (s * 31 + Math.round(n.t * 1000) + n.lane * 7 + n.type.length + (n.end ? Math.round(n.end * 1000) : 0)) % 1000000007; return s; })()`) === 396509533, 'リズム: 曲に楽器を足しても、譜面は前と同じ');

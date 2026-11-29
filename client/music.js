@@ -311,13 +311,16 @@
     }
 
     // ---------------- 譜面: 曲の音に合わせてノーツを置く ----------------
+    //   diff: 0 EASY・1 NORMAL・2 HARD・3 EXPERT・4 MASTER（2026-11-30: 16分・和音・裏のハイハットも）・5 APPEND（6レーン・3つの和音・長押し中にも）
     function chart(def, diff) {
         const comp = compose(def), beat = comp.beat;
         const R = rng(def.seed * 53 + diff * 11 + 7);
-        const LANES = 4, notes = [];
+        const LANES = diff >= 5 ? 6 : 4, notes = [], mid = LANES / 2;
         // ノーツの間は、速い曲でも難しさごとに最低これだけあける（秒）
-        const minGap = Math.max([beat * 0.98, beat * 0.48, beat * 0.24, beat * 0.24][diff], [0.45, 0.3, 0.14, 0.1][diff]);
-        const grid = [4, 2, 1, 1][diff], holdMin = [8, 8, 6, 6][diff];
+        const minGap = Math.max([0.98, 0.48, 0.24, 0.24, 0.24, 0.24][diff] * beat, [0.45, 0.3, 0.14, 0.1, 0.085, 0.075][diff]);
+        const grid = [4, 2, 1, 1, 1, 1][diff], holdMin = [8, 8, 6, 6, 6, 6][diff];
+        const maxChord = diff >= 5 ? 3 : 2; // 同時に押す数（APPEND だけ3つ）
+        const at = t => notes.filter(n => Math.abs(n.t - t) < 0.01).length;
         const span = comp.hi - comp.lo + 1;
         const laneOf = d => Math.max(0, Math.min(LANES - 1, Math.floor((d - comp.lo) / span * LANES)));
         // そのレーンの、その時間（長押しなら終わりまで）に、ほかのノーツがないか
@@ -348,10 +351,12 @@
             if (e.steps >= holdMin && e.dur >= beat * 0.9) n = put(e.t, lane, 'hold', e.t + Math.max(beat * 0.9, e.dur * 0.85));
             else {
                 // フリック: 区切りの頭（シンバルの音）・4小節ごとの終わり・むずかしいほど多く
-                const fl = e.sec !== 'outro' && ((diff >= 1 && e.first && e.bar > 2) || (diff >= 2 && e.lastInBar && e.sb % 4 === 3) || (diff >= 3 && e.lastInBar && e.sb % 2 === 1 && e.steps <= 2));
+                const fl = e.sec !== 'outro' && ((diff >= 1 && e.first && e.bar > 2) || (diff >= 2 && e.lastInBar && e.sb % 4 === 3) || (diff >= 3 && e.lastInBar && e.sb % 2 === 1 && e.steps <= 2) || (diff >= 4 && e.lastInBar) || (diff >= 4 && e.steps <= 1 && R() < 0.12));
                 n = put(e.t, lane, fl ? 'flick' : 'tap');
             }
             if (n) { prevLane = n.lane; prevD = e.d; }
+            // APPEND: 小節の頭・2拍目のメロディに、反対側の和音
+            if (n && diff >= 5 && n.type !== 'hold' && e.step % 8 === 0) put(e.t, LANES - 1 - n.lane, 'tap');
             lastT = e.t;
         }
         // ドラム（メロディのない小節・強い音で和音）
@@ -363,18 +368,24 @@
         for (const e of drums) {
             const noLead = !leadBars.has(e.bar);
             if (noLead) {
-                const okType = diff === 0 ? (e.ch === 'kick' && e.step % 8 === 0) : diff === 1 ? ((e.ch === 'kick' || e.ch === 'snare') && e.step % 4 === 0) : diff === 2 ? ((e.ch === 'kick' || e.ch === 'snare') && e.step % 2 === 0) : (e.ch !== 'crash' && e.step % 2 === 0 && (e.ch !== 'hat' || e.step % 4 === 2));
+                const okType = diff === 0 ? (e.ch === 'kick' && e.step % 8 === 0) : diff === 1 ? ((e.ch === 'kick' || e.ch === 'snare') && e.step % 4 === 0) : diff === 2 ? ((e.ch === 'kick' || e.ch === 'snare') && e.step % 2 === 0) : diff === 3 ? (e.ch !== 'crash' && e.step % 2 === 0 && (e.ch !== 'hat' || e.step % 4 === 2)) : e.ch !== 'crash';
                 if (!okType || e.t - lastD < minGap - 1e-6) continue;
                 if (notes.some(n => Math.abs(n.t - e.t) < 0.01)) continue;
-                put(e.t, e.ch === 'kick' ? (e.bar % 2 ? 1 : 2) : e.ch === 'snare' ? (e.step % 8 === 4 ? 0 : 3) : Math.floor(R() * LANES), 'tap');
+                const n0 = put(e.t, e.ch === 'kick' ? (e.bar % 2 ? mid - 1 : mid) : e.ch === 'snare' ? (e.step % 8 === 4 ? 0 : LANES - 1) : Math.floor(R() * LANES), 'tap');
+                // MASTER・APPEND: スネアは両はしの和音
+                if (n0 && diff >= 4 && e.ch === 'snare' && e.step % 8 === 4) put(e.t, LANES - 1 - n0.lane, 'tap');
                 lastD = e.t;
             } else if (diff >= 2) {
-                // 強い音（クラッシュ・スネア）に、もう1つノーツを足す
-                const want = e.ch === 'crash' || (e.ch === 'snare' && e.step % 4 === 0 && e.v >= 1 && (diff === 3 || e.bar % 2 === 0)) || (diff === 3 && e.ch === 'kick' && e.step === 0);
-                if (!want) continue;
+                // 強い音（クラッシュ・スネア）に、もう1つノーツを足す。MASTER から: キックの頭と、裏のハイハットにも
+                const want = e.ch === 'crash' || (e.ch === 'snare' && e.step % 4 === 0 && e.v >= 1 && (diff >= 3 || e.bar % 2 === 0)) || (diff >= 3 && e.ch === 'kick' && e.step === 0)
+                    || (diff >= 4 && ((e.ch === 'kick' && e.step % 4 === 0) || (e.ch === 'hat' && e.step % 4 === 2 && (diff >= 5 || e.bar % 2 === 0))));
+                if (!want || (diff >= 4 && at(e.t) >= maxChord)) continue; // MASTER から: 和音は maxChord まで
                 const same = notes.find(n => Math.abs(n.t - e.t) < 0.01);
-                if (same) { const l = LANES - 1 - same.lane === same.lane ? (same.lane + 2) % LANES : LANES - 1 - same.lane; put(e.t, l, 'tap'); }
-                else if (diff === 3 && notes.every(n => Math.abs(n.t - e.t) >= minGap - 1e-6 || n.type === 'hold')) put(e.t, e.ch === 'kick' ? 1 : 2, 'tap');
+                if (same) {
+                    const l = LANES - 1 - same.lane === same.lane ? (same.lane + 2) % LANES : LANES - 1 - same.lane; put(e.t, l, 'tap');
+                    if (diff >= 5 && e.ch === 'crash' && at(e.t) < maxChord) put(e.t, (same.lane + mid) % LANES, 'tap'); // APPEND: クラッシュは3つの和音
+                }
+                else if (diff >= 3 && notes.every(n => Math.abs(n.t - e.t) >= minGap - 1e-6 || n.type === 'hold')) put(e.t, e.ch === 'kick' ? mid - 1 : e.ch === 'hat' ? Math.floor(R() * LANES) : mid, 'tap');
             }
         }
         notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
