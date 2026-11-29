@@ -3692,6 +3692,9 @@ function handleServerMessage(data) {
         case 'dm': case 'dm_sent': case 'dm_error':
             if (window.DM) DM.onServer(data);
             break;
+        case 'fb_new': case 'fb_res': // 📮 意見箱（dm.js）
+            if (window.Feedback) Feedback.onServer(data);
+            break;
         case 'offline_players':
             updateOfflinePlayersUI(Array.isArray(data.players) ? data.players : [], data.now);
             break;

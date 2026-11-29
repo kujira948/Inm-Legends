@@ -529,6 +529,8 @@ wss.on('connection', (ws) => {
             if (Accounts.handle(ws, data)) return;
             // 🛠 開発者のツール（権限は admin-tools.js が確かめる）
             if (AdminTools.handle(ws, data)) return;
+            // 📮 意見箱（権限のある人へ届ける）
+            if (AdminTools.feedback(ws, data)) return;
 
             switch (data.type) {
                 case 'register_player': {

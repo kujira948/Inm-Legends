@@ -2737,3 +2737,21 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .mj-stand.sk-red { background: linear-gradient(#d04a4a, #b02a2a 60%, #e9e2cf 61%, #d8cfb5); }
 .mj-stand.sk-purple { background: linear-gradient(#8a5cd6, #6b3fb5 60%, #e9e2cf 61%, #d8cfb5); }
 .mj-stand.sk-black { background: linear-gradient(#333, #151515 60%, #d4af37 61%, #b08a20); }
+
+/* ===== 📮 意見箱（2026-11-30・dm.js の Feedback） ===== */
+.fb-box { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; box-sizing: border-box; }
+.fb-lead { font-size: 0.82rem; color: #c8d3ef; text-align: center; }
+.fb-cats { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.fb-cat { border: 2px solid #3a4566; background: #161c2c; color: #dfe8ff; border-radius: 999px; padding: 5px 12px; font-size: 0.85rem; cursor: pointer; }
+.fb-cat.on { border-color: #ffd700; background: #2a2440; color: #fff; }
+.fb-text { width: 100%; box-sizing: border-box; resize: vertical; min-height: 110px; background: #0f1524; color: #fff; border: 1px solid #3a4566; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 0.9rem; }
+.fb-text:focus { outline: none; border-color: #7fb0ff; }
+.fb-count { align-self: flex-end; font-size: 0.72rem; color: #8a96b8; margin-top: -4px; }
+.fb-send { align-self: center; min-width: 160px; background: linear-gradient(#e0a020, #b07000); border: 1px solid #ffd700; color: #fff; font-weight: bold; border-radius: 10px; padding: 8px 16px; cursor: pointer; }
+.fb-send:disabled { opacity: 0.6; cursor: default; }
+.fb-msg { min-height: 1.2em; text-align: center; font-size: 0.85rem; color: #7bed9f; }
+.fb-msg.bad { color: #ff8a8a; }
+.home-big-btn.hb-fb .hb-ic { color: #ffcf4a; }
+.dm-msg { white-space: pre-wrap; }
+.dbg-fbrow { flex-wrap: wrap; }
+.dbg-fbrow .dbg-ctext { white-space: pre-wrap; flex: 1 1 200px; }

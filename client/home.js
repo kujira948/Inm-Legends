@@ -93,6 +93,7 @@
             if (this.newsUnread()) nb.appendChild(mk('span', '', 'hb-badge', '新'));
             const D = this.rankData.all, me = D && D.me;
             btn('hb-rank', '🏆', 'ランキング', me && me.rank ? `あなた ${me.rank}位` : '全体・ジャンル別', () => this.openRank());
+            btn('hb-fb', '📮', '意見箱', '管理する人に届く', () => window.Feedback && Feedback.open());
         },
 
         // ---------------- 🏆 ランキング（全体・ジャンル別） ----------------

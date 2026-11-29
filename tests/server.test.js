@@ -273,6 +273,24 @@ module.exports = async function serverTest() {
             ok((await adm(N, 'wipe', { pid: pM.pid })).ok === false && (await adm(N, 'timeout', { pid: pM.pid, min: 5 })).ok === false, 'モデレーターは、データ消去や管理者へのタイムアウトはできない');
             ok((await adm(N, 'role', { pid: pM.pid, role: '' })).ok === false, 'モデレーターは権限を渡せない');
             await adm(M, 'role', { pid: pN.pid, role: '' });
+            // 📮 意見箱: 権限のある人（オンライン）にすぐ届く・続けては送れない・一覧に出る・オフラインだった人には次につないだときに届く
+            {
+                const F = await client('Iken', 'acc_f_' + Date.now()); await sleep(150);
+                F.send(JSON.stringify({ type: 'feedback', cat: 'idea', text: '新しい曲がほしい' })); await sleep(250);
+                const got = last(M, 'fb_new');
+                ok((last(F, 'fb_res') || {}).ok === true && got && got.item.text === '新しい曲がほしい' && got.item.name === 'Iken' && got.item.cat === 'idea' && !last(N, 'fb_new') && !/acc_f_/.test(JSON.stringify(got)), '📮 意見箱: 送った意見が、権限のある人にだけすぐ届く（token は出さない）');
+                F.send(JSON.stringify({ type: 'feedback', cat: 'bug', text: 'もう1つ' })); await sleep(200);
+                ok((last(F, 'fb_res') || {}).ok === false, '📮 意見箱: 続けては送れない');
+                ok(((await adm(M, 'fb')).fb || []).some(x => x.text === '新しい曲がほしい'), '📮 意見箱: 🛠 の一覧に出る');
+                const tokM2 = 'acc_m2_' + Date.now(), M2 = await client('Kanri2', tokM2); await sleep(150);
+                const pM2 = ((await adm(M, 'list', { q: 'Kanri2' })).players.list || [])[0];
+                await adm(M, 'role', { pid: pM2.pid, role: 'mod' }); M2.close(); await sleep(200);
+                const F2 = await client('Iken2', 'acc_f2_' + Date.now()); await sleep(150);
+                F2.send(JSON.stringify({ type: 'feedback', cat: 'bug', text: 'オフラインのあいだの意見' })); await sleep(250);
+                const M3 = await client('Kanri2', tokM2); await sleep(300);
+                ok(M3.msgs.some(x => x.type === 'fb_new' && x.late && x.item.text === 'オフラインのあいだの意見'), '📮 意見箱: オフラインだった権限のある人には、次につないだときに届く');
+                await adm(M, 'role', { pid: pM2.pid, role: '' }); F.close(); F2.close(); M3.close();
+            }
             // 名前の変更・データ消去・アカウント消去・キック
             ok((await adm(M, 'rename', { pid: pN.pid, name: 'へんこう' })).ok && (last(N, 'adm_rename') || {}).name === 'へんこう', '開発者のツール: 名前を変えられる');
             ok((await adm(M, 'wipe', { pid: pN.pid })).ok && !!last(N, 'adm_wipe'), '開発者のツール: データ消去（本人の端末にも消すように知らせる）');

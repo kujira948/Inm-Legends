@@ -34,6 +34,7 @@
             switch (d.type) {
                 case 'adm_role': this.role = d.role || null; break;
                 case 'adm_res':
+                    if (d.fb) { this.fb = d.fb; if (this.isShown()) this.render(); break; }
                     if (d.players) { this.data = d; if (d.role) this.role = d.role; if (this.isShown()) this.render(); }
                     else { if (d.text) this.say((d.ok ? '✅ ' : '⚠ ') + d.text, !d.ok); if (d.ok) this.refresh(); }
                     break;
@@ -79,12 +80,13 @@
             const B = this.box.querySelector('.hub-popup-body'); B.innerHTML = '';
             const who = mk('div', 'dbg-who', `あなたは「${ROLE_JP[this.isAdmin() ? 'owner' : this.role] || '？'}」`);
             const tabs = mk('div', 'dbg-tabs');
-            [['players', '👥 プレイヤー'], ['chat', '💬 チャット'], ['log', '📜 記録']].concat(this.isAdmin() ? [['local', '🧪 この端末']] : []).forEach(([k, l]) => { const b = mk('button', k === this.tab ? 'on' : '', l); b.onclick = () => { this.tab = k; this.render(); }; tabs.appendChild(b); });
+            [['players', '👥 プレイヤー'], ['chat', '💬 チャット'], ['fb', '📮 意見箱'], ['log', '📜 記録']].concat(this.isAdmin() ? [['local', '🧪 この端末']] : []).forEach(([k, l]) => { const b = mk('button', k === this.tab ? 'on' : '', l); b.onclick = () => { this.tab = k; if (k === 'fb') this.req('fb'); this.render(); }; tabs.appendChild(b); });
             B.append(who, tabs);
             const body = mk('div', 'dbg-body'); B.appendChild(body);
             if (this.tab === 'players') this.renderPlayers(body);
             else if (this.tab === 'chat') this.renderChat(body);
             else if (this.tab === 'log') this.renderLog(body);
+            else if (this.tab === 'fb') this.renderFb(body);
             else this.renderLocal(body);
             B.appendChild(mk('div', 'dbg-note' + (/^⚠/.test(this.note) ? ' bad' : ''), this.note || 'ボタンを押すと、サーバーに頼みます'));
         },
@@ -158,6 +160,23 @@
                 const r = mk('div', 'dbg-chatrow');
                 const t = new Date(m.time || 0);
                 r.append(mk('span', 'dbg-ctime', `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`), mk('b', '', m.name), mk('span', 'dbg-ctext', m.text), this.btn('🗑', () => this.req('chatdel', { id: m.id }), 'danger small'));
+                L.appendChild(r);
+            });
+            P.appendChild(L);
+        },
+        // 📮 意見箱: 送られた意見（新しい順・100件）。届いたときは 💌 にも出る
+        onFeedback(it) { if (this.fb && !this.fb.some(x => x.id === it.id)) this.fb.unshift(it); if (this.isShown() && this.tab === 'fb') this.render(); },
+        renderFb(P) {
+            const L = mk('div', 'dbg-list'), list = this.fb || [];
+            P.appendChild(mk('div', 'dbg-count', `意見 ${list.length}件（新しい順）`));
+            if (!this.fb) L.appendChild(mk('div', 'dbg-empty', '読みこみ中…'));
+            else if (!list.length) L.appendChild(mk('div', 'dbg-empty', 'まだありません'));
+            list.forEach(x => {
+                const r = mk('div', 'dbg-chatrow dbg-fbrow');
+                const reply = this.btn('💌', () => { if (window.DM) DM.open(x.from, '📮 ' + x.name); }, 'small');
+                reply.title = '個人チャットで返事（相手がオンラインのときだけ届く）';
+                r.append(mk('span', 'dbg-ctime', ago(x.at)), mk('b', '', `${x.name} ${x.catJp}`), mk('span', 'dbg-ctext', x.text), reply);
+                if (this.lv() >= 2) r.appendChild(this.btn('🗑', () => { this.req('fbdel', { id: x.id }); this.fb = this.fb.filter(y => y.id !== x.id); this.render(); }, 'danger small'));
                 L.appendChild(r);
             });
             P.appendChild(L);

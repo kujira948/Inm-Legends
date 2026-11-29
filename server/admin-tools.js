@@ -8,13 +8,19 @@
 //   権限はプレイヤーの記録（Store のユーザー）に role として残す。自分と同じかえらい人には何もできない
 //   プレイヤーはサーバーの中の token ではなく、token から作った番号（pid）で指す（token はパスワードと同じなので外に出さない）
 //   タイムアウト: 決めた時間、全体チャットと個人チャットに書けない（muteUntil）。ゲームは遊べる
+//   📮 意見箱（2026-11-30）: だれでも { type: 'feedback', cat, text } を送れる。サーバーは Store の feedback に残し、
+//     権限のある人（管理者・副管理者・モデレーター）がオンラインなら、すぐ { type: 'fb_new' } で届ける（個人チャットに出る）。
+//     オフラインだった人には、次につないだとき（onRegister）に、まだ見ていない分を届ける（seen: 見た人の pid）。
+//     30秒に1回・1日10回まで。🛠 の「📮 意見箱」タブで一覧（action 'fb'）・消す（'fbdel'・副管理者から）
 // =====================================================================
 const crypto = require('crypto');
 const WebSocket = require('ws');
 
 const LEVEL = { owner: 3, sub: 2, mod: 1 };
 const ROLE_JP = { owner: '管理者', sub: '副管理者', mod: 'モデレーター' };
-const NEED = { list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, role: 3 };
+const NEED = { list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, role: 3 };
+const FB_CAT = { bug: '🐞 不具合', idea: '💡 要望', other: '💬 その他' };
+const FB_MAX = 300, FB_GAP_MS = 30000, FB_PER_DAY = 10;
 
 module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, startElo, chat, onlineChanged }) {
     const send = (ws, o) => { try { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(o)); } catch (e) {} };
@@ -66,6 +72,12 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         if (act === 'chatdel') {
             const n = chat.remove(m => m.id === data.id);
             if (n) record(ws, 'チャットを1つ消した'); reply(ws, n > 0, n ? 'チャットを消しました。' : 'そのチャットはもうありません。'); return true;
+        }
+        if (act === 'fb') { reply(ws, true, '', { fb: Store.getFeedback().slice(-100).reverse().map(fbOut) }); return true; }
+        if (act === 'fbdel') {
+            const list = Store.getFeedback(), n = list.length, next = list.filter(i => i.id !== data.id);
+            if (next.length !== n) { Store.setFeedback(next); record(ws, '意見箱の意見を1つ消した'); }
+            reply(ws, next.length !== n, next.length !== n ? '意見を消しました。' : 'その意見はもうありません。'); return true;
         }
         if (act === 'chatclear') { const n = chat.remove(() => true); record(ws, `チャットを全部消した（${n}件）`); reply(ws, true, `チャットを${n}件消しました。`); return true; }
         // ここからは、だれか1人にすること
@@ -123,15 +135,49 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         }
         return true;
     }
-    // つないだとき: 権限を知らせる・オフラインの間に消されたものを片づける
+    // ---------------- 📮 意見箱 ----------------
+    const fbOut = i => ({ id: i.id, at: i.at, name: i.name, pid: i.pid, from: i.from, cat: i.cat, catJp: FB_CAT[i.cat] || FB_CAT.other, text: i.text });
+    // 権限のある人に届ける（見たことにする）
+    function fbDeliver(w, item, late) {
+        const me = pidOf(w.userToken);
+        send(w, { type: 'fb_new', item: fbOut(item), late: !!late });
+        if (!item.seen.includes(me)) item.seen.push(me);
+    }
+    function feedback(ws, data) {
+        if (data.type !== 'feedback') return false;
+        const t = ws.userToken, d = t && Store.getUser(t);
+        const no = text => { send(ws, { type: 'fb_res', ok: false, text }); return true; };
+        if (!d) return no('サーバーにつながってから送ってください。');
+        const text = String(data.text || '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, 500);
+        if (text.length < 2) return no('意見を書いてください。');
+        const now = Date.now(), day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+        if (ws.lastFb && now - ws.lastFb < FB_GAP_MS) return no('続けて送れません。少し待ってください。');
+        if (!d.fb || d.fb.day !== day) d.fb = { day, n: 0 };
+        if (d.fb.n >= FB_PER_DAY) return no(`1日に${FB_PER_DAY}回まで送れます。また明日送ってください。`);
+        ws.lastFb = now; d.fb.n++; Store.setUser(t, d);
+        const item = { id: now.toString(36) + crypto.randomBytes(3).toString('hex'), at: now, name: ws.playerName || 'ゲスト', pid: pidOf(t), from: ws.playerId, cat: FB_CAT[data.cat] ? data.cat : 'other', text, seen: [] };
+        let n = 0;
+        for (const w of sockets()) if (w !== ws && w.readyState === WebSocket.OPEN && w.userToken && roleOf(w)) { fbDeliver(w, item); n++; }
+        const list = Store.getFeedback().concat([item]);
+        Store.setFeedback(list.length > FB_MAX ? list.slice(-FB_MAX) : list);
+        console.log(`[意見箱] ${item.name}: ${FB_CAT[item.cat]} ${text.slice(0, 60)}`);
+        send(ws, { type: 'fb_res', ok: true, text: '📮 送りました。ありがとう！' + (n ? '' : '（管理する人が次に来たときに届きます）') });
+        return true;
+    }
+
+    // つないだとき: 権限を知らせる・オフラインの間に消されたものを片づける・まだ見ていない意見を届ける
     function onRegister(ws) {
         const t = ws.userToken; if (!t) return;
         const r = roleOf(ws); if (r) send(ws, { type: 'adm_role', role: r });
+        if (r) {
+            const me = pidOf(t), list = Store.getFeedback(), unseen = list.filter(i => !i.seen.includes(me) && i.pid !== me).slice(-30);
+            if (unseen.length) { unseen.forEach(i => fbDeliver(ws, i, true)); Store.setFeedback(list); }
+        }
         const d = Store.getUser(t); if (!d) return;
         if (d.wipePending) { d.wipePending = false; Store.setUser(t, d); send(ws, { type: 'adm_wipe' }); }
         if (d.acctRemoved) { d.acctRemoved = false; Store.setUser(t, d); send(ws, { type: 'adm_acct_removed' }); }
     }
     // チャット・個人チャットが書けないとき、その理由
     function muted(ws) { const ms = muteLeft(ws.userToken); return ms ? `タイムアウト中なので、チャットは書けません（あと${fmtLeft(ms)}）。` : null; }
-    return { handle, onRegister, muted, roleOf, _pidOf: pidOf };
+    return { handle, feedback, onRegister, muted, roleOf, _pidOf: pidOf };
 };

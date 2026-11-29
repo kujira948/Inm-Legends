@@ -104,4 +104,59 @@
         }
     };
     window.DM = DM;
+
+    // =====================================================================
+    // 📮 意見箱（2026-11-30）: 不具合・要望・その他を、権限のある人（管理者・副管理者・モデレーター）に直接送る
+    //   送る: { type: 'feedback', cat, text }（500文字まで・30秒に1回・1日10回まで）→ サーバー（admin-tools.js）
+    //   権限のある人には fb_new が届き、💌 個人チャットに「📮 名前」として出る（そのまま返事もできる。相手がオンラインなら届く）
+    //   🛠 開発者のツールの「📮 意見箱」タブに一覧がある
+    // =====================================================================
+    const FB_CATS = [['bug', '🐞 不具合'], ['idea', '💡 要望'], ['other', '💬 その他']];
+    const mkE = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    const Feedback = {
+        cat: 'idea', draft: '', box: null, sending: false,
+        open() {
+            const box = mkE('div', 'fb-box'); this.box = box;
+            const m = window.Hub && Hub.popup('📮 意見箱', '', box); if (m) m.dataset.kind = 'feedback';
+            this.render();
+        },
+        render() {
+            const B = this.box; if (!B) return;
+            B.innerHTML = '';
+            B.appendChild(mkE('div', 'fb-lead', '管理する人に、直接とどきます（ほかの人には見えません）'));
+            const cats = mkE('div', 'fb-cats');
+            FB_CATS.forEach(([k, l]) => { const b = mkE('button', 'fb-cat' + (k === this.cat ? ' on' : ''), l); b.onclick = () => { this.cat = k; this.render(); }; cats.appendChild(b); });
+            const ta = mkE('textarea', 'fb-text'); ta.maxLength = 500; ta.rows = 5; ta.value = this.draft;
+            ta.placeholder = this.cat === 'bug' ? 'どのゲームで、何をしたら、どうなったか' : this.cat === 'idea' ? 'こうしてほしい・こんなものがほしい' : '感想など';
+            const cnt = mkE('div', 'fb-count', `${ta.value.length} / 500`);
+            ta.oninput = () => { this.draft = ta.value; cnt.textContent = `${ta.value.length} / 500`; };
+            const send = mkE('button', 'fb-send', this.sending ? '送っています…' : '📮 送る'); send.disabled = this.sending;
+            send.onclick = () => this.send();
+            this.msgEl = mkE('div', 'fb-msg', this.msg || '');
+            B.append(cats, ta, cnt, send, this.msgEl);
+        },
+        send() {
+            const text = (this.draft || '').trim();
+            if (text.length < 2) { this.show('意見を書いてください。', true); return; }
+            if (typeof socket === 'undefined' || !socket || socket.readyState !== WebSocket.OPEN) { this.show('サーバーにつながっていません。', true); return; }
+            socket.send(JSON.stringify({ type: 'feedback', cat: this.cat, text }));
+            this.sending = true; this.render();
+            clearTimeout(this._t); this._t = setTimeout(() => { if (this.sending) { this.sending = false; this.show('返事がありません。もう一度送ってください。', true); } }, 8000);
+        },
+        show(t, bad) { this.msg = (bad ? '⚠ ' : '') + t; this.render(); if (this.msgEl) this.msgEl.classList.toggle('bad', !!bad); },
+        onServer(d) {
+            if (d.type === 'fb_res') {
+                this.sending = false; clearTimeout(this._t);
+                if (d.ok) this.draft = '';
+                this.show(d.text || '', !d.ok);
+                try { if (window.SoundManager) SoundManager.sfx('ui', d.ok ? 'achieve' : 'error', { gap: 0 }); } catch (e) {}
+            } else if (d.type === 'fb_new' && d.item) {
+                // 権限のある人へ: 💌 個人チャットに出す（その人がオンラインなら、そのまま返事ができる）
+                const it = d.item;
+                DM.onServer({ type: 'dm', from: it.from || ('fb_' + it.id), name: '📮 ' + it.name, text: `📮 意見箱 ${it.catJp}${d.late ? '（' + new Date(it.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '）' : ''}\n${it.text}`, time: it.at });
+                if (window.Debug && Debug.onFeedback) Debug.onFeedback(it);
+            }
+        }
+    };
+    window.Feedback = Feedback;
 })();
