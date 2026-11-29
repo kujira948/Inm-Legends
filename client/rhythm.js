@@ -28,7 +28,11 @@
         { id: 'cola', name: 'コーラのあわ', bpm: 140, len: 70, seed: 23 },
         { id: 'secret', name: 'シークレット・ラッシュ', bpm: 172, len: 76, seed: 37 },
         { id: 'matsuri', name: '🏮 稲むら祭り', bpm: 96, len: 78, seed: 53 },
-        { id: 'neon', name: '⚡ ネオン・チャージ', bpm: 190, len: 68, seed: 71 }
+        { id: 'neon', name: '⚡ ネオン・チャージ', bpm: 190, len: 68, seed: 71 },
+        { id: 'lofi', name: '☕ 雨あがりのカフェ', bpm: 82, len: 80, seed: 89 },
+        { id: 'chip', name: '👾 ピコピコ大冒険', bpm: 152, len: 68, seed: 97 },
+        { id: 'rock', name: '🎸 いなむーロック', bpm: 164, len: 66, seed: 101 },
+        { id: 'trance', name: '🌠 流れ星トランス', bpm: 138, len: 64, seed: 113 }
     ];
     // 曲と難しさごとのレベル（1〜15）: ノーツの多さから
     const LV_CACHE = {};

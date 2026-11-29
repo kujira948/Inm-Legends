@@ -453,7 +453,7 @@ module.exports = async function browserTest() {
                 const songs = document.querySelectorAll('#rh-songs button').length;
                 return { failed: !!P.failed, hp: P.hp, songs, title: R.el.title.textContent };
             })()`);
-            ok(r.failed && r.hp === 0 && r.songs === 6 && /Lv\d+/.test(r.title), `音ゲー: 5曲＋ランダム・曲ごとのレベル・HPが0で失敗 (${r.title})`);
+            ok(r.failed && r.hp === 0 && r.songs === 10 && /Lv\d+/.test(r.title), `音ゲー: 9曲＋ランダム・曲ごとのレベル・HPが0で失敗 (${r.title})`);
             await sleep(2200);
             ok(await A(`document.getElementById('rh-dialog-body').textContent.includes('FAILED')`), '音ゲー: 失敗の結果が出る');
             await A(`RhythmGame.start({ calib: true }); window.__cal = setInterval(() => { const R = RhythmGame, P = R.play; if (!P || !P.calib) return; const t = R.now(); for (const n of P.notes) if (!n.done && t - n.t >= 0.03 && t - n.t < 0.06) R.hit(0); }, 4); 1`);
