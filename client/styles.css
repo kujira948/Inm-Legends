@@ -2760,3 +2760,4 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 /* 🏠 ホームの背景のスキンをつけているとき: ホームの画面をすかして、奥の背景を見せる */
 body.sk-home #menu.overlay { background: rgba(10, 12, 20, 0.42); }
 body.sk-home #bg-canvas { opacity: 0.35; }
+@media (max-width: 480px) { .sk-tabs { gap: 3px; } .sk-tab { width: 36px; height: 34px; font-size: 1rem; } }
