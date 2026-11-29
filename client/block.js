@@ -23,8 +23,12 @@
     const BASE_COLORS = Object.assign({}, COLORS); // 🎨 スキンを外したときにもどす色
     // 🎨 スキン（skins.js）: pal（ミノの色）・st（形: def / jelly / pixel / neon / gem）。
     //   盤を描く前に、その盤の持ち主のスキンに切りかえる（自分の盤は MY・相手の盤は相手のスキン・CPU は標準）
-    let STYLE = 'def', MY = null, BGSRC = null;
-    function useSkin(d) { Object.assign(COLORS, BASE_COLORS, (d && d.pal) || {}); STYLE = (d && d.st) || 'def'; BGSRC = (d && d.bg) || null; }
+    //   st 'img': ミノの絵（sheet: 横に I O T S Z J L おじゃま の8マス・tools/gen_skins.py）。色から何番目の絵かをさがす（SHEET_IDX）
+    let STYLE = 'def', MY = null, BGSRC = null, SHEET = null, SHEET_IDX = {};
+    function useSkin(d) {
+        Object.assign(COLORS, BASE_COLORS, (d && d.pal) || {}); STYLE = (d && d.st) || 'def'; BGSRC = (d && d.bg) || null; SHEET = (d && d.sheet) || null;
+        SHEET_IDX = {}; 'IOTSZJLG'.split('').forEach((k, i) => { SHEET_IDX[COLORS[k]] = i; });
+    }
     // 🖼 盤の地の色（スキンの模様の画像があれば、くり返して敷く）
     const PATS = new WeakMap();
     function boardFill(x) {
@@ -827,7 +831,8 @@
     function endlessBest() { try { return JSON.parse(localStorage.getItem('inamu_block_endless') || '{}'); } catch (e) { return {}; } }
     function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; }
     function block(x, px, py, cs, color) {
-        if (STYLE !== 'def') { skinBlock(x, px + 1, py + 1, cs - 2, color); return; }
+        if (STYLE === 'img') { const im = SHEET && window.Skins && Skins.image(SHEET), i = SHEET_IDX[color]; if (im && i !== undefined) { const c = im.naturalHeight; x.drawImage(im, i * c, 0, c, c, px, py, cs, cs); return; } }
+        else if (STYLE !== 'def') { skinBlock(x, px + 1, py + 1, cs - 2, color); return; }
         x.fillStyle = color; x.fillRect(px + 1, py + 1, cs - 2, cs - 2);
         x.fillStyle = 'rgba(255,255,255,0.28)'; x.fillRect(px + 1, py + 1, cs - 2, Math.max(2, cs * 0.18));
         x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(px + 1, py + cs - 1 - Math.max(2, cs * 0.14), cs - 2, Math.max(2, cs * 0.14));
@@ -881,11 +886,11 @@
     BG.skin = d => { MY = d || null; useSkin(MY); }; // 🎨 自分のスキン（skins.js）
     // 🎨 スキンの見本（スキンの画面）: T・O・I・L を並べて描く
     BG.preview = (c, d) => {
-        const x = c.getContext('2d'), keep = { col: Object.assign({}, COLORS), st: STYLE, bg: BGSRC }, cs = 13;
+        const x = c.getContext('2d'), keep = { col: Object.assign({}, COLORS), st: STYLE, bg: BGSRC, sh: SHEET, idx: SHEET_IDX }, cs = 13;
         useSkin(d);
         x.fillStyle = boardFill(x); x.fillRect(0, 0, c.width, c.height);
         [['T', 6, 17, [[1, 0], [0, 1], [1, 1], [2, 1]]], ['O', 52, 17, [[0, 0], [1, 0], [0, 1], [1, 1]]], ['I', 86, 4, [[0, 0], [0, 1], [0, 2], [0, 3]]], ['L', 104, 17, [[0, 0], [0, 1], [0, 2], [1, 2]].map(([a, b]) => [a, b - 1])]].forEach(([t, ox, oy, cl]) => cl.forEach(([a, b]) => block(x, ox + a * cs, oy + b * cs, cs, COLORS[t])));
-        Object.assign(COLORS, keep.col); STYLE = keep.st; BGSRC = keep.bg;
+        Object.assign(COLORS, keep.col); STYLE = keep.st; BGSRC = keep.bg; SHEET = keep.sh; SHEET_IDX = keep.idx;
     };
     window.BlockGame = BG;
     window.BlockEngine = { Game, cpuStep, attackOf, CELLS };

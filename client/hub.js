@@ -377,3 +377,36 @@
     window.RoomsUI = RoomsUI;
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => Hub.init()); else Hub.init();
 })();
+
+// =====================================================================
+// ⬜ 0キーの画面（2026-11-30）: 文字を入れているとき以外に 0 を押すと、白い画面に「読みこみ中」の輪だけが出る。もう一度 0 で元にもどる
+//   出ている間: ほかのキーはゲームに届かない・音は止める（AudioContext を止める。リズムは音の時計なので、曲も止まる）
+//   0 はいなむーの「10番目のユニット」のキーでもあるが、こちらが先（捕まえて、ゲームには渡さない）
+// =====================================================================
+(function () {
+    'use strict';
+    let box = null, prevTitle = '';
+    const typing = t => !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)));
+    const shown = () => !!(box && !box.hidden);
+    function show(on) {
+        if (!box) {
+            box = document.createElement('div'); box.id = 'zero-screen'; box.hidden = true;
+            box.innerHTML = '<div class="zero-spin" aria-label="読み込み中"></div>';
+            document.body.appendChild(box);
+        }
+        box.hidden = !on;
+        try { const SM = window.SoundManager; if (SM && SM.ctx) { if (on && SM.ctx.state === 'running') { SM.ctx.suspend(); box.dataset.snd = '1'; } else if (!on && box.dataset.snd) { SM.ctx.resume(); delete box.dataset.snd; } } } catch (e) {}
+        if (on) { prevTitle = document.title; document.title = '読み込み中...'; } else if (prevTitle) document.title = prevTitle;
+    }
+    const isZero = e => e.key === '0' || e.code === 'Digit0' || e.code === 'Numpad0';
+    window.addEventListener('keydown', e => {
+        if (isZero(e) && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing && !typing(e.target)) {
+            e.preventDefault(); e.stopImmediatePropagation();
+            if (!e.repeat) show(!shown());
+            return;
+        }
+        if (shown()) { e.preventDefault(); e.stopImmediatePropagation(); } // 白い画面の間は、ゲームにキーを渡さない
+    }, true);
+    window.addEventListener('keyup', e => { if (shown() || (isZero(e) && !typing(e.target))) e.stopImmediatePropagation(); }, true);
+    window.ZeroScreen = { show, shown };
+})();

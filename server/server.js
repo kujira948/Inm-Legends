@@ -546,6 +546,7 @@ wss.on('connection', (ws) => {
                     else if (want) { ws.playerName = want; ws.nameOk = true; ws.send(JSON.stringify({ type: 'name_ok', name: want })); }
                     else if (!ws.nameOk) ws.playerName = 'ゲスト';
                     if (typeof data.device === 'string') ws.device = data.device.slice(0, 30);
+                    if (typeof data.devId === 'string' && /^[\w-]{6,40}$/.test(data.devId)) ws.devId = data.devId; // 📱 端末の番号（アカウントは1つの端末で1つまで）
                     setSkins(ws, data.skins);
                     if (!ws.connectedAt) ws.connectedAt = Date.now();
                     connectedPlayers.set(ws, { id: ws.playerId, name: ws.playerName });

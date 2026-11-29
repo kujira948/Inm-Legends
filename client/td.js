@@ -1127,10 +1127,14 @@
             x.clearRect(0, 0, c.width, c.height);
             if (st.shake > 0) x.translate((Math.random() - 0.5) * st.shake * 14, (Math.random() - 0.5) * st.shake * 14);
             x.imageSmoothingEnabled = false;
+            // 🖼 スキンの地面・道の画像（128px で2マス分・くり返す）。読みこむまでは色
+            const pat = src => { const im = src && window.Skins && Skins.image(src); if (!im) return null; const k = src + '@' + cs; this._pats = this._pats || {}; if (!this._pats[k]) { const p = x.createPattern(im, 'repeat'); try { p.setTransform(new DOMMatrix([cs * 2 / im.naturalWidth, 0, 0, cs * 2 / im.naturalWidth, 0, 0])); } catch (e) {} this._pats[k] = p; } return this._pats[k]; };
+            const gPat = pat(th.gimg), pPat = pat(th.pimg);
             for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
                 const path = st.pathCells.has(gx + ',' + gy);
-                x.fillStyle = path ? ((gx + gy) % 2 ? th.p1 : th.p2) : ((gx + gy) % 2 ? th.g1 : th.g2);
+                x.fillStyle = (path ? pPat : gPat) || (path ? ((gx + gy) % 2 ? th.p1 : th.p2) : ((gx + gy) % 2 ? th.g1 : th.g2));
                 x.fillRect(X(gx, gy), Y(gx, gy), cs + 1, cs + 1);
+                if (!path && gPat && (gx + gy) % 2) { x.fillStyle = 'rgba(0,0,0,0.07)'; x.fillRect(X(gx, gy), Y(gx, gy), cs, cs); } // マス目がわかるように
                 if (path) {
                     x.fillStyle = th.edge;
                     const t = Math.max(2, cs * 0.06);

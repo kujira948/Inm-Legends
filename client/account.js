@@ -48,6 +48,7 @@
         isAdmin() { const i = this.info(); return !!(i && i.admin); }, // サーバーが「管理者」のアカウントと言ったときだけ
         info() { try { return JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); } catch (e) { return null; } },
         setInfo(o) { try { if (o) localStorage.setItem(ACC_KEY, JSON.stringify(o)); else localStorage.removeItem(ACC_KEY); } catch (e) {} },
+        devId() { return DEV; }, // 📱 この端末の番号（ログアウトしても消えない。アカウントは1つの端末で1つまで）
         device() {
             const u = navigator.userAgent || '';
             const kind = /iPad|Tablet/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'タブレット' : /Mobi|Android|iPhone/i.test(u) ? 'スマホ' : 'パソコン';
@@ -191,7 +192,7 @@
                 n.oninput = keep; p.oninput = keep;
                 const row = mk('div', 'acct-btns');
                 if (!this.confirmLogin) {
-                    const mkb = mk('button', 'acct-create', '＋ 新しく作る'); mkb.onclick = () => { keep(); this.busy = true; this.note = '作っています…'; this.renderPanel(); if (!this.send({ type: 'acct_create', name: n.value, pass: p.value })) { this.busy = false; this.note = 'サーバーにつないでいます。少し待ってから、もう一度押してください。'; this.renderPanel(); } };
+                    const mkb = mk('button', 'acct-create', '＋ 新しく作る'); mkb.onclick = () => { keep(); this.busy = true; this.note = '作っています…'; this.renderPanel(); if (!this.send({ type: 'acct_create', name: n.value, pass: p.value, devId: DEV })) { this.busy = false; this.note = 'サーバーにつないでいます。少し待ってから、もう一度押してください。'; this.renderPanel(); } };
                     const lg = mk('button', 'acct-login', '🔑 ログイン'); lg.onclick = () => { keep(); if (!n.value || !p.value) { this.note = 'アカウント名とパスワードを入れてください。'; this.renderPanel(); return; } this.confirmLogin = true; this.note = ''; this.renderPanel(); };
                     row.append(mkb, lg);
                     body.appendChild(row);

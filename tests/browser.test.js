@@ -418,7 +418,7 @@ module.exports = async function browserTest() {
             ok(r.claim > 0, 'デイリーミッション: 終わったミッションの報酬を受け取れる (+' + r.claim + ')');
             ok(Math.abs(r.tree - 1.1) < 0.001 && r.treeCost.leaf === 1 && r.treeCost.star === 0, '農園のスキルツリー: 🍀実りの葉で覚えると強くなる（生産 ×1.1・スターは使わない）');
             ok(r.farmAch.star === 1 && r.farmAch.leaf === 5 && r.farmAch.leaf2 === 5 && r.farmAch.again === 0, '農園の実績: スターは少なめ（★1で🌟1）・🍀実りの葉がもらえる（★1で🍀5・1回だけ） ' + JSON.stringify(r.farmAch));
-            ok(r.skin.okMono && r.skin.monoI === '#e8e8e8' && r.skin.okWood && r.skin.chessAttr === 'wood' && !r.skin.noJewel && r.skin.cards === 5 && r.skin.pv === 5 && r.skin.myPiece && r.skin.foePlain && r.skin.chessOff && r.skin.noInamu && r.skin.all && r.skin.spent === 3500, '🎨 スキン: スターで買って、つける・もどす（自分の駒だけスキン・CPUの駒は標準・いなむーと農園にはない・高いものは買えない） ' + JSON.stringify(r.skin));
+            ok(r.skin.okMono && r.skin.monoI === '#2f9bff' && r.skin.okWood && r.skin.chessAttr === 'wood' && !r.skin.noJewel && r.skin.cards === 5 && r.skin.pv === 5 && r.skin.myPiece && r.skin.foePlain && r.skin.chessOff && r.skin.noInamu && r.skin.all && r.skin.spent === 3500, '🎨 スキン: スターで買って、つける・もどす（自分の駒だけスキン・CPUの駒は標準・いなむーと農園にはない・高いものは買えない） ' + JSON.stringify(r.skin));
             ok(r.score > 0, 'ランキングの点が計算される (' + r.score + ')');
             // 🏅 実績を20こずつ追加（全部のゲーム）・キングは記録から取れる実績がある
             const ac = await A(`(() => { const n = {}; for (const g of Meta.GAME_ORDER) n[g] = Meta.list(g).length;

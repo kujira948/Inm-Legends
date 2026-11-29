@@ -6,6 +6,9 @@
 //     この端末で遊ぶ → 前の端末に最新の記録を送ってもらってから（最大3秒）入れかわる
 //   ログインされたら、前からの端末に知らせる（オフラインなら、次につないだときに知らせる）
 //   パスワードは scrypt（塩つき）で保存。まちがいが続くとしばらくログインできない
+//   📱 1つの端末で作れるアカウントは1つ（2026-11-30）: ブラウザの端末の番号（inamu_device_id・ログアウトしても消えない）を
+//      acct_create の devId で受け取り、account.dev に残す。同じ番号のアカウントがあれば作らない（管理者は別）。
+//      前からのアカウントは、はじめて dev 付きでつないだ端末の番号を残す（onRegister）
 //
 //   ブラウザ → サーバー
 //     acct_create { name, pass }   この端末のデータにアカウントを作る
@@ -64,6 +67,7 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets, reti
         ws.acctToken = token;
         const d = accountOf(token);
         if (!d) return;
+        if (!d.account.dev && ws.devId) { d.account.dev = ws.devId; Store.setUser(token, d); } // 前からのアカウント: 作った端末の番号がわからないので、はじめての端末を残す
         const cur = active.get(token);
         const isActive = !cur || cur === ws || cur.readyState !== WebSocket.OPEN;
         if (isActive) active.set(token, ws);
@@ -90,6 +94,7 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets, reti
         return list.length > 8;
     }
     function validName(name) { const n = String(name || '').normalize('NFKC').trim(); return n.length >= 2 && n.length <= 16 && !/[\u0000-\u001f<>]/.test(n) ? n : null; }
+    function validDev(v) { return typeof v === 'string' && /^[\w-]{6,40}$/.test(v) ? v : null; }
     function validPass(p) { return typeof p === 'string' && p.length >= 4 && p.length <= 64; }
 
     function create(ws, data) {
@@ -103,9 +108,13 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets, reti
         if (d.account) return send(ws, { type: 'acct_error', reason: 'この端末は、もうアカウント「' + d.account.name + '」に連携しています。' });
         const key = keyOf(name);
         if (findToken(key)) return send(ws, { type: 'acct_error', reason: 'そのアカウント名は、もう使われています。' });
+        const dev = validDev(data.devId) || ws.devId || null;
+        if (dev && key !== ADMIN_NAME) {
+            for (const [t, u] of Store.users) if (u && u.account && u.account.dev === dev && u.account.key !== ADMIN_NAME) return send(ws, { type: 'acct_error', reason: `この端末では、もうアカウント「${u.account.name}」を作っています。アカウントは1つの端末で1つまでです（ログインはできます）。` });
+        }
         if (key === ADMIN_NAME && !(process.env.ADMIN_KEY && data.pass === process.env.ADMIN_KEY)) return send(ws, { type: 'acct_error', reason: 'その名前は使えません。' });
         const salt = crypto.randomBytes(16).toString('hex');
-        d.account = { name, key, salt, hash: hash(data.pass, salt), created: now() };
+        d.account = { name, key, salt, hash: hash(data.pass, salt), created: now(), dev };
         Store.setUser(token, d);
         active.set(token, ws); ws.acctToken = token;
         send(ws, { type: 'acct_ok', mode: 'create', name, admin: key === ADMIN_NAME });

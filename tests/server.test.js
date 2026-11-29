@@ -172,8 +172,17 @@ module.exports = async function serverTest() {
             const up = last(B2, 'online_players_update');
             ok(up && up.players.some(p => p.name === 'A' && p.activity === '麻雀（CPU）'), 'オンラインの一覧に、していることが出る（麻雀（CPU））');
             const D = await client('Dan', 'ci_D_' + Date.now()); await sleep(150);
-            D.send(JSON.stringify({ type: 'acct_create', name: 'dan_acct', pass: 'pass1234' })); await sleep(250);
+            D.send(JSON.stringify({ type: 'acct_create', name: 'dan_acct', pass: 'pass1234', devId: 'dev_same_123' })); await sleep(250);
             D.close(); await sleep(250);
+            // 📱 同じ端末（端末の番号が同じ）では、2つ目のアカウントは作れない（ログアウトして新しい token になっても）
+            {
+                const D2 = await client('Dan2', 'ci_D2_' + Date.now()); await sleep(150);
+                D2.send(JSON.stringify({ type: 'acct_create', name: 'dan_acct2', pass: 'pass1234', devId: 'dev_same_123' })); await sleep(250);
+                ok(/1つの端末で1つまで/.test((last(D2, 'acct_error') || {}).reason || '') && !last(D2, 'acct_ok'), '📱 アカウントは1つの端末で1つまで（同じ端末の2つ目は作れない）');
+                D2.send(JSON.stringify({ type: 'acct_create', name: 'dan_acct3', pass: 'pass1234', devId: 'dev_other_456' })); await sleep(250);
+                ok(!!last(D2, 'acct_ok'), '📱 ちがう端末なら作れる');
+                D2.close(); await sleep(100);
+            }
             const Gs = await client('Gsuto', 'ci_G_' + Date.now()); await sleep(150); Gs.close(); await sleep(250);
             A.send(JSON.stringify({ type: 'get_offline' })); await sleep(200);
             const off = last(A, 'offline_players');

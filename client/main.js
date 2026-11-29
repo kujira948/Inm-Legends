@@ -3200,7 +3200,8 @@ function sendRegisterPlayerName() {
             name: name,
             token: CloudSyncManager.token, // レート表示用（サーバーは他の人には送らない）
             device: window.Account ? Account.device() : '', // 👤 アカウント連携のお知らせに出す（スマホ・パソコン）
-            skins: window.Skins ? Skins.mine() : null // 🎨 つけているスキン（対戦の相手の画面にも出す）
+            skins: window.Skins ? Skins.mine() : null, // 🎨 つけているスキン（対戦の相手の画面にも出す）
+            devId: window.Account && Account.devId ? Account.devId() : '' // 📱 端末の番号（アカウントは1つの端末で1つまで）
         }));
     }
 }

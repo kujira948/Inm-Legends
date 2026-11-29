@@ -258,6 +258,8 @@
                 if (p) {
                     const pe = document.createElement('div');
                     pe.className = 'bg-piece bg-piece-' + s.game + this.skinCls(p.o); // 🎨 駒は持ち主のスキン
+                    const skn = (this.seats[p.o] || {}).skin;
+                    if (s.game === 'chess' && s.n === 2 && skn && window.Skins) Skins.chessPiece(pe, skn, p.o, p.t); // ♟ 2人のチェスは駒の絵
                     pe.textContent = E.label(s, p) + (s.game === 'chess' ? '\uFE0E' : ''); // ♟ が絵文字にならないように
                     const ang = ((s.rot[p.o] - k + 4) % 4) * 90;
                     if (s.game === 'shogi') {

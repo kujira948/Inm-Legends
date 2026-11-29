@@ -436,7 +436,7 @@
             x.beginPath(); x.moveTo(laneX(0, judgeY, 0), judgeY); x.lineTo(laneX(LANES - 1, judgeY, 1), judgeY); x.stroke(); x.shadowBlur = 0;
             const t = this.now();
             const span = 2.6 / (this.speed * 0.35 + 0.3); // 画面に見える秒数
-            const yOf = tt => { const f = 1 - (tt - t) / span; return topY + (judgeY - topY) * Math.pow(Math.max(0, f), 1.3); };
+            const yOf = tt => { const f = 1 - (tt - t) / span; return topY + (judgeY - topY) * Math.pow(Math.max(0, f), 1.12); }; // 1.12: 奥でおそくなりすぎない（前は 1.3）
             // 拍の線
             for (let b = Math.ceil(t / P.chart.beat); b * P.chart.beat < t + span; b++) {
                 if (b < 0) continue;
@@ -540,6 +540,7 @@
     // 🎨 スキンの形のノーツ（x1〜x2: 横のはば・th: 高さ）
     function skinNote(x, x1, x2, y, th, col) {
         const w = x2 - x1, r = th / 2;
+        if (NOTE_ST === 'jelly' || NOTE_ST === 'spark' || NOTE_ST === 'crystal') { skinNote2(x, x1, x2, y, th, col); return; }
         const pill = () => { x.beginPath(); x.moveTo(x1 + r, y - r); x.lineTo(x2 - r, y - r); x.arc(x2 - r, y, r, -Math.PI / 2, Math.PI / 2); x.lineTo(x1 + r, y + r); x.arc(x1 + r, y, r, Math.PI / 2, -Math.PI / 2); x.closePath(); };
         if (NOTE_ST === 'petal') { // 桜: まんなかに花
             pill(); x.fillStyle = col; x.shadowColor = col; x.shadowBlur = 8; x.fill(); x.shadowBlur = 0;
@@ -559,6 +560,30 @@
             const b = Math.max(1, Math.round(th * 0.15));
             x.fillStyle = '#000'; x.fillRect(x1, y - r - b, w, th + b * 2); x.fillStyle = col; x.fillRect(x1 + b, y - r, w - b * 2, th);
             x.fillStyle = 'rgba(255,255,255,0.7)'; x.fillRect(x1 + b, y - r, w - b * 2, b); x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(x1 + b, y + r - b, w - b * 2, b);
+        }
+    }
+    // 🎨 深海のクラゲ（すきとおった傘と足）・花火大会（光の線と星）・オーロラ（氷の結晶）
+    function skinNote2(x, x1, x2, y, th, col) {
+        const w = x2 - x1, r = th / 2, cx = x1 + w / 2;
+        if (NOTE_ST === 'jelly') {
+            const g = x.createLinearGradient(0, y - r, 0, y + r); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, col); g.addColorStop(1, col + '55');
+            x.shadowColor = col; x.shadowBlur = 14; x.fillStyle = g;
+            x.beginPath(); x.moveTo(x1, y + r * 0.6); x.quadraticCurveTo(x1, y - r * 1.4, cx, y - r * 1.4); x.quadraticCurveTo(x2, y - r * 1.4, x2, y + r * 0.6); x.closePath(); x.fill();
+            x.shadowBlur = 0; x.strokeStyle = col + 'aa'; x.lineWidth = Math.max(1, th * 0.12);
+            const t = performance.now() / 260;
+            for (let i = 1; i < 6; i++) { const tx = x1 + w * i / 6; x.beginPath(); x.moveTo(tx, y + r * 0.6); x.quadraticCurveTo(tx + Math.sin(t + i) * th * 0.4, y + r * 1.4, tx, y + r * 2.2); x.stroke(); }
+        } else if (NOTE_ST === 'spark') {
+            x.shadowColor = col; x.shadowBlur = 16; x.strokeStyle = col; x.lineWidth = th * 0.7; x.lineCap = 'round';
+            x.beginPath(); x.moveTo(x1 + r, y); x.lineTo(x2 - r, y); x.stroke();
+            x.shadowBlur = 0; x.strokeStyle = '#fffbe8'; x.lineWidth = Math.max(1.5, th * 0.25); x.beginPath(); x.moveTo(x1 + r, y); x.lineTo(x2 - r, y); x.stroke(); x.lineCap = 'butt';
+            const tw = 0.8 + 0.3 * Math.sin(performance.now() / 90 + x1);
+            [x1 + r, x2 - r].forEach(sx => { const R = th * 1.1 * tw; x.fillStyle = '#ffffff'; x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? R * 0.3 : R; x.lineTo(sx + Math.cos(a) * rr, y + Math.sin(a) * rr); } x.closePath(); x.fill(); });
+        } else {
+            const g = x.createLinearGradient(x1, y - r, x1, y + r); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, col); g.addColorStop(1, '#ffffff');
+            x.shadowColor = col; x.shadowBlur = 12; x.fillStyle = g;
+            x.beginPath(); x.moveTo(x1, y); x.lineTo(x1 + th, y - r); x.lineTo(x2 - th, y - r); x.lineTo(x2, y); x.lineTo(x2 - th, y + r); x.lineTo(x1 + th, y + r); x.closePath(); x.fill();
+            x.shadowBlur = 0; x.strokeStyle = 'rgba(255,255,255,0.85)'; x.lineWidth = 1; x.stroke();
+            x.beginPath(); x.moveTo(x1 + th, y - r); x.lineTo(cx, y + r); x.lineTo(x2 - th, y - r); x.strokeStyle = 'rgba(255,255,255,0.5)'; x.stroke();
         }
     }
     // 🖼 画像を、すき間なくいっぱいに（はみ出たところは切る）
