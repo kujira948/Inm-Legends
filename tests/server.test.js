@@ -273,6 +273,21 @@ module.exports = async function serverTest() {
             ok((await adm(M, 'acctdel', { pid: pN.pid })).ok && !!last(N, 'adm_acct_removed'), '開発者のツール: アカウントを消せる');
             const Z = await client('Z', 'acc_z_' + Date.now()); await sleep(150);
             Z.send(JSON.stringify({ type: 'acct_login', name: 'けされる人', pass: 'pass1234' })); await sleep(250);
+            // 👤 ログインしたら、それまでのゲストの記録は消える（接続が切れても作り直さない）・タイムアウトはアカウントへ引きつぐ
+            {
+                const host = await client('Hostacc', 'acc_h_' + Date.now()); await sleep(150);
+                host.send(JSON.stringify({ type: 'acct_create', name: 'ひきつぎ', pass: 'pass1234' })); await sleep(250);
+                const G = await client('Guesty', 'acc_g_' + Date.now()); await sleep(150);
+                const pG = ((await adm(M, 'list', { q: 'Guesty' })).players.list || [])[0];
+                await adm(M, 'timeout', { pid: pG.pid, min: 30 });
+                G.send(JSON.stringify({ type: 'acct_login', name: 'ひきつぎ', pass: 'pass1234' })); await sleep(250);
+                ok(!!last(G, 'acct_ok'), 'ゲストの端末がアカウントにログインできる');
+                G.close(); await sleep(300);
+                const L2 = await adm(M, 'list', { q: '' });
+                ok(!L2.players.list.some(p => p.name === 'Guesty'), 'ログインしたら、それまでのゲストの記録は消える（接続が切れても作り直さない）');
+                ok(L2.players.list.some(p => p.acct === 'ひきつぎ' && p.mute > Date.now()), 'ゲストのときのタイムアウトは、アカウントへ引きつぐ');
+                host.close();
+            }
             ok(/ちがいます/.test((last(Z, 'acct_error') || {}).reason || ''), '消したアカウントにはログインできない');
             let closed = false; N.on('close', () => { closed = true; });
             ok((await adm(M, 'kick', { pid: pN.pid })).ok && !!last(N, 'adm_kicked'), '開発者のツール: キックできる');

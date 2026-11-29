@@ -22,6 +22,47 @@
 </head>
 
 <body>
+    <!-- ⏳ ロード画面（2026-11-29）: 最初に読みこむ間、組み立てとちゅうの画面を見せない。
+         ページ・画像・文字（フォント）・ホームの組み立てがそろったら消える（10秒たっても消える）。styles.css より先に出すので、見た目はここに書く -->
+    <div id="boot" role="status" aria-label="読みこみ中">
+        <style>
+            #boot { position: fixed; inset: 0; z-index: 99999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+                background: radial-gradient(ellipse at 50% 30%, #1b2445 0%, #0e1323 60%, #0a0d19 100%); color: #e8ecf8; font-family: "DotGothic16", sans-serif; transition: opacity 0.4s ease; }
+            #boot.out { opacity: 0; pointer-events: none; }
+            #boot .boot-logo { width: 92px; height: 92px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 30px rgba(255, 207, 74, 0.25); animation: bootFloat 1.6s ease-in-out infinite; }
+            #boot .boot-title { font-size: 1.6rem; font-weight: bold; color: #ffcf4a; letter-spacing: 0.06em; text-shadow: 0 0 18px rgba(255, 207, 74, 0.35); }
+            #boot .boot-bar { width: min(260px, 70vw); height: 8px; border-radius: 999px; background: #1a2238; border: 1px solid #2c3858; overflow: hidden; }
+            #boot .boot-bar i { display: block; height: 100%; width: 12%; border-radius: 999px; background: linear-gradient(90deg, #36a96f, #ffcf4a); transition: width 0.35s ease; }
+            #boot .boot-msg { font-size: 0.85rem; color: #9aa7c7; }
+            @keyframes bootFloat { 50% { transform: translateY(-6px); } }
+        </style>
+        <img class="boot-logo" src="icons/icon-192.png" alt="">
+        <div class="boot-title">いなむーレジェンズ</div>
+        <div class="boot-bar"><i></i></div>
+        <div class="boot-msg">読みこみ中…</div>
+        <script>
+            (function () {
+                var boot = document.getElementById('boot'), bar = boot.querySelector('.boot-bar i'), msg = boot.querySelector('.boot-msg');
+                var steps = { dom: 0, load: 0, font: 0, home: 0 }, done = false;
+                function set() {
+                    var n = steps.dom + steps.load + steps.font + steps.home;
+                    bar.style.width = (12 + n * 22) + '%';
+                    if (n >= 4) finish();
+                }
+                function finish() {
+                    if (done) return; done = true;
+                    bar.style.width = '100%'; msg.textContent = 'できました';
+                    setTimeout(function () { boot.classList.add('out'); setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); }, 450); }, 200);
+                }
+                document.addEventListener('DOMContentLoaded', function () { steps.dom = 1; set(); });
+                window.addEventListener('load', function () { steps.load = 1; set(); });
+                var fr = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+                fr.then(function () { steps.font = 1; set(); }, function () { steps.font = 1; set(); });
+                window.__bootReady = function () { steps.home = 1; set(); }; // home.js がホームを組み立て終わったら呼ぶ
+                setTimeout(finish, 10000); // 何かがおくれても、10秒で消す
+            })();
+        </script>
+    </div>
     <canvas id="bg-canvas"></canvas>
 
     <!-- ハンバーガーメニューボタン (左上に常時表示) -->

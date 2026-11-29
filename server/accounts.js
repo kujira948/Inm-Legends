@@ -30,7 +30,7 @@ const MAX_CLOUD = 512 * 1024;             // 遊びの記録の大きさの上�
 const KEY_RE = /^inamu_[\w]{1,60}$/;
 const send = (ws, o) => { if (ws && ws.readyState === WebSocket.OPEN) { try { ws.send(JSON.stringify(o)); } catch (e) {} } };
 
-module.exports = function createAccounts({ Store, getOrCreateUser, sockets }) {
+module.exports = function createAccounts({ Store, getOrCreateUser, sockets, retireGuest }) {
     const active = new Map();     // token -> 遊んでいる端末の ws
     const fails = new Map();      // アカウント -> { n, until }
     const wsTries = new WeakMap();// ws -> [時刻...]
@@ -131,6 +131,8 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets }) {
         if (token === ws.userToken) return send(ws, { type: 'acct_error', reason: 'この端末は、もうそのアカウントです。' });
         notify(token, `📱 ${deviceOf(ws)}が、アカウント「${d.account.name}」に連携しました（${new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}）`, ws);
         send(ws, { type: 'acct_ok', mode: 'login', name: d.account.name, token, cloud: d.cloud || null });
+        // この端末がそれまで使っていたゲストの記録は消す（オフラインの一覧やランキングに、同じ人が2人いるように見えないように）
+        if (retireGuest) retireGuest(ws.userToken, token);
     }
 
     // この端末で遊ぶ: 前の端末に最新の記録を送ってもらってから入れかわる

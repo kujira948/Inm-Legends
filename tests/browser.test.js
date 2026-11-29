@@ -17,6 +17,7 @@ module.exports = async function browserTest() {
         await br.call('Page.navigate', { url: 'about:blank' }, N0.sessionId); // このページはもう使わない（重くならないように）
         const A = await br.open(url, { name: 'Aoi' });
         ok(await A(`document.title`) === 'いなむーレジェンズ', 'ホーム画面が開く');
+        { let gone = false; for (let i = 0; i < 40 && !gone; i++) { gone = await A(`!document.getElementById('boot')`); if (!gone) await sleep(250); } ok(gone, 'ロード画面: 読みこみ終わると消える'); }
         await sleep(800);
         ok((await A(`document.getElementById('progress-summary').textContent`)).includes('称号') && await A(`(() => { const t = document.getElementById('top-right'); return !!t && !t.hidden && /🌟/.test(t.textContent) && /実績/.test(t.textContent) && !!t.querySelector('#btn-account') && /デイリー/.test(document.querySelector('#menu .home-main').textContent); })()`), 'ホームに称号・デイリー、右上に🌟スターと実績が出る');
         // すべての音が鳴らせる

@@ -168,6 +168,7 @@
     };
     Home.HOW = 'ゲームごとに「遊んだ時間（1分で1点）」「実績（そのゲームの実績を全部とると2000点）」「勝ち・クリアなど」を合わせて、その平方根（√）×30 がそのゲームの点です。全体の点は、9つのゲームの点の合計。\n\n√ なので、1つのゲームだけをたくさん遊ぶより、いろいろなゲームを同じくらい遊ぶほうが点が高くなります。\n\nジャンル別は、そのジャンルのゲームの点の合計です（🥤 いなむー: いなむーレジェンズ・キング・農園／🎲 テーブルゲーム: 将棋・チェス・麻雀・リバーシ／🎮 ほかのゲーム: ブロック・リズム）。';
     window.Home = Home;
-    const go = () => setTimeout(() => Home.init(), 0);
+    // ホームを組み立て終わったら、⏳ ロード画面（index.html の #boot）に知らせる。アイコンの置きかえなどが終わるよう少し待つ
+    const go = () => setTimeout(() => { try { Home.init(); } finally { setTimeout(() => { if (window.__bootReady) window.__bootReady(); }, 150); } }, 0);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();

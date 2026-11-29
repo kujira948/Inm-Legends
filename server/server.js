@@ -34,10 +34,29 @@ const RATING_SEASON = 2;
 function newUser() {
     return { elo: START_ELO, deck: null, discoveredChimeras: [], name: 'ゲスト', ratedGames: 0, season: RATING_SEASON };
 }
+// 👤 アカウントにログインした端末の、それまでのゲストの番号（token）。記録は消したので、もう作り直さない（サーバーを起動しなおすまで）
+const retiredGuests = new Set();
 function getOrCreateUser(token) {
     let d = Store.getUser(token);
-    if (!d) { d = newUser(); Store.setUser(token, d); }
+    if (!d) { d = newUser(); if (retiredGuests.has(token)) return d; Store.setUser(token, d); }
     return d;
+}
+// ログインしたら、それまでのゲストの記録（アカウントのないもの）を消す。権限とタイムアウトはアカウントへ引きつぐ
+function retireGuest(oldToken, newToken) {
+    const g = oldToken && Store.getUser(oldToken);
+    if (!g || g.account || oldToken === newToken) return false;
+    const a = Store.getUser(newToken);
+    if (a) {
+        if (g.role && !a.role) a.role = g.role;
+        if ((g.muteUntil || 0) > (a.muteUntil || 0)) a.muteUntil = g.muteUntil;
+        Store.setUser(newToken, a);
+    }
+    Store.deleteUser(oldToken);
+    retiredGuests.add(oldToken);
+    // 今つながっている、その番号の接続からも外す（切れるときに記録を書き直さないように）
+    for (const w of connectedPlayers.keys()) if (w.userToken === oldToken) w.userToken = null;
+    console.log(`[アカウント] ログインしたので、ゲストの記録を消しました（${g.name || 'ゲスト'}）`);
+    return true;
 }
 // 新しいシーズンになっていたら、全員のレートを最初の値に戻す
 function applySeasonReset() {
@@ -69,6 +88,7 @@ app.get('/api/userdata', (req, res) => {
 app.post('/api/userdata', (req, res) => {
     const token = getUserToken(req);
     if (!token) return res.status(400).json({ error: 'token required' });
+    if (retiredGuests.has(token)) return res.json({ ok: true }); // ログインして消したゲストの番号には保存しない
     const d = getOrCreateUser(token);
     const { deck, discoveredChimeras, name } = req.body || {};
     if (Array.isArray(deck) && deck.length >= 1 && deck.length <= 10 && deck.every(k => typeof k === 'string' && k.length <= 40)) d.deck = deck;
@@ -157,7 +177,7 @@ function currentWeeklyRule(now = Date.now()) {
 const hostPlayerName = process.env.HOST_NAME || 'いなむーレジェンズ サーバー';
 let connectedPlayers = new Map(); // ws -> { id, name }
 // 👤 アカウント連携（accounts.js）
-const Accounts = require('./accounts')({ Store, getOrCreateUser, sockets: () => connectedPlayers.keys() });
+const Accounts = require('./accounts')({ Store, getOrCreateUser, sockets: () => connectedPlayers.keys(), retireGuest });
 // 🛠 開発者のツール（プレイヤーの一覧・タイムアウト・キック・データ消去・アカウント消去・権限）
 const AdminTools = require('./admin-tools')({
     Store, Accounts, sockets: () => connectedPlayers.keys(), scoreOf: (d, k) => scoreOf(d, k), startElo: START_ELO, onlineChanged: () => broadcastOnlinePlayers(),
