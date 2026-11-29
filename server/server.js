@@ -277,7 +277,7 @@ function offlinePlayers() {
     for (const ws of connectedPlayers.keys()) if (ws.userToken) online.add(ws.userToken);
     const out = [];
     for (const [t, d] of Store.users) {
-        if (online.has(t)) continue;
+        if (online.has(t) || !d.account) continue; // アカウントのない人（ゲスト）は出さない（2026-11-29）
         out.push({ name: d.name || 'ゲスト', elo: typeof d.elo === 'number' ? d.elo : START_ELO, score: scoreOf(d, 'all'), lastSeen: d.lastSeen || 0, rated: d.ratedGames || 0 });
     }
     out.sort((a, b) => b.lastSeen - a.lastSeen);

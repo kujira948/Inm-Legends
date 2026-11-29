@@ -325,7 +325,7 @@ module.exports = async function browserTest() {
                 s.resCur = null; F.startResearch('tap'); s.resCur.end -= s.resCur.dur * 600; F.pauseResearch(); const f = s.resProg.tap; F.startResearch('tap'); out.pause = f > 0.55 && f < 0.65 && Math.abs((s.resCur.end - Date.now()) / 1000 / s.resCur.dur - (1 - f)) < 0.02; F.pauseResearch();
                 s.auto.buy = true; s.auto.skipW = { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true }; s.rice = 1e12; const before = s.owned.join(); F.tick(); out.skip = s.owned.join() === before; s.auto.buy = false; s.auto.skipW = {};
                 out.ach = F.ACH_LIST.length >= 124 && Meta.list('farm').some(a => a.id === 'x_rice9' && a.tier === 4);
-                Object.assign(s, { tenchis: 3, ears: 150, earsSpent: 50 }); F.tick(); const g = F.gemsAvailable(); F.doSousei(g); out.sousei = g >= 2 && F.s.gems === g && F.s.ears === 0 && F.s.souseis === 1 && F.s.res.prod === 1 && F.gemMult() === 1 + g;
+                Object.assign(s, { tenchis: 3, ears: 150, earsSpent: 50 }); F.tick(); const g = F.gemsAvailable(); F.doSousei(g); out.sousei = g >= 2 && F.s.gems === g && F.s.ears === 0 && F.s.souseis === 1 && F.s.res.prod === 1 && F.gemMult() === 1;
                 F.spawnGolden(); out.gold = Math.abs(F.golden.v - 3.2 * Math.min(innerWidth - 16, 1000) / 11) < 0.01 && F.golden.y >= 70 && F.golden.y <= innerHeight; F.catchGolden();
                 // 種もみの木は何回でも・値段が上がる
                 s = F.s; s.seeds = 1000; const c1 = s.seeds; F.buyPerk('n_harvest'); const p1 = c1 - s.seeds; F.buyPerk('n_harvest'); const p2 = c1 - s.seeds - p1; out.perk = F.pl('n_harvest') === 2 && p1 === 50 && p2 > p1;
@@ -363,10 +363,18 @@ module.exports = async function browserTest() {
                 s.gems = 5; s.infG = {}; F.buyInf('G:all'); out.infG = F.infLv('G', 'all') === 1 && s.gems === 4;
                 delete s.auto.tenN; s.sperks.s_autoT = true; F.tab = 'auto'; F.renderPanel(true); const b = document.querySelector('[data-tenn="2"]'); if (b) b.click(); out.tenN = F.s.auto.tenN === 10;
                 s.chal = keepChal; return out; })()`).then(r => r.ev && r.star && r.inf && r.infG && r.tenN), '農園: イベント（大豊作で生産×3・流れ星）・無制限の強化（種もみ・宝石）・自動化の数が null にならない');
+            // 🪐 新宇宙（4段目）・使わない通貨では強くならない
+            ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keep = JSON.stringify(s); F.nextEvent = Infinity; s.ev = null; s.chal = null;
+                const m0 = F.allMult(); s.seeds += 1000; s.ears = (s.ears || 0) + 100; s.gems = (s.gems || 0) + 50; out.noBonus = Math.abs(F.allMult() - m0) < 1e-9;
+                Object.assign(s, { souseis: 3, gems: 80, gemsSpent: 0, sperks: { s_prod: true }, infG: { all: 2 } }); F.tick();
+                const g = F.kakeraAvailable(); F.tab = 'cosmos'; F.renderPanel(true); document.getElementById('if-btn-cosmos').click(); const n = F.s;
+                out.cosmos = g === 2 && n.kakera === 2 && n.cosmos === 1 && n.gems === 0 && !n.sperks.s_prod && !(n.infG || {}).all && n.souseis === 3;
+                const m1 = F.allMult(); F.buyUPerk('u_prod'); out.uperk = F.s.uperks.u_prod && F.s.kakera === 1 && Math.abs(F.allMult() / m1 - 100) < 0.01;
+                localStorage.setItem('inamu_idle', keep); F.load(); return out; })()`).then(r => r.noBonus && r.cosmos && r.uperk), '農園: 使わない種もみ・稲穂・宝石では強くならない・新宇宙（4段目の転生）で宇宙のかけら・宇宙の木');
             // ⬆ 強化を足した・転生以外の値段を下げた
             ok(await A(`(() => { const F = IdleFarm, s = F.s; F.nextEvent = Infinity; s.ev = null; const keep = JSON.stringify({ owned: s.owned, ups: s.ups, clickUps: s.clickUps, chal: s.chal });
                 s.chal = null; s.owned = s.owned.map(() => 0); s.owned[0] = 500; s.ups = {}; s.clickUps = 3;
-                const ids = F.upgrades(true).map(u => u.id), cp0 = F.clickPower(); s.ups.g_glove = true; const cp1 = F.clickPower();
+                const ids = F.upgrades(true).map(u => u.id); s.owned = s.owned.map(() => 0); const cp0 = F.clickPower(); s.ups.g_glove = true; const cp1 = F.clickPower();
                 const cheap = F.upgrades(true).find(u => u.id === 'click').cost === 25 * Math.pow(5, 3);
                 const o = JSON.parse(keep); Object.assign(s, { owned: o.owned, ups: o.ups, clickUps: o.clickUps, chal: o.chal });
                 return ids.includes('0:500') && ids.includes('0:250') && ids.includes('g_rain') && ids.includes('g_glove') && Math.abs(cp1 / cp0 - 2) < 0.2 && cheap; })()`), '農園: 強化がふえた（働き手500人までの×2・生産・タップ・キメラ）・タップの力アップが安くなった');
@@ -409,7 +417,7 @@ module.exports = async function browserTest() {
                 const s = TowerDefense.meta(); s.coins = 20000; TowerDefense.writeSave(s); TowerDefense.checkAch();
                 const k = Meta.list('king').find(a => a.id === 'coins10k'), f = Meta.list('farm').find(a => a.id === 'x_reb7');
                 return { n, king: !!(k && k.got && k.tier === 2), farm: !!(f && f.tier === 4), mj: Meta.list('mahjong').some(a => a.id === 'haitei' && a.tier === 3) }; })()`);
-            const want = { inamu: 46, king: 32, farm: 147, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 40 };
+            const want = { inamu: 46, king: 32, farm: 151, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 40 };
             ok(Object.keys(want).every(g => ac.n[g] === want[g]) && ac.king && ac.farm && ac.mj, '実績: どのゲームにも20こずつ増えた ' + JSON.stringify(ac.n));
             // 🎻 曲に楽器を足しても、譜面は前と同じ
             ok(await A(`(() => { let s = 0; for (const k of ['march', 'cola', 'secret', 'matsuri', 'neon']) for (let d = 0; d < 4; d++) for (const n of Music.chart(Music.SONGS[k], d).notes) s = (s * 31 + Math.round(n.t * 1000) + n.lane * 7 + n.type.length + (n.end ? Math.round(n.end * 1000) : 0)) % 1000000007; return s; })()`) === 396509533, 'リズム: 曲に楽器を足しても、譜面は前と同じ');

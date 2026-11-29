@@ -168,11 +168,14 @@ module.exports = async function serverTest() {
             const up = last(B2, 'online_players_update');
             ok(up && up.players.some(p => p.name === 'A' && p.activity === '麻雀（CPU）'), 'オンラインの一覧に、していることが出る（麻雀（CPU））');
             const D = await client('Dan', 'ci_D_' + Date.now()); await sleep(150);
+            D.send(JSON.stringify({ type: 'acct_create', name: 'dan_acct', pass: 'pass1234' })); await sleep(250);
             D.close(); await sleep(250);
+            const Gs = await client('Gsuto', 'ci_G_' + Date.now()); await sleep(150); Gs.close(); await sleep(250);
             A.send(JSON.stringify({ type: 'get_offline' })); await sleep(200);
             const off = last(A, 'offline_players');
             const dan = off && off.players.find(p => p.name === 'Dan');
             ok(dan && dan.lastSeen > Date.now() - 60000 && !off.players.some(p => p.name === 'A'), 'オフラインの一覧に、来たことがある人と最後に来た時間が出る（オンラインの人は出ない）');
+            ok(!off.players.some(p => p.name === 'Gsuto'), 'オフラインの一覧に、アカウントのない人（ゲスト）は出ない');
             // 🔑 開発者用コマンド
             const chatBefore = B2.msgs.filter(x => x.type === 'lobby_chat').length;
             A.send(JSON.stringify({ type: 'lobby_chat', text: '/admin wrong-key お知らせ テスト' })); await sleep(200);

@@ -351,7 +351,7 @@
             }
         },
         king: { wave(G) { inc(G, 'waves'); }, clear(G) { inc(G, 'clears'); } },
-        farm: { tap(G, d) { inc(G, 'taps', d.n || 1); }, buy(G, d) { inc(G, 'bought', d.n || 1); }, golden(G) { inc(G, 'golden'); }, rebirth(G) { inc(G, 'rebirths'); }, tenchi(G) { inc(G, 'tenchi'); }, sousei(G) { inc(G, 'sousei'); } }
+        farm: { tap(G, d) { inc(G, 'taps', d.n || 1); }, buy(G, d) { inc(G, 'bought', d.n || 1); }, golden(G) { inc(G, 'golden'); }, rebirth(G) { inc(G, 'rebirths'); }, tenchi(G) { inc(G, 'tenchi'); }, sousei(G) { inc(G, 'sousei'); }, cosmos(G) { inc(G, 'cosmos'); } }
     };
 
     // ---------------- 📅 デイリーミッション ----------------
@@ -559,7 +559,7 @@
             add('block', n(G('block').lines) / 10 + n(G('block').l40done) * 5 + (n(G('block').cpuWins) + n(G('block').onlineWins)) * 3 + Math.min(200, n(G('block').endlessBest) / 1000));
             add('rhythm', n(G('rhythm').clears) * 3);
             try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; add('king', st * 5 + n(G('king').waves) / 10); } catch (e) {}
-            add('farm', 30 * log2(G('farm').rebirths) + 60 * log2(G('farm').tenchi) + 100 * log2(G('farm').sousei));
+            add('farm', 30 * log2(G('farm').rebirths) + 60 * log2(G('farm').tenchi) + 100 * log2(G('farm').sousei) + 150 * log2(G('farm').cosmos));
             const parts = {}; let total = 0;
             for (const g of GAME_ORDER) { const v = Math.round(30 * Math.sqrt(raw[g] || 0)); parts[g] = v; total += v; }
             return { total, parts, raw };
