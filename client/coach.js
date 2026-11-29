@@ -87,12 +87,12 @@
     // ---------------- 🏰 キングディフェンス ----------------
     Coach.king = function () {
         const T = window.TowerDefense; if (!T) return;
-        T.open(); T.mapIdx = 0; T.diff = 4; T.start();
+        T.open(); T.mapIdx = 0; T.start();
         const st = () => T.st || {};
         Coach.run('king', 'キングディフェンス', [
             { text: '① 下の一覧からユニットを1つ選ぼう', target: '#td-bar', check: () => !!st().pick, enter: () => { if (T.st) T.st.mana = Math.max(T.st.mana, 200); } },
-            { text: '② 草の上をタップして置こう（盾は道の上）。敵は道を通って城へ来る', target: '#td-canvas', check: () => (st().towers || []).length >= 1 },
-            { text: '③ もう1つ置こう！ ソーダはまわりの塔を強くする', target: '#td-bar', check: () => (st().towers || []).length >= 2 },
+            { text: '② 草の上をタップして置こう（かべは道の上）。敵は道を通って城へ来る', target: '#td-canvas', check: () => (st().towers || []).length >= 1 },
+            { text: '③ もう1つ置こう！ 上の「次のウェーブ」の敵の色（属性）を見て、強いユニットをえらぶのがコツ（🔥は🌿に、💧は🔥に、🌿は💧に強い）', target: '#td-bar', check: () => (st().towers || []).length >= 2 },
             { text: '④ 「▶ 次のウェーブ」で敵をよぼう', target: '#td-btn-wave', check: () => st().wave >= 1 },
             { text: '⑤ 置いた塔をタップして「⬆ 合成」で強くしよう（同じユニットを重ねて置いても合成）', target: '#td-panel', check: () => (st().towers || []).some(t => t.lv >= 2), enter: () => { if (T.st) T.st.mana = Math.max(T.st.mana, 150); } },
             { text: '⑥ 王様のスキル ⚡雷: 押してから、敵のいる場所をタップ！', target: '#td-skills', check: () => st().skillCd && st().skillCd.thunder > 0 },

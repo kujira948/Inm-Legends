@@ -27,14 +27,14 @@ function validateBlock(st) {
     return { settings: { n, level }, max: n, min: 2, desc: `ブロック ${n}人バトル・空いた席は🤖（${CPU_JP[level]}）` };
 }
 
-const MAP_JP = ['草原の道', '川ぞいの村', '月夜のうずまき', '砂漠のジグザグ', '雪山の近道'];
-const DIFF_JP = { 4: 'とてもかんたん', 0: 'かんたん', 1: 'ふつう', 2: 'むずかしい', 3: '鬼' };
+// マップの順番・難しさは client/td.js の MAPS と同じ（2026-11-29: マップごとに難しさが決まったので、難しさはえらばない）
+const MAP_JP = ['草原の道', '月夜のうずまき', '川ぞいの村', '砂漠のジグザグ', '雪山の近道'];
+const MAP_LV = [1, 2, 3, 4, 5];
 function validateKing(st) {
     const mode = st.mode === 'vs' ? 'vs' : 'coop';
     const n = [2, 3, 4].includes(+st.n) ? +st.n : 2;
     const map = Math.max(0, Math.min(4, Math.floor(+st.map) || 0));
-    const diff = [0, 1, 2, 3, 4].includes(+st.diff) ? +st.diff : 1;
-    return { settings: { mode, n, map, diff }, max: n, min: 2, desc: `キング ${mode === 'vs' ? '⚔ 対戦' : '🤝 協力'} ${n}人まで・${MAP_JP[map]}（${DIFF_JP[diff]}）` };
+    return { settings: { mode, n, map }, max: n, min: 2, desc: `キング ${mode === 'vs' ? '⚔ 対戦' : '🤝 協力'} ${n}人まで・${MAP_JP[map]}（難しさ★${MAP_LV[map]}）` };
 }
 
 function start(game, people, settings) {
@@ -46,7 +46,7 @@ function start(game, people, settings) {
     const cpu = players.map(p => !p);
     let c = 0;
     const id = 'xg' + crypto.randomBytes(4).toString('hex');
-    const room = { id, game, players, cpu, host: 0, level: (settings && settings.level) || 3, names: players.map(p => p ? (p.playerName || 'プレイヤー') : `🤖CPU${++c}`), alive: players.map(() => true), state: game === 'reversi' ? R.create() : null, over: false, king: game === 'king' ? { mode: settings.mode, map: settings.map, diff: settings.diff } : null };
+    const room = { id, game, players, cpu, host: 0, level: (settings && settings.level) || 3, names: players.map(p => p ? (p.playerName || 'プレイヤー') : `🤖CPU${++c}`), alive: players.map(() => true), state: game === 'reversi' ? R.create() : null, over: false, king: game === 'king' ? { mode: settings.mode, map: settings.map } : null };
     rooms.set(id, room);
     const seed = crypto.randomInt(1, 2 ** 31 - 1);
     players.forEach((p, seat) => { if (!p) return; p.xgRoom = id; p.xgSeat = seat; send(p, Object.assign({ type: 'xg_start', game, seat, names: room.names, seed, cpu, host: room.host, level: room.level }, room.king || {})); });

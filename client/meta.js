@@ -1,7 +1,7 @@
 // =====================================================================
 // 🌟 スター・実績（全部のゲーム）・📅 デイリーミッション・⏱ 遊んだ時間・🏆 ランキングの点
 //   スター: 全部のゲームで使える共通のお金。実績（難しさ ★1〜★4）とデイリーミッションでもらえる
-//           使い道: キングのシークレットガチャ（これからスキンなども）
+//           使い道: 🎨 スキン（全部のゲームの見た目・skins.js）
 //           農園の実績は 🍀実りの葉（農園のスキルツリーで使う・idle.js）がもらえるので、スターは少なめ（FARM_STARS）
 //   実績: いなむー（progress.js）・キング（td.js）・農園（idle.js）は、それぞれのファイルの実績に難しさをつける
 //         将棋・チェス・麻雀・リバーシ・ブロック・リズムの実績はここ（ACH_NEW）。それぞれ約20個
@@ -31,7 +31,7 @@
     // ---------------- 前からある実績の難しさ ----------------
     const TIERS_OLD = {
         inamu: { first_game: 1, first_win: 1, online: 1, online10: 3, merge1: 1, merge100: 2, secret1: 1, secret10: 2, secretAll: 4, final: 3, throw50: 1, kill500: 2, cpu3: 2, cpu5: 3, cpu8: 4, cpu10: 4, streak3: 2, fast: 3, wall: 3, comeback: 3, sudden: 2, many: 2, event: 2, boss5: 3, boss10: 4, mission10: 2 },
-        king: { first_wave: 1, wave10: 1, boss1: 2, clear: 2, star3: 3, hard: 3, all_maps: 4, awaken: 2, max5: 3, thunder10: 3, wave50: 4, rich: 2 },
+        king: { first_wave: 1, wave10: 1, boss1: 2, clear: 2, star3: 3, hard: 3, all_maps: 4, max5: 3, thunder10: 3, wave50: 4, rich: 2 },
         farm: { rice1: 1, rice2: 1, rice3: 2, rice4: 3, rice5: 4, own1: 1, own2: 1, own3: 2, own4: 3, own5: 4, tap1: 1, tap2: 2, tap3: 3, gold1: 1, gold2: 2, gold3: 3, reb1: 2, reb2: 3, seed1: 2, lab: 3, res1: 3, chal1: 2, chal5: 4, ten1: 4 }
     };
 

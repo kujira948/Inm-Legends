@@ -218,7 +218,7 @@
             sec('🏰 キング', [
                 ['👑 コイン +10000', () => this.king(T => { T.addCoins(10000); }, 'コイン +10000')],
                 ['📖 ユニットを全部仲間に', () => this.king(T => { const s = T.meta(); T.allUnitKeys().forEach(k => { s.units[k] = s.units[k] || { lv: 0, shards: 0 }; s.units[k].shards += 50; }); T.writeSave(s); }, 'ユニットを全部仲間に（かけら+50）')],
-                ['★ 全ステージ ★3', () => this.king(T => { const s = T.meta(); s.maps = s.maps || {}; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) s.maps[i + ':' + j] = { stars: 3, best: Math.max(30, (s.maps[i + ':' + j] || {}).best || 0) }; T.writeSave(s); }, '全ステージ ★3')],
+                ['★ 全マップ ★3（全部開く）', () => this.king(T => { const s = T.meta(); for (let i = 0; i < 5; i++) s.maps[i] = { stars: 3, best: Math.max(30, (s.maps[i] || {}).best || 0) }; T.writeSave(s); }, '全マップ ★3')],
                 ['💧 マナ +1000（遊んでいる間）', () => this.king(T => { if (!T.st) return 'ステージを始めてから押してください'; T.st.mana += 1000; T.renderBar(); }, 'マナ +1000')],
                 ['❤ 城を満タン', () => this.king(T => { if (!T.st) return 'ステージを始めてから押してください'; T.st.lives = T.st.maxLives; }, '城を満タンにしました')],
                 ['⏩ ウェーブ +5', () => this.king(T => { if (!T.st) return 'ステージを始めてから押してください'; if (T.st.waveActive || T.st.spawnQ.length) return 'ウェーブの合間に押してください'; T.st.wave += 5; T.renderNext(); }, 'ウェーブ +5')],

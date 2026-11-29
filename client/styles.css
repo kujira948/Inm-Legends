@@ -2635,3 +2635,23 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .rank-row.clickable:hover { background: rgba(120, 160, 255, 0.1); }
 .lobby-chat-name.clickable:hover { text-decoration: underline; }
 @media (max-width: 520px) { .prof-ranks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .prof-game { grid-template-columns: 7.5em 1fr 4em 4.5em; } }
+
+/* ===== 🏰 キング（2026-11-29 作り直し）: マップの難しさ・属性 ===== */
+.td-map { position: relative; }
+.td-map-lv { font-size: 0.72rem; font-weight: bold; letter-spacing: 1px; text-shadow: 0 1px 0 #000; }
+.td-map.locked { filter: grayscale(0.85) brightness(0.6); cursor: not-allowed; }
+.td-map-lock { position: absolute; top: 28px; left: 50%; transform: translateX(-50%); font-size: 1.8rem; filter: drop-shadow(0 2px 3px #000); }
+.td-lvbox { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; background: rgba(0, 0, 0, 0.3); border: 1px solid #34482e; border-radius: 12px; padding: 8px 12px; }
+.td-lv-stars { font-size: 1.5rem; letter-spacing: 2px; text-shadow: 0 0 8px currentColor, 0 2px 0 #000; }
+.td-lv-name { font-weight: bold; color: #fff; }
+.td-lv-els { flex-basis: 100%; text-align: center; font-size: 0.8rem; color: #c9d6b8; }
+.td-el { font-style: normal; display: inline-block; margin: 0 2px; padding: 0 6px; border: 2px solid; border-radius: 999px; background: rgba(0, 0, 0, 0.35); color: #fff; font-weight: bold; }
+.td-dm-el, .td-card-el, .td-unit-el { position: absolute; font-style: normal; font-size: 0.7rem; line-height: 1; }
+.td-dm-el { left: -4px; top: -6px; }
+.td-card-el { left: 3px; top: 3px; }
+.td-unit-el { left: 2px; top: 2px; }
+.td-unit img, .td-dm img, .td-card img, .td-slot img, .td-detail-img, .td-gcard img { image-rendering: auto; }
+.td-next-e { border: 2px solid transparent; }
+.td-next-e canvas { image-rendering: auto; }
+.td-chart { display: flex; flex-direction: column; gap: 2px; background: rgba(0, 0, 0, 0.3); border: 1px solid #34482e; border-radius: 10px; padding: 6px 10px; margin: 6px 0; font-size: 0.78rem; color: #dfe8d4; }
+.td-detail-match { font-size: 0.78rem; color: #ffe8a8; margin: 2px 0; }
