@@ -12,7 +12,7 @@
 // =====================================================================
 (function () {
     'use strict';
-    const K = { stars: 'inamu_stars', gs: 'inamu_gstats', daily: 'inamu_daily', play: 'inamu_playtime' };
+    const K = { stars: 'inamu_stars', gs: 'inamu_gstats', daily: 'inamu_daily', weekly: 'inamu_weekly', play: 'inamu_playtime' };
     const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
     const TIER_STARS = [0, 5, 15, 40, 100];
@@ -380,6 +380,31 @@
         { id: 'ach', text: '🏅 実績を1つ解除する', target: 1, reward: 20, on: (g, t) => t === 'ach' ? 1 : 0 }
     ];
     const DAILY_N = 10, DAILY_BONUS = 100, DAILY_BONUS_COINS = 300;
+    // 📆 ウィークリーミッション（2026-11-29）: 毎週月曜0時（日本時間）に新しい7個。デイリーより大きなめあてと、大きなごほうび
+    const WEEKLY = [
+        { id: 'w_play20', text: 'どれかのゲームで20回遊ぶ（試合・曲・ステージ）', target: 20, reward: 50, on: (g, t) => isResult(g, t) ? 1 : 0 },
+        { id: 'w_games6', text: '6種類のゲームを遊ぶ', target: 6, reward: 60, sum: D => Object.keys(D.games || {}).length },
+        { id: 'w_time120', text: '合わせて120分遊ぶ', target: 120, reward: 60, sum: D => Math.floor((D.sec || 0) / 60) },
+        { id: 'w_inamu_win', text: '🥤 いなむーレジェンズで5回勝つ', target: 5, reward: 50, on: (g, t, d) => g === 'inamu' && t === 'result' && d.win ? 1 : 0 },
+        { id: 'w_board_cpu', text: '☗♟ 将棋かチェスでCPUに3回勝つ', target: 3, reward: 60, on: (g, t, d) => (g === 'shogi' || g === 'chess') && t === 'result' && d.win && d.mode === 'cpu' ? 1 : 0 },
+        { id: 'w_mj_agari', text: '🀄 麻雀で10回和了る', target: 10, reward: 50, on: (g, t, d) => g === 'mahjong' && t === 'hand' && d.win ? 1 : 0 },
+        { id: 'w_rv_win', text: '⚫ リバーシで3回勝つ', target: 3, reward: 50, on: (g, t, d) => g === 'reversi' && t === 'result' && d.win ? 1 : 0 },
+        { id: 'w_bk_lines', text: '🟦 ブロックで合わせて300ライン消す', target: 300, reward: 50, on: (g, t, d) => g === 'block' && t === 'clear' ? d.n || 0 : 0 },
+        { id: 'w_rh_play', text: '🎵 リズムを15曲遊ぶ', target: 15, reward: 50, on: (g, t) => g === 'rhythm' && t === 'result' ? 1 : 0 },
+        { id: 'w_rh_s', text: '🎵 リズムでランクSを取る', target: 1, reward: 60, on: (g, t, d) => g === 'rhythm' && t === 'result' && d.rank === 'S' ? 1 : 0 },
+        { id: 'w_td_wave', text: '🏰 キングで合わせて100ウェーブ守る', target: 100, reward: 50, on: (g, t) => g === 'king' && t === 'wave' ? 1 : 0 },
+        { id: 'w_td_clear', text: '🏰 キングでステージを3回クリア', target: 3, reward: 60, on: (g, t) => g === 'king' && t === 'clear' ? 1 : 0 },
+        { id: 'w_farm_reb', text: '🌾 農園で5回転生する', target: 5, reward: 50, on: (g, t) => g === 'farm' && t === 'rebirth' ? 1 : 0 },
+        { id: 'w_online', text: '🌐 オンラインでだれかと5回遊ぶ', target: 5, reward: 60, on: (g, t, d) => t === 'result' && d.mode === 'online' ? 1 : 0 },
+        { id: 'w_ach', text: '🏅 実績を5つ解除する', target: 5, reward: 60, on: (g, t) => t === 'ach' ? 1 : 0 },
+        { id: 'w_daily3', text: '📅 デイリーミッションを3日、全部クリアする', target: 3, reward: 80, on: (g, t) => t === 'dailyBonus' ? 1 : 0 }
+    ];
+    const WEEKLY_N = 7, WEEKLY_BONUS = 400, WEEKLY_BONUS_COINS = 1500;
+    // ミッションの種類（デイリー・ウィークリー）。どちらも同じしくみ
+    const MSETS = {
+        daily: { key: K.daily, defs: MISSIONS, n: DAILY_N, bonus: DAILY_BONUS, coins: DAILY_BONUS_COINS, period: () => today(), name: 'デイリー', icon: '📅', when: '毎日0時（日本時間）', done: '今日は全部クリア！' },
+        weekly: { key: K.weekly, defs: WEEKLY, n: WEEKLY_N, bonus: WEEKLY_BONUS, coins: WEEKLY_BONUS_COINS, period: () => weekId(), name: 'ウィークリー', icon: '📆', when: '毎週月曜0時（日本時間）', done: '今週は全部クリア！' }
+    };
 
     const Meta = {
         TIER_STARS, FARM_STARS, TIERS_OLD, GAME_NAMES, GAME_ORDER, ACH_NEW,
@@ -427,57 +452,65 @@
             data = data || {};
             const R = REDUCE[game] && REDUCE[game][type];
             if (R) { const all = this.gstats(); const G = all[game] || (all[game] = {}); try { R(G, data); } catch (e) { console.error(e); } save(K.gs, all); }
-            this.daily(game, type, data);
+            this.daily(game, type, data); this.daily(game, type, data, 'weekly');
             if (type !== 'tap') this.scan(false);
             else { clearTimeout(this._tapScan); this._tapScan = setTimeout(() => this.scan(false), 2000); }
         },
 
-        // ---------------- 📅 デイリー ----------------
-        dailyState() {
-            const day = today();
-            let D = load(K.daily, null);
-            if (!D || D.day !== day) {
-                let seed = 0; for (const ch of day) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-                const pool = MISSIONS.slice(), list = [];
-                while (list.length < DAILY_N && pool.length) { seed = (seed * 1103515245 + 12345) >>> 0; const p = pool.splice(seed % pool.length, 1)[0]; list.push({ id: p.id, prog: 0, done: false, claimed: false }); }
-                D = { day, list, games: {}, sec: 0, bonus: false };
-                save(K.daily, D);
+        // ---------------- 📅 ミッション（デイリー・ウィークリー） ----------------
+        //   kind: 'daily'（ふつう）か 'weekly'。前からの呼び方（dailyState・daily・claim・claimBonus・dailyCount）はそのまま使える
+        dailyState(kind) {
+            const M = MSETS[kind || 'daily'], per = M.period();
+            let D = load(M.key, null);
+            if (!D || (D.day || D.wk) !== per) {
+                let seed = 0; for (const ch of per + (kind && kind !== 'daily' ? kind : '')) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+                const pool = M.defs.slice(), list = [];
+                while (list.length < M.n && pool.length) { seed = (seed * 1103515245 + 12345) >>> 0; const p = pool.splice(seed % pool.length, 1)[0]; list.push({ id: p.id, prog: 0, done: false, claimed: false }); }
+                D = { day: per, list, games: {}, sec: 0, bonus: false };
+                save(M.key, D);
             }
             return D;
         },
-        daily(game, type, data) {
-            const D = this.dailyState();
+        daily(game, type, data, kind) {
+            const M = MSETS[kind || 'daily'], D = this.dailyState(kind);
             if (type === 'result' && game !== '*') D.games[game] = 1;
             let newly = [];
             for (const it of D.list) {
                 if (it.done) continue;
-                const def = MISSIONS.find(m => m.id === it.id); if (!def) continue;
+                const def = M.defs.find(m => m.id === it.id); if (!def) continue;
                 if (def.sum) it.prog = Math.min(def.target, def.sum(D));
                 else if (type) { let n = 0; try { n = def.on(game, type, data) || 0; } catch (e) {} it.prog = Math.min(def.target, it.prog + n); }
                 if (it.prog >= def.target) { it.done = true; newly.push(def); }
             }
-            save(K.daily, D);
-            newly.forEach(def => this.toast(`📅 デイリー達成！「${def.text}」 受け取ってね`));
+            save(M.key, D);
+            newly.forEach(def => this.toast(`${M.icon} ${M.name}達成！「${def.text}」 受け取ってね`));
             if (newly.length) { try { if (window.Progress) Progress.bump('missionsDone', newly.length); } catch (e) {} this.changed(); }
         },
-        claim(id) {
-            const D = this.dailyState(), it = D.list.find(x => x.id === id), def = MISSIONS.find(m => m.id === id);
+        claim(id, kind) {
+            const M = MSETS[kind || 'daily'], D = this.dailyState(kind), it = D.list.find(x => x.id === id), def = M.defs.find(m => m.id === id);
             if (!it || !def || !it.done || it.claimed) return;
-            it.claimed = true; save(K.daily, D);
-            this.addStars(def.reward, `デイリー「${def.text}」`);
+            it.claimed = true; save(M.key, D);
+            this.addStars(def.reward, `${M.name}「${def.text}」`);
             try { if (window.SoundManager) SoundManager.sfx('ui', 'achieve', { gap: 0 }); } catch (e) {}
             this.renderDaily();
         },
-        claimBonus() {
-            const D = this.dailyState();
+        claimBonus(kind) {
+            const M = MSETS[kind || 'daily'], D = this.dailyState(kind);
             if (D.bonus || !D.list.every(x => x.claimed)) return;
-            D.bonus = true; save(K.daily, D);
-            this.addStars(DAILY_BONUS, '📅 デイリー全部クリア！');
-            try { if (window.TowerDefense && TowerDefense.addCoins) TowerDefense.addCoins(DAILY_BONUS_COINS); this.toast(`👑+${DAILY_BONUS_COINS}（キングのコイン）`); } catch (e) {}
+            D.bonus = true; save(M.key, D);
+            this.addStars(M.bonus, `${M.icon} ${M.name}全部クリア！`);
+            try { if (window.TowerDefense && TowerDefense.addCoins) TowerDefense.addCoins(M.coins); this.toast(`👑+${M.coins}（キングのコイン）`); } catch (e) {}
             try { if (window.SoundManager) SoundManager.sfx('ui', 'win', { gap: 0 }); } catch (e) {}
+            if ((kind || 'daily') === 'daily') this.daily('*', 'dailyBonus', {}, 'weekly'); // ウィークリーの「デイリーを全部クリア」
             this.renderDaily();
         },
-        dailyCount() { const D = this.dailyState(); return { done: D.list.filter(x => x.done).length, claimable: D.list.filter(x => x.done && !x.claimed).length + (!D.bonus && D.list.every(x => x.claimed) ? 1 : 0), n: D.list.length }; },
+        // kind をわたさないと、デイリーとウィークリーを合わせた数
+        dailyCount(kind) {
+            const one = k => { const D = this.dailyState(k); return { done: D.list.filter(x => x.done).length, claimable: D.list.filter(x => x.done && !x.claimed).length + (!D.bonus && D.list.every(x => x.claimed) ? 1 : 0), n: D.list.length }; };
+            if (kind) return one(kind);
+            const a = one('daily'), b = one('weekly');
+            return { done: a.done + b.done, claimable: a.claimable + b.claimable, n: a.n + b.n };
+        },
 
         // ---------------- ⏱ 遊んだ時間 ----------------
         activeGame() {
@@ -497,9 +530,11 @@
             P.total[g] = (P.total[g] || 0) + 1; P.week[g] = (P.week[g] || 0) + 1;
             this._playBuf = P;
             if (++this._pc % 10 === 0) save(K.play, P);
-            const D = this.dailyState(); D.sec = (D.sec || 0) + 1; if (D.sec >= 120) D.games[g] = 1;
-            save(K.daily, D);
-            if (D.sec % 30 === 0) this.daily(null, null, null);
+            for (const kind of ['daily', 'weekly']) {
+                const D = this.dailyState(kind); D.sec = (D.sec || 0) + 1; if (D.sec >= 120) D.games[g] = 1;
+                save(MSETS[kind].key, D);
+                if (D.sec % 30 === 0) this.daily(null, null, null, kind);
+            }
         },
         playTime(g) { const P = this._playBuf || load(K.play, { total: {} }); return g ? (P.total[g] || 0) : Object.values(P.total || {}).reduce((a, b) => a + b, 0); },
 
@@ -568,34 +603,45 @@
         fillBar(b) {
             const c = this.dailyCount();
             b.querySelector('.meta-stars').textContent = `🌟 ${this.stars().toLocaleString()}`;
-            const dl = b.querySelector('.meta-daily'); dl.textContent = `📅 デイリー ${c.done}/${c.n}`; dl.classList.toggle('has', c.claimable > 0);
+            const dl = b.querySelector('.meta-daily'); dl.textContent = `📅 ミッション ${c.done}/${c.n}`; dl.classList.toggle('has', c.claimable > 0);
         },
         renderBar() {
             this.topRight();
             document.querySelectorAll('.meta-bar').forEach(b => this.fillBar(b));
             const c = this.dailyCount();
-            document.querySelectorAll('.hub-daily').forEach(b => { b.textContent = `📅 デイリーミッション ${c.done}/${c.n}`; b.classList.toggle('has', c.claimable > 0); });
+            document.querySelectorAll('.hub-daily').forEach(b => { b.textContent = `📅 ミッション ${c.done}/${c.n}`; b.classList.toggle('has', c.claimable > 0); });
+            const mb = document.getElementById('btn-missions'); if (mb) { if (mb.textContent !== '📅 ミッション') mb.textContent = '📅 ミッション'; mb.classList.toggle('has', c.claimable > 0); }
         },
         popup(title, node) { if (window.Hub && Hub.popup) return Hub.popup(title, '', node); },
-        openDaily() { this.popup('📅 デイリーミッション', this.dailyNode()); this._dailyOpen = true; },
+        openDaily(kind) { if (kind) this.missionTab = kind; this.popup('📅 ミッション', this.dailyNode()); this._dailyOpen = true; },
         renderDaily() { const m = document.getElementById('hub-popup'); if (m && !m.classList.contains('hidden') && m.querySelector('.daily-box')) { const b = m.querySelector('.hub-popup-body'); b.innerHTML = ''; b.appendChild(this.dailyNode()); } this.renderBar(); },
         dailyNode() {
-            const D = this.dailyState(), box = document.createElement('div'); box.className = 'daily-box';
+            const kind = this.missionTab === 'weekly' ? 'weekly' : 'daily', M = MSETS[kind];
+            const D = this.dailyState(kind), box = document.createElement('div'); box.className = 'daily-box';
             const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-            box.appendChild(mk('div', 'daily-note', `毎日0時（日本時間）に新しい10個。全部のゲームで進む。1つクリアで🌟、全部受け取ると 🌟${DAILY_BONUS}＋👑${DAILY_BONUS_COINS}（キング）`));
+            // タブ: デイリー・ウィークリー（受け取れるものがあると「!」）
+            const tabs = mk('div', 'daily-tabs');
+            ['daily', 'weekly'].forEach(k => {
+                const c = this.dailyCount(k), b = mk('button', k === kind ? 'on' : '', `${MSETS[k].icon} ${MSETS[k].name} ${c.done}/${c.n}`);
+                if (c.claimable) b.appendChild(mk('span', 'daily-dot', '!'));
+                b.onclick = () => { this.missionTab = k; this.renderDaily(); };
+                tabs.appendChild(b);
+            });
+            box.appendChild(tabs);
+            box.appendChild(mk('div', 'daily-note', `${M.when}に新しい${M.n}個。全部のゲームで進む。1つクリアで🌟、全部受け取ると 🌟${M.bonus}＋👑${M.coins}（キング）`));
             D.list.forEach(it => {
-                const def = MISSIONS.find(m => m.id === it.id); if (!def) return;
+                const def = M.defs.find(m => m.id === it.id); if (!def) return;
                 const row = mk('div', 'daily-row' + (it.claimed ? ' claimed' : it.done ? ' done' : ''));
                 const t = mk('div', 'daily-t'); t.append(mk('b', '', def.text));
                 const bar = mk('i', 'daily-bar'); const f = mk('i'); f.style.width = Math.round(it.prog / def.target * 100) + '%'; bar.appendChild(f);
                 t.append(bar, mk('span', 'daily-num', `${it.prog} / ${def.target}`));
                 row.appendChild(t);
-                const btn = mk('button', 'daily-claim', it.claimed ? '✅' : `🌟${def.reward}`); btn.disabled = !it.done || it.claimed; btn.onclick = () => this.claim(it.id);
+                const btn = mk('button', 'daily-claim', it.claimed ? '✅' : `🌟${def.reward}`); btn.disabled = !it.done || it.claimed; btn.onclick = () => this.claim(it.id, kind);
                 row.appendChild(btn); box.appendChild(row);
             });
             const all = D.list.every(x => x.claimed);
-            const bonus = mk('button', 'daily-bonus' + (D.bonus ? ' got' : all ? ' ready' : ''), D.bonus ? '🎉 今日は全部クリア！' : `🎁 全部クリアのごほうび 🌟${DAILY_BONUS}＋👑${DAILY_BONUS_COINS}`);
-            bonus.disabled = D.bonus || !all; bonus.onclick = () => this.claimBonus();
+            const bonus = mk('button', 'daily-bonus' + (D.bonus ? ' got' : all ? ' ready' : ''), D.bonus ? `🎉 ${M.done}` : `🎁 全部クリアのごほうび 🌟${M.bonus}＋👑${M.coins}`);
+            bonus.disabled = D.bonus || !all; bonus.onclick = () => this.claimBonus(kind);
             box.appendChild(bonus);
             return box;
         },

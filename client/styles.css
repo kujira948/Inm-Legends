@@ -2590,3 +2590,13 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
     .home-btns .home-big-btn { flex: 1 1 150px; }
 }
 .rank-box .rank-tabs button { flex: none; white-space: nowrap; }
+
+/* 🔒 アカウントがないときのアカウントの画面（閉じられない・ほかの画面より上） */
+.acct-modal.gate { z-index: 30000; background: radial-gradient(ellipse at 50% 30%, rgba(27, 36, 69, 0.97) 0%, rgba(10, 13, 25, 0.98) 100%); }
+.acct-modal.gate .acct-x { display: none; }
+/* 📅 ミッション（デイリー・ウィークリー） */
+.daily-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.daily-tabs button { position: relative; flex: 1; padding: 8px 10px; border-radius: 999px; font-weight: bold; font-size: 0.85rem; background: #1d2540; border: 1px solid #34406a; color: #c9d3ee; cursor: pointer; white-space: nowrap; }
+.daily-tabs button.on { background: rgba(255, 207, 74, 0.16); border-color: #ffcf4a; color: #fff3c4; box-shadow: 0 0 0 1px #ffcf4a inset; }
+.daily-dot { position: absolute; top: -5px; right: -3px; background: #e8384f; color: #fff; font-size: 0.68rem; border-radius: 999px; padding: 1px 6px; }
+#btn-missions.has { box-shadow: 0 0 0 2px #e8384f, 0 0 12px rgba(232, 56, 79, 0.6); }

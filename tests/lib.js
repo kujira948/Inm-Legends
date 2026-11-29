@@ -84,8 +84,17 @@ async function launchBrowser(debugPort) {
         };
         for (let i = 0; i < 60; i++) { if (await ev(`typeof gameState !== 'undefined' && typeof Progress !== 'undefined'`) === true) break; await sleep(250); }
         if (keepGate) await ev(`localStorage.setItem('inamu_tutorial_done', '1'); document.getElementById('tutorial-modal').classList.add('hidden'); 1`);
-        else await ev(`localStorage.setItem('inamu_tutorial_done', '1'); document.getElementById('tutorial-modal').classList.add('hidden');
+        else {
+            await ev(`localStorage.setItem('inamu_tutorial_done', '1'); document.getElementById('tutorial-modal').classList.add('hidden');
             document.getElementById('player-name').value = ${JSON.stringify(name)}; savePlayerName(); 1`);
+            // 🔒 アカウントがないと遊べないので、アカウントを作る（名前_ランダム・2〜16文字）
+            const acct = (name || 'T').slice(0, 8) + '_' + Math.random().toString(36).slice(2, 7);
+            await ev(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
+                for (let i = 0; i < 60 && !(typeof socket !== 'undefined' && socket && socket.readyState === 1); i++) await w(100);
+                await w(200); Account.send({ type: 'acct_create', name: ${JSON.stringify(acct)}, pass: 'testpass1' });
+                for (let i = 0; i < 60 && !Account.info(); i++) await w(100);
+                Account.gateCheck(); return !!Account.info(); })()`);
+        }
         ev.sessionId = sessionId;
         return ev;
     }

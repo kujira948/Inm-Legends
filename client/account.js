@@ -6,10 +6,12 @@
 //   遊んでいる端末だけが、20秒ごと・画面をはなれたときに記録を保存する
 //   同じアカウントで2台オンライン: あとの端末で「どちらで遊ぶか」を選ぶ
 //   main.js より先に読み込む（受け取った記録を、ほかのファイルが読む前に入れるため）
+//   🔒 2026-11-29: アカウントがないと遊べない（アカウントの画面を閉じられないように出す。gateCheck）。
+//      ログアウトすると、この端末のゲームの記録（SYNC）も消す（前は残っていて、次のゲストや次に作ったアカウントに受け継がれていた）
 // =====================================================================
 (function () {
     'use strict';
-    const SYNC = ['inamu_td_', 'inamu_idle', 'inamu_rhythm_', 'inamu_block_', 'inamu_records', 'inamu_stats', 'inamu_achievements', 'inamu_missions', 'inamu_tut', 'inamu_deck', 'inamu_discovered_chimeras', 'inamu_home_game', 'inamu_board_theme', 'inamu_player_name', 'inamu_sandbox', 'inamu_stars', 'inamu_gstats', 'inamu_daily', 'inamu_playtime'];
+    const SYNC = ['inamu_td_', 'inamu_idle', 'inamu_rhythm_', 'inamu_block_', 'inamu_records', 'inamu_stats', 'inamu_achievements', 'inamu_missions', 'inamu_tut', 'inamu_deck', 'inamu_discovered_chimeras', 'inamu_home_game', 'inamu_board_theme', 'inamu_player_name', 'inamu_sandbox', 'inamu_stars', 'inamu_gstats', 'inamu_daily', 'inamu_weekly', 'inamu_playtime'];
     const isSync = k => SYNC.some(p => k.startsWith(p));
     const ACC_KEY = 'inamu_account';          // { name, syncAt }（この端末だけ）
     const PENDING = 'inamu_pending_cloud';    // 読みこみ直す前に入れておく（sessionStorage）
@@ -25,7 +27,7 @@
         if (p) {
             sessionStorage.removeItem(PENDING);
             const o = JSON.parse(p);
-            if (o.logout) { localStorage.removeItem(ACC_KEY); localStorage.setItem('inamu_user_token', o.token); }
+            if (o.logout) { applyData({}); localStorage.removeItem(ACC_KEY); localStorage.setItem('inamu_user_token', o.token); }
             else {
                 if (o.token) localStorage.setItem('inamu_user_token', o.token);
                 if (o.cloud && o.cloud.data) applyData(o.cloud.data);
@@ -141,6 +143,7 @@
             const menu = document.getElementById('menu');
             const home = menu && !menu.classList.contains('hidden') && getComputedStyle(menu).display !== 'none' && !document.querySelector('.mg-root:not([hidden])') && !(typeof gameState !== 'undefined' && gameState.isPlaying);
             this.btn.hidden = !home;
+            this.gateCheck();
             try { if (window.Meta && Meta.topRight) Meta.topRight(); } catch (e) {} // 🌟 スター・🏅 実績も、となりに出す・かくす
         },
 
@@ -157,15 +160,23 @@
             this.panel.hidden = false;
             this.renderPanel();
         },
-        closePanel() { if (this.panel) this.panel.hidden = true; },
+        closePanel() { if (this.panel && !(this.gating && !this.info())) this.panel.hidden = true; }, // アカウントがないときは閉じられない
+        // 🔒 アカウントがないときは、閉じられないアカウントの画面を出す（作るかログインするまで遊べない）
+        gateCheck() {
+            if (this.reloading) return;
+            const need = !this.info();
+            if (need && !(this.panel && !this.panel.hidden)) { this.gating = true; this.openPanel(); }
+            if (this.panel) this.panel.classList.toggle('gate', need);
+            if (!need && this.gating) { this.gating = false; this.panel.classList.remove('gate'); this.closePanel(); }
+        },
         renderPanel() {
             if (!this.panel || this.panel.hidden) return;
             const body = this.panel.querySelector('.acct-body'); body.innerHTML = '';
             const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
             const info = this.info();
-            body.appendChild(mk('h3', '', '👤 アカウント連携'));
+            body.appendChild(mk('h3', '', this.gating && !info ? '👤 アカウントを作って遊ぼう' : '👤 アカウント連携'));
             if (!info) {
-                body.appendChild(mk('p', 'acct-lead', 'アカウントを作ると、ほかの端末（スマホ・パソコン）でも同じ記録で遊べます。アカウント名は、ゲームで出る名前とは別です。'));
+                body.appendChild(mk('p', 'acct-lead', this.gating ? '遊ぶには、アカウントが必要です。はじめての人は「＋ 新しく作る」、前に作った人は「🔑 ログイン」を押してください。アカウント名は、ゲームで出る名前とは別です。' : 'アカウントを作ると、ほかの端末（スマホ・パソコン）でも同じ記録で遊べます。アカウント名は、ゲームで出る名前とは別です。'));
                 const n = mk('input'); n.type = 'text'; n.placeholder = 'アカウント名（2〜16文字）'; n.maxLength = 16; n.autocomplete = 'username'; n.id = 'acct-name';
                 const p = mk('input'); p.type = 'password'; p.placeholder = 'パスワード（4文字以上）'; p.maxLength = 64; p.autocomplete = 'current-password'; p.id = 'acct-pass';
                 if (this._typed) { n.value = this._typed.n; p.value = this._typed.p; }
@@ -204,7 +215,7 @@
                     const out = mk('button', 'acct-cancel', '🚪 ログアウト'); out.onclick = () => { this.confirmOut = true; this.renderPanel(); };
                     row.append(sv, out);
                 } else {
-                    body.appendChild(mk('p', 'acct-warn', '⚠ この端末をアカウントから外します。この端末は新しいゲストになります（アカウントの記録はサーバーに残ります）。'));
+                    body.appendChild(mk('p', 'acct-warn', '⚠ この端末をアカウントから外します。この端末のゲームの記録は消えます（アカウントの記録はサーバーに残るので、ログインすればもどります）。'));
                     const ok = mk('button', 'acct-cancel', '🚪 ログアウトする');
                     ok.onclick = () => { if (this.state === 'active') this.upload(true); const t = 'u_' + Math.random().toString(36).slice(2, 14) + Date.now().toString(36); setTimeout(() => this.reloadWith({ logout: true, token: t, msg: '🚪 ログアウトしました' }), 400); };
                     const no = mk('button', 'acct-create', 'やめる'); no.onclick = () => { this.confirmOut = false; this.renderPanel(); };

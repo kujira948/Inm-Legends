@@ -14,12 +14,15 @@ module.exports = async function browserTest() {
         ok(await N0(`!document.getElementById('name-modal').classList.contains('hidden') && document.getElementById('name-modal-note').textContent.length > 0`), '名前が空のままでは進めない');
         await N0(`document.getElementById('name-modal-input').value = 'Mio'; document.getElementById('name-modal-ok').click(); 1`);
         ok(await N0(`document.getElementById('name-modal').classList.contains('hidden') && localStorage.getItem('inamu_player_name') === 'Mio'`), '名前を入れると決まって、先に進める');
+        // 🔒 アカウントがないと遊べない: 閉じられないアカウントの画面が出る
+        await sleep(800);
+        ok(await N0(`(() => { const m = document.getElementById('acct-modal'); if (!m || m.hidden || !m.classList.contains('gate')) return false; Account.closePanel(); m.click(); return !m.hidden && /アカウントを作って遊ぼう/.test(m.textContent) && getComputedStyle(m.querySelector('.acct-x')).display === 'none'; })()`), 'アカウントがないと、閉じられないアカウントの画面が出る（作るかログインするまで遊べない）');
         await br.call('Page.navigate', { url: 'about:blank' }, N0.sessionId); // このページはもう使わない（重くならないように）
         const A = await br.open(url, { name: 'Aoi' });
         ok(await A(`document.title`) === 'いなむーレジェンズ', 'ホーム画面が開く');
         { let gone = false; for (let i = 0; i < 40 && !gone; i++) { gone = await A(`!document.getElementById('boot')`); if (!gone) await sleep(250); } ok(gone, 'ロード画面: 読みこみ終わると消える'); }
         await sleep(800);
-        ok((await A(`document.getElementById('progress-summary').textContent`)).includes('称号') && await A(`(() => { const t = document.getElementById('top-right'); return !!t && !t.hidden && /🌟/.test(t.textContent) && /実績/.test(t.textContent) && !!t.querySelector('#btn-account') && /デイリー/.test(document.querySelector('#menu .home-main').textContent); })()`), 'ホームに称号・デイリー、右上に🌟スターと実績が出る');
+        ok((await A(`document.getElementById('progress-summary').textContent`)).includes('称号') && await A(`(() => { const t = document.getElementById('top-right'); return !!t && !t.hidden && /🌟/.test(t.textContent) && /実績/.test(t.textContent) && !!t.querySelector('#btn-account') && /ミッション/.test(document.querySelector('#menu .home-main').textContent); })()`), 'ホームに称号・ミッション、右上に🌟スターと実績が出る');
         // すべての音が鳴らせる
         const snd = await A(`(async () => { SoundManager.init(); try { await SoundManager.ctx.resume(); } catch (e) {} let n = 0, bad = 0;
             for (const tab of Object.values(SOUND_RECIPES)) for (const k of Object.keys(tab)) { try { SoundManager.play(tab[k], 0, 1, true); n++; } catch (e) { bad++; } }
@@ -141,7 +144,7 @@ module.exports = async function browserTest() {
             const rank = !pop.classList.contains('hidden') && pop.querySelectorAll('.rank-tabs button').length === 4 && !!pop.querySelector('.rank-list');
             pop.querySelector('.rank-tabs button:nth-child(3)').click(); await wait(); const genre = Home.rankKind === 'g:table' && !!Home.rankData['g:table'];
             Home.rankKind = 'all'; pop.classList.add('hidden');
-            document.querySelector('#home-btns .hb-news').click(); await wait(); const news = !!pop.querySelector('.news-guide') && !document.querySelector('#home-btns .hb-badge'); pop.classList.add('hidden');
+            document.querySelector('#home-btns .hb-news').click(); await wait(); const news = !!pop.querySelector('.news-list') && !pop.querySelector('.news-guide') && !document.querySelector('#home-btns .hb-badge'); pop.classList.add('hidden');
             document.querySelector('#home-btns .hb-rooms').click(); await wait(); const rooms = !!document.querySelector('#rooms-modal:not(.hidden) #rooms-lobby .lb-create'); RoomsUI.close();
             return rank && genre && news && rooms && !document.getElementById('home-rank') && !document.getElementById('waiting-count') && document.body.classList.contains('hub-open') && !!document.querySelector('.home-online #offline-players-list');
         })()`), 'ホーム: 部屋の一覧・お知らせ・ランキング（全体・ジャンル別）はボタン。押すと画面にリストが出る');
@@ -244,6 +247,14 @@ module.exports = async function browserTest() {
             ok(r.fab0 && r.fab1 && r.tabs && r.denied, '開発者のツール: 権限があると🛠が出る（モデレーターは「この端末」なし・サーバーが断ると知らせる） ' + JSON.stringify(r));
             ok(r.chatDel && r.long, '全体チャット: 開発者が消すと画面からも消える・50文字より長いと送らずに知らせる');
             ok(r.wipe, '開発者のデータ消去: この端末のゲームの記録が消える（端末の番号・名前は残る）');
+        }
+        // 🚪 ログアウトすると、この端末のゲームの記録が消える・アカウントの画面が出る
+        {
+            const L = await br.open(url, { name: 'Lo' });
+            await L(`localStorage.setItem('inamu_idle', JSON.stringify({ rice: 123, owned: [1,0,0,0,0,0,0,0,0,0] })); localStorage.setItem('inamu_stars', '{"stars":50}'); Account.reloadWith({ logout: true, token: 'u_logout_' + Date.now(), msg: 'bye' }); 1`).catch(() => {});
+            await sleep(2500);
+            ok(await L(`!localStorage.getItem('inamu_idle') && !localStorage.getItem('inamu_stars') && !Account.info() && /^u_logout_/.test(localStorage.getItem('inamu_user_token')) && !document.getElementById('acct-modal').hidden`), 'ログアウト: この端末のゲームの記録は消え、アカウントの画面が出る（次のゲストや次のアカウントに受け継がれない）');
+            await br.call('Page.navigate', { url: 'about:blank' }, L.sessionId);
         }
         // 🏠 部屋の一覧（全部のゲーム）: 作る → ほかの人の一覧に出る
         await A(`RoomsUI.open(); document.querySelector('#rooms-lobby .lb-create').click(); [...document.querySelectorAll('.rooms-game')].find(b => b.textContent.includes('リバーシ')).click(); document.querySelector('#rooms-create .lb-create').click(); 1`);
@@ -387,6 +398,14 @@ module.exports = async function browserTest() {
             ok(await A(`(() => { let s = 0; for (const k of ['march', 'cola', 'secret', 'matsuri', 'neon']) for (let d = 0; d < 4; d++) for (const n of Music.chart(Music.SONGS[k], d).notes) s = (s * 31 + Math.round(n.t * 1000) + n.lane * 7 + n.type.length + (n.end ? Math.round(n.end * 1000) : 0)) % 1000000007; return s; })()`) === 396509533, 'リズム: 曲に楽器を足しても、譜面は前と同じ');
             ok(await A(`(() => { const c = Music.compose(Music.SONGS.matsuri).events; return ['koto', 'shime', 'kane', 'shami', 'harm'].every(ch => c.some(e => e.ch === ch)) && ['bell', 'harm', 'ghost', 'str'].every(ch => Music.compose(Music.SONGS.march).events.some(e => e.ch === ch)); })()`), 'リズム: 曲ごとに楽器が増えている（祭り: 琴・三味線・締太鼓・鉦・篠笛 / マーチ: グロッケン・クラリネット・小太鼓・ストリングス）');
             ok(await A(`(() => { Meta.openDaily(); const n = document.querySelectorAll('.daily-row').length; Meta.openAch('shogi'); const a = document.querySelectorAll('.ach-row').length; document.querySelector('#hub-popup button').click(); return n === 10 && a >= 18; })()`), 'デイリーは10個・将棋の実績が出る');
+            // 📅 ミッション: デイリー10個・ウィークリー7個（タブ）。デイリーを全部クリアすると、ウィークリーの「デイリーを3日」が進む
+            ok(await A(`(() => { Meta.missionTab = 'daily'; Meta.openDaily(); const tabs = document.querySelectorAll('#hub-popup .daily-tabs button'); tabs[1].click();
+                const wk = document.querySelectorAll('#hub-popup .daily-row').length, title = document.querySelector('#hub-popup .hub-popup-title').textContent;
+                const W = Meta.dailyState('weekly'); const has = W.list.some(x => x.id === 'w_daily3'); const before = has ? W.list.find(x => x.id === 'w_daily3').prog : 0;
+                const D = Meta.dailyState(); D.list.forEach(x => { x.done = true; x.claimed = true; }); localStorage.setItem('inamu_daily', JSON.stringify(D)); Meta.claimBonus();
+                const after = has ? Meta.dailyState('weekly').list.find(x => x.id === 'w_daily3').prog : 1;
+                document.querySelector('#hub-popup button').click(); Meta.missionTab = 'daily';
+                return tabs.length === 2 && wk === 7 && /ミッション/.test(title) && !/デイリーミッション/.test(title) && after === before + (has ? 1 : 0) + (has ? 0 : 1) && Meta.dailyCount().n === 17; })()`), 'ミッション: デイリー（10個）とウィークリー（7個）のタブ・デイリーを全部クリアするとウィークリーが進む');
         }
         await A(`IdleFarm.close(); RhythmGame.open(); RhythmGame.songIdx = 0; RhythmGame.diff = 0; RhythmGame.start(); 1`);
         await A(`window.__rh = setInterval(() => { const R = RhythmGame, P = R.play; if (!P) return; const t = R.now(); for (const n of P.notes) if (!n.done && !n.holding && Math.abs(n.t - t) < 0.02) { R.hit(n.lane, n.type === 'flick'); if (n.type === 'hold') setTimeout(() => R.release(n.lane), (n.end - n.t) * 1000 + 30); } }, 8); 1`);

@@ -248,8 +248,8 @@
             const btns = document.createElement('div'); btns.className = 'hub-btns' + ((G.buttons || []).length > 4 ? ' hub-btns-grid' : '');
             (G.buttons || []).forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.className = 'btn-big hub-btn ' + cls + (G.tut && label.startsWith('🎓') && window.Coach && !Coach.done(G.tut) ? ' hub-new' : ''); b.textContent = label; b.onclick = fn; btns.appendChild(b); });
             const dl = document.createElement('button'); dl.className = 'btn-sub hub-how hub-daily';
-            const dc = window.Meta ? Meta.dailyCount() : { done: 0, n: 10, claimable: 0 };
-            dl.textContent = `📅 デイリーミッション ${dc.done}/${dc.n}`; dl.classList.toggle('has', dc.claimable > 0);
+            const dc = window.Meta ? Meta.dailyCount() : { done: 0, n: 17, claimable: 0 };
+            dl.textContent = `📅 ミッション ${dc.done}/${dc.n}`; dl.classList.toggle('has', dc.claimable > 0);
             dl.onclick = () => window.Meta && Meta.openDaily();
             btns.appendChild(dl);
             const how = document.createElement('button'); how.className = 'btn-sub hub-how'; how.textContent = 'ℹ 遊び方';
