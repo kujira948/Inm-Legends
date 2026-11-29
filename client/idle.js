@@ -32,12 +32,26 @@
         { k: 'RICE_SHIELD_MAGIC', name: '魔力の結界田', cost: 5.1e9, rps: 260000, desc: '魔力で一年中実る' },
         { k: 'SECRET', name: 'シークレット研究所', cost: 7.5e10, rps: 1.6e6, desc: 'キメラの力で新しい米を作る' }
     ];
-    const MILESTONES = [10, 25, 50, 100, 150, 200];
+    // 働き手の「×2」の強化（その人数になったら買える）。2026-11-29: 250・300・400・500人を足した
+    const MILESTONES = [10, 25, 50, 100, 150, 200, 250, 300, 400, 500];
+    // 💰 転生以外の値段（2026-11-29: 全体的に下げた）。働き手・強化（お米）は半分、研究の時間とスキルの木（🍀）は 0.7倍
+    const PRICE_DOWN = 0.5, LAB_DOWN = 0.7, TREE_DOWN = 0.7;
     const GLOBAL_UPS = [
         { id: 'g_fert', name: '肥料をまく', desc: '全部の生産 ×1.5', need: s => totalOwned(s) >= 50, cost: 5e5, mult: 1.5 },
         { id: 'g_canal', name: '用水路をひく', desc: '全部の生産 ×1.5', need: s => totalOwned(s) >= 150, cost: 5e8, mult: 1.5 },
         { id: 'g_mill', name: '大きな精米機', desc: '全部の生産 ×2', need: s => totalOwned(s) >= 300, cost: 5e11, mult: 2 },
-        { id: 'g_sickle', name: '黄金の鎌', desc: 'シークレットキメラのボーナス ×2', need: s => (s.golden || 0) >= 20, cost: 1e7 }
+        { id: 'g_sickle', name: '黄金の鎌', desc: 'シークレットキメラのボーナス ×2', need: s => (s.golden || 0) >= 20, cost: 1e7 },
+        // ⬆ 2026-11-29 に足した強化（生産・タップ・キメラ）
+        { id: 'g_rain', name: 'にわか雨', desc: '全部の生産 ×1.5', need: s => totalOwned(s) >= 30, cost: 5e4, mult: 1.5 },
+        { id: 'g_seedling', name: '強い苗', desc: '全部の生産 ×1.5', need: s => totalOwned(s) >= 100, cost: 5e6, mult: 1.5 },
+        { id: 'g_drone', name: 'ドローンで見回り', desc: '全部の生産 ×2', need: s => totalOwned(s) >= 400, cost: 5e13, mult: 2 },
+        { id: 'g_water', name: '水の神さま', desc: '全部の生産 ×2', need: s => totalOwned(s) >= 500, cost: 5e15, mult: 2 },
+        { id: 'g_sun', name: '太陽の光', desc: '全部の生産 ×2', need: s => totalOwned(s) >= 750, cost: 5e17, mult: 2 },
+        { id: 'g_planter', name: '自動の田植え機', desc: '全部の生産 ×2', need: s => totalOwned(s) >= 1000, cost: 5e19, mult: 2 },
+        { id: 'g_starfert', name: '星の肥料', desc: '全部の生産 ×3', need: s => totalOwned(s) >= 1500, cost: 5e22, mult: 3 },
+        { id: 'g_glove', name: '軍手', desc: 'タップ ×2', need: s => s.clickUps >= 3, cost: 5e3, tap: 2 },
+        { id: 'g_hand', name: '名人の手', desc: 'タップ ×3', need: s => s.clicks >= 2000, cost: 5e7, tap: 3 },
+        { id: 'g_bait', name: 'キメラのえさ', desc: 'シークレットキメラのボーナス ×2', need: s => (s.golden || 0) >= 50, cost: 1e9, gold: 2 }
     ];
     // 🌳 種もみの木（2026-11-28 改: 何回でも覚えられる・上限なし。値段は cost × gr^Lv）。desc(Lv) は そのLvの力
     //   （2026-11-28 弱く: Lv1 は前と同じ、Lv2 からは少しずつ。値段は買うたびに2.5倍）。val(Lv) が力
@@ -265,6 +279,7 @@
         STREE.push({ id: `x${c}_top`, icon: '👑', name, cost: 250, desc, x: c, y: TREE_Y0 + TREE_ROWS, req: [`x${c - 1}_${TREE_ROWS - 1}`, `x${c}_${TREE_ROWS - 1}`, `x${c + 1}_${TREE_ROWS - 1}`], e, v });
     });
     const TREE_H = TREE_Y0 + TREE_ROWS + 1; // 木の高さ（段）
+    STREE.forEach(n => { n.cost = Math.max(1, Math.round(n.cost * TREE_DOWN)); }); // 🍀 スキルの木の値段も下げる（2026-11-29）
     const nodeOf = id => STREE.find(x => x.id === id) || null;
     // 前の「スキルの道」（P0〜E24）で使ったスターは返す
     const OLD_LANES = { P: 0, T: 0, A: 0, C: 0, G: 0, R: 0, S: 0, E: 0 };
@@ -355,9 +370,10 @@
         treeProd() { let m = 1; if (this.tree('root')) m *= 1.1; if (this.tree('p1')) m *= 1.15; if (this.tree('p2')) m *= 1.25; if (this.tree('p3')) m *= 1 + 0.03 * this.s.owned.filter(n => n > 0).length; if (this.tree('p4')) m *= 1.5; if (this.tree('top')) m *= 2; return m * (1 + this.laneVal('P')); },
         earMult() { if (this.rule('earOff')) return 1; return 1 + (this.s.ears || 0) * this.chalRw('ear') * ((this.tree('s2') ? 0.75 : 0.5) + this.laneVal('E') + this.pv('n_ear')); },
         allMult() { return (this.rule('prodMul') || 1) * this.chalRw('prod') * this.seedMult() * this.achMult() * this.globalMult() * this.earMult() * (1 + 0.1 * this.rl('prod')) * (this.s.chals.c2 ? 1.5 : 1) * (['c3', 'c12', 'c15'].includes(this.s.chal) ? 0.1 : this.s.chal === 'c10' ? 0.01 : 1) * (this.s.chals.c6 ? 1.5 : 1) * (this.s.chals.c12 ? 2 : 1) * (this.s.chals.c14 ? 2 : 1) * (this.s.chals.c15 ? 3 : 1) * this.pv('n_harvest') * this.pv('n_all') * this.treeProd() * this.gemMult() * (1 + this.seasonMul(this.season().prod)); },
-        goldenMult() { return (this.s.ups.g_sickle ? 2 : 1) * (1 + 0.1 * this.rl('golden')) * (this.ep('e_gold') ? 3 : 1) * (this.s.sperks.s_gold ? 5 : 1) * (1 + this.laneVal('G')) * this.pv('n_gold'); },
+        globalTap() { let m = 1; for (const g of GLOBAL_UPS) if (g.tap && this.s.ups[g.id]) m *= g.tap; return m; },
+        goldenMult() { return (this.s.ups.g_sickle ? 2 : 1) * (this.s.ups.g_bait ? 2 : 1) * (1 + 0.1 * this.rl('golden')) * (this.ep('e_gold') ? 3 : 1) * (this.s.sperks.s_gold ? 5 : 1) * (1 + this.laneVal('G')) * this.pv('n_gold'); },
         labSpeed() { return Math.round(this.chalRw('lab') * (this.ep('e_lab') ? 2 : 1) * (this.s.chals.c5 ? 1.5 : 1) * (this.tree('u4') ? 1.5 : 1) * (this.s.sperks.s_lab ? 3 : 1) * (1 + this.laneVal('R')) * (this.s.chals.c9 ? 1.5 : 1) * this.pv('n_lab') * 100) / 100; },
-        resTime(r) { return r.base * Math.pow(1.7, this.rl(r.id)) / this.labSpeed(); },
+        resTime(r) { return r.base * LAB_DOWN * Math.pow(1.7, this.rl(r.id)) / this.labSpeed(); },
         canHire(i) { const c = this.s.chal, hm = this.rule('hireMax'); if (hm && i >= hm) return false; if ((c === 'c1' || c === 'c11') && i > 0) return false; if (c === 'c8' && i > 2) return false; if ((c === 'c4' || c === 'c12') && this.s.owned[i] >= 10) return false; return true; },
         unlocked(t) {
             const s = this.s;
@@ -376,19 +392,19 @@
         rpsOf(i) { return PRODUCERS[i].rps * this.s.owned[i] * this.prodMult(i) * this.allMult(); },
         rps() { let r = 0; for (let i = 0; i < PRODUCERS.length; i++) r += this.rpsOf(i); return r * (Date.now() < this.boost.until ? this.boost.mult : 1); },
         clickPower() {
-            const base = this.chalRw('tap') * (1 + this.s.clickUps) * Math.pow(2, Math.floor(this.s.clickUps / 5)) * this.seedMult() * this.achMult() * this.earMult() * this.pv('pray') * (this.s.chals.c1 ? 3 : 1) * (1 + 0.25 * this.rl('tap')) * (this.tree('t1') ? 1.5 : 1) * (this.tree('t3') ? 2 : 1) * (this.tree('top') ? 2 : 1) * (1 + this.laneVal('T')) * this.gemMult() * (this.s.chals.c8 ? 2 : 1) * (this.s.chals.c11 ? 5 : 1) * (this.s.chals.c15 ? 3 : 1) * this.pv('n_hand') * this.pv('n_all');
+            const base = this.globalTap() * this.chalRw('tap') * (1 + this.s.clickUps) * Math.pow(2, Math.floor(this.s.clickUps / 5)) * this.seedMult() * this.achMult() * this.earMult() * this.pv('pray') * (this.s.chals.c1 ? 3 : 1) * (1 + 0.25 * this.rl('tap')) * (this.tree('t1') ? 1.5 : 1) * (this.tree('t3') ? 2 : 1) * (this.tree('top') ? 2 : 1) * (1 + this.laneVal('T')) * this.gemMult() * (this.s.chals.c8 ? 2 : 1) * (this.s.chals.c11 ? 5 : 1) * (this.s.chals.c15 ? 3 : 1) * this.pv('n_hand') * this.pv('n_all');
             if (this.s.chal === 'c6') return 0; // 手作業なし
             return (base + this.rps() * 0.01 * Math.min(10, this.s.clickUps + 1)) * (1 + this.seasonMul(this.season().tap));
         },
-        cost(i, n) { const p = PRODUCERS[i], gr = this.ep('e_cheap') ? 1.13 : 1.15; let c = 0; for (let k = 0; k < n; k++) c += p.cost * Math.pow(gr, this.s.owned[i] + k); return Math.ceil(c * this.pv('haggle') * this.pv('n_cheap') * (this.s.chal === 'c7' ? 3 : 1) * (this.s.chals.c7 ? 0.95 : 1) * (1 - 0.02 * this.rl('cost')) * (this.s.chals.c4 ? 0.95 : 1) * (this.tree('u1') ? 0.95 : 1) * (1 - this.laneVal('C'))); },
+        cost(i, n) { const p = PRODUCERS[i], gr = this.ep('e_cheap') ? 1.13 : 1.15; let c = 0; for (let k = 0; k < n; k++) c += p.cost * Math.pow(gr, this.s.owned[i] + k); return Math.ceil(c * PRICE_DOWN * this.pv('haggle') * this.pv('n_cheap') * (this.s.chal === 'c7' ? 3 : 1) * (this.s.chals.c7 ? 0.95 : 1) * (1 - 0.02 * this.rl('cost')) * (this.s.chals.c4 ? 0.95 : 1) * (this.tree('u1') ? 0.95 : 1) * (1 - this.laneVal('C'))); },
         maxBuy(i) { let n = 0; const cap = this.s.chal === 'c4' || this.s.chal === 'c12' ? Math.max(0, 10 - this.s.owned[i]) : 1000; while (n < cap && this.cost(i, n + 1) <= this.s.rice) n++; return n; },
         seedsAvailable() { if (this.s.chal && this.tierOf() === 'r') return 0; return Math.floor(Math.sqrt(this.s.total / this.rebBase()) * (this.rule('seedGainMul') || 1) * this.chalRw('seed') * (this.ep('e_seed') ? 2 : 1) * (1 + 0.05 * this.rl('seed')) * (this.s.chals.c3 ? 1.25 : 1) * (this.tree('s1') ? 1.2 : 1) * (this.s.sperks.s_seed ? 3 : 1) * (1 + this.laneVal('S')) * (this.s.chals.c10 ? 1.5 : 1) * (1 + this.pv('n_seed'))); },
         upgrades(all) {
             const out = [];
-            if (this.s.chal !== 'c14') PRODUCERS.forEach((p, i) => MILESTONES.forEach(ms => { if (this.s.owned[i] >= ms && !this.s.ups[i + ':' + ms]) out.push({ id: i + ':' + ms, name: `${p.name} ×2`, desc: `${p.name}が${ms}人になった記念。力が2倍`, cost: p.cost * ms * 8 * Math.pow(2.5, MILESTONES.indexOf(ms)), icon: p.k }); }));
-            for (const g of GLOBAL_UPS) if (!this.s.ups[g.id] && g.need(this.s)) out.push({ id: g.id, name: g.name, desc: g.desc, cost: g.cost, icon: null });
+            if (this.s.chal !== 'c14') PRODUCERS.forEach((p, i) => MILESTONES.forEach(ms => { if (this.s.owned[i] >= ms && !this.s.ups[i + ':' + ms]) out.push({ id: i + ':' + ms, name: `${p.name} ×2`, desc: `${p.name}が${ms}人になった記念。力が2倍`, cost: Math.ceil(p.cost * ms * 8 * Math.pow(2.5, MILESTONES.indexOf(ms)) * PRICE_DOWN), icon: p.k }); }));
+            for (const g of GLOBAL_UPS) if (!this.s.ups[g.id] && g.need(this.s)) out.push({ id: g.id, name: g.name, desc: g.desc, cost: Math.ceil(g.cost * PRICE_DOWN), icon: null });
             const nc = this.s.clickUps + 1;
-            out.push({ id: 'click', name: `タップの力アップ Lv${nc}`, desc: 'タップでとれるお米が増える（5段ごとに2倍）', cost: Math.ceil(50 * Math.pow(6, nc - 1)), icon: null });
+            out.push({ id: 'click', name: `タップの力アップ Lv${nc}`, desc: 'タップでとれるお米が増える（5段ごとに2倍）', cost: Math.ceil(25 * Math.pow(5, nc - 1)), icon: null });
             out.sort((a, b) => a.cost - b.cost);
             return all ? out : out.slice(0, 12);
         },

@@ -355,6 +355,13 @@ module.exports = async function browserTest() {
             ok(r2.tree, '農園: スキルの道はなくなり（使ったスターは返る）、ツリーが95こに');
             ok(r2.autoPerk, '農園: 種もみの木を自動で覚えられる');
             ok(r2.reb, '農園: 転生・天地返し・創世に必要な量は、するたびに上がらない（100億・100・50）');
+            // ⬆ 強化を足した・転生以外の値段を下げた
+            ok(await A(`(() => { const F = IdleFarm, s = F.s; const keep = JSON.stringify({ owned: s.owned, ups: s.ups, clickUps: s.clickUps, chal: s.chal });
+                s.chal = null; s.owned = s.owned.map(() => 0); s.owned[0] = 500; s.ups = {}; s.clickUps = 3;
+                const ids = F.upgrades(true).map(u => u.id), cp0 = F.clickPower(); s.ups.g_glove = true; const cp1 = F.clickPower();
+                const cheap = F.upgrades(true).find(u => u.id === 'click').cost === 25 * Math.pow(5, 3);
+                const o = JSON.parse(keep); Object.assign(s, { owned: o.owned, ups: o.ups, clickUps: o.clickUps, chal: o.chal });
+                return ids.includes('0:500') && ids.includes('0:250') && ids.includes('g_rain') && ids.includes('g_glove') && Math.abs(cp1 / cp0 - 2) < 0.2 && cheap; })()`), '農園: 強化がふえた（働き手500人までの×2・生産・タップ・キメラ）・タップの力アップが安くなった');
             ok(r2.tier && r2.tierWin, '農園: 天地返しのチャレンジ（種もみも最初から・転生できる・終わるともどる・ごほうび）');
             ok(r.cps === 20, `農園: タップは1秒に20回まで（${r.cps}回）`);
             ok(r.pause, '農園: 研究を中断でき、続きから進む');
@@ -385,7 +392,7 @@ module.exports = async function browserTest() {
             })()`);
             ok(r.add1 >= 5 + 5 + 15 + 15 && /play1/.test(r.got) && /fc/.test(r.got) && /rankS/.test(r.got), 'スター: リズムの実績がとれて、★の数だけスターがもらえる (+' + r.add1 + ')');
             ok(r.claim > 0, 'デイリーミッション: 終わったミッションの報酬を受け取れる (+' + r.claim + ')');
-            ok(Math.abs(r.tree - 1.1) < 0.001 && r.treeCost.leaf === 2 && r.treeCost.star === 0, '農園のスキルツリー: 🍀実りの葉で覚えると強くなる（生産 ×1.1・スターは使わない）');
+            ok(Math.abs(r.tree - 1.1) < 0.001 && r.treeCost.leaf === 1 && r.treeCost.star === 0, '農園のスキルツリー: 🍀実りの葉で覚えると強くなる（生産 ×1.1・スターは使わない）');
             ok(r.farmAch.star === 1 && r.farmAch.leaf === 5 && r.farmAch.leaf2 === 5 && r.farmAch.again === 0, '農園の実績: スターは少なめ（★1で🌟1）・🍀実りの葉がもらえる（★1で🍀5・1回だけ） ' + JSON.stringify(r.farmAch));
             ok(r.secret === 1 && r.spent === 50, 'キング: スターでシークレットガチャを引ける');
             ok(r.score > 0, 'ランキングの点が計算される (' + r.score + ')');
