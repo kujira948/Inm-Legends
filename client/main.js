@@ -2843,6 +2843,14 @@ function anyGameOpen() {
     return ['BoardGames', 'Mahjong', 'Reversi', 'BlockGame', 'TowerDefense', 'IdleFarm', 'RhythmGame'].some(n => window[n] && window[n].isOpen && window[n].isOpen());
 }
 
+// ✏ この端末の名前を、サーバーが決めた名前にそろえる（force: 入力中でも書きかえる）
+function setPlayerNameLocal(name, force) {
+    if (!name) return;
+    try { localStorage.setItem('inamu_player_name', name); } catch (e) {}
+    gameState.players[gameState.playerSide].name = name;
+    document.querySelectorAll('#player-name, .hub-name-input').forEach(i => { if (force || document.activeElement !== i) i.value = name; });
+}
+
 // ✏ 名前がまだないときは、決めるまで先に進めない
 const NameGate = {
     el() { return document.getElementById('name-modal'); },
@@ -3183,7 +3191,8 @@ function cancelMatch() {
 
 function sendRegisterPlayerName() {
     const nameInput = document.getElementById('player-name');
-    const name = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : 'プレイヤー';
+    // 名前がまだないときは空で送る（「プレイヤー」などの名前を代わりに送らない）
+    const name = (nameInput && nameInput.value.trim()) || (localStorage.getItem('inamu_player_name') || '').trim();
     if (!CloudSyncManager.token) CloudSyncManager.initToken();
     if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({
@@ -3600,7 +3609,14 @@ function handleServerMessage(data) {
     if (data.type === 'match_error') { if (typeof cancelMatchmaking === 'function') { try { cancelMatchmaking(); } catch (e) {} } if (typeof bigNotice === 'function') bigNotice(data.reason || '相手をさがせませんでした', '', 4000); return; }
     // 👤 アカウント連携（account.js）
     // ✏ 名前がかぶっている・使えない名前 → 名前を決め直す
-    if (data.type === 'name_taken') { NameGate.open(data.reason, data.name); return; }
+    //   もう名前が決まっている人（had）が、真ん中の欄でかぶる名前にしたときは、お知らせを出して元の名前にもどす
+    if (data.type === 'name_taken') {
+        if (data.had && !NameGate.isOpen()) { setPlayerNameLocal(data.had, true); if (typeof bigNotice === 'function') bigNotice('✏ ' + data.reason, '', 5000); }
+        else NameGate.open(data.reason, data.name);
+        return;
+    }
+    // サーバーが受けつけた名前に、この端末の名前もそろえる（名前は1つ）
+    if (data.type === 'name_ok') { setPlayerNameLocal(data.name, false); return; }
     // 👤 プロフィール（home.js）
     if (data.type === 'profile') { if (window.Home) Home.onProfile(data); return; }
     // 🛠 開発者のツール（debug.js）

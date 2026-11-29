@@ -302,8 +302,14 @@ module.exports = async function serverTest() {
         // ✏ 名前はかぶれない・「プレイヤー」は使えない／👤 プロフィール
         {
             const X = await client('Uniq', 'nm_x_' + Date.now()); await sleep(200);
+            X.send(JSON.stringify({ type: 'acct_create', name: 'uniqacct', pass: 'pass1234' })); await sleep(250);
+            const G0 = await client('Oldguest', 'nm_g_' + Date.now()); await sleep(200); G0.close(); await sleep(200); // 前にゲストで使っていた古い記録
             const Y = await client('ｕｎｉｑ', 'nm_y_' + Date.now()); await sleep(200);
-            ok(/ほかの人が使っています/.test((last(Y, 'name_taken') || {}).reason || '') && !last(X, 'name_taken'), '名前: ほかの人と同じ名前は使えない（全角・半角、大文字・小文字も同じとみなす）');
+            ok(/ほかの人が使っています/.test((last(Y, 'name_taken') || {}).reason || '') && !last(X, 'name_taken') && (last(X, 'name_ok') || {}).name === 'Uniq', '名前: アカウントのある人と同じ名前は使えない（全角・半角、大文字・小文字も同じとみなす）');
+            Y.send(JSON.stringify({ type: 'register_player', name: 'Oldguest', token: 'nm_y3_' + Date.now() })); await sleep(200);
+            ok((last(Y, 'name_ok') || {}).name === 'Oldguest', '名前: ゲストの古い記録と同じ名前は使える（自分の名前がふさがれない）');
+            Y.send(JSON.stringify({ type: 'register_player', name: '', token: 'nm_y4_' + Date.now() })); Y.msgs = Y.msgs.filter(m => m.type !== 'name_taken'); await sleep(200);
+            ok(!last(Y, 'name_taken'), '名前: 空のときは何も言わない（「プレイヤー」を代わりに使わない）');
             Y.send(JSON.stringify({ type: 'register_player', name: 'プレイヤー', token: 'nm_y2_' + Date.now() })); await sleep(200);
             ok(/使えません/.test((last(Y, 'name_taken') || {}).reason || ''), '名前: 「プレイヤー」は使えない');
             X.send(JSON.stringify({ type: 'score_report', total: 120, ver: 2, parts: { block: 120 }, prof: { ach: [3, 40], stars: 77, play: { block: 30 }, title: '見習い' } })); await sleep(250);

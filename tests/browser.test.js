@@ -316,7 +316,7 @@ module.exports = async function browserTest() {
             F.startResearch('prod'); F.s.resCur.end = Date.now() - 1; F.tick(); const res = F.s.res.prod === 1;
             const keep = F.s.owned[0]; F.askChallenge('c4'); document.querySelector('#if-dialog-body button').click(); const fresh = F.s.chal === 'c4' && F.s.rice === 0;
             F.s.rice = 1e9; F.buyN = 0; F.buy(0); const cap = F.s.owned[0] === 10; F.s.total = 2e7; F.tick(); const won = !!F.s.chals.c4 && !F.s.chal && F.s.owned[0] === keep; F.el.dialog.hidden = true;
-            F.askTenchi(); document.querySelector('#if-dialog-body button').click(); const ten = F.s.ears === 1 && F.s.seeds === 0 && F.s.res.prod === 1 && F.s.tenchis === 1;
+            F.askTenchi(); const ten = F.s.ears === 1 && F.s.seeds === 0 && F.s.res.prod === 1 && F.s.tenchis === 1;
             F.s.auto.reb = true; F.s.auto.rebN = 1; F.s.total = 1e11; F.tick(); const reb = F.s.rebirths === 7 && F.s.seeds > 0;
             return res && fresh && cap && won && ten && reb; })()`), '農園: 研究・チャレンジ（終わると前の農園にもどる）・天地返し・自動で転生');
         {
@@ -355,8 +355,16 @@ module.exports = async function browserTest() {
             ok(r2.tree, '農園: スキルの道はなくなり（使ったスターは返る）、ツリーが95こに');
             ok(r2.autoPerk, '農園: 種もみの木を自動で覚えられる');
             ok(r2.reb, '農園: 転生・天地返し・創世に必要な量は、するたびに上がらない（100億・100・50）');
+            // 🎉 イベント・♾ 無制限の強化・自動化の数・確認なしの転生
+            ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keepChal = s.chal; s.chal = null; F.nextEvent = Infinity; s.ev = null;
+                const m0 = F.allMult(); F.startEvent('harvest'); out.ev = Math.abs(F.allMult() / m0 - 3) < 0.01 && !!F.evNow(); s.ev = null;
+                const r0 = s.rice; F.startEvent('star'); out.star = s.rice >= r0; s.ev = null;
+                s.seeds = 1000; s.spent = s.spent || 0; s.infS = {}; const m1 = F.allMult(); F.buyInf('S:prod'); out.inf = F.infLv('S', 'prod') === 1 && s.seeds === 950 && Math.abs(F.allMult() / m1 * (1000 + 0) / 1000 - 1.1) < 0.2;
+                s.gems = 5; s.infG = {}; F.buyInf('G:all'); out.infG = F.infLv('G', 'all') === 1 && s.gems === 4;
+                delete s.auto.tenN; s.sperks.s_autoT = true; F.tab = 'auto'; F.renderPanel(true); const b = document.querySelector('[data-tenn="2"]'); if (b) b.click(); out.tenN = F.s.auto.tenN === 10;
+                s.chal = keepChal; return out; })()`).then(r => r.ev && r.star && r.inf && r.infG && r.tenN), '農園: イベント（大豊作で生産×3・流れ星）・無制限の強化（種もみ・宝石）・自動化の数が null にならない');
             // ⬆ 強化を足した・転生以外の値段を下げた
-            ok(await A(`(() => { const F = IdleFarm, s = F.s; const keep = JSON.stringify({ owned: s.owned, ups: s.ups, clickUps: s.clickUps, chal: s.chal });
+            ok(await A(`(() => { const F = IdleFarm, s = F.s; F.nextEvent = Infinity; s.ev = null; const keep = JSON.stringify({ owned: s.owned, ups: s.ups, clickUps: s.clickUps, chal: s.chal });
                 s.chal = null; s.owned = s.owned.map(() => 0); s.owned[0] = 500; s.ups = {}; s.clickUps = 3;
                 const ids = F.upgrades(true).map(u => u.id), cp0 = F.clickPower(); s.ups.g_glove = true; const cp1 = F.clickPower();
                 const cheap = F.upgrades(true).find(u => u.id === 'click').cost === 25 * Math.pow(5, 3);

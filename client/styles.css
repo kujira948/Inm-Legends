@@ -1812,6 +1812,9 @@ body { height: 100vh; height: 100dvh; }
 #if-rice { font-size: clamp(1.4rem, 5vw, 2.2rem); font-weight: bold; color: #fff3b0; font-variant-numeric: tabular-nums; }
 #if-rps { font-size: 0.85rem; color: #fff; }
 #if-season { position: absolute; right: 10px; top: 8px; background: rgba(0, 0, 0, 0.45); color: #fff; border-radius: 12px; padding: 3px 10px; font-size: 0.8rem; pointer-events: none; }
+#if-event { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); background: linear-gradient(90deg, rgba(255, 140, 0, 0.88), rgba(255, 70, 120, 0.88)); color: #fff; font-weight: bold; border-radius: 999px; padding: 4px 14px; font-size: 0.85rem; box-shadow: 0 0 14px rgba(255, 120, 60, 0.6); pointer-events: none; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+#if-event[hidden] { display: none; }
+.if-inf { border-color: #8f7bff !important; }
 #if-boost { position: absolute; right: 10px; top: 36px; color: #ffd700; font-weight: bold; text-shadow: 0 2px 4px #000; pointer-events: none; font-size: 0.9rem; }
 #if-tapnote { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); background: rgba(0, 0, 0, 0.5); color: #fff; border-radius: 14px; padding: 4px 12px; font-size: 0.85rem; pointer-events: none; transition: opacity 0.6s; animation: hubFloat 1.6s ease-in-out infinite; }
 #if-tabs { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; margin: 10px auto 6px; max-width: 1000px; }
@@ -2094,7 +2097,7 @@ button.bk-mode { cursor: pointer; }
 .if-switch { min-width: 64px; border: none; border-radius: 999px; padding: 7px 12px; font-weight: bold; background: #444; color: #ccc; }
 .if-switch.on { background: linear-gradient(#2fbf71, #1f8a50); color: #fff; box-shadow: 0 0 10px rgba(47, 191, 113, 0.6); }
 .if-rebn { display: flex; align-items: center; gap: 4px; }
-.if-rebn button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #3d6a4a; background: #163020; color: #fff; font-weight: bold; }
+.if-rebn button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #3d6a4a; background: #163020; color: #fff; font-weight: bold; display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; font-family: system-ui, sans-serif; font-size: 1.1rem; }
 .if-rebn b { min-width: 3.5em; text-align: center; color: #9fe39f; }
 .if-chalquit { margin: 0 auto 8px; display: block; background: linear-gradient(#a8541b, #6b3205); }
 .if-ten-head .if-seed-big { color: #ffd700; text-shadow: 0 0 12px rgba(255, 215, 0, 0.6); }

@@ -42,8 +42,10 @@ function nameProblem(name, token) {
     const k = normName(name);
     if (!k) return '名前を入れてください。';
     if (NAME_RESERVED.has(k)) return `「${name}」は使えません。ちがう名前にしてください。`;
-    for (const [t, d] of Store.users) if (t !== token && normName(d.name) === k) return `「${name}」は、ほかの人が使っています。ちがう名前にしてください。`;
-    for (const w of connectedPlayers.keys()) if (w.userToken !== token && w.nameOk && normName(w.playerName) === k) return `「${name}」は、ほかの人が使っています。ちがう名前にしてください。`;
+    // くらべるのは、アカウントのある人だけ（前にゲストで使っていた古い記録が、自分の名前をふさがないように）
+    const hasAcct = t => { const d = t && Store.getUser(t); return !!(d && d.account); };
+    for (const [t, d] of Store.users) if (t !== token && d.account && normName(d.name) === k) return `「${name}」は、ほかの人が使っています。ちがう名前にしてください。`;
+    for (const w of connectedPlayers.keys()) if (w.userToken !== token && w.nameOk && hasAcct(w.userToken) && normName(w.playerName) === k) return `「${name}」は、ほかの人が使っています。ちがう名前にしてください。`;
     return null;
 }
 // 👤 アカウントにログインした端末の、それまでのゲストの番号（token）。記録は消したので、もう作り直さない（サーバーを起動しなおすまで）
@@ -146,7 +148,7 @@ function profileOf(ws, data) {
     if (typeof data.id === 'string') for (const w of connectedPlayers.keys()) if (w.playerId === data.id) { t = w.userToken; break; }
     if (!t && typeof data.name === 'string') {
         const k = normName(data.name); let best = null, at = -1;
-        for (const [tt, d] of Store.users) if (normName(d.name) === k && (d.lastSeen || 0) > at) { best = tt; at = d.lastSeen || 0; }
+        for (const [tt, d] of Store.users) if (normName(d.name) === k) { const sc = (d.account ? 1e15 : 0) + (d.lastSeen || 0); if (sc > at) { best = tt; at = sc; } }
         t = best;
     }
     const d = t && Store.getUser(t);
@@ -528,9 +530,11 @@ wss.on('connection', (ws) => {
                     }
                     // ✏ 名前: かぶっている・使えない名前なら受けつけず、本人に名前を決め直してもらう
                     const want = typeof data.name === 'string' ? data.name.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 20) : '';
-                    const bad = nameProblem(want, ws.userToken);
-                    if (bad) { if (!ws.nameOk) ws.playerName = 'ゲスト'; ws.send(JSON.stringify({ type: 'name_taken', name: want, reason: bad })); }
-                    else { ws.playerName = want; ws.nameOk = true; }
+                    // 名前が空（まだ決めていない）ときは何も言わない（名前を決める画面は、ブラウザが出す）
+                    const bad = want ? nameProblem(want, ws.userToken) : null;
+                    if (bad) { if (!ws.nameOk) ws.playerName = 'ゲスト'; ws.send(JSON.stringify({ type: 'name_taken', name: want, reason: bad, had: ws.nameOk ? ws.playerName : null })); }
+                    else if (want) { ws.playerName = want; ws.nameOk = true; ws.send(JSON.stringify({ type: 'name_ok', name: want })); }
+                    else if (!ws.nameOk) ws.playerName = 'ゲスト';
                     if (typeof data.device === 'string') ws.device = data.device.slice(0, 30);
                     if (!ws.connectedAt) ws.connectedAt = Date.now();
                     connectedPlayers.set(ws, { id: ws.playerId, name: ws.playerName });
