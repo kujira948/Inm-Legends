@@ -96,7 +96,8 @@
         cap: `<path d="M6 11.5v4.6c0 1.6 3 3 6 3s6-1.4 6-3v-4.6L12 14.2z" fill="#2a3552"/><path d="M12 4L1.4 9 12 14l10.6-5z" fill="#4a5a8a"/><path d="M21 9.4v6" stroke="#ffc531" stroke-width="1.6"/><circle cx="21" cy="16.2" r="1.2" fill="#ffc531"/>`,
         puzzle: `<path d="M4 6h4.2a2.3 2.3 0 1 1 4.6 0H17v4.2a2.3 2.3 0 1 1 0 4.6V19h-4.2a2.3 2.3 0 1 0-4.6 0H4v-4.2a2.3 2.3 0 1 0 0-4.6z" fill="#4cd07d"/><path d="M6 8.2h2" stroke="#c8f5d8" stroke-width="1.3"/>`,
         cloud: `<path d="M7 19a4.6 4.6 0 0 1-.6-9.1 6 6 0 0 1 11.4-1.6A5.1 5.1 0 0 1 17.6 19z" fill="#eef3fb"/><path d="M8.6 12.4a3.6 3.6 0 0 1 2.4-2.8" fill="none" stroke="#c6d2e3" stroke-width="1.3"/>`,
-        letter: `<rect x="2.4" y="5.6" width="19.2" height="13.6" rx="2" fill="#fff"/><path d="M3 6.6l9 6.6 9-6.6" fill="none" stroke="#9fb3c8" stroke-width="1.4"/><path d="M12 18.6s-3.6-2.2-3.6-4.6a1.9 1.9 0 0 1 3.6-.9 1.9 1.9 0 0 1 3.6.9c0 2.4-3.6 4.6-3.6 4.6z" fill="#ff4d6d" stroke-width="1"/>`,
+        // 💌 個人チャット: 封筒から便せんがのぞく手紙（2026-11-29）
+        letter: `<path d="M2.4 9.4L12 3.4l9.6 6V19a1.6 1.6 0 0 1-1.6 1.6H4A1.6 1.6 0 0 1 2.4 19z" fill="#d99a45"/><rect x="5.2" y="2.4" width="13.6" height="12.6" rx="1" fill="#fffdf4"/><path d="M7.6 5.6h8.8M7.6 8.1h8.8M7.6 10.6h5.6" fill="none" stroke="#8fa6c4" stroke-width="1.1"/><path d="M2.4 10.2l9.6 6.2 9.6-6.2V19a1.6 1.6 0 0 1-1.6 1.6H4A1.6 1.6 0 0 1 2.4 19z" fill="#ffc96b"/><path d="M3 20l7.2-5.2M21 20l-7.2-5.2" fill="none" stroke="#c98d2e" stroke-width="1.1"/>`,
         cards: `<rect x="8.4" y="2.8" width="11" height="15.4" rx="1.6" fill="#3a7bd5" transform="rotate(12 13.9 10.5)"/><rect x="4.4" y="5" width="11" height="15.4" rx="1.6" fill="#fff" transform="rotate(-8 9.9 12.7)"/><polygon points="${STAR}" transform="translate(6.3 8) scale(.42) rotate(-8 12 12)" fill="#e8554e" stroke="none"/>`,
         phone: phone(),
         install: `${phone(3)}${thick('M1.6 12h6.4M5.4 8.8L8.6 12l-3.2 3.2', '#4cd07d', 2)}`,

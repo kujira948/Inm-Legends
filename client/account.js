@@ -141,6 +141,7 @@
             const menu = document.getElementById('menu');
             const home = menu && !menu.classList.contains('hidden') && getComputedStyle(menu).display !== 'none' && !document.querySelector('.mg-root:not([hidden])') && !(typeof gameState !== 'undefined' && gameState.isPlaying);
             this.btn.hidden = !home;
+            try { if (window.Meta && Meta.topRight) Meta.topRight(); } catch (e) {} // 🌟 スター・🏅 実績も、となりに出す・かくす
         },
 
         // ---------------- 連携の画面 ----------------

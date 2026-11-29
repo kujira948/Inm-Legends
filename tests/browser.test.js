@@ -17,7 +17,8 @@ module.exports = async function browserTest() {
         await br.call('Page.navigate', { url: 'about:blank' }, N0.sessionId); // このページはもう使わない（重くならないように）
         const A = await br.open(url, { name: 'Aoi' });
         ok(await A(`document.title`) === 'いなむーレジェンズ', 'ホーム画面が開く');
-        ok((await A(`document.getElementById('progress-summary').textContent`)).includes('称号') && (await A(`document.querySelector('#menu .meta-bar .meta-daily').textContent`)).includes('デイリー'), 'ホームに称号・🌟・デイリーが出る');
+        await sleep(800);
+        ok((await A(`document.getElementById('progress-summary').textContent`)).includes('称号') && await A(`(() => { const t = document.getElementById('top-right'); return !!t && !t.hidden && /🌟/.test(t.textContent) && /実績/.test(t.textContent) && !!t.querySelector('#btn-account') && /デイリー/.test(document.querySelector('#menu .home-main').textContent); })()`), 'ホームに称号・デイリー、右上に🌟スターと実績が出る');
         // すべての音が鳴らせる
         const snd = await A(`(async () => { SoundManager.init(); try { await SoundManager.ctx.resume(); } catch (e) {} let n = 0, bad = 0;
             for (const tab of Object.values(SOUND_RECIPES)) for (const k of Object.keys(tab)) { try { SoundManager.play(tab[k], 0, 1, true); n++; } catch (e) { bad++; } }
@@ -132,11 +133,21 @@ module.exports = async function browserTest() {
         await A(`Hub.select('inamu'); 1`);
         ok(await A(`!document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('inamu-records').textContent.includes('CPU') && getComputedStyle(document.querySelector('#menu .home-rate')).display === 'none'`), 'いなむーレジェンズのホーム: レートはなく、CPUに勝った時間などの記録が出る');
         // 🏠 ホームの欄: ランキング（今週・全体）・お知らせ（アカウントの案内）・部屋の一覧・右の壁のゲームの一覧（開け閉め）・オフライン
-        ok(await A(`!document.querySelector('#home-rank .rank-tabs') && !!document.querySelector('#home-rank .rank-list') && !document.getElementById('waiting-count') && document.querySelector('#home-news .news-guide') !== null && !!document.querySelector('#home-rooms #rooms-lobby .lb-create') && document.body.classList.contains('hub-open') && !!document.querySelector('.home-online #offline-players-list')`), 'ホーム: ランキング（全体だけ）・お知らせ（アカウントの案内）・部屋の一覧・ゲームの一覧（開いている）・オフラインが出る');
+        ok(await A(`(async () => {
+            const btns = [...document.querySelectorAll('#home-btns .home-big-btn')]; if (btns.length !== 3) return false;
+            const wait = () => new Promise(r => setTimeout(r, 400));
+            btns[2].click(); await wait(); const pop = document.getElementById('hub-popup');
+            const rank = !pop.classList.contains('hidden') && pop.querySelectorAll('.rank-tabs button').length === 4 && !!pop.querySelector('.rank-list');
+            pop.querySelector('.rank-tabs button:nth-child(3)').click(); await wait(); const genre = Home.rankKind === 'g:table' && !!Home.rankData['g:table'];
+            Home.rankKind = 'all'; pop.classList.add('hidden');
+            document.querySelector('#home-btns .hb-news').click(); await wait(); const news = !!pop.querySelector('.news-guide') && !document.querySelector('#home-btns .hb-badge'); pop.classList.add('hidden');
+            document.querySelector('#home-btns .hb-rooms').click(); await wait(); const rooms = !!document.querySelector('#rooms-modal:not(.hidden) #rooms-lobby .lb-create'); RoomsUI.close();
+            return rank && genre && news && rooms && !document.getElementById('home-rank') && !document.getElementById('waiting-count') && document.body.classList.contains('hub-open') && !!document.querySelector('.home-online #offline-players-list');
+        })()`), 'ホーム: 部屋の一覧・お知らせ・ランキング（全体・ジャンル別）はボタン。押すと画面にリストが出る');
         ok(await A(`(() => { const p = n => { const im = document.querySelector('x-ic.ic-' + n + ' img.ic-pic'); return !!im && /^data:image\\/png/.test(im.src); }; return ['shogi', 'pawn', 'mahjong', 'discB'].every(p) && ['shogi', 'pawn', 'mahjong', 'discB'].every(n => /^data:image\\/png/.test(Icons.picture(n) || '')); })()`), 'テーブルゲームのアイコンは、そのゲームの駒の絵（将棋・チェス・麻雀・リバーシ）');
         ok(await A(`(() => { const i = document.querySelector('#online-players-list .pl-info'); return !!i && getComputedStyle(i).opacity === '0' && /🏆/.test(i.textContent); })()`), 'ホーム: オンラインの人は名前だけ（何をしているか・スコアはカーソルを合わせると出る）');
         // 🏠 ゲームのホームはまん中の列（左右の列は同じ幅）
-        ok(await A(`(() => { const n = document.getElementById('home-news').getBoundingClientRect(), r = document.getElementById('home-rooms').getBoundingClientRect(), m = document.querySelector('#menu .home-main').getBoundingClientRect(), c = document.querySelector('.home-chat').getBoundingClientRect(); return Math.abs(n.left - r.left) < 2 && r.top > n.bottom - 1 && m.left > n.right && c.left > m.right; })()`), 'ホーム: 部屋の一覧はお知らせの下・ゲームのホームの右に全体チャット');
+        ok(await A(`(() => { const b = document.getElementById('home-btns').getBoundingClientRect(), o = document.querySelector('.home-online').getBoundingClientRect(), m = document.querySelector('#menu .home-main').getBoundingClientRect(), c = document.querySelector('.home-chat').getBoundingClientRect(), t = document.getElementById('top-right'); return Math.abs(b.left - o.left) < 2 && o.top > b.bottom - 1 && m.left > b.right && c.left > m.right && !!t && !t.hidden && /🌟/.test(t.textContent) && !document.querySelector('#menu .meta-bar'); })()`), 'ホーム: 左にボタンとオンライン・まん中にゲームのホーム・右に全体チャット・右上にスターと実績');
         // 🖱 カーソルを合わせてもボタンがずれない
         {
             const r0 = await A(`(() => { const r = document.getElementById('hub-wall-toggle').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, left: r.left }; })()`);
@@ -152,7 +163,7 @@ module.exports = async function browserTest() {
                 const re = new RegExp(keys.map(k => k.replace(/[*]/g, '\\$&')).join('|'), 'u');
                 const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let left = 0, n;
                 while ((n = w.nextNode())) { const p = n.parentElement; if (!p || p.closest('script,style,x-ict,.bg-piece,option') || !p.getClientRects().length) continue; if (re.test(n.nodeValue)) left++; }
-                const logo = document.querySelector('#home-rank .home-panel-title, #home-rank');
+                const logo = document.querySelector('#home-btns .hb-rank');
                 const d = document.createElement('div'); d.textContent = '🏆 テスト ⚡'; document.body.appendChild(d); await new Promise(r => setTimeout(r, 30));
                 const live = d.querySelectorAll('x-ic svg').length === 2 && d.textContent === '🏆 テスト ⚡'; d.remove();
                 const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d');
@@ -168,7 +179,9 @@ module.exports = async function browserTest() {
         await A(`document.getElementById('hub-wall-toggle').click(); 1`);
         // 🏰 キングの部屋: 協力（host の画面で動かし、ほかの人の操作が届く）・対戦（敵を送る・最後に残った人の勝ち）
         for (const mode of ['coop', 'vs']) {
+            await A(`RoomsUI.open(); 1`); await B(`RoomsUI.open(); 1`); await sleep(300);
             await A(`Lobby.create('king', { mode: '${mode}', n: 2, map: 0, diff: 4 }); 1`); await sleep(600);
+            if (mode === 'coop') { await A(`RoomsUI.close(); 1`); await sleep(200); ok(await A(`!!Lobby.room && !!document.querySelector('#home-btns .hb-rooms .hb-badge.in')`), '部屋の一覧: 部屋にいるまま閉じても、部屋から出ない（ボタンに「部屋にいます」）'); await A(`RoomsUI.open(); 1`); await sleep(300); }
             await B(`document.querySelector('#rooms-lobby .lb-join').click(); 1`); await sleep(600);
             await A(`document.querySelector('#rooms-lobby .lb-start').click(); 1`); await sleep(1500);
             const hostA = await A(`!!(TowerDefense.net && TowerDefense.net.host)`), H = hostA ? A : B, C = hostA ? B : A;
@@ -285,7 +298,7 @@ module.exports = async function browserTest() {
         await A(`TowerDefense.close(); localStorage.removeItem('inamu_idle'); IdleFarm.open(); 1`);
         await A(`(() => { const r = IdleFarm.el.scene.getBoundingClientRect(); for (let i = 0; i < 20; i++) IdleFarm.tap(r.left + 50, r.top + 50); IdleFarm.buy(0); })(); 1`);
         ok(await A(`IdleFarm.s.owned[0] === 1 && IdleFarm.rps() > 0`), '放置農園: タップしてお米をため、働き手を雇える');
-        ok(await A(`(() => { const F = IdleFarm; Object.assign(F.s, { rice: 5e9, total: 5e10, owned: [50, 40, 30, 20, 10, 5, 2, 0, 0, 0], seeds: 25, spent: 10, rebirths: 6 }); F.tick();
+        ok(await A(`(() => { const F = IdleFarm; Object.assign(F.s, { rice: 5e9, total: 5e10, owned: [50, 40, 30, 20, 10, 5, 2, 0, 0, 0], seeds: 95, spent: 10, rebirths: 6 }); F.tick();
             F.startResearch('prod'); F.s.resCur.end = Date.now() - 1; F.tick(); const res = F.s.res.prod === 1;
             const keep = F.s.owned[0]; F.askChallenge('c4'); document.querySelector('#if-dialog-body button').click(); const fresh = F.s.chal === 'c4' && F.s.rice === 0;
             F.s.rice = 1e9; F.buyN = 0; F.buy(0); const cap = F.s.owned[0] === 10; F.s.total = 2e7; F.tick(); const won = !!F.s.chals.c4 && !F.s.chal && F.s.owned[0] === keep; F.el.dialog.hidden = true;
@@ -298,18 +311,18 @@ module.exports = async function browserTest() {
                 s.resCur = null; F.startResearch('tap'); s.resCur.end -= s.resCur.dur * 600; F.pauseResearch(); const f = s.resProg.tap; F.startResearch('tap'); out.pause = f > 0.55 && f < 0.65 && Math.abs((s.resCur.end - Date.now()) / 1000 / s.resCur.dur - (1 - f)) < 0.02; F.pauseResearch();
                 s.auto.buy = true; s.auto.skipW = { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true }; s.rice = 1e12; const before = s.owned.join(); F.tick(); out.skip = s.owned.join() === before; s.auto.buy = false; s.auto.skipW = {};
                 out.ach = F.ACH_LIST.length >= 124 && Meta.list('farm').some(a => a.id === 'x_rice9' && a.tier === 4);
-                Object.assign(s, { tenchis: 3, ears: 40, earsSpent: 10 }); F.tick(); const g = F.gemsAvailable(); F.doSousei(g); out.sousei = g >= 2 && F.s.gems === g && F.s.ears === 0 && F.s.souseis === 1 && F.s.res.prod === 1 && F.gemMult() === 1 + g;
+                Object.assign(s, { tenchis: 3, ears: 150, earsSpent: 50 }); F.tick(); const g = F.gemsAvailable(); F.doSousei(g); out.sousei = g >= 2 && F.s.gems === g && F.s.ears === 0 && F.s.souseis === 1 && F.s.res.prod === 1 && F.gemMult() === 1 + g;
                 F.spawnGolden(); out.gold = Math.abs(F.golden.v - 3.2 * Math.min(innerWidth - 16, 1000) / 11) < 0.01 && F.golden.y >= 70 && F.golden.y <= innerHeight; F.catchGolden();
                 // 種もみの木は何回でも・値段が上がる
                 s = F.s; s.seeds = 1000; const c1 = s.seeds; F.buyPerk('n_harvest'); const p1 = c1 - s.seeds; F.buyPerk('n_harvest'); const p2 = c1 - s.seeds - p1; out.perk = F.pl('n_harvest') === 2 && p1 === 50 && p2 > p1;
-                // 天地返し・創世は、するたびに必要な量が2倍
-                Object.assign(s, { seeds: 80, spent: 0, tenchis: 0 }); const e0 = F.earsRaw(); s.tenchis = 1; const e1 = F.earsRaw(); out.expo = e0 === 2 && e1 === 1 && F.soushiBase() === 10 * Math.pow(2, s.souseis);
+                // 天地返し・創世は、何回しても必要な量は同じ（種もみ100で稲穂1つ）
+                Object.assign(s, { seeds: 400, spent: 0, tenchis: 0 }); const e0 = F.earsRaw(); s.tenchis = 5; const e1 = F.earsRaw(); out.expo = e0 === Math.floor(Math.pow(4, 0.7)) && e1 === e0 && F.soushiBase() === 50;
                 // チャレンジ中はキメラが来ない・追加のチャレンジ（タップできない）
                 F.askChallenge('c6'); document.querySelector('#if-dialog-body button').click(); F.spawnGolden(); F.update(0.016); const k0 = s.clicks; F._taps = []; F.tap(5, 5);
-                out.chal = !F.golden && F.s.chal === 'c6' && F.s.clicks === k0 && document.querySelectorAll('.if-chal').length >= 0; F.endChallenge(false); F.tab = 'chal'; F.renderPanel(true); out.chal = out.chal && document.querySelectorAll('.if-chal').length >= 15;
+                out.chal = !F.golden && F.s.chal === 'c6' && F.s.clicks === k0 && F.s.rice >= 500 && document.querySelectorAll('.if-chal').length >= 0; F.endChallenge(false); F.tab = 'chal'; F.renderPanel(true); out.chal = out.chal && document.querySelectorAll('.if-chal').length >= 15;
                 return out; })()`);
             ok(r.perk, '農園: 種もみの木は何回でも覚えられ、そのたびに高くなる（種もみの大樹も）');
-            ok(r.expo, '農園: 天地返し・創世は、するたびに必要な量が2倍');
+            ok(r.expo, '農園: 天地返し・創世は、何回しても必要な量は同じ');
             ok(r.chal, '農園: チャレンジは15こ・チャレンジ中はシークレットキメラが来ない');
             const r2 = await A(`(() => { const F = IdleFarm, out = {};
                 // ツリーは95こ（スキルの道はなくなり、使ったスターは返る）
@@ -318,8 +331,8 @@ module.exports = async function browserTest() {
                 let s = F.s; Object.assign(s, { tenchis: 3, souseis: 1, rebirths: 10, chal: null, seeds: 300, spent: 0, perks: {} });
                 // 種もみの木を自動で
                 s.auto.perk = true; s.auto.skipP = {}; F.tick(); out.autoPerk = s.seeds < 300 && Object.keys(s.perks).length >= 3; s.auto.perk = false;
-                // 転生するたびに必要なお米が1.2倍
-                s.rebRun = 2; out.reb = Math.abs(F.rebBase() - 1e8 * 1.44) < 1;
+                // 転生の必要量は上がらない
+                s.rebRun = 2; out.reb = F.rebBase() === 1e10 && F.tenchiBase() === 100 && F.soushiBase() === 50;
                 // 天地返しのチャレンジ: 種もみも最初から・転生できる・終わるともどる
                 const keepSeeds = s.seeds; F.askChallenge('t1'); document.querySelector('#if-dialog-body button').click(); s = F.s;
                 out.tier = s.chal === 't1' && s.seeds === 0 && F.canReb() && !F.canTen() && F.pl('pray') === 0;
@@ -327,7 +340,7 @@ module.exports = async function browserTest() {
                 return out; })()`);
             ok(r2.tree, '農園: スキルの道はなくなり（使ったスターは返る）、ツリーが95こに');
             ok(r2.autoPerk, '農園: 種もみの木を自動で覚えられる');
-            ok(r2.reb, '農園: 転生するたびに、種もみに必要なお米が1.2倍');
+            ok(r2.reb, '農園: 転生・天地返し・創世に必要な量は、するたびに上がらない（100億・100・50）');
             ok(r2.tier && r2.tierWin, '農園: 天地返しのチャレンジ（種もみも最初から・転生できる・終わるともどる・ごほうび）');
             ok(r.cps === 20, `農園: タップは1秒に20回まで（${r.cps}回）`);
             ok(r.pause, '農園: 研究を中断でき、続きから進む');

@@ -2536,3 +2536,57 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .if-buyn button.on { background: rgba(255, 207, 74, 0.16); border-color: var(--ui-gold); color: #fff3c4; box-shadow: 0 0 0 1px var(--ui-gold) inset; }
 /* スマホの上の欄: ゲームの名前は1行（長いときは「…」） */
 .hub-bar-cur { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ↗ 右上: 🌟 スター・🏅 実績・👤 アカウント（2026-11-29） */
+#top-right { position: fixed; top: 10px; right: 10px; z-index: 1200; display: flex; align-items: center; gap: 6px; max-width: calc(100vw - 70px); }
+#top-right[hidden] { display: none; }
+#top-right #btn-account { position: static; max-width: 34vw; }
+#top-right .tr-stars, #top-right .tr-ach { background: rgba(15, 21, 36, 0.92); border: 1px solid #4a5d8c; border-radius: 999px; padding: 6px 10px; font-size: 0.78rem; font-weight: bold; color: #dfe8ff; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); transition: background 0.15s; }
+#top-right .tr-stars { color: #ffe680; border-color: #8a6d12; }
+#top-right .tr-stars:hover, #top-right .tr-ach:hover { background: #1e2742; }
+@media (max-width: 520px) { #top-right .tr-ach { font-size: 0; padding: 6px 8px; } #top-right .tr-ach x-ic.ic { font-size: 0.9rem; } #top-right .tr-stars { padding: 6px 8px; } }
+/* 🏅 実績などのお知らせ: 右上に小さく（右上のボタンの下） */
+#achieve-toasts { top: 54px; right: 12px; left: auto; transform: none; width: auto; max-width: min(92vw, 340px); align-items: flex-end; gap: 6px; }
+.achieve-toast { font-size: 0.82rem; padding: 7px 12px; border-width: 1px; border-radius: 10px; text-align: left; white-space: normal; max-width: 100%; }
+.achieve-toast.big { box-shadow: 0 0 12px rgba(255, 215, 0, 0.3); }
+
+/* =====================================================================
+   🏠 ホームの並び（2026-11-29 改4）: 左の列に「🏠 部屋の一覧・📢 お知らせ・🏆 ランキング」のボタンとオンライン、
+   真ん中にゲームのホーム、右に全体チャット。ボタンを押すと画面にリストが出る（hub-popup・rooms-modal）
+   ===================================================================== */
+.home-btns { grid-area: btns; display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.home-big-btn { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; width: 100%;
+    background: linear-gradient(180deg, #212c4c 0%, #1a2340 100%); border: 1px solid var(--ui-line-2, #3d4c7c); border-radius: 12px; padding: 10px 12px; color: #e8ecf8; cursor: pointer; font-family: inherit; transition: background 0.15s, border-color 0.15s, box-shadow 0.15s; }
+.home-big-btn:hover { border-color: #ffcf4a; box-shadow: 0 0 12px rgba(255, 207, 74, 0.25); }
+.home-big-btn .hb-ic { grid-row: 1 / 3; font-size: 1.5rem; line-height: 1; }
+.home-big-btn .hb-t { font-weight: bold; font-size: 0.95rem; }
+.home-big-btn .hb-sub { font-size: 0.72rem; color: #9aa7c7; }
+.home-big-btn .hb-badge { position: absolute; top: -6px; right: -6px; background: #e8384f; color: #fff; font-size: 0.7rem; font-weight: bold; border-radius: 999px; padding: 2px 7px; box-shadow: 0 0 8px rgba(232, 56, 79, 0.6); }
+.home-big-btn.hb-rooms .hb-ic { color: #7fd0ff; }
+.home-big-btn .hb-badge.in { background: #2fae6b; box-shadow: 0 0 8px rgba(47, 174, 107, 0.7); }
+.rank-box .rank-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.rank-box .rank-tabs button { padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; background: #1d2540; border: 1px solid #34406a; color: #c9d3ee; cursor: pointer; }
+.rank-box .rank-tabs button.on { background: rgba(255, 207, 74, 0.16); border-color: #ffcf4a; color: #fff3c4; box-shadow: 0 0 0 1px #ffcf4a inset; }
+.rank-box .rank-how { width: auto; height: auto; border-radius: 999px; padding: 3px 10px; margin: 0 0 8px; font-size: 0.75rem; }
+.rank-help { white-space: pre-line; font-size: 0.8rem; color: #cdd5ea; background: #121829; border: 1px solid #2c3858; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; line-height: 1.6; }
+.rank-box .rank-list { max-height: 52vh; overflow-y: auto; }
+.rank-box .rank-me { margin-top: 8px; }
+#hub-popup .news-list { max-height: 60vh; overflow-y: auto; }
+@media (min-width: 1001px) {
+    #menu.home-layout {
+        grid-template-columns: minmax(200px, 250px) minmax(340px, 1fr) minmax(240px, 310px);
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas:
+            "btns   main chat"
+            "online main chat";
+        width: min(1250px, 97vw);
+    }
+    body.hub-open #menu.home-layout { width: min(1250px, calc(97vw - 212px)); }
+    body.hub-closed #menu.home-layout { width: min(1250px, calc(97vw - 36px)); }
+}
+@media (max-width: 1000px) {
+    #menu.home-layout { grid-template-columns: 1fr; grid-template-areas: "bar" "main" "btns" "chat" "online"; }
+    .home-btns { flex-direction: row; flex-wrap: wrap; }
+    .home-btns .home-big-btn { flex: 1 1 150px; }
+}
+.rank-box .rank-tabs button { flex: none; white-space: nowrap; }

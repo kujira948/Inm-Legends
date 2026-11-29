@@ -19,6 +19,8 @@
     const FARM_STARS = [0, 1, 3, 8, 20];
     const starOf = a => (/^farm:/.test(a.key) ? FARM_STARS : TIER_STARS)[a.tier];
     const TIER_SCORE = [0, 10, 30, 80, 200];
+    const SCORE_VER = 2; // 点の計算を変えたら上げる（サーバーは前の版の点を0にもどす）
+    const GENRE_GAMES = { inamu: ['inamu', 'king', 'farm'], table: ['shogi', 'chess', 'mahjong', 'reversi'], other: ['block', 'rhythm'] };
     const GAME_NAMES = { inamu: '🥤 いなむーレジェンズ', king: '🏰 キングディフェンス', farm: '🌾 いなむー農園', shogi: '☗ 将棋', chess: '♟ チェス', mahjong: '🀄 麻雀', reversi: '⚫ リバーシ', block: '🟦 ブロック', rhythm: '🎵 リズム' };
     const GAME_ORDER = ['inamu', 'king', 'farm', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'];
     const jstDate = (t) => new Date((t || Date.now()) + 9 * 3600 * 1000);
@@ -502,30 +504,56 @@
         playTime(g) { const P = this._playBuf || load(K.play, { total: {} }); return g ? (P.total[g] || 0) : Object.values(P.total || {}).reduce((a, b) => a + b, 0); },
 
         // ---------------- 🏆 ランキングの点 ----------------
+        // 🏆 ランキングの点（2026-11-29 作り直し）
+        //   ゲームごとの「もとの点」= 遊んだ時間（1分で1点・操作しているときだけ）＋ 実績（そのゲームの実績を全部とると 2000）＋ 勝ち・クリアなど
+        //   ゲームの点 = 30 × √もとの点。全体 = 9つのゲームの点の合計（√ なので、いろいろなゲームを同じくらい遊ぶのがいちばん点が高い）
+        //   勝ち・クリアなどは、どのゲームも1時間あたり同じくらいになるように。農園の転生などは、たくさんしても点がのびすぎないように log
         score() {
-            const parts = {};
-            const S = (g, v) => { parts[g] = (parts[g] || 0) + Math.round(v); };
+            const raw = {};
+            const add = (g, v) => { raw[g] = (raw[g] || 0) + (isFinite(v) ? Math.max(0, v) : 0); };
             for (const g of GAME_ORDER) {
-                S(g, this.playTime(g) / 60);                                          // 1分 = 1点
-                for (const a of this.list(g)) if (a.got) S(g, TIER_SCORE[a.tier]);    // 実績
+                add(g, this.playTime(g) / 60);
+                let got = 0, all = 0;
+                for (const a of this.list(g)) { all += TIER_SCORE[a.tier]; if (a.got) got += TIER_SCORE[a.tier]; }
+                if (all) add(g, 2000 * got / all);
             }
-            const GS = this.gstats(), G = g => GS[g] || {};
-            try { const st = window.Progress ? Progress.stats() : {}; S('inamu', (st.wins || 0) * 3 + (st.bossBest || 0) * 10); } catch (e) {}
-            ['shogi', 'chess', 'reversi'].forEach(g => S(g, (G(g).wins || 0) * 3));
-            S('mahjong', (G('mahjong').tops || 0) * 10 + (G('mahjong').agari || 0));
-            S('block', (G('block').endlessBest || 0) / 500 + (G('block').l40done || 0) * 5 + (G('block').lines || 0) / 10 + ((G('block').cpuWins || 0) + (G('block').onlineWins || 0)) * 3);
-            S('rhythm', (G('rhythm').clears || 0) * 3);
-            try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; S('king', st * 10); } catch (e) {}
-            S('farm', (G('farm').rebirths || 0) * 10 + (G('farm').tenchi || 0) * 100 + (G('farm').sousei || 0) * 1000);
-            const total = Object.values(parts).reduce((a, b) => a + b, 0);
-            return { total, parts };
+            const GS = this.gstats(), G = g => GS[g] || {}, n = v => v || 0, log2 = v => Math.log2(1 + n(v));
+            try { const st = window.Progress ? Progress.stats() : {}; add('inamu', n(st.wins) * 3 + n(st.bossBest) * 10); } catch (e) {}
+            ['shogi', 'chess', 'reversi'].forEach(g => add(g, n(G(g).wins) * 3));
+            add('mahjong', n(G('mahjong').tops) * 10 + n(G('mahjong').agari));
+            add('block', n(G('block').lines) / 10 + n(G('block').l40done) * 5 + (n(G('block').cpuWins) + n(G('block').onlineWins)) * 3 + Math.min(200, n(G('block').endlessBest) / 1000));
+            add('rhythm', n(G('rhythm').clears) * 3);
+            try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; add('king', st * 5 + n(G('king').waves) / 10); } catch (e) {}
+            add('farm', 30 * log2(G('farm').rebirths) + 60 * log2(G('farm').tenchi) + 100 * log2(G('farm').sousei));
+            const parts = {}; let total = 0;
+            for (const g of GAME_ORDER) { const v = Math.round(30 * Math.sqrt(raw[g] || 0)); parts[g] = v; total += v; }
+            return { total, parts, raw };
         },
+        // ジャンルの点（inamu / table / other）
+        genreScore(genre, sc) { sc = sc || this.score(); return (GENRE_GAMES[genre] || []).reduce((a, g) => a + (sc.parts[g] || 0), 0); },
         reportScore() {
-            const sc = this.score().total;
-            if (sc === this._lastSent) return;
-            if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify({ type: 'score_report', total: sc })); this._lastSent = sc; }
+            const sc = this.score(), key = JSON.stringify(sc.parts);
+            if (key === this._lastSent) return;
+            if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify({ type: 'score_report', total: sc.total, parts: sc.parts, ver: SCORE_VER })); this._lastSent = key; }
         },
 
+        // ---------------- 右上: 🌟 スター・🏅 実績（2026-11-29: ホームの上の欄をやめて、右上の 👤 のとなりに小さく） ----------------
+        //   右上の 👤（account.js の #btn-account）といっしょに #top-right に入れる。👤 が出ているとき（ホーム）だけ出す
+        topRight() {
+            const acc = document.getElementById('btn-account');
+            if (!acc) return;
+            let w = document.getElementById('top-right');
+            if (!w) {
+                w = document.createElement('div'); w.id = 'top-right';
+                const st = document.createElement('button'); st.className = 'tr-stars'; st.title = 'スター（実績・デイリーでもらえる。キングのシークレットガチャで使う）'; st.onclick = () => this.openAch();
+                const ac = document.createElement('button'); ac.className = 'tr-ach'; ac.textContent = '🏅 実績'; ac.title = '実績（全部のゲーム）'; ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'inamu');
+                w.append(st, ac); document.body.appendChild(w);
+            }
+            if (acc.parentElement !== w) w.appendChild(acc);
+            w.hidden = acc.hidden;
+            const t = `🌟 ${this.stars().toLocaleString()}`, st = w.querySelector('.tr-stars');
+            if (st.textContent !== t) st.textContent = t;
+        },
         // ---------------- 画面: スターの欄・デイリー・実績 ----------------
         bar() {
             const b = document.createElement('div'); b.className = 'meta-bar';
@@ -543,6 +571,7 @@
             const dl = b.querySelector('.meta-daily'); dl.textContent = `📅 デイリー ${c.done}/${c.n}`; dl.classList.toggle('has', c.claimable > 0);
         },
         renderBar() {
+            this.topRight();
             document.querySelectorAll('.meta-bar').forEach(b => this.fillBar(b));
             const c = this.dailyCount();
             document.querySelectorAll('.hub-daily').forEach(b => { b.textContent = `📅 デイリーミッション ${c.done}/${c.n}`; b.classList.toggle('has', c.claimable > 0); });

@@ -84,9 +84,19 @@ app.get('/api/event', (req, res) => res.json({ rule: currentWeeklyRule() }));
 // ランキング上位20件（レート戦をしたことがある人だけ）
 // 🏆 ランキング（全部のゲームの点。kind=week: 今週ふえた点 / all: これまでの点）。token があれば自分の順位も
 function weekId(t = Date.now()) { const d = new Date(t + 9 * 3600 * 1000); const day = (d.getUTCDay() + 6) % 7; return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)).toISOString().slice(0, 10); }
-function scoreOf(d, kind) { const sc = d && d.score; if (!sc) return 0; return kind === 'week' ? (sc.wk === weekId() ? Math.max(0, sc.total - sc.base) : 0) : sc.total; }
+//   kind=g:inamu / g:table / g:other: ジャンル別（そのジャンルのゲームの点の合計）。点の計算を変えたら SCORE_VER を上げる（前の版の点は数えない）
+const SCORE_VER = 2;
+const SCORE_GENRES = { inamu: ['inamu', 'king', 'farm'], table: ['shogi', 'chess', 'mahjong', 'reversi'], other: ['block', 'rhythm'] };
+const SCORE_GAMES = [].concat(...Object.values(SCORE_GENRES));
+function scoreOf(d, kind) {
+    const sc = d && d.score; if (!sc || sc.ver !== SCORE_VER) return 0;
+    if (kind === 'week') return sc.wk === weekId() ? Math.max(0, sc.total - sc.base) : 0;
+    if (typeof kind === 'string' && kind.startsWith('g:')) return (SCORE_GENRES[kind.slice(2)] || []).reduce((a, g) => a + ((sc.parts || {})[g] || 0), 0);
+    return sc.total;
+}
 app.get('/api/score_ranking', (req, res) => {
-    const kind = req.query.kind === 'week' ? 'week' : 'all';
+    const q = String(req.query.kind || '');
+    const kind = q === 'week' ? 'week' : q.startsWith('g:') && SCORE_GENRES[q.slice(2)] ? q : 'all';
     const all = [];
     for (const [t, d] of Store.users) { const v = scoreOf(d, kind); if (v > 0) all.push({ t, name: d.name || 'ゲスト', score: v }); }
     all.sort((a, b) => b.score - a.score);
@@ -463,18 +473,26 @@ wss.on('connection', (ws) => {
                     broadcastOnlinePlayers();
                     break;
 
-                case 'score_report': { // 🏆 ランキングの点（ブラウザで計算）。急にふえすぎないように1回 +5000 まで・2秒に1回まで
-                    if (!ws.userToken) break;
+                case 'score_report': { // 🏆 ランキングの点（ブラウザで計算）。急にふえすぎないように1回 +5000 まで・2秒に1回まで。ゲームごとの点（parts）も
+                    if (!ws.userToken || data.ver !== SCORE_VER) break; // 前の版の計算（古い画面）の点は受け取らない
                     const now2 = Date.now();
                     if (ws.lastScoreAt && now2 - ws.lastScoreAt < 2000) break;
                     ws.lastScoreAt = now2;
                     const v = Math.floor(Number(data.total));
                     if (!isFinite(v) || v < 0) break;
                     const d = getOrCreateUser(ws.userToken);
-                    const sc = d.score || (d.score = { total: 0, base: 0, wk: weekId() });
+                    if (!d.score || d.score.ver !== SCORE_VER) d.score = { total: 0, base: 0, wk: weekId(), ver: SCORE_VER, parts: {} }; // 計算が変わったら0から
+                    const sc = d.score;
                     if (sc.wk !== weekId()) { sc.wk = weekId(); sc.base = sc.total; }
                     const next = Math.min(v, sc.total + 5000);
-                    if (next > sc.total) { sc.total = next; Store.setUser(ws.userToken, d); broadcastOnlinePlayers(); }
+                    let changed = false;
+                    if (next > sc.total) { sc.total = next; changed = true; }
+                    // ゲームごとの点: 合計が全体の点をこえないように
+                    const src = data.parts && typeof data.parts === 'object' ? data.parts : {}, parts = {};
+                    let sum = 0; for (const g of SCORE_GAMES) { const p = Math.max(0, Math.floor(Number(src[g]) || 0)); parts[g] = p; sum += p; }
+                    if (sum > sc.total && sum > 0) { const k = sc.total / sum; for (const g of SCORE_GAMES) parts[g] = Math.floor(parts[g] * k); }
+                    if (JSON.stringify(parts) !== JSON.stringify(sc.parts || {})) { sc.parts = parts; changed = true; }
+                    if (changed) { Store.setUser(ws.userToken, d); broadcastOnlinePlayers(); }
                     break;
                 }
 

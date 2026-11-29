@@ -189,13 +189,17 @@ module.exports = async function serverTest() {
         }
         // 🏆 ランキング（全部のゲームの点）
         {
-            A.send(JSON.stringify({ type: 'score_report', total: 500 })); B2.send(JSON.stringify({ type: 'score_report', total: 300 })); await sleep(250);
+            A.send(JSON.stringify({ type: 'score_report', total: 400 })); await sleep(250); // 前の版の計算（ver なし）は受け取らない
+            ok(!(await (await fetch(base + '/api/score_ranking?kind=all')).json()).list.some(x => x.name === 'A'), 'ランキング: 前の版の計算の点は数えない');
+            A.send(JSON.stringify({ type: 'score_report', total: 500, ver: 2, parts: { inamu: 100, king: 50, shogi: 300, block: 50 } })); B2.send(JSON.stringify({ type: 'score_report', total: 300, ver: 2, parts: { block: 300 } })); await sleep(250);
             const rk = await (await fetch(base + '/api/score_ranking?kind=all', { headers: { 'x-user-token': tB } })).json();
             ok(rk.list.length >= 2 && rk.list[0].name === 'A' && rk.list[0].score === 500 && rk.me.rank === 2, 'ランキング: 点の高い順・自分の順位');
             const wk = await (await fetch(base + '/api/score_ranking?kind=week')).json();
             ok(wk.list[0].score === 500, 'ランキング: 今週の点');
+            const gi = await (await fetch(base + '/api/score_ranking?kind=g:inamu')).json(), gt = await (await fetch(base + '/api/score_ranking?kind=g:table')).json(), go = await (await fetch(base + '/api/score_ranking?kind=g:other')).json();
+            ok(gi.list[0].name === 'A' && gi.list[0].score === 150 && gt.list[0].score === 300 && go.list[0].name === 'B' && go.list[0].score === 300 && go.list[1].score === 50, 'ランキング: ジャンル別（いなむー・テーブルゲーム・ほかのゲーム）');
             await sleep(2100);
-            A.send(JSON.stringify({ type: 'score_report', total: 999999 })); await sleep(250);
+            A.send(JSON.stringify({ type: 'score_report', total: 999999, ver: 2, parts: {} })); await sleep(250);
             const rk2 = await (await fetch(base + '/api/score_ranking?kind=all')).json();
             ok(rk2.list[0].score === 5500, 'ランキング: 1回に増える点には上限がある（ずる対策）');
             const N = await client('News', 'ci_N_' + Date.now()); await sleep(200);

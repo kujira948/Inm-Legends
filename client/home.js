@@ -1,14 +1,15 @@
 // =====================================================================
-// 🏠 ホーム画面の欄（パソコン: 左にランキングとオンライン・オフライン、真ん中にゲームのホーム、
-//   その右にお知らせ（上）と全体チャット（下）、その右に部屋の一覧（いつも開いている）、右の壁にゲームの一覧（開け閉めできる））
+// 🏠 ホーム画面の欄（2026-11-29 改）: 左に「🏠 部屋の一覧・📢 お知らせ・🏆 ランキング」のボタンとオンライン・オフライン、
+//   真ん中にゲームのホーム、右に全体チャット、右の壁にゲームの一覧（開け閉めできる）。ボタンを押すと画面にリストが出る
 //   スマホ（せまい画面）は縦に並ぶ。ゲームの一覧は上の「🎮 ゲームを選ぶ」
-//   🏆 ランキング: サーバーの /api/score_ranking（全体ひとつだけ）。点は meta.js が計算して送る
+//   🏆 ランキング: サーバーの /api/score_ranking（全体・ジャンル別 g:inamu / g:table / g:other）。点は meta.js が計算して送る
 //   📢 お知らせ: 開発者のお知らせ（news_list）・アカウントの案内・更新情報
 // =====================================================================
 (function () {
     'use strict';
     // 更新情報（新しい順）
     const NOTES = [
+        ['11/29', '🏆 ランキングがジャンル別にも。点は、いろいろなゲームを遊ぶほど高くなる計算に（点はいったん0から）'],
         ['11/29', '✨ 画面のデザインを整えました・全体チャットは50文字より長いと知らせるように'],
         ['11/29', '🏅 全部のゲームに実績を20こずつ追加・🎵 リズムの曲に楽器がたくさん入りました'],
         ['11/28', '🌾 農園の実績で 🍀実りの葉 がもらえるように。スキルツリーは実りの葉で覚えます'],
@@ -26,13 +27,8 @@
             const menu = document.getElementById('menu');
             if (!menu) return;
             this.menu = menu;
-            // 🏆 ランキング
-            this.rank = mk('div', 'home-rank', 'home-panel home-rank'); menu.appendChild(this.rank);
-            // 📢 お知らせ
-            this.newsEl = mk('div', 'home-news', 'home-panel home-news'); menu.appendChild(this.newsEl);
-            // 🏠 部屋の一覧（いつも開いている）
-            this.rooms = mk('div', 'home-rooms', 'home-panel home-rooms'); menu.appendChild(this.rooms);
-            if (window.RoomsUI) RoomsUI.mountPanel(this.rooms);
+            // 🏠 部屋の一覧・📢 お知らせ・🏆 ランキング（ボタン。押すと画面に出る）
+            this.btns = mk('div', 'home-btns', 'home-panel home-btns'); menu.appendChild(this.btns);
             // ⚪ オフライン: オンラインと同じ形で、同じ欄に並べる
             const onl = menu.querySelector('.home-online'), off = document.getElementById('offline-players-list'), btn = document.getElementById('btn-offline');
             if (onl && off) {
@@ -51,11 +47,11 @@
                 document.body.appendChild(this.tg);
             }
             this.setWall(true);
-            this.renderRank(); this.renderNews();
+            this.renderBtns();
             setInterval(() => this.sync(), 300);
-            setInterval(() => { if (this.visible()) { this.loadRank(); if (typeof requestOfflinePlayers === 'function') requestOfflinePlayers(); } }, 30000);
-            setTimeout(() => { this.loadRank(); if (typeof requestOfflinePlayers === 'function') requestOfflinePlayers(); }, 1500);
-            setTimeout(() => this.loadRank(), 5000); // 自分の点がサーバーに届いたあと
+            setInterval(() => { if (this.visible()) { this.loadRank('all'); if (typeof requestOfflinePlayers === 'function') requestOfflinePlayers(); } }, 30000);
+            setTimeout(() => { this.loadRank('all'); if (typeof requestOfflinePlayers === 'function') requestOfflinePlayers(); }, 1500);
+            setTimeout(() => this.loadRank('all'), 5000); // 自分の点がサーバーに届いたあと
             if (window.Hub) Hub.render(); // 右の一覧の「部屋の一覧」ボタンは、ホームに欄があるのでかくす
         },
         visible() { const m = this.menu; return !!m && !m.classList.contains('hidden') && getComputedStyle(m).display !== 'none'; },
@@ -66,8 +62,8 @@
             if (this.tg) this.tg.hidden = !v;
             document.body.classList.toggle('hub-open', v && this.wallOpen);
             document.body.classList.toggle('hub-closed', v && !this.wallOpen);
-            if (v && !this._was) { if (window.RoomsUI) RoomsUI.remount(); this.loadRank(); if (typeof requestOfflinePlayers === 'function') requestOfflinePlayers(); this.renderNews(); }
-            if (v && window.RoomsUI && window.Lobby && !Lobby.box) RoomsUI.remount();
+            if (!!(window.Lobby && Lobby.room) !== !!this._inRoom) this.renderBtns();
+            if (v && !this._was) { this.loadRank('all'); if (typeof requestOfflinePlayers === 'function') requestOfflinePlayers(); this.renderBtns(); }
             this._was = v;
             const ab = document.getElementById('btn-account');
             const noAcc = !(window.Account && Account.info());
@@ -81,22 +77,46 @@
             this.sync();
         },
 
-        // ---------------- 🏆 ランキング ----------------
-        async loadRank() {
+        // ---------------- 左のボタン（🏠 部屋の一覧・📢 お知らせ・🏆 ランキング）。押すと画面にリストが出る ----------------
+        renderBtns() {
+            const B = this.btns; if (!B) return;
+            B.innerHTML = '';
+            const btn = (cls, ic, label, sub, fn) => { const b = mk('button', '', 'home-big-btn ' + cls); b.append(mk('span', '', 'hb-ic', ic), mk('span', '', 'hb-t', label)); if (sub) b.appendChild(mk('span', '', 'hb-sub', sub)); b.onclick = fn; B.appendChild(b); return b; };
+            const inRoom = !!(window.Lobby && Lobby.room); this._inRoom = inRoom;
+            const rb = btn('hb-rooms', '🏠', '部屋の一覧', inRoom ? '部屋にいます（押すと開く）' : 'みんなと遊ぶ部屋', () => window.RoomsUI && RoomsUI.open());
+            if (inRoom) rb.appendChild(mk('span', '', 'hb-badge in', '●'));
+            const nb = btn('hb-news', '📢', 'お知らせ', '', () => this.openNews());
+            if (this.newsUnread()) nb.appendChild(mk('span', '', 'hb-badge', '新'));
+            const D = this.rankData.all, me = D && D.me;
+            btn('hb-rank', '🏆', 'ランキング', me && me.rank ? `あなた ${me.rank}位` : '全体・ジャンル別', () => this.openRank());
+        },
+
+        // ---------------- 🏆 ランキング（全体・ジャンル別） ----------------
+        //   点は meta.js（Meta.score）。ゲームごとの点（parts）をサーバーが合わせて、ジャンルの順位を出す
+        RANK_KINDS: [['all', '👑 全体'], ['g:inamu', '🥤 いなむー'], ['g:table', '🎲 テーブルゲーム'], ['g:other', '🎮 ほかのゲーム']],
+        async loadRank(kind) {
+            kind = kind || this.rankKind;
             try {
-                const r = await fetch(`/api/score_ranking?kind=${this.rankKind}`, { headers: { 'x-user-token': token() } });
+                const r = await fetch(`/api/score_ranking?kind=${encodeURIComponent(kind)}`, { headers: { 'x-user-token': token() } });
                 if (!r.ok) return;
-                this.rankData[this.rankKind] = await r.json();
+                this.rankData[kind] = await r.json();
+                if (kind === 'all') this.renderBtns();
                 this.renderRank();
             } catch (e) {}
         },
+        openRank() { this.rankOpen = true; const m = window.Hub && Hub.popup('🏆 ランキング', '', this.rankNode()); if (m) m.dataset.kind = 'rank'; this.loadRank(); },
         renderRank() {
-            const R = this.rank; if (!R) return;
-            R.innerHTML = '';
-            const t = mk('div', '', 'home-panel-title', '🏆 ランキング');
-            const how = mk('button', '', 'rank-how', 'ℹ'); how.title = '点の決め方';
-            how.onclick = () => window.Hub && Hub.popup('🏆 ランキングの点', '全部のゲームの点を合わせた数です。\n\n⏱ 遊んだ時間: 1分で1点（操作しているときだけ）\n🏅 実績: ★1=10点・★2=30点・★3=80点・★4=200点\n🏆 勝ち・クリア: いなむー・将棋・チェス・リバーシ・ブロックの勝ち 3点、麻雀のトップ 10点・和了 1点、ブロックの40ライン 5点、リズムのクリア 3点、キングの★ 10点、農園の転生 10点・天地返し 100点 など');
-            t.appendChild(how); R.appendChild(t);
+            const m = document.getElementById('hub-popup');
+            if (!m || m.classList.contains('hidden') || m.dataset.kind !== 'rank') return;
+            const body = m.querySelector('.hub-popup-body'); body.innerHTML = ''; body.appendChild(this.rankNode());
+        },
+        rankNode() {
+            const R = mk('div', '', 'rank-box');
+            const tabs = mk('div', '', 'rank-tabs');
+            this.RANK_KINDS.forEach(([k, l]) => { const b = mk('button', '', k === this.rankKind ? 'on' : '', l); b.onclick = () => { this.rankKind = k; this.renderRank(); this.loadRank(k); }; tabs.appendChild(b); });
+            const how = mk('button', '', 'rank-how', 'ℹ 点の決め方');
+            how.onclick = () => { const box = mk('div', '', 'rank-help'); box.textContent = Home.HOW; R.insertBefore(box, list); how.remove(); };
+            R.append(tabs, how);
             const D = this.rankData[this.rankKind];
             const list = mk('div', '', 'home-list rank-list');
             if (!D) list.appendChild(mk('div', '', 'home-empty', '読み込み中…'));
@@ -107,22 +127,33 @@
                 list.appendChild(row);
             });
             R.appendChild(list);
-            const mine = window.Meta ? Meta.score().total : 0;
+            const sc = window.Meta ? Meta.score() : { total: 0, parts: {} };
+            const mine = this.rankKind === 'all' ? sc.total : (window.Meta ? Meta.genreScore(this.rankKind.slice(2), sc) : 0);
             const me = D && D.me;
             R.appendChild(mk('div', '', 'rank-me', me && me.rank ? `あなた: ${me.rank}位・${me.score.toLocaleString()}点` : `あなた: まだ（この端末で ${mine.toLocaleString()}点）`));
+            return R;
         },
 
         // ---------------- 📢 お知らせ ----------------
-        setNews(list) { this.news = Array.isArray(list) ? list : []; this.renderNews(); },
+        setNews(list) { this.news = Array.isArray(list) ? list : []; this.renderBtns(); this.renderNews(); },
+        newsKey() { const n = this.news[this.news.length - 1]; return (n ? n.time : 0) + ':' + NOTES[0][1]; },
+        newsUnread() { try { return localStorage.getItem('inamu_news_seen') !== this.newsKey(); } catch (e) { return false; } },
+        openNews() {
+            const m = window.Hub && Hub.popup('📢 お知らせ', '', this.newsNode()); if (m) m.dataset.kind = 'news';
+            try { localStorage.setItem('inamu_news_seen', this.newsKey()); } catch (e) {}
+            this.renderBtns();
+        },
         renderNews() {
-            const N = this.newsEl; if (!N) return;
-            N.innerHTML = '';
-            N.appendChild(mk('div', '', 'home-panel-title', '📢 お知らせ'));
+            const m = document.getElementById('hub-popup');
+            if (!m || m.classList.contains('hidden') || m.dataset.kind !== 'news') return;
+            const body = m.querySelector('.hub-popup-body'); body.innerHTML = ''; body.appendChild(this.newsNode());
+        },
+        newsNode() {
             const box = mk('div', '', 'news-list');
             if (!(window.Account && Account.info())) {
                 const g = mk('div', '', 'news-guide');
                 g.append(mk('b', '', '', '👤 アカウントを作りませんか？'), mk('span', '', '', 'アカウント名とパスワードを決めると、ほかの端末（スマホ・パソコン）でも同じ記録で遊べます。ブラウザのデータが消えても安心。'));
-                const b = mk('button', '', '', '👤 アカウントを作る'); b.onclick = () => window.Account && Account.openPanel();
+                const b = mk('button', '', '', '👤 アカウントを作る'); b.onclick = () => { const m = document.getElementById('hub-popup'); if (m) m.classList.add('hidden'); if (window.Account) Account.openPanel(); };
                 g.appendChild(b); box.appendChild(g);
             }
             this.news.slice().reverse().forEach(n => {
@@ -132,9 +163,10 @@
                 box.appendChild(it);
             });
             NOTES.forEach(([d, t]) => { const it = mk('div', '', 'news-item'); it.append(mk('span', '', 'news-date', d), mk('span', '', 'news-text', t)); box.appendChild(it); });
-            N.appendChild(box);
+            return box;
         }
     };
+    Home.HOW = 'ゲームごとに「遊んだ時間（1分で1点）」「実績（そのゲームの実績を全部とると2000点）」「勝ち・クリアなど」を合わせて、その平方根（√）×30 がそのゲームの点です。全体の点は、9つのゲームの点の合計。\n\n√ なので、1つのゲームだけをたくさん遊ぶより、いろいろなゲームを同じくらい遊ぶほうが点が高くなります。\n\nジャンル別は、そのジャンルのゲームの点の合計です（🥤 いなむー: いなむーレジェンズ・キング・農園／🎲 テーブルゲーム: 将棋・チェス・麻雀・リバーシ／🎮 ほかのゲーム: ブロック・リズム）。';
     window.Home = Home;
     const go = () => setTimeout(() => Home.init(), 0);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();

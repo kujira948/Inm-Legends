@@ -214,6 +214,7 @@
         { id: 's_prod', name: '創世の力', cost: 6, desc: '生産・タップ ×10' }
     ];
     const RUN_KEYS = ['rice', 'total', 'owned', 'ups', 'clickUps'];
+    const REB_BASE = 1e10, TEN_BASE = 100, SOU_BASE = 50; // 転生・天地返し・創世に必要な量（ずっと同じ）
     // 🍀 スキルツリー（農園の実績でもらえる🍀実りの葉で覚える。転生・天地返し・創世でも消えない）
     //   x, y: 木の中の場所（列・段）。req: 先に覚えるもの（どれか1つでよい: any）
     const TREE_KEY = 'inamu_idle_tree';
@@ -336,8 +337,8 @@
         canReb() { return !this.s.chal || this.tierOf() !== 'r'; },
         canTen() { return !this.s.chal || this.tierOf() === 's'; },
         ep(id) { return !this.rule('eperksOff') && !!this.s.eperks[id]; },
-        // 転生するたびに、種もみをもらうのに必要なお米が1.2倍（天地返し・創世でもどる）
-        rebBase() { return 1e8 * Math.pow(1.2, this.s.rebRun || 0); },
+        // 種もみをもらうのに必要なお米（2026-11-29: するたびに1.2倍はやめて、もとの数を 1億 → 100億 に）
+        rebBase() { return REB_BASE; },
         gemMult() { return (1 + (this.s.gems || 0)) * ((this.s.sperks || {}).s_prod ? 10 : 1); },
         leaves() { return leafW().n; },
         // 取った実績の分の葉をもらう（もらった数を返す）
@@ -366,9 +367,9 @@
             if (t === 'sousei') return (s.tenchis || 0) >= 3 || (s.souseis || 0) > 0;
             return true;
         },
-        // 天地返し・創世は、するたびに必要な量が2倍（指数関数）
-        tenchiBase() { return 20 * Math.pow(2, this.s.tenchis || 0); },
-        soushiBase() { return 10 * Math.pow(2, this.s.souseis || 0); },
+        // 天地返し・創世に必要な量（2026-11-29: するたびに2倍はやめて、もとの数を 種もみ 20 → 100・稲穂 10 → 50 に）
+        tenchiBase() { return TEN_BASE; },
+        soushiBase() { return SOU_BASE; },
         earsRaw() { return Math.floor(Math.pow((this.s.seeds + (this.s.spent || 0)) / this.tenchiBase(), 0.7)); },
         earsAvailable() { return this.earsRaw() * (this.s.sperks.s_ears ? 2 : 1); },
         gemsAvailable() { return Math.floor(Math.pow(((this.s.ears || 0) + (this.s.earsSpent || 0)) / this.soushiBase(), 0.6)); },
@@ -645,6 +646,7 @@
                 s.chalSave = JSON.parse(JSON.stringify(keys.reduce((o, k) => (o[k] = s[k], o), {})));
                 const f = fresh(); keys.forEach(k => { s[k] = f[k]; });
                 s.chal = id; s.chalT = 0;
+                if (id === 'c6') s.rice = Math.max(s.rice, 500); // 手作業なし: タップできないので、最初の働き手を雇えるように
                 sfx('season', { gap: 0 }); this.toast(`🏆 チャレンジ「${c.name}」スタート！`); this.save(); this.renderPanel(true);
             }], ['やめる', () => {}]]);
         },
@@ -856,7 +858,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                     const head = mk('div', 'if-seed-head');
                     head.append(mk('div', 'if-seed-big', `🌱 種もみ ${s.seeds}`), mk('div', '', `使わない種もみ1つで生産+5%（今 +${s.seeds * 5}%）・これまでにもらった種もみ ${earned}`));
                     const rb = mk('button', 'bg-big if-rebirth', gain > 0 ? `🌱 転生する（+${gain}）` : s.chal && this.tierOf() === 'r' ? 'チャレンジ中は転生できません' : `転生するには、この回でもっとお米をとる（あと 🌾${fmt(Math.pow(earned + 1, 2) * this.rebBase() - s.total)}）`);
-                    head.appendChild(mk('div', 'if-ten-need', `転生するたびに、種もみをもらうのに必要なお米が1.2倍（天地返し・創世でもどる。今 ×${(Math.round(Math.pow(1.2, s.rebRun || 0) * 100) / 100).toLocaleString()}）`));
+                    head.appendChild(mk('div', 'if-ten-need', `種もみは、この回のお米 🌾${fmt(REB_BASE)} で1つ（4倍で2つ、9倍で3つ…）`));
                     rb.id = 'if-btn-rebirth'; rb.disabled = gain <= 0;
                     const perkBtn = (p, big) => {
                         const lv = this.pl(p.id), c = perkCost(p, lv), b = mk('button', 'if-perk' + (big ? ' if-bigperk' : '') + (lv ? ' got' : '') + (s.seeds < c ? ' poor' : '')); b.dataset.perk = p.id;
@@ -975,7 +977,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                     const head = mk('div', 'if-seed-head if-ten-head');
                     head.append(mk('div', 'if-seed-big', `🌾 黄金の稲穂 ${s.ears}`), mk('div', '', `使わない稲穂1つで生産・タップ +50%（今 ×${this.earMult().toFixed(1)}）・天地返し ${s.tenchis || 0}回`));
                     const earned = s.seeds + (s.spent || 0), next = Math.ceil(this.tenchiBase() * Math.pow(this.earsRaw() + 1, 1 / 0.7));
-                    head.appendChild(mk('div', 'if-ten-need', `天地返しをするたびに、必要な種もみが2倍になる（今 ×${Math.pow(2, s.tenchis || 0).toLocaleString()}）`));
+                    head.appendChild(mk('div', 'if-ten-need', `黄金の稲穂は、種もみ ${TEN_BASE} で1つ（集めるほど多く）`));
                     const rb = mk('button', 'bg-big if-tenchi', !this.canTen() ? 'チャレンジ中はできません' : gain > 0 ? `🌌 天地返し（稲穂 +${gain}）` : `天地返しには、種もみをもっと集める（今 ${earned} / ${next}）`);
                     rb.id = 'if-btn-tenchi'; rb.disabled = gain <= 0 || !this.canTen();
                     P.append(head, rb, mk('div', 'if-sub', '🌟 黄金の木（稲穂を使って、ずっと続く強い力を覚える）'));
@@ -990,7 +992,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                     const head = mk('div', 'if-seed-head if-sou-head');
                     head.append(mk('div', 'if-seed-big', `💎 星の宝石 ${s.gems}`), mk('div', '', `使わない宝石1つで生産・タップ +100%（今 ×${this.gemMult().toLocaleString()}）・創世 ${s.souseis || 0}回`));
                     const earsHere = (s.ears || 0) + (s.earsSpent || 0), next = Math.ceil(this.soushiBase() * Math.pow(gain + 1, 1 / 0.6));
-                    head.appendChild(mk('div', 'if-ten-need', `創世をするたびに、必要な黄金の稲穂が2倍になる（今 ×${Math.pow(2, s.souseis || 0).toLocaleString()}）`));
+                    head.appendChild(mk('div', 'if-ten-need', `星の宝石は、黄金の稲穂 ${SOU_BASE} で1つ（集めるほど多く）`));
                     const rb = mk('button', 'bg-big if-sousei', s.chal ? 'チャレンジ中はできません' : gain > 0 ? `🌠 創世（宝石 +${gain}）` : `創世には、黄金の稲穂をもっと集める（今 ${earsHere} / ${next}）`);
                     rb.id = 'if-btn-sousei'; rb.disabled = gain <= 0 || !!s.chal;
                     P.append(head, rb, mk('div', 'if-sub', '🌠 星の木（宝石を使って、ずっと続くとても強い力を覚える）'));

@@ -178,8 +178,9 @@
                 m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); });
             }
             m.querySelector('.hub-popup-title span').textContent = title;
+            m.dataset.kind = ''; // どの画面か（ランキング・お知らせが、あとから中身を新しくするときに使う）
             const body = m.querySelector('.hub-popup-body'); body.innerHTML = '';
-            if (node) body.appendChild(node); else { body.style.whiteSpace = 'pre-line'; body.textContent = text; }
+            if (node) { body.style.whiteSpace = ''; body.appendChild(node); } else { body.style.whiteSpace = 'pre-line'; body.textContent = text; }
             m.classList.remove('hidden');
             return m;
         },
@@ -187,11 +188,13 @@
         listHTML(box) {
             box.innerHTML = '';
             const rb = document.createElement('button'); rb.className = 'hub-rooms-btn'; rb.textContent = '🏠 部屋の一覧'; rb.onclick = () => { this.closeDrawer(); RoomsUI.open(); };
-            rb.hidden = !!document.getElementById('home-rooms');
+            rb.hidden = !!document.getElementById('home-btns'); // ホームに「🏠 部屋の一覧」のボタンがあるとき
             box.appendChild(rb);
             for (const g of GENRES) {
                 const h = document.createElement('div'); h.className = 'hub-genre'; h.textContent = g.name; box.appendChild(h);
-                for (const id of g.items) {
+                // ジャンルの中は、自分がよく遊んでいる順（遊んだ時間が長い順。同じなら元の順）
+                const play = id => { try { return window.Meta ? Meta.playTime(id) : 0; } catch (e) { return 0; } };
+                for (const id of g.items.slice().sort((a, b) => play(b) - play(a))) {
                     const G = GAMES[id];
                     const b = document.createElement('button'); b.className = 'hub-item' + (id === this.current ? ' on' : ''); b.dataset.id = id;
                     const i = document.createElement('span'); i.className = 'hub-icon'; i.textContent = G.icon;
@@ -218,7 +221,7 @@
             this.home.classList.toggle('hidden', inamu);
             this.rec.classList.add('hidden');
             if (inamu) {
-                if (main && window.Meta && !main.querySelector('.meta-bar')) main.prepend(Meta.bar());
+                // 🌟 スター・🏅 実績は右上（meta.js の topRight）
                 if (main && !main.querySelector('#inamu-records')) { const r = document.createElement('div'); r.id = 'inamu-records'; r.className = 'hub-recbox'; main.appendChild(r); }
                 this.renderRecords();
                 return;
@@ -227,7 +230,7 @@
             const H = this.home;
             H.innerHTML = '';
             H.style.setProperty('--hub-color', G.color || '#ffd700');
-            if (window.Meta) H.appendChild(Meta.bar());
+
             const logo = document.createElement('div'); logo.className = 'hub-logo'; logo.textContent = G.icon;
             const t = document.createElement('h1'); t.className = 'hub-title'; t.textContent = G.name;
             const sub = document.createElement('div'); sub.className = 'hub-sub'; sub.textContent = G.sub || '';
@@ -330,7 +333,9 @@
             }
             m.classList.remove('hidden');
             this.pick = null; this.renderCreate();
-            if (window.Lobby) Lobby.mount(document.getElementById('rooms-lobby'), '*', { onCreate: () => { this.pick = this.pick ? null : 'shogi'; this.renderCreate(); } });
+            // ほかのゲームの画面で部屋に入っているときは、その部屋から出さない
+            const lb = document.getElementById('rooms-lobby');
+            if (window.Lobby && !(Lobby.room && Lobby.box && Lobby.box !== lb)) Lobby.mount(lb, '*', { onCreate: () => { this.pick = this.pick ? null : 'shogi'; this.renderCreate(); } });
         },
         // その遊びを選んだ「部屋を作る」を出す（キングのホーム・キングの画面から）
         openFor(game) {
@@ -341,7 +346,9 @@
             const m = document.getElementById('rooms-modal');
             if (m) m.classList.add('hidden');
             if (this.panel) return; // ホームの欄は出したまま
-            if (window.Lobby && Lobby.game === '*') Lobby.unmount();
+            // 部屋に入っているときは、閉じても部屋から出ない（ホームの「🏠 部屋の一覧」から、また開ける）
+            if (window.Lobby && Lobby.game === '*' && !Lobby.room) Lobby.unmount();
+            if (window.Home && Home.renderBtns) Home.renderBtns();
         },
         isOpen() { const m = document.getElementById('rooms-modal'); return !!(m && !m.classList.contains('hidden')); },
         renderCreate() {
