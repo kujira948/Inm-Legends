@@ -618,5 +618,42 @@
     }
     function rotP(x, y, k, N) { for (let i = 0; i < k; i++) [x, y] = [N - 1 - y, x]; return [x, y]; }
 
+    // 🎲 アイコン: 将棋とチェスのアイコンは、この盤で使っている駒と同じ絵にする
+    //   色・形・字は styles.css の .bg-piece-shogi（五角形・木の色・「王」）と .bg-piece-chess.bg-cw（白の ♟）と同じ
+    function pieceIcons() {
+        if (!window.Icons || !Icons.setPicture) return;
+        try {
+            // ☗ 将棋の駒
+            const W = 84, H = 96, c = document.createElement('canvas'); c.width = W; c.height = H;
+            const x = c.getContext('2d');
+            x.beginPath(); [[0.5, 0], [0.88, 0.18], [1, 1], [0, 1], [0.12, 0.18]].forEach(([u, v], i) => i ? x.lineTo(u * W, v * H) : x.moveTo(u * W, v * H)); x.closePath();
+            const g = x.createLinearGradient(W * 0.46, 0, W * 0.54, H); g.addColorStop(0, '#fcebc4'); g.addColorStop(0.7, '#f2d39a'); g.addColorStop(1, '#e3bb75');
+            x.fillStyle = g; x.fill();
+            x.fillStyle = '#1b120c'; x.font = `${Math.round(W * 0.5 / 0.82)}px "Yuji Syuku", "Hiragino Mincho ProN", "Yu Mincho", serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+            x.fillText('王', W / 2, H * 0.6);
+            Icons.setPicture('shogi', c.toDataURL());
+            // ♟ チェスの駒（白）
+            const S = 96, d = document.createElement('canvas'); d.width = S; d.height = S;
+            const y = d.getContext('2d'), fs = S * 0.92;
+            y.font = `${fs}px "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols2", serif`; y.textAlign = 'center'; y.textBaseline = 'middle';
+            y.shadowColor = 'rgba(0, 0, 0, 0.35)'; y.shadowOffsetY = S * 0.04; y.shadowBlur = S * 0.02;
+            y.lineWidth = fs * 0.044; y.strokeStyle = '#222'; y.lineJoin = 'round'; Icons.rawText(y, '\u265F\uFE0E', S / 2, S * 0.53, true);
+            y.shadowColor = 'transparent'; y.fillStyle = '#f9f9f9'; Icons.rawText(y, '\u265F\uFE0E', S / 2, S * 0.53);
+            Icons.setPicture('pawn', trimSquare(d));
+        } catch (e) {}
+    }
+    // 字のまわりのすき間を切って、正方形の画像にする（チェスの駒の字は、まわりのすき間が大きいので）
+    function trimSquare(c) {
+        const x = c.getContext('2d'), { width: w, height: h } = c, a = x.getImageData(0, 0, w, h).data;
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) if (a[(yy * w + xx) * 4 + 3] > 8) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+        if (x1 < 0) return c.toDataURL();
+        const s = Math.max(x1 - x0, y1 - y0) + 1, o = document.createElement('canvas'); o.width = s; o.height = s;
+        o.getContext('2d').drawImage(c, x0, y0, x1 - x0 + 1, y1 - y0 + 1, (s - (x1 - x0 + 1)) / 2, (s - (y1 - y0 + 1)) / 2, x1 - x0 + 1, y1 - y0 + 1);
+        return o.toDataURL();
+    }
+    // 将棋の字（Yuji Syuku）を読みこんでから描く
+    if (document.fonts && document.fonts.load) document.fonts.load('60px "Yuji Syuku"', '王').then(pieceIcons, pieceIcons); else pieceIcons();
+
     window.BoardGames = BG;
 })();

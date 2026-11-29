@@ -224,5 +224,23 @@
         if (typeof cancelMatch === 'function' && typeof gameState !== 'undefined' && gameState.isMatching) cancelMatch();
     }
     window.closeOtherGames = closeOtherGames;
+    // 🎲 アイコン: ⚫ ⚪ は、この盤で使っている石と同じ絵にする（styles.css の .rv-black・.rv-white と同じ色の付け方）
+    (function discIcons() {
+        if (!window.Icons || !Icons.setPicture) return;
+        const make = stops => {
+            const S = 96, c = document.createElement('canvas'); c.width = S; c.height = S;
+            const x = c.getContext('2d'), r = S * 0.41, cx = S / 2, cy = S / 2 - S * 0.02, d = r * 2;
+            const gx = cx - r + 0.35 * d, gy = cy - r + 0.3 * d, g = x.createRadialGradient(gx, gy, 0, gx, gy, 0.955 * d);
+            stops.forEach(([p, col]) => g.addColorStop(p, col));
+            x.shadowColor = 'rgba(0, 0, 0, 0.5)'; x.shadowOffsetY = S * 0.05; x.shadowBlur = S * 0.07;
+            x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fillStyle = g; x.fill();
+            return c.toDataURL();
+        };
+        try {
+            Icons.setPicture('discB', make([[0, '#5a5a5a'], [0.6, '#111'], [1, '#000']]));
+            Icons.setPicture('discW', make([[0, '#fff'], [0.55, '#e6e6e6'], [1, '#bdbdbd']]));
+        } catch (e) {}
+    })();
+
     window.Reversi = RV;
 })();

@@ -732,4 +732,6 @@
 
     window.Mahjong = MJ;
     window.MahjongArt = Art;
+    // 🎲 アイコン: 🀄 は、この卓で使っている牌の絵（中）をそのまま使う
+    try { if (window.Icons && Icons.setPicture) Icons.setPicture('mahjong', Art.url(33 * 4)); } catch (e) {}
 })();

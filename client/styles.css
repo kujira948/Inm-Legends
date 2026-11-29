@@ -2431,3 +2431,6 @@ x-ict { display: none !important; }
 #online-players-list .home-list-row, #offline-players-list .home-list-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #online-players-list .home-list-row.pressing { background: rgba(120, 160, 255, 0.22); transition: background 0.5s; }
 @media (hover: none) { #online-players-list .home-list-row:hover .pl-info, #offline-players-list .home-list-row:hover .pl-info { opacity: 0; } #online-players-list .home-list-row.show .pl-info, #offline-players-list .home-list-row.show .pl-info { opacity: 1; } }
+
+/* 🎲 テーブルゲームのアイコン（駒の絵） */
+x-ic.ic > img.ic-pic { display: block; width: 100%; height: 100%; object-fit: contain; }

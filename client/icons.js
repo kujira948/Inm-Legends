@@ -7,6 +7,8 @@
 //   - キャンバス（ゲーム画面）に fillText で書いた絵文字も、同じアイコンの絵で描く
 //   - <option>・title など絵を入れられないところは、絵文字を消す
 //   - チェス盤の駒（.bg-piece）は駒の字のまま
+//   - 🎲 テーブルゲーム（将棋 ☗・チェス ♟・麻雀 🀄・リバーシ ⚫⚪）のアイコンは、そのゲームで使っている駒の絵をそのまま使う（2026-11-29）
+//     それぞれのゲームのファイルが Icons.setPicture(名前, 画像) で渡す（渡すまでは下の SVG）
 //   いちばん先に読み込む（ほかのファイルがキャンバスに描く前に）
 // =====================================================================
 (function () {
@@ -194,12 +196,14 @@
 
     // ---------- 画面の文字 ----------
     const tpl = {};
+    const PICS = {}; // 駒の絵（名前 → 画像のURL）
+    const picHTML = name => `<img class="ic-pic" src="${PICS[name]}" alt="" draggable="false">`;
     function iconEl(emoji) {
         const name = nameOf(emoji);
         if (!tpl[name]) {
             const s = document.createElement('x-ic');
             s.className = 'ic ic-' + name;
-            s.innerHTML = svgOf(name) + '<x-ict></x-ict>';
+            s.innerHTML = (PICS[name] ? picHTML(name) : svgOf(name)) + '<x-ict></x-ict>';
             tpl[name] = s;
         }
         const el = tpl[name].cloneNode(true);
@@ -275,8 +279,10 @@
     }
     Object.keys(D).forEach(img); // 先に読みこんでおく
     const C2D = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+    let rawFill = null, rawStroke = null; // アイコンにしない、もとの fillText・strokeText
     if (C2D) {
         const fill = C2D.fillText, stroke = C2D.strokeText, measure = C2D.measureText;
+        rawFill = fill; rawStroke = stroke;
         const sizeOf = ctx => { const m = /(\d+(?:\.\d+)?)px/.exec(ctx.font || ''); return m ? +m[1] : 10; };
         // 文字と絵に分けて、並べて描く
         function draw(ctx, text, x, y, maxW, isStroke) {
@@ -300,7 +306,10 @@
             let cx = x0;
             for (const p of parts) {
                 if (p.t !== undefined) (isStroke ? stroke : fill).call(ctx, p.t, cx, y);
-                else if (!isStroke) { const im = img(p.e); if (im.complete && im.naturalWidth) ctx.drawImage(im, cx + gap / 2, top, isz, isz); }
+                else if (!isStroke) {
+                    const im = img(p.e);
+                    if (im.complete && im.naturalWidth) { const r = im.naturalWidth / im.naturalHeight, w = r < 1 ? isz * r : isz, h = r > 1 ? isz / r : isz; ctx.drawImage(im, cx + gap / 2 + (isz - w) / 2, top + (isz - h) / 2, w, h); } // 麻雀の牌のような縦長の絵も、形をかえずに
+                }
                 cx += p.w;
             }
             ctx.restore();
@@ -313,6 +322,16 @@
 
     window.Icons = {
         svg: (name, cls) => svgOf(name, cls ? `class="${cls}"` : ''),
+        // 🎲 アイコンを駒の絵にする（画面に出ているものも、キャンバスに描くものも）
+        setPicture(name, url) {
+            if (!D[name] || !url) return;
+            PICS[name] = url; delete tpl[name];
+            const im = new Image(); im.src = url; imgs[name] = im;
+            document.querySelectorAll('x-ic.ic-' + name).forEach(el => { const f = el.firstElementChild; if (f && f.tagName !== 'X-ICT') f.outerHTML = picHTML(name); });
+        },
+        picture: name => PICS[name] || null,
+        // 絵文字をアイコンにしないで、そのまま字で書く（チェスの駒の字を絵にするとき）
+        rawText(ctx, t, x, y, isStroke) { const f = isStroke ? (rawStroke || ctx.strokeText) : (rawFill || ctx.fillText); return f.call(ctx, t, x, y); },
         of: e => nameOf(e) || null,
         has: name => !!D[name],
         names: () => Object.keys(D),

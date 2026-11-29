@@ -394,6 +394,10 @@ R8-main/
 - **ホーム**（home.js `window.Home`）: パソコンは「ランキング（今週/全体）・オンライン＋オフライン｜ゲームのホーム（🌟の欄・ボタン・記録）｜📢お知らせ＋💬全体チャット｜🏠部屋の一覧（いつも開いている: `RoomsUI.mountPanel`）」、右の壁にゲームの一覧（`.hub-wall`・`#hub-wall-toggle` で開け閉め・来るたびに開いている）。1360px以下は部屋の一覧をチャットの下に。スマホは縦に並ぶ。お知らせは開発者の「お知らせ」（サーバーに残る `news_list`・store の `news`）・アカウントの案内（アカウントがない人だけ）・更新情報 `NOTES`。
 - テーブルゲームのボタンは「▶ 遊ぶ・🌐 部屋で対戦・👥 交代で遊ぶ」（すぐCPUと対戦はなくした）。`.btn-big` の赤（!important）に負けないように色を !important で。
 
+### ③-41 🎲 テーブルゲームのアイコンは駒の絵（2026-11-29）
+- ☗（将棋）・♟（チェス）・🀄（麻雀）・⚫⚪（リバーシ）のアイコンは、そのゲームで使っている駒の絵。それぞれのファイルが `Icons.setPicture(名前, 画像)` で渡す（icons.js。画面の文字の中は `<img class="ic-pic">`、キャンバスはその画像を縦横の比をかえずに描く）。
+- 麻雀は牌の絵（`MahjongArt.url`・中）をそのまま。将棋（五角形・「王」・Yuji Syuku）・チェス（白の ♟。まわりを切って正方形に）・リバーシ（石）は、styles.css の盤の駒と同じ色・形でキャンバスに描く。CSS の駒の見た目を変えたら、boardgames.js `pieceIcons()`・reversi.js `discIcons()` もそろえる。
+
 ### ③-40 🏅 実績を20こずつ・🎻 リズムの曲と音・📱 個人チャット（2026-11-29）
 - **実績**: 9つのゲームに20こずつ（合わせて180こ）。将棋・チェス・麻雀・リバーシ・ブロック・リズムは meta.js `ACH_NEW`（記録を増やした: `cpuW1〜5`・`losses`・`longWin`・`maxMargin`・`hardFC`・`expertAP`・`maxScore`・`hc_曲`）。いなむーは progress.js `ACHIEVEMENTS`（5番目が★）。キングは td.js `ACH` に `tier` と `test(記録, Meta の記録)` を書き、`checkAch()`（ステージ画面・ウェーブを守ったとき・クリアしたとき）でまとめて確かめる。農園は idle.js `ACH`（`x_leaf0` など）。
 - **直したバグ**: `const Progress` は window に入っていなかったので、`window.Progress` を使う所（全体の実績のいなむー・実績のお知らせ・デイリーの数・ランキングの点のいなむーの勝ち）が動いていなかった。progress.js の最後で `window.Progress = Progress`。
