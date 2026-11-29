@@ -19,7 +19,9 @@
             const key = t === 'back' ? 'back' : (t >> 2) + (M.isRedTile(t, { red: true }) ? 'r' : '');
             const k2 = key + (side ? 's' : '') + (sk ? '@' + sk : '');
             if (this.cache[k2]) return this.cache[k2];
+            this.miss = false;
             const face = this.draw(key, sk);
+            if (this.miss) return face.toDataURL(); // 🖼 模様の画像がまだ読みこめていないときは覚えない（次に描くとき、模様つきに）
             if (!side) return (this.cache[k2] = face.toDataURL());
             const c = document.createElement('canvas');
             c.width = this.H; c.height = this.W;
@@ -38,6 +40,10 @@
             if (key === 'back') {
                 rr(3, 3, W - 6, H - 6, 12); x.fillStyle = S.rim; x.fill();
                 rr(9, 9, W - 18, H - 18, 9); x.fillStyle = S.back; x.fill();
+                // 🖼 スキンの模様（麻の葉・青海波・亀甲・七宝）
+                const pat = S.img && window.Skins && Skins.image(S.img);
+                if (S.img && !pat) this.miss = true;
+                if (pat) { x.save(); rr(9, 9, W - 18, H - 18, 9); x.clip(); x.drawImage(pat, 0, 0, W, H); x.restore(); x.strokeStyle = 'rgba(0,0,0,0.25)'; x.lineWidth = 2; rr(9, 9, W - 18, H - 18, 9); x.stroke(); return c; }
                 x.strokeStyle = 'rgba(255,255,255,0.25)'; x.lineWidth = 3; rr(18, 18, W - 36, H - 36, 6); x.stroke();
                 return c;
             }

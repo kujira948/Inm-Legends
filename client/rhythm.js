@@ -20,6 +20,7 @@
     const LANE_COL = ['#ff7eb6', '#7ec8ff', '#7effc2', '#ffd27e'];
     const BASE_LANE = LANE_COL.slice(), BG_COL = ['#120a2a', '#2b1446']; // 🎨 スキン（skins.js）でかわる
     let NOTE_ST = 'def'; // 🎨 ノーツの形（def / petal / bubble / flame / pixel）
+    let BG_IMG = null;   // 🖼 スキンの背景の画像（skins/rh_….jpg）
     // レーンの色（6レーンのときは、4色をくり返す）
     const laneCol = l => LANE_COL[LANES === 6 ? [0, 1, 2, 3, 1, 0][l] : l];
     const SONGS = [
@@ -392,6 +393,8 @@
             x.setTransform(d, 0, 0, d, 0, 0);
             const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, BG_COL[0]); g.addColorStop(1, BG_COL[1]);
             x.fillStyle = g; x.fillRect(0, 0, w, h);
+            const bgi = BG_IMG && window.Skins && Skins.image(BG_IMG);
+            if (bgi) { coverImg(x, bgi, w, h); x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(0, 0, w, h); } // 🖼 スキンの背景（ノーツが見えるように暗く）
             const judgeY = h * 0.84, topY = h * 0.04;
             const botW = w * 0.92, topW = w * 0.22;
             const laneX = (lane, y, frac) => { const k = (y - topY) / (judgeY - topY); const width = topW + (botW - topW) * k; return w / 2 - width / 2 + width * (lane + frac) / LANES; };
@@ -554,11 +557,14 @@
             x.fillStyle = 'rgba(255,255,255,0.7)'; x.fillRect(x1 + b, y - r, w - b * 2, b); x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(x1 + b, y + r - b, w - b * 2, b);
         }
     }
-    RG.skin = d => { LANE_COL.splice(0, 4, ...((d && d.lanes) || BASE_LANE)); BG_COL.splice(0, 2, ...((d && d.bg) || ['#120a2a', '#2b1446'])); NOTE_ST = (d && d.st) || 'def'; };
+    // 🖼 画像を、すき間なくいっぱいに（はみ出たところは切る）
+    function coverImg(x, im, w, h) { const s = Math.max(w / im.naturalWidth, h / im.naturalHeight), iw = im.naturalWidth * s, ih = im.naturalHeight * s; x.drawImage(im, (w - iw) / 2, (h - ih) / 2, iw, ih); }
+    RG.skin = d => { LANE_COL.splice(0, 4, ...((d && d.lanes) || BASE_LANE)); BG_COL.splice(0, 2, ...((d && d.bg) || ['#120a2a', '#2b1446'])); NOTE_ST = (d && d.st) || 'def'; BG_IMG = (d && d.img) || null; if (BG_IMG && window.Skins) Skins.image(BG_IMG); };
     // 🎨 スキンの見本（スキンの画面）: 4つのレーンにノーツ
     RG.preview = (c, d) => {
         const x = c.getContext('2d'), W = c.width, H = c.height, lanes = (d && d.lanes) || BASE_LANE, bg = (d && d.bg) || ['#120a2a', '#2b1446'], keep = NOTE_ST;
         const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, bg[0]); g.addColorStop(1, bg[1]); x.fillStyle = g; x.fillRect(0, 0, W, H);
+        const bgi = d && d.img && window.Skins && Skins.image(d.img); if (bgi) { coverImg(x, bgi, W, H); x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(0, 0, W, H); }
         const lw = W / 4, laneX = (l, y, f) => (l + f) * lw;
         x.strokeStyle = 'rgba(255,255,255,0.15)'; for (let l = 1; l < 4; l++) { x.beginPath(); x.moveTo(l * lw, 0); x.lineTo(l * lw, H); x.stroke(); }
         NOTE_ST = (d && d.st) || 'def';
