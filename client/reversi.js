@@ -81,6 +81,7 @@
                 this.mySeat = this.myColor === 'black' ? 0 : this.myColor === 'white' ? 1 : (Math.random() < 0.5 ? 0 : 1);
                 this.seats = [0, 1].map(i => i === this.mySeat ? { kind: 'me', name } : { kind: 'cpu', name: `CPU（${CPU_JP[this.level]}）` });
             } else { this.mySeat = 0; this.seats = [{ kind: 'human', name: '黒の人' }, { kind: 'human', name: '白の人' }]; }
+            this.seats[this.mySeat].skin = window.Skins ? Skins.on('reversi') : null; // 🎨 自分の石は、つけているスキン
             this.begin(R.create());
         },
         begin(state) {
@@ -119,6 +120,7 @@
                 this.cpuTimer = setTimeout(() => { if (this.state !== s) return; const m = R.ai(s, this.level); if (m !== null) this.apply(m); }, 500);
             }
         },
+        skinCls(seat) { const sk = (this.seats[seat] || {}).skin; return sk && window.Skins ? Skins.cls('reversi', sk) : ''; }, // 🎨 その席の石のスキン
         who(seat) { return (seat === 0 ? '⚫ ' : '⚪ ') + ((this.seats[seat] || {}).name || ''); },
         say(t) { this.el.msg.textContent = t || ''; },
         render() {
@@ -132,7 +134,7 @@
                 const c = document.createElement('div');
                 c.className = 'rv-cell' + (legal.includes(i) ? ' rv-can' : '') + (s.last === i ? ' rv-last' : '');
                 c.dataset.i = i;
-                if (s.board[i]) { const d = document.createElement('div'); d.className = 'rv-disc ' + (s.board[i] === 1 ? 'rv-black' : 'rv-white') + (flipped.has(i) ? ' rv-flip' : ''); c.appendChild(d); }
+                if (s.board[i]) { const d = document.createElement('div'); d.className = 'rv-disc ' + (s.board[i] === 1 ? 'rv-black' : 'rv-white') + (flipped.has(i) ? ' rv-flip' : '') + this.skinCls(s.board[i] - 1); c.appendChild(d); }
                 if ([18, 21, 42, 45].includes(i)) { const st = document.createElement('i'); st.className = 'rv-star'; c.appendChild(st); }
                 B.appendChild(c);
             }
@@ -196,7 +198,7 @@
                     closeOtherGames(this);
                     this.el.root.hidden = false;
                     this.mode = 'online'; this.mySeat = d.seat;
-                    this.seats = d.names.map(nm => ({ kind: 'online', name: nm }));
+                    this.seats = d.names.map((nm, i) => ({ kind: 'online', name: nm, skin: (d.skins && d.skins[i]) || null })); // skin: その人の石のスキン
                     this.begin(R.create());
                     this.say(`対局開始！ あなたは ${d.seat === 0 ? '⚫ 黒（先手）' : '⚪ 白（後手）'} です。`);
                     break;

@@ -73,12 +73,15 @@ module.exports = async function serverTest() {
         }
         // ♟ チェス3人の部屋に人間2人 → 開始すると残りの席はCPUで、サーバーが指す
         {
+            // 🎨 つけているスキンを送っておく（変な id は受けつけない）
+            A.send(JSON.stringify({ type: 'skins', skins: { chess: 'wood', reversi: 'gold', shogi: 'BAD<x>' } })); B2.send(JSON.stringify({ type: 'skins', skins: { chess: 'purple' } })); await sleep(100);
             A.send(JSON.stringify({ type: 'lobby_create', game: 'chess', settings: { n: 3, level: 1, tc: { main: 0, mode: 'none', extra: 0 } } })); await sleep(150);
             B2.send(JSON.stringify({ type: 'lobby_watch', game: 'chess' })); await sleep(100);
             B2.send(JSON.stringify({ type: 'lobby_join', id: last(B2, 'lobby_list').rooms[0].id })); await sleep(150);
             A.send(JSON.stringify({ type: 'lobby_start' })); await sleep(250);
             const sa = last(A, 'bg_start'), sb = last(B2, 'bg_start');
             ok(sa && sb && sa.n === 3 && sa.cpu.filter(Boolean).length === 1 && sa.seat !== sb.seat && !sa.cpu[sa.seat] && !sa.cpu[sb.seat], 'チェス3人の部屋: 人間2人＋CPU1人で始まる');
+            ok(sb.skins[sa.seat] === 'wood' && sa.skins[sb.seat] === 'purple' && sa.skins[sa.cpu.indexOf(true)] === null, '🎨 スキン: 席ごとのスキンが全員に配られる（相手の駒も、その人のスキン）・CPUは標準');
             const cpuSeat = sa.cpu.indexOf(true);
             // 人間の番は人間が指す（ここではかんたんに: 先頭の合法手）。CPUの番が来たらサーバーが指すのを待つ
             const E = require('../client/boardgames-engine.js');
@@ -135,6 +138,7 @@ module.exports = async function serverTest() {
             A.send(JSON.stringify({ type: 'lobby_start' })); await sleep(250);
             const ra = last(A, 'xg_start'), rb = last(B2, 'xg_start');
             ok(ra && rb && ra.game === 'reversi' && ra.seat !== rb.seat, 'リバーシの部屋: 2人で始まる（色はくじ引き）');
+            ok(rb.skins[ra.seat] === 'gold' && rb.skins[rb.seat] === null, '🎨 リバーシ: 相手の石のスキンが届く');
             const black = ra.seat === 0 ? A : B2, white = black === A ? B2 : A;
             white.send(JSON.stringify({ type: 'xg_move', move: RV.legal(RV.create())[0] })); await sleep(150);
             ok(/番ではありません/.test((last(white, 'xg_error') || {}).reason || ''), 'リバーシ: 自分の番でないと打てない');

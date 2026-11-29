@@ -14,11 +14,12 @@
     const Art = {
         cache: {},
         W: 120, H: 160,
-        url(t, side) {
+        // sk: 🎨 その牌の持ち主のスキン（裏・面・ふちの色）。null なら標準
+        url(t, side, sk) {
             const key = t === 'back' ? 'back' : (t >> 2) + (M.isRedTile(t, { red: true }) ? 'r' : '');
-            const k2 = key + (side ? 's' : '');
+            const k2 = key + (side ? 's' : '') + (sk ? '@' + sk : '');
             if (this.cache[k2]) return this.cache[k2];
-            const face = this.draw(key);
+            const face = this.draw(key, sk);
             if (!side) return (this.cache[k2] = face.toDataURL());
             const c = document.createElement('canvas');
             c.width = this.H; c.height = this.W;
@@ -27,22 +28,24 @@
             x.drawImage(face, 0, 0);
             return (this.cache[k2] = c.toDataURL());
         },
-        draw(key) {
+        draw(key, sk) {
+            const S = Object.assign({ back: '#1f7a4d', rim: '#e9e2cf', face: '#fbf8ef', side: '#cfc6ad', frame: '#a99f86' }, (sk && window.Skins && Skins.dataOf('mahjong', sk)) || {});
             const c = document.createElement('canvas');
             c.width = this.W; c.height = this.H;
             const x = c.getContext('2d');
             const W = this.W, H = this.H;
             const rr = (px, py, w, h, r) => { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); };
             if (key === 'back') {
-                rr(3, 3, W - 6, H - 6, 12); x.fillStyle = '#e9e2cf'; x.fill();
-                rr(9, 9, W - 18, H - 18, 9); x.fillStyle = '#1f7a4d'; x.fill();
+                rr(3, 3, W - 6, H - 6, 12); x.fillStyle = S.rim; x.fill();
+                rr(9, 9, W - 18, H - 18, 9); x.fillStyle = S.back; x.fill();
                 x.strokeStyle = 'rgba(255,255,255,0.25)'; x.lineWidth = 3; rr(18, 18, W - 36, H - 36, 6); x.stroke();
                 return c;
             }
             // 面
-            rr(3, 3, W - 6, H - 6, 12); x.fillStyle = '#cfc6ad'; x.fill();
-            rr(3, 3, W - 6, H - 12, 12); x.fillStyle = '#fbf8ef'; x.fill();
-            x.strokeStyle = '#a99f86'; x.lineWidth = 2; rr(3, 3, W - 6, H - 6, 12); x.stroke();
+            rr(3, 3, W - 6, H - 6, 12); x.fillStyle = S.side; x.fill();
+            rr(3, 3, W - 6, H - 12, 12); x.fillStyle = S.face; x.fill();
+            x.strokeStyle = S.frame; x.lineWidth = 2; rr(3, 3, W - 6, H - 6, 12); x.stroke();
+            if (sk) { x.fillStyle = S.back; rr(3, H - 14, W - 6, 11, 6); x.fill(); } // 🎨 下のふちに、裏の色をのぞかせる（だれの牌かわかる）
             const red = key.endsWith('r');
             const k = parseInt(key, 10);
             const BLUE = '#1f5fa8', RED = '#c62828', GREEN = '#1e8449', BLACK = '#1d1d1d';
@@ -58,9 +61,9 @@
                 const circ = (u, v, r, col) => {
                     const cx = px(u), cy = py(v);
                     x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fillStyle = col; x.fill();
-                    x.beginPath(); x.arc(cx, cy, r * 0.72, 0, Math.PI * 2); x.fillStyle = '#fbf8ef'; x.fill();
+                    x.beginPath(); x.arc(cx, cy, r * 0.72, 0, Math.PI * 2); x.fillStyle = S.face; x.fill();
                     x.beginPath(); x.arc(cx, cy, r * 0.5, 0, Math.PI * 2); x.fillStyle = col; x.fill();
-                    x.beginPath(); x.arc(cx, cy, r * 0.2, 0, Math.PI * 2); x.fillStyle = '#fbf8ef'; x.fill();
+                    x.beginPath(); x.arc(cx, cy, r * 0.2, 0, Math.PI * 2); x.fillStyle = S.face; x.fill();
                 };
                 const R = red ? RED : null;
                 const L = {
@@ -114,10 +117,10 @@
             if (red) { x.fillStyle = RED; x.beginPath(); x.arc(W - 20, 20, 6, 0, Math.PI * 2); x.fill(); }
             return c;
         },
-        img(t, cls, side) {
+        img(t, cls, side, sk) {
             const im = document.createElement('img');
             im.className = 'mj-t' + (side ? ' mj-side' : '') + (cls ? ' ' + cls : '');
-            im.src = this.url(t, side);
+            im.src = this.url(t, side, sk);
             im.alt = t === 'back' ? '' : M.tileName(t, { red: true });
             im.draggable = false;
             return im;
@@ -276,6 +279,8 @@
                 if (!this.seats.some(s => s.kind === 'human')) { this.seats[0] = { kind: 'human', name: 'プレイヤー1' }; }
                 this.viewer = this.seats.findIndex(s => s.kind === 'human');
             }
+            // 🎨 自分（交代で遊ぶときは最初の人）の牌は、つけているスキン
+            if (this.seats[this.viewer]) this.seats[this.viewer].skin = window.Skins ? Skins.on('mahjong') : null;
             this.G = M.newGame({ n: this.n, length: this.length, red: true });
             this.sv = null;
             this.privacy = this.mode === 'local' && this.seats.filter(s => s.kind === 'human').length >= 2; // 人が2人以上で交代するときだけ目かくし
@@ -362,7 +367,7 @@
             const row = document.createElement('div'); row.className = 'mj-choices';
             items.forEach(it => {
                 const b = document.createElement('button'); b.className = 'mj-choice';
-                it.tiles.forEach(t => b.appendChild(Art.img(t, 'mj-s')));
+                it.tiles.forEach(t => b.appendChild(Art.img(t, 'mj-s', false, this.mySk)));
                 b.onclick = () => { this.el.dialog.hidden = true; pick(it); };
                 row.appendChild(b);
             });
@@ -456,7 +461,7 @@
                 P.appendChild(ps);
                 // 捨て牌（その人の前、その人の向き）
                 const pond = el('div', 'mj-pond');
-                v.discards[s].forEach(d => pond.appendChild(Art.img(d.t, 'mj-pt' + (d.taken ? ' mj-taken' : '') + (d.tsumogiri ? ' mj-tg' : ''), d.riichi)));
+                v.discards[s].forEach(d => pond.appendChild(Art.img(d.t, 'mj-pt' + (d.taken ? ' mj-taken' : '') + (d.tsumogiri ? ' mj-tg' : ''), d.riichi, this.sk(s))));
                 if (v.react && v.react.from === s && !v.react.chankan && pond.lastChild) pond.lastChild.classList.add('mj-last');
                 side.appendChild(pond);
                 // 山（残りの枚数に合わせて、辺ごとに少しずつ減る）
@@ -469,8 +474,8 @@
                     // ほかの人の手（立てた牌。局が終わったら表）と鳴き
                     const hd = el('div', 'mj-ohand');
                     const h = v.hands[s];
-                    if (Array.isArray(h)) h.slice().sort((a, b) => a - b).forEach(t => hd.appendChild(Art.img(t, 'mj-ot')));
-                    else for (let i = 0; i < h; i++) hd.appendChild(el('i', 'mj-stand'));
+                    if (Array.isArray(h)) h.slice().sort((a, b) => a - b).forEach(t => hd.appendChild(Art.img(t, 'mj-ot', false, this.sk(s))));
+                    else for (let i = 0; i < h; i++) hd.appendChild(el('i', 'mj-stand' + (this.sk(s) ? ' sk-' + this.sk(s) : '')));
                     side.appendChild(hd);
                     const ml = el('div', 'mj-smelds');
                     this.drawMelds(ml, v, s, 'mj-mt');
@@ -496,7 +501,8 @@
             const mine = Array.isArray(v.hands[v.seat]) ? v.hands[v.seat] : [];
             const o = v.options && !v.react && !hidden ? v.options : null;
             if (!o || !mine.includes(this.picked)) this.picked = null; // 番が変わったら持ち上げた牌をもどす
-            if (hidden) { mine.forEach(() => H.appendChild(Art.img('back', 'mj-b'))); }
+            const mySk = this.sk(v.seat); this.mySk = mySk;
+            if (hidden) { mine.forEach(() => H.appendChild(Art.img('back', 'mj-b', false, mySk))); }
             else {
                 const drawn = v.drawn !== null && mine.includes(v.drawn) ? v.drawn : null;
                 const sorted = mine.filter(t => t !== drawn).sort((a, b) => a - b);
@@ -507,7 +513,7 @@
                         cls += okList.includes(t) ? ' mj-can' : ' mj-cannot';
                     }
                     if (t === this.picked && o) cls += ' mj-picked';
-                    const im = Art.img(t, cls);
+                    const im = Art.img(t, cls, false, mySk);
                     im.dataset.t = t;
                     H.appendChild(im);
                 };
@@ -521,13 +527,15 @@
             // 結果
             if (v.result && this.shownResult !== this.resultKey(v)) { this.shownResult = this.resultKey(v); setTimeout(() => this.showResult(), 700); }
         },
+        sk(s) { const k = (this.seats[s] || {}).skin; return k && window.Skins && Skins.valid('mahjong', k) ? k : null; }, // 🎨 その席の牌のスキン
         resultKey(v) { return `${v.wind}-${v.handIdx}-${v.honba}-${v.scores.join(',')}`; },
         drawMelds(el, v, s, cls) {
-            for (const t of v.kita[s]) el.appendChild(Art.img(t, cls));
+            const sk = this.sk(s);
+            for (const t of v.kita[s]) el.appendChild(Art.img(t, cls, false, sk));
             for (const m of v.melds[s]) {
                 const g = document.createElement('span'); g.className = 'mj-meld';
-                if (m.type === 'ankan') m.tiles.forEach((t, i) => g.appendChild(Art.img(i === 0 || i === 3 ? 'back' : t, cls)));
-                else m.tiles.forEach(t => g.appendChild(Art.img(t, cls, t === m.called)));
+                if (m.type === 'ankan') m.tiles.forEach((t, i) => g.appendChild(Art.img(i === 0 || i === 3 ? 'back' : t, cls, false, sk)));
+                else m.tiles.forEach(t => g.appendChild(Art.img(t, cls, t === m.called, sk)));
                 el.appendChild(g);
             }
         },
@@ -607,8 +615,8 @@
                     const tl = document.createElement('div'); tl.className = 'mj-win-tiles';
                     const hand = (R.hands[w.seat] || []).slice();
                     if (w.tsumo) hand.splice(hand.indexOf(w.winTile), 1);
-                    hand.sort((a, b) => a - b).forEach(t => tl.appendChild(Art.img(t, 'mj-m')));
-                    tl.appendChild(Art.img(w.winTile, 'mj-m mj-wintile'));
+                    hand.sort((a, b) => a - b).forEach(t => tl.appendChild(Art.img(t, 'mj-m', false, this.sk(w.seat))));
+                    tl.appendChild(Art.img(w.winTile, 'mj-m mj-wintile', false, this.sk(w.seat)));
                     const ml = document.createElement('span'); ml.className = 'mj-win-melds';
                     this.drawMelds(ml, v, w.seat, 'mj-m');
                     tl.appendChild(ml);
@@ -633,7 +641,7 @@
                 for (const s of R.tenpai || []) {
                     const tl = add('div', 'mj-win-tiles');
                     tl.appendChild(Object.assign(document.createElement('span'), { className: 'mj-from', textContent: this.name(s) + ' ' }));
-                    (R.hands[s] || []).forEach(t => tl.appendChild(Art.img(t, 'mj-s')));
+                    (R.hands[s] || []).forEach(t => tl.appendChild(Art.img(t, 'mj-s', false, this.sk(s))));
                 }
             }
             // 点数の動き
@@ -703,7 +711,7 @@
                     this.el.root.hidden = false;
                     this.mode = 'online';
                     this.G = null;
-                    this.seats = d.names.map((nm, i) => ({ kind: 'online', name: nm, bot: !!(d.cpu && d.cpu[i]) }));
+                    this.seats = d.names.map((nm, i) => ({ kind: 'online', name: nm, bot: !!(d.cpu && d.cpu[i]), skin: (d.skins && d.skins[i]) || null })); // skin: その人の牌のスキン
                     this.sv = null; this.lastSeq = 0; this.shownResult = null; this.riichiMode = false; this.deadline = 0;
                     break;
                 case 'mj_view':

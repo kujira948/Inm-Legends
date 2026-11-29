@@ -46,10 +46,10 @@ function start(game, people, settings) {
     const cpu = players.map(p => !p);
     let c = 0;
     const id = 'xg' + crypto.randomBytes(4).toString('hex');
-    const room = { id, game, players, cpu, host: 0, level: (settings && settings.level) || 3, names: players.map(p => p ? (p.playerName || 'プレイヤー') : `🤖CPU${++c}`), alive: players.map(() => true), state: game === 'reversi' ? R.create() : null, over: false, king: game === 'king' ? { mode: settings.mode, map: settings.map } : null };
+    const room = { id, game, players, cpu, host: 0, level: (settings && settings.level) || 3, names: players.map(p => p ? (p.playerName || 'プレイヤー') : `🤖CPU${++c}`), skins: players.map(p => (p && p.skins && p.skins[game]) || null), alive: players.map(() => true), state: game === 'reversi' ? R.create() : null, over: false, king: game === 'king' ? { mode: settings.mode, map: settings.map } : null };
     rooms.set(id, room);
     const seed = crypto.randomInt(1, 2 ** 31 - 1);
-    players.forEach((p, seat) => { if (!p) return; p.xgRoom = id; p.xgSeat = seat; send(p, Object.assign({ type: 'xg_start', game, seat, names: room.names, seed, cpu, host: room.host, level: room.level }, room.king || {})); });
+    players.forEach((p, seat) => { if (!p) return; p.xgRoom = id; p.xgSeat = seat; send(p, Object.assign({ type: 'xg_start', game, seat, names: room.names, skins: room.skins, seed, cpu, host: room.host, level: room.level }, room.king || {})); });
 }
 
 function end(room, winner, loser, extra) {

@@ -418,6 +418,8 @@
             this.changed();
         },
         spend(n) { const w = this.wallet(); if (w.stars < n) return false; w.stars -= n; w.spent += n; save(K.stars, w); this.changed(); return true; },
+        // 使ったスターを返す（なくなったスキンの分など）
+        refund(n, why) { if (!(n > 0)) return; const w = this.wallet(); w.stars += n; w.spent = Math.max(0, w.spent - n); save(K.stars, w); this.toast(`🌟+${n.toLocaleString()}${why ? '　' + why : ''}`); this.changed(); },
         changed() { clearTimeout(this._ct); this._ct = setTimeout(() => { this.renderBar(); try { if (window.Hub && Hub.renderRecords) Hub.renderRecords(); } catch (e) {} }, 50); },
         toast(t) { try { if (window.Progress && Progress.toast) Progress.toast(t, true); } catch (e) {} },
 
@@ -588,7 +590,7 @@
             if (!w) {
                 w = document.createElement('div'); w.id = 'top-right';
                 const st = document.createElement('button'); st.className = 'tr-stars'; st.title = 'スター（実績・ミッションでもらえる。🎨スキンを買うのに使う）'; st.onclick = () => this.openAch();
-                const sk = document.createElement('button'); sk.className = 'tr-skin'; sk.textContent = '🎨'; sk.title = '🎨 スキン（🌟スターで買う・全部のゲーム）'; sk.onclick = () => window.Skins && Skins.open(window.Hub ? Hub.current : 'inamu');
+                const sk = document.createElement('button'); sk.className = 'tr-skin'; sk.textContent = '🎨'; sk.title = '🎨 スキン（🌟スターで買う・全部のゲーム）'; sk.onclick = () => window.Skins && Skins.open(window.Hub ? Hub.current : null);
                 const ac = document.createElement('button'); ac.className = 'tr-ach'; ac.textContent = '🏅 実績'; ac.title = '実績（全部のゲーム）'; ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'inamu');
                 w.append(st, sk, ac); document.body.appendChild(w);
             }

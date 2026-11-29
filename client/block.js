@@ -21,6 +21,10 @@
     // ブロックの色（オリジナル）
     const COLORS = { I: '#5fd8ff', O: '#ffd863', T: '#c48bff', S: '#7fe08e', Z: '#ff7d8e', J: '#7092ff', L: '#ffae63', G: '#7d8491' };
     const BASE_COLORS = Object.assign({}, COLORS); // 🎨 スキンを外したときにもどす色
+    // 🎨 スキン（skins.js）: pal（ミノの色）・st（形: def / jelly / pixel / neon / gem）。
+    //   盤を描く前に、その盤の持ち主のスキンに切りかえる（自分の盤は MY・相手の盤は相手のスキン・CPU は標準）
+    let STYLE = 'def', MY = null;
+    function useSkin(d) { Object.assign(COLORS, BASE_COLORS, (d && d.pal) || {}); STYLE = (d && d.st) || 'def'; }
     function cells(type, rot) {
         const n = type === 'I' ? 4 : type === 'O' ? 4 : 3;
         let c = SHAPES[type].map(p => p.slice());
@@ -445,6 +449,7 @@
             this.stop();
             if (window.Lobby && Lobby.box === this.el.lobby) Lobby.unmount();
             this.mode = mode; this.over = false; this.opp = {}; this.sentDead = {};
+            if (mode !== 'online') this.skins = [];
             const seed = (opts && opts.seed) || Math.floor(Math.random() * 2 ** 31);
             this.locals = [];
             const myName = (document.getElementById('player-name') || {}).value || 'あなた';
@@ -687,6 +692,8 @@
         // ---------------- 描く ----------------
         draw() {
             const c = this.el.main, x = c.getContext('2d'), cs = this.cell, v = this.view, g = v.g, S = this.set;
+            const mainSkin = v === this.me && !v.cpu ? MY : null;
+            useSkin(mainSkin);
             x.setTransform(1, 0, 0, 1, 0, 0);
             x.clearRect(0, 0, c.width, c.height);
             if (this.shakeT > 0) { this.shakeT -= 1 / 60; x.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6); }
@@ -771,9 +778,10 @@
             }
             for (const o of this.others()) {
                 const cv = this.oppCanvas[o.key]; if (!cv) continue;
-                if (o.local) drawMini(cv, o.local.g.snapshot(), o.local.g.dead, o.local.g.pendingTotal());
-                else { const d = this.opp[o.seat] || {}; drawMini(cv, d.b || '', !!d.ko, d.pending || 0); }
+                if (o.local) { useSkin(o.local === this.me && !o.local.cpu ? MY : null); drawMini(cv, o.local.g.snapshot(), o.local.g.dead, o.local.g.pendingTotal()); }
+                else { const d = this.opp[o.seat] || {}; useSkin(window.Skins ? Skins.dataOf('block', (this.skins || [])[o.seat]) : null); drawMini(cv, d.b || '', !!d.ko, d.pending || 0); } // 🎨 相手の盤は相手のスキン
             }
+            useSkin(mainSkin);
         },
 
         // ---------------- オンライン ----------------
@@ -789,7 +797,7 @@
                     if (window.Lobby) { Lobby.started(); if (Lobby.box === this.el.lobby) Lobby.unmount(); }
                     if (window.closeOtherGames) closeOtherGames(this);
                     this.el.root.hidden = false;
-                    this.names = d.names; this.seat = d.seat; this.saidDead = false;
+                    this.names = d.names; this.seat = d.seat; this.saidDead = false; this.skins = d.skins || []; // skins: 席ごとのスキン
                     this.cpuSeats = (d.cpu || []).map((c, i) => c ? i : -1).filter(i => i >= 0);
                     this.isHost = d.host === d.seat;
                     if (d.level) this.level = d.level;
@@ -811,9 +819,38 @@
     function endlessBest() { try { return JSON.parse(localStorage.getItem('inamu_block_endless') || '{}'); } catch (e) { return {}; } }
     function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; }
     function block(x, px, py, cs, color) {
+        if (STYLE !== 'def') { skinBlock(x, px + 1, py + 1, cs - 2, color); return; }
         x.fillStyle = color; x.fillRect(px + 1, py + 1, cs - 2, cs - 2);
         x.fillStyle = 'rgba(255,255,255,0.28)'; x.fillRect(px + 1, py + 1, cs - 2, Math.max(2, cs * 0.18));
         x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(px + 1, py + cs - 1 - Math.max(2, cs * 0.14), cs - 2, Math.max(2, cs * 0.14));
+    }
+    // 🎨 スキンの形のブロック（s: 1マスの大きさ）
+    function skinBlock(x, px, py, s, color) {
+        const poly = (pts, fill) => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fillStyle = fill; x.fill(); };
+        if (STYLE === 'jelly') { // ゼリー: まるい・てかてか
+            const r = s * 0.3; x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + s, py, px + s, py + s, r); x.arcTo(px + s, py + s, px, py + s, r); x.arcTo(px, py + s, px, py, r); x.arcTo(px, py, px + s, py, r); x.closePath();
+            x.fillStyle = color; x.fill(); x.strokeStyle = 'rgba(0,0,0,0.2)'; x.lineWidth = Math.max(1, s * 0.07); x.stroke();
+            x.fillStyle = 'rgba(255,255,255,0.55)'; x.beginPath(); x.ellipse(px + s * 0.36, py + s * 0.3, s * 0.2, s * 0.1, -0.5, 0, Math.PI * 2); x.fill();
+        } else if (STYLE === 'pixel') { // レトロ: 黒いふち・ドット
+            const b = Math.max(1, Math.round(s * 0.16));
+            x.fillStyle = '#111'; x.fillRect(px, py, s, s); x.fillStyle = color; x.fillRect(px + 1, py + 1, s - 2, s - 2);
+            x.fillStyle = 'rgba(255,255,255,0.55)'; x.fillRect(px + 1, py + 1, s - 2, b); x.fillRect(px + 1, py + 1, b, s - 2);
+            x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(px + 1, py + s - 1 - b, s - 2, b); x.fillRect(px + s - 1 - b, py + 1, b, s - 2);
+            x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillRect(px + b + 1, py + b + 1, b, b);
+        } else if (STYLE === 'neon') { // ネオン: 暗い中に光るふち
+            x.save(); x.globalAlpha *= 0.22; x.fillStyle = color; x.fillRect(px, py, s, s); x.restore();
+            x.strokeStyle = color; x.lineWidth = Math.max(1.5, s * 0.13); x.strokeRect(px + s * 0.1, py + s * 0.1, s * 0.8, s * 0.8);
+            x.save(); x.globalAlpha *= 0.35; x.lineWidth = Math.max(2, s * 0.3); x.strokeRect(px + s * 0.1, py + s * 0.1, s * 0.8, s * 0.8); x.restore();
+            x.fillStyle = color; x.fillRect(px + s * 0.38, py + s * 0.38, s * 0.24, s * 0.24);
+        } else { // 宝石: カットした面
+            const i = s * 0.24;
+            x.fillStyle = color; x.fillRect(px, py, s, s);
+            poly([[px, py], [px + s, py], [px + s - i, py + i], [px + i, py + i]], 'rgba(255,255,255,0.5)');
+            poly([[px, py], [px + i, py + i], [px + i, py + s - i], [px, py + s]], 'rgba(255,255,255,0.22)');
+            poly([[px + s, py], [px + s, py + s], [px + s - i, py + s - i], [px + s - i, py + i]], 'rgba(0,0,0,0.22)');
+            poly([[px, py + s], [px + i, py + s - i], [px + s - i, py + s - i], [px + s, py + s]], 'rgba(0,0,0,0.4)');
+            x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillRect(px + i + 1, py + i + 1, Math.max(1, s * 0.12), Math.max(1, s * 0.12));
+        }
     }
     function mini(x, t, cx, cy, cs, alpha) {
         const cl = CELLS[t][0];
@@ -833,7 +870,15 @@
         if (ko) { x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#ff6b81'; x.font = `bold ${cs * 2}px sans-serif`; x.textAlign = 'center'; x.fillText('KO', cv.width / 2, cv.height / 2); }
     }
     BG.Game = Game; BG.KICK = KICK; BG.KICK_I = KICK_I; BG.KICK_180 = KICK_180; // テストで使う
-    BG.skin = pal => { Object.assign(COLORS, BASE_COLORS, pal || {}); }; // 🎨 スキン（ミノの色・skins.js）
+    BG.skin = d => { MY = d || null; useSkin(MY); }; // 🎨 自分のスキン（skins.js）
+    // 🎨 スキンの見本（スキンの画面）: T・O・I・L を並べて描く
+    BG.preview = (c, d) => {
+        const x = c.getContext('2d'), keep = { col: Object.assign({}, COLORS), st: STYLE }, cs = 13;
+        x.fillStyle = '#0b0e16'; x.fillRect(0, 0, c.width, c.height);
+        useSkin(d);
+        [['T', 6, 17, [[1, 0], [0, 1], [1, 1], [2, 1]]], ['O', 52, 17, [[0, 0], [1, 0], [0, 1], [1, 1]]], ['I', 86, 4, [[0, 0], [0, 1], [0, 2], [0, 3]]], ['L', 104, 17, [[0, 0], [0, 1], [0, 2], [1, 2]].map(([a, b]) => [a, b - 1])]].forEach(([t, ox, oy, cl]) => cl.forEach(([a, b]) => block(x, ox + a * cs, oy + b * cs, cs, COLORS[t])));
+        Object.assign(COLORS, keep.col); STYLE = keep.st;
+    };
     window.BlockGame = BG;
     window.BlockEngine = { Game, cpuStep, attackOf, CELLS };
 })();

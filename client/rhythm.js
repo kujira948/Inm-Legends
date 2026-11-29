@@ -15,6 +15,7 @@
     const HP_MISS = [5, 7, 9, 12], HP_GAIN = 0.6;
     const LANE_COL = ['#ff7eb6', '#7ec8ff', '#7effc2', '#ffd27e'];
     const BASE_LANE = LANE_COL.slice(), BG_COL = ['#120a2a', '#2b1446']; // 🎨 スキン（skins.js）でかわる
+    let NOTE_ST = 'def'; // 🎨 ノーツの形（def / petal / bubble / flame / pixel）
     const SONGS = [
         { id: 'march', name: '田植えマーチ', bpm: 112, len: 64, seed: 11 },
         { id: 'cola', name: 'コーラのあわ', bpm: 140, len: 70, seed: 23 },
@@ -514,13 +515,48 @@
         noteBar(x, laneX, lane, y, col, judgeY, topY) {
             const k = (y - topY) / (judgeY - topY), th = 6 + 12 * k;
             const x1 = laneX(lane, y, 0.06), x2 = laneX(lane, y, 0.94);
+            if (NOTE_ST !== 'def') { skinNote(x, x1, x2, y, th, col); return; }
             x.fillStyle = col; x.shadowColor = col; x.shadowBlur = 10;
             const r = th / 2;
             x.beginPath(); x.moveTo(x1 + r, y - th / 2); x.lineTo(x2 - r, y - th / 2); x.arc(x2 - r, y, r, -Math.PI / 2, Math.PI / 2); x.lineTo(x1 + r, y + th / 2); x.arc(x1 + r, y, r, Math.PI / 2, -Math.PI / 2); x.fill();
             x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,0.7)'; x.fillRect(x1 + r, y - th * 0.15, x2 - x1 - 2 * r, Math.max(1, th * 0.18));
         }
     };
-    RG.skin = d => { LANE_COL.splice(0, 4, ...((d && d.lanes) || BASE_LANE)); BG_COL.splice(0, 2, ...((d && d.bg) || ['#120a2a', '#2b1446'])); };
+    // 🎨 スキンの形のノーツ（x1〜x2: 横のはば・th: 高さ）
+    function skinNote(x, x1, x2, y, th, col) {
+        const w = x2 - x1, r = th / 2;
+        const pill = () => { x.beginPath(); x.moveTo(x1 + r, y - r); x.lineTo(x2 - r, y - r); x.arc(x2 - r, y, r, -Math.PI / 2, Math.PI / 2); x.lineTo(x1 + r, y + r); x.arc(x1 + r, y, r, Math.PI / 2, -Math.PI / 2); x.closePath(); };
+        if (NOTE_ST === 'petal') { // 桜: まんなかに花
+            pill(); x.fillStyle = col; x.shadowColor = col; x.shadowBlur = 8; x.fill(); x.shadowBlur = 0;
+            const cx = x1 + w / 2, fr = Math.max(2, th * 0.42); x.fillStyle = '#fff';
+            for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 - Math.PI / 2; x.beginPath(); x.ellipse(cx + Math.cos(a) * fr * 0.6, y + Math.sin(a) * fr * 0.6, fr * 0.45, fr * 0.3, a, 0, Math.PI * 2); x.fill(); }
+            x.fillStyle = '#ffd84a'; x.beginPath(); x.arc(cx, y, fr * 0.25, 0, Math.PI * 2); x.fill();
+        } else if (NOTE_ST === 'bubble') { // あわ: すきとおった玉をならべる
+            const n = 3, rr = Math.min(w / (n * 2), th * 0.75);
+            for (let i = 0; i < n; i++) { const cx = x1 + w * (i + 0.5) / n; x.beginPath(); x.arc(cx, y, rr, 0, Math.PI * 2); x.fillStyle = col + '55'; x.fill(); x.strokeStyle = col; x.lineWidth = Math.max(1.5, rr * 0.22); x.stroke();
+                x.fillStyle = 'rgba(255,255,255,0.8)'; x.beginPath(); x.arc(cx - rr * 0.35, y - rr * 0.35, rr * 0.22, 0, Math.PI * 2); x.fill(); }
+        } else if (NOTE_ST === 'flame') { // ほのお: 上にゆらゆら
+            const g = x.createLinearGradient(0, y - r, 0, y + r); g.addColorStop(0, '#fff6b0'); g.addColorStop(0.5, col); g.addColorStop(1, '#b71c00');
+            pill(); x.fillStyle = g; x.shadowColor = col; x.shadowBlur = 16; x.fill(); x.shadowBlur = 0;
+            const t = performance.now() / 120; x.fillStyle = col;
+            for (let i = 0; i < 4; i++) { const fx = x1 + w * (i + 0.5) / 4, fh = th * (0.7 + 0.35 * Math.sin(t + i * 1.7)); x.beginPath(); x.moveTo(fx - th * 0.35, y - r + 1); x.quadraticCurveTo(fx, y - r - fh * 1.2, fx + th * 0.35, y - r + 1); x.fill(); }
+        } else { // レトロ: 四角・黒いふち
+            const b = Math.max(1, Math.round(th * 0.15));
+            x.fillStyle = '#000'; x.fillRect(x1, y - r - b, w, th + b * 2); x.fillStyle = col; x.fillRect(x1 + b, y - r, w - b * 2, th);
+            x.fillStyle = 'rgba(255,255,255,0.7)'; x.fillRect(x1 + b, y - r, w - b * 2, b); x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(x1 + b, y + r - b, w - b * 2, b);
+        }
+    }
+    RG.skin = d => { LANE_COL.splice(0, 4, ...((d && d.lanes) || BASE_LANE)); BG_COL.splice(0, 2, ...((d && d.bg) || ['#120a2a', '#2b1446'])); NOTE_ST = (d && d.st) || 'def'; };
+    // 🎨 スキンの見本（スキンの画面）: 4つのレーンにノーツ
+    RG.preview = (c, d) => {
+        const x = c.getContext('2d'), W = c.width, H = c.height, lanes = (d && d.lanes) || BASE_LANE, bg = (d && d.bg) || ['#120a2a', '#2b1446'], keep = NOTE_ST;
+        const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, bg[0]); g.addColorStop(1, bg[1]); x.fillStyle = g; x.fillRect(0, 0, W, H);
+        const lw = W / 4, laneX = (l, y, f) => (l + f) * lw;
+        x.strokeStyle = 'rgba(255,255,255,0.15)'; for (let l = 1; l < 4; l++) { x.beginPath(); x.moveTo(l * lw, 0); x.lineTo(l * lw, H); x.stroke(); }
+        NOTE_ST = (d && d.st) || 'def';
+        [[0, 0.7], [1, 0.35], [2, 0.8], [3, 0.5]].forEach(([l, k]) => RG.noteBar(x, laneX, l, H * k, lanes[l], H, 0));
+        NOTE_ST = keep; x.shadowBlur = 0;
+    };
     window.RhythmGame = RG;
     window.RhythmChart = makeChart;
 })();

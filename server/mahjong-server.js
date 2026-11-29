@@ -43,13 +43,14 @@ function startRoom(people, settings) {
         id: roomId, G: M.newGame({ n, length, red: true }, rng), players, level,
         cpu: players.map(p => !p),
         names: players.map(p => p ? (p.playerName || 'プレイヤー') : `CPU${++c}（${CPU_JP[level]}）`),
+        skins: players.map(p => (p && p.skins && p.skins.mahjong) || null), // 🎨 席ごとのスキン（牌の色）
         sent: new Array(n).fill(0), ready: new Set(), timer: null, cpuTimer: null, deadlineAt: 0, pendKey: '', created: Date.now()
     };
     rooms.set(roomId, room);
     players.forEach((p, seat) => {
         if (!p) return;
         p.mjRoom = roomId; p.mjSeat = seat;
-        send(p, { type: 'mj_start', roomId, seat, names: room.names, cpu: room.cpu, rules: room.G.rules });
+        send(p, { type: 'mj_start', roomId, seat, names: room.names, skins: room.skins, cpu: room.cpu, rules: room.G.rules });
     });
     pump(room);
 }

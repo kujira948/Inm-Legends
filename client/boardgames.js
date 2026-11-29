@@ -177,6 +177,8 @@
             return `${MULTI_COLOR_JP[i]}（${pos}）`;
         },
         // 「席の名前 + プレイヤー名」（名前がないときは席の名前だけ）
+        // 🎨 その席の人のスキンの class（相手のスキンは、部屋の対戦でサーバーから届く）
+        skinCls(i) { const sk = (this.seats[i] || {}).skin; return sk && window.Skins ? Skins.cls(this.game, sk) : ''; },
         who(i, n) { const nm = (this.seats[i] || {}).name; return this.seatLabel(i, n) + (nm ? ' ' + nm : ''); },
         seatColor(i) { return this.state && this.state.n === 2 ? (this.game === 'chess' ? CHESS2_COLORS[i] : '#c8a96b') : MULTI_COLORS[i]; },
 
@@ -190,6 +192,8 @@
                 if (mode === 'cpu') this.seats.push(i === 0 ? { kind: 'me', name } : { kind: 'cpu', name: `CPU（${CPU_JP[this.cpuLevel]}）`, level: this.cpuLevel });
                 else this.seats.push(this.localKinds[i] === 'cpu' ? { kind: 'cpu', name: `CPU（${CPU_JP[this.cpuLevel]}）`, level: this.cpuLevel } : { kind: 'human', name: '' });
             }
+            // 🎨 自分（交代で遊ぶときは1人目）の駒は、つけているスキン
+            if (this.seats[0] && this.seats[0].kind !== 'cpu') this.seats[0].skin = (window.Skins ? Skins.on(this.game) : null);
             this.mySeat = 0;
             this.begin(E.create(this.game, this.n));
         },
@@ -253,7 +257,7 @@
                 const p = s.board[y * N + x];
                 if (p) {
                     const pe = document.createElement('div');
-                    pe.className = 'bg-piece bg-piece-' + s.game;
+                    pe.className = 'bg-piece bg-piece-' + s.game + this.skinCls(p.o); // 🎨 駒は持ち主のスキン
                     pe.textContent = E.label(s, p) + (s.game === 'chess' ? '\uFE0E' : ''); // ♟ が絵文字にならないように
                     const ang = ((s.rot[p.o] - k + 4) % 4) * 90;
                     if (s.game === 'shogi') {
@@ -342,7 +346,7 @@
                     if (!h[t]) return;
                     any = true;
                     const b = document.createElement('button');
-                    b.className = 'bg-hand-piece' + (this.sel && this.sel.hand === t && this.sel.seat === i ? ' bg-sel' : '');
+                    b.className = 'bg-hand-piece' + (this.sel && this.sel.hand === t && this.sel.seat === i ? ' bg-sel' : '') + this.skinCls(i);
                     b.dataset.t = t; b.dataset.seat = i;
                     b.textContent = E.SHOGI_NAME[t];
                     if (h[t] > 1) { const c = document.createElement('span'); c.className = 'bg-hand-count'; c.textContent = h[t]; b.appendChild(c); }
@@ -582,7 +586,7 @@
                     this.game = d.game; this.n = d.n;
                     this.mode = 'online';
                     this.mySeat = d.seat;
-                    this.seats = d.names.map((nm, i) => ({ kind: 'online', name: nm, bot: !!(d.cpu && d.cpu[i]) })); // bot: サーバーが指すCPU
+                    this.seats = d.names.map((nm, i) => ({ kind: 'online', name: nm, bot: !!(d.cpu && d.cpu[i]), skin: (d.skins && d.skins[i]) || null })); // bot: サーバーが指すCPU・skin: その人のスキン
                     this.tc = E.normalizeTc(d.tc);
                     this.begin(E.create(d.game, d.n), d.clock ? { left: d.clock.left.slice(), seat: d.clock.seat, turnStart: Date.now() } : null);
                     this.say(`対局開始！ あなたは ${this.seatLabel(d.seat, d.n)} です。`);

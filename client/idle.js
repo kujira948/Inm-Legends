@@ -1211,8 +1211,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
 
         // ---------------- 景色 ----------------
         draw(dt) {
-            const c = this.el.scene, x = c.getContext('2d'), W = this.W, H = this.H, s = this.s, se0 = this.season();
-            const sk = window.Skins && Skins.data('farm'), se = sk ? Object.assign({}, se0, sk) : se0; // 🎨 スキン（空・地面・葉の色）
+            const c = this.el.scene, x = c.getContext('2d'), W = this.W, H = this.H, s = this.s, se = this.season();
             x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
             const t = Date.now() / 1000, day = (t % 120) / 120;        // 2分で1日
             const sunUp = Math.sin(day * Math.PI * 2);                  // 1: 真昼, -1: 真夜中

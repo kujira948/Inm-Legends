@@ -2680,35 +2680,60 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .sk-btn.on { background: #2f5a3a; border-color: #5fbf6a; }
 .sk-btn:disabled { opacity: 0.55; cursor: default; }
 
-/* 将棋の盤と駒 */
-body[data-sk-shogi="kaya"] .bg-board-shogi.bg-two { background: linear-gradient(160deg, #f5c66e 0%, #e3a84a 55%, #c98a34 100%); box-shadow: 0 0 0 8px #8a5a22, 0 10px 24px rgba(60, 35, 15, 0.4); }
-body[data-sk-shogi="sakura"] .bg-board-shogi.bg-two { background: linear-gradient(160deg, #ffe4ee 0%, #ffcadb 55%, #f5b3c9 100%); border-color: #8a3a55; box-shadow: 0 0 0 8px #d9819f, 0 10px 24px rgba(90, 30, 50, 0.35); }
-body[data-sk-shogi="sakura"] .bg-piece-shogi { background: linear-gradient(175deg, #fff5f9 0%, #ffe0ec 70%, #f7c2d6 100%); }
-body[data-sk-shogi="ice"] .bg-board-shogi.bg-two { background: linear-gradient(160deg, #eefaff 0%, #cdeaf9 55%, #a9d8f5 100%); border-color: #2a5d80; box-shadow: 0 0 0 8px #6fa6cc, 0 10px 24px rgba(20, 60, 90, 0.35); }
-body[data-sk-shogi="ice"] .bg-board-shogi .bg-cell:not(.bg-void) { border-color: rgba(30, 70, 100, 0.7); }
-body[data-sk-shogi="ice"] .bg-piece-shogi { background: linear-gradient(175deg, #ffffff 0%, #e6f5ff 70%, #c7e6fa 100%); }
-body[data-sk-shogi="urushi"] .bg-board-shogi.bg-two { background: linear-gradient(160deg, #3a2020 0%, #241414 55%, #1a1010 100%); border-color: #d4af37; box-shadow: 0 0 0 8px #6b4e10, 0 10px 24px rgba(0, 0, 0, 0.55); }
-body[data-sk-shogi="urushi"] .bg-board-shogi .bg-cell:not(.bg-void) { border-color: rgba(212, 175, 55, 0.75); }
-body[data-sk-shogi="urushi"] .bg-star { background: #d4af37; }
-/* チェスの盤 */
-body[data-sk-chess="wood"] .bg-board-chess .bg-light { background: #f0d9b5; }
-body[data-sk-chess="wood"] .bg-board-chess .bg-dark { background: #b58863; }
-body[data-sk-chess="ocean"] .bg-board-chess .bg-light { background: #dbe9f5; }
-body[data-sk-chess="ocean"] .bg-board-chess .bg-dark { background: #4a7fb5; }
-body[data-sk-chess="marble"] .bg-board-chess .bg-light { background: linear-gradient(135deg, #ffffff, #e6e6e6); }
-body[data-sk-chess="marble"] .bg-board-chess .bg-dark { background: linear-gradient(135deg, #b0b0b0, #8a8a8a); }
-body[data-sk-chess="purple"] .bg-board-chess .bg-light { background: #ece0ff; }
-body[data-sk-chess="purple"] .bg-board-chess .bg-dark { background: #8a63d2; }
-body[data-sk-chess] .bg-light .bg-coord { color: rgba(0, 0, 0, 0.45); }
-body[data-sk-chess] .bg-dark .bg-coord { color: rgba(255, 255, 255, 0.75); }
-/* リバーシの盤 */
-body[data-sk-reversi="blue"] #rv-board { background: #1e5aa8; border-color: #0d2c55; }
-body[data-sk-reversi="wood"] #rv-board { background: #b07a3c; border-color: #5a3a1a; }
-body[data-sk-reversi="night"] #rv-board { background: #1b1f3a; border-color: #000; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 0 30px rgba(127, 140, 255, 0.25); }
-body[data-sk-reversi="night"] .rv-cell { border-color: rgba(127, 140, 255, 0.35); }
-body[data-sk-reversi="gold"] #rv-board { background: #c9a227; border-color: #6b4e00; }
-/* 麻雀の卓 */
-body[data-sk-mahjong="blue"] #mj-board { background: radial-gradient(circle at 50% 50%, #4f8fe0 0%, #3d7ccf 55%, #1f4f94 100%); }
-body[data-sk-mahjong="red"] #mj-board { background: radial-gradient(circle at 50% 50%, #d85c5c 0%, #c94a4a 55%, #7a1f1f 100%); }
-body[data-sk-mahjong="purple"] #mj-board { background: radial-gradient(circle at 50% 50%, #9b72e0 0%, #8a5cd6 55%, #4b2a8a 100%); }
-body[data-sk-mahjong="black"] #mj-board { background: radial-gradient(circle at 50% 50%, #4a4a4a 0%, #2a2a2a 55%, #111 100%); box-shadow: inset 0 0 0 calc(var(--S) * 0.012) #d4af37, inset 0 0 40px rgba(0, 0, 0, 0.45), 0 18px 30px rgba(0, 0, 0, 0.55); }
+/* 見本（スキンの画面）: 本物の駒・石・牌で */
+.sk-pv { width: 100%; height: 60px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.25); display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; overflow: hidden; }
+.sk-pv-canvas { display: block; object-fit: contain; background: #0b0e16; }
+.sk-pv-cell { position: relative; display: flex; align-items: center; justify-content: center; }
+.sk-pv-shogi { background: linear-gradient(160deg, #f0c97a, #d9a95a); }
+.sk-pv-shogi .sk-pv-cell { --cell: 46px; width: 40px; height: 50px; }
+.sk-pv-chess { gap: 0; background: #2a3350; }
+.sk-pv-chess .sk-pv-cell { --cell: 46px; width: 50px; height: 50px; }
+.sk-pv-chess .bg-light { background: #eeeed2; }
+.sk-pv-chess .bg-dark { background: #769656; }
+.sk-pv-reversi { background: #1f7a45; }
+.sk-pv-reversi .sk-pv-cell { width: 44px; height: 44px; }
+.sk-pv-mahjong { background: #1f6e47; gap: 3px; }
+.sk-pv-tile { height: 48px; width: auto; }
+
+/* ☗ 将棋の駒（持ち主のスキン。盤の上と持ち駒） */
+.bg-piece-shogi.sk-kaya, .bg-hand-piece.sk-kaya { background: linear-gradient(175deg, #ffd98a 0%, #e9a94a 65%, #b9782a 100%); color: #3a210c; }
+.bg-piece-shogi.sk-sakura, .bg-hand-piece.sk-sakura { background: linear-gradient(175deg, #fff5f9 0%, #ffd6e6 65%, #f5b0c9 100%); color: #6a1f3a; }
+.bg-piece-shogi.sk-ice, .bg-hand-piece.sk-ice { background: linear-gradient(175deg, #ffffff 0%, #dff3ff 60%, #a9d8f5 100%); color: #12405f; text-shadow: 0 0 4px #fff; }
+.bg-piece-shogi.sk-urushi, .bg-hand-piece.sk-urushi { background: linear-gradient(175deg, #4a2a2a 0%, #1a0f0f 65%, #0d0707 100%); color: #e8c45a; }
+.bg-piece-shogi.sk-urushi.bg-promoted { color: #ff7a7a; }
+[data-theme="shogi"] .bg-hand-piece[class*="sk-"] { background: none; }
+[data-theme="shogi"] .bg-hand-piece.sk-kaya::before { background: linear-gradient(175deg, #ffd98a, #b9782a); }
+[data-theme="shogi"] .bg-hand-piece.sk-sakura::before { background: linear-gradient(175deg, #fff5f9, #f5b0c9); }
+[data-theme="shogi"] .bg-hand-piece.sk-ice::before { background: linear-gradient(175deg, #ffffff, #a9d8f5); }
+[data-theme="shogi"] .bg-hand-piece.sk-urushi::before { background: linear-gradient(175deg, #4a2a2a, #0d0707); }
+[data-theme="shogi"] .bg-hand-piece.bg-sel[class*="sk-"]::before { background: linear-gradient(175deg, #c8f0c8, #7fcf8f); }
+
+/* ♟ チェスの駒（2人: 白・黒それぞれ。3・4人: 席の色はそのままで、ふちと光だけ） */
+.bg-piece-chess.bg-cw.sk-wood { color: #f3d9ae; -webkit-text-stroke-color: #6b3e1e; }
+.bg-piece-chess.bg-cb.sk-wood { color: #6b3e1e; -webkit-text-stroke-color: #2a1608; }
+.bg-piece-chess.bg-cw.sk-ocean { color: #d8f6ff; -webkit-text-stroke-color: #1a7fb0; filter: drop-shadow(0 0 4px #7fe3ff); }
+.bg-piece-chess.bg-cb.sk-ocean { color: #0b3a6e; -webkit-text-stroke-color: #021a3a; filter: drop-shadow(0 0 4px #4dd0e1); }
+.bg-piece-chess.bg-cw.sk-marble { color: #eef0f5; -webkit-text-stroke-color: #6a6f7a; filter: drop-shadow(0 0 3px #ffffff) drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35)); }
+.bg-piece-chess.bg-cb.sk-marble { color: #d4af37; -webkit-text-stroke-color: #5a4000; filter: drop-shadow(0 0 4px #ffd700) drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35)); }
+.bg-piece-chess.bg-cw.sk-purple { color: #c8fbff; -webkit-text-stroke-color: #00b8e0; filter: drop-shadow(0 0 6px #00f0ff); }
+.bg-piece-chess.bg-cb.sk-purple { color: #3a0040; -webkit-text-stroke-color: #ff00e0; filter: drop-shadow(0 0 6px #ff00e0); }
+.bg-piece-chess.sk-wood:not(.bg-cw):not(.bg-cb) { -webkit-text-stroke-color: #4a2a10; }
+.bg-piece-chess.sk-ocean:not(.bg-cw):not(.bg-cb) { filter: drop-shadow(0 0 4px #7fe3ff); }
+.bg-piece-chess.sk-marble:not(.bg-cw):not(.bg-cb) { -webkit-text-stroke-color: #d4af37; filter: drop-shadow(0 0 4px #ffd700); }
+.bg-piece-chess.sk-purple:not(.bg-cw):not(.bg-cb) { -webkit-text-stroke-color: #fff; filter: drop-shadow(0 0 6px currentColor); }
+
+/* ⚫ リバーシの石（黒・白それぞれ） */
+.rv-disc.rv-black.sk-wood { background: repeating-radial-gradient(circle at 40% 38%, #5a3418 0 3px, #44260f 3px 6px); }
+.rv-disc.rv-white.sk-wood { background: repeating-radial-gradient(circle at 40% 38%, #f3d6a6 0 3px, #e2bd82 3px 6px); }
+.rv-disc.rv-black.sk-blue { background: radial-gradient(circle at 35% 30%, #5a8cff, #0b2a6e 55%, #020a24); }
+.rv-disc.rv-white.sk-blue { background: radial-gradient(circle at 35% 30%, #ffffff, #dff3ff 50%, #9ccfef); }
+.rv-disc.rv-black.sk-night { background: radial-gradient(circle at 30% 30%, #fff 0 1px, transparent 2px), radial-gradient(circle at 65% 55%, #fff 0 1px, transparent 2px), radial-gradient(circle at 45% 75%, #cfd8ff 0 1px, transparent 2px), radial-gradient(circle at 35% 30%, #3a4a8a, #141a3a 60%, #05060f); }
+.rv-disc.rv-white.sk-night { background: radial-gradient(circle at 35% 30%, #ffffff, #fff8d0 50%, #e8d68a); box-shadow: 0 0 10px rgba(255, 240, 160, 0.8), 0 3px 4px rgba(0, 0, 0, 0.5); }
+.rv-disc.rv-black.sk-gold { background: radial-gradient(circle at 35% 30%, #5a5a5a, #111 60%, #000); box-shadow: inset 0 0 0 3px #d4af37, 0 3px 4px rgba(0, 0, 0, 0.5); }
+.rv-disc.rv-white.sk-gold { background: radial-gradient(circle at 35% 30%, #ffffff, #dcdce6 55%, #a8a8b8); box-shadow: inset 0 0 0 3px #d4af37, 0 3px 4px rgba(0, 0, 0, 0.5); }
+
+/* 🀄 ほかの人の立てた牌（裏の色） */
+.mj-stand.sk-blue { background: linear-gradient(#3a7ad0, #1f5fa8 60%, #e9e2cf 61%, #d8cfb5); }
+.mj-stand.sk-red { background: linear-gradient(#d04a4a, #b02a2a 60%, #e9e2cf 61%, #d8cfb5); }
+.mj-stand.sk-purple { background: linear-gradient(#8a5cd6, #6b3fb5 60%, #e9e2cf 61%, #d8cfb5); }
+.mj-stand.sk-black { background: linear-gradient(#333, #151515 60%, #d4af37 61%, #b08a20); }

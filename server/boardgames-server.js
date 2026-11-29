@@ -46,13 +46,14 @@ function startRoom(people, settings) {
     const cpu = players.map(p => !p);
     const roomId = 'bg' + Math.random().toString(36).slice(2, 9);
     const room = { game, n, players, cpu, level, names: players.map(p => p ? (p.playerName || 'プレイヤー') : `CPU（${CPU_JP[level]}）`),
+        skins: players.map(p => (p && p.skins && p.skins[game]) || null), // 🎨 席ごとのスキン（相手の駒も、その人のスキンで描く）
         state: E.create(game, n), tc, clock: null, timer: null, cpuTimer: null };
     if (E.clockOn(tc)) room.clock = E.clockCreate(tc, n, Date.now());
     rooms.set(roomId, room);
     players.forEach((p, seat) => {
         if (!p) return;
         p.bgRoom = roomId; p.bgSeat = seat;
-        send(p, { type: 'bg_start', roomId, game, n, seat, names: room.names, cpu, tc, clock: clockMsg(room) });
+        send(p, { type: 'bg_start', roomId, game, n, seat, names: room.names, skins: room.skins, cpu, tc, clock: clockMsg(room) });
     });
     schedule(roomId);
 }
