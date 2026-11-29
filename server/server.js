@@ -351,7 +351,7 @@ function handleLobbyChat(ws, data) {
         return;
     }
     ws.lastLobbyChat = now;
-    const msg = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), name: ws.playerName, elo: playerElo(ws), text, time: now };
+    const msg = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), name: ws.playerName, text, time: now }; // レートは付けない（全体チャットに出さない）
     const list = Store.getChat();
     list.push(msg);
     Store.setChat(list.length > CHAT_MAX_SAVED ? list.slice(-CHAT_MAX_SAVED) : list);
@@ -465,6 +465,14 @@ function handleDM(ws, data) {
     ws.send(JSON.stringify({ type: 'dm_sent', to: data.to, text, time: now }));
 }
 
+// 🎨 スキン: ゲームごとに id（英小文字だけ）を覚える。対戦の開始で、それぞれのゲームのサーバーが skins: [席ごと] にして配る
+const SKIN_GAMES = ['shogi', 'chess', 'reversi', 'mahjong', 'block'];
+function setSkins(ws, o) {
+    const s = {};
+    if (o && typeof o === 'object') for (const g of SKIN_GAMES) if (typeof o[g] === 'string' && /^[a-z]{1,12}$/.test(o[g])) s[g] = o[g];
+    ws.skins = s;
+}
+
 wss.on('connection', (ws) => {
     const playerId = 'player_' + Math.random().toString(36).substr(2, 9);
     ws.playerId = playerId;
@@ -536,6 +544,7 @@ wss.on('connection', (ws) => {
                     else if (want) { ws.playerName = want; ws.nameOk = true; ws.send(JSON.stringify({ type: 'name_ok', name: want })); }
                     else if (!ws.nameOk) ws.playerName = 'ゲスト';
                     if (typeof data.device === 'string') ws.device = data.device.slice(0, 30);
+                    setSkins(ws, data.skins);
                     if (!ws.connectedAt) ws.connectedAt = Date.now();
                     connectedPlayers.set(ws, { id: ws.playerId, name: ws.playerName });
                     touchUser(ws);
@@ -544,6 +553,10 @@ wss.on('connection', (ws) => {
                     broadcastOnlinePlayers();
                     break;
                 }
+
+                case 'skins': // 🎨 つけているスキン（部屋の対戦が始まると、相手の画面にも出す）
+                    setSkins(ws, data.skins);
+                    break;
 
                 case 'profile_get': // 👤 プロフィール（オンラインの人は id、ほかは名前でさがす）
                     ws.send(JSON.stringify(profileOf(ws, data)));

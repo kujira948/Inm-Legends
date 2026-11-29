@@ -1102,15 +1102,8 @@ const BoardTheme = {
         snow:    { bg: ['#2c4260', '#41607f'], grid: 'rgba(255, 255, 255, 0.28)', mine: 'rgba(120, 190, 255, 0.10)', foe: 'rgba(255, 120, 140, 0.10)', snowGround: true, flakes: 40 },
         space:   { bg: ['#04030c', '#120a2a'], grid: 'rgba(180, 140, 255, 0.22)', mine: 'rgba(70, 150, 255, 0.09)', foe: 'rgba(255, 80, 200, 0.08)', stars: 140, nebula: true },
         meadow:  { bg: ['#1d3a23', '#25482c'], grid: 'rgba(210, 255, 200, 0.2)', mine: 'rgba(90, 170, 255, 0.10)', foe: 'rgba(255, 110, 90, 0.10)', checker: 'rgba(255, 255, 255, 0.035)', grass: true },
-        sunset:  { bg: ['#2a1640', '#7a3a2c'], grid: 'rgba(255, 220, 180, 0.24)', mine: 'rgba(90, 150, 255, 0.10)', foe: 'rgba(255, 90, 60, 0.10)', sun: true },
-        // 🎨 スキン（🌟スターで買う・skins.js）。つけている間は、設定の「盤のテーマ」より先に使う
-        sakura:  { bg: ['#2a1424', '#5a2a44'], grid: 'rgba(255, 190, 220, 0.28)', mine: 'rgba(90, 150, 255, 0.10)', foe: 'rgba(255, 90, 140, 0.10)', dots: { n: 90, cols: ['#ffb7d5', '#ffd6e8', '#ff8fbf'] } },
-        ocean:   { bg: ['#03223a', '#0a4a6e'], grid: 'rgba(150, 230, 255, 0.26)', mine: 'rgba(90, 170, 255, 0.10)', foe: 'rgba(255, 110, 110, 0.10)', dots: { n: 70, cols: ['#7fe3ff', '#b3f0ff', '#ffffff'] } },
-        gold:    { bg: ['#2a1f05', '#5a4210'], grid: 'rgba(255, 215, 0, 0.34)', mine: 'rgba(90, 150, 255, 0.10)', foe: 'rgba(255, 90, 60, 0.10)', sun: true, dots: { n: 50, cols: ['#ffd700', '#fff3a0'] } },
-        neon:    { bg: ['#05010f', '#12052b'], grid: 'rgba(0, 240, 255, 0.36)', mine: 'rgba(0, 200, 255, 0.10)', foe: 'rgba(255, 0, 200, 0.10)', stars: 60, nebula: true }
+        sunset:  { bg: ['#2a1640', '#7a3a2c'], grid: 'rgba(255, 220, 180, 0.24)', mine: 'rgba(90, 150, 255, 0.10)', foe: 'rgba(255, 90, 60, 0.10)', sun: true }
     },
-    // 今の盤（スキンをつけていたらスキン）
-    cur() { const sk = window.Skins && Skins.on('inamu'); return sk && this.DEFS[sk] ? sk : this.current; },
     load() {
         try { this.current = localStorage.getItem('inamu_board_theme') || 'classic'; } catch (e) {}
         if (!this.DEFS[this.current]) this.current = 'classic';
@@ -1124,14 +1117,14 @@ const BoardTheme = {
     rand(seed) { let x = seed; return () => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x / 0x7fffffff; }; },
     image(mineLeft) {
         const S = Math.max(1, Math.min(3, Math.round(RENDER_SCALE || 1)));
-        const key = this.cur() + (mineLeft ? 'L' : 'R') + S;
+        const key = this.current + (mineLeft ? 'L' : 'R') + S;
         if (this._key === key && this._cache) return this._cache;
         const W = CONFIG.SCREEN_WIDTH, H = CONFIG.GRID_ROWS * CONFIG.TILE_SIZE, tile = CONFIG.TILE_SIZE;
         const c = this._cache || document.createElement('canvas');
         c.width = W * S; c.height = H * S;
         const g = c.getContext('2d');
         g.setTransform(S, 0, 0, S, 0, 0);
-        const d = this.DEFS[this.cur()];
+        const d = this.DEFS[this.current];
         const grad = g.createLinearGradient(0, 0, 0, H);
         grad.addColorStop(0, d.bg[0]); grad.addColorStop(1, d.bg[1]);
         g.fillStyle = grad; g.fillRect(0, 0, W, H);
@@ -1160,10 +1153,6 @@ const BoardTheme = {
             g.fillRect(x, y, b > 0.9 ? 2 : 1, b > 0.9 ? 2 : 1);
         }
         g.globalAlpha = 1;
-        if (d.dots) { // 花びら・あわ・金のつぶ
-            for (let i = 0; i < d.dots.n; i++) { g.fillStyle = d.dots.cols[i % d.dots.cols.length]; g.globalAlpha = 0.18 + R() * 0.3; g.beginPath(); g.ellipse(R() * W, R() * H, 1.5 + R() * 2, 1 + R() * 1.4, R() * 3, 0, Math.PI * 2); g.fill(); }
-            g.globalAlpha = 1;
-        }
         if (d.checker) {
             g.fillStyle = d.checker;
             for (let x = 0; x < CONFIG.GRID_COLS; x++) for (let y = 0; y < CONFIG.GRID_ROWS; y++) if ((x + y) % 2) g.fillRect(x * tile, y * tile, tile, tile);
@@ -1193,7 +1182,7 @@ const BoardTheme = {
     },
     // 動くもの（雪がふる・星がまたたく）。画質「低」では描かない
     drawAnim(c) {
-        const d = this.DEFS[this.cur()];
+        const d = this.DEFS[this.current];
         if (Graphics.light || !(d.flakes || d.stars)) return;
         const W = CONFIG.SCREEN_WIDTH, H = CONFIG.GRID_ROWS * CONFIG.TILE_SIZE;
         if (d.flakes) {
@@ -3210,7 +3199,8 @@ function sendRegisterPlayerName() {
             type: 'register_player',
             name: name,
             token: CloudSyncManager.token, // レート表示用（サーバーは他の人には送らない）
-            device: window.Account ? Account.device() : '' // 👤 アカウント連携のお知らせに出す（スマホ・パソコン）
+            device: window.Account ? Account.device() : '', // 👤 アカウント連携のお知らせに出す（スマホ・パソコン）
+            skins: window.Skins ? Skins.mine() : null // 🎨 つけているスキン（対戦の相手の画面にも出す）
         }));
     }
 }
@@ -3360,7 +3350,7 @@ function appendLobbyChatMessage(m) {
     time.textContent = sameDay ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
     const name = document.createElement('span');
     name.className = 'lobby-chat-name';
-    name.textContent = String(m.name ?? '') + (typeof m.elo === 'number' ? `(${m.elo})` : '') + ':';
+    name.textContent = String(m.name ?? '') + ':'; // レートは出さない（2026-11-30）
     if (!m.announce && m.name) { name.classList.add('clickable'); name.title = `${m.name} のプロフィール`; name.onclick = () => window.Home && Home.openProfile({ name: m.name }); }
     row.append(time, name, document.createTextNode(' ' + String(m.text ?? '')));
     box.appendChild(row);
