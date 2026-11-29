@@ -2434,3 +2434,105 @@ x-ict { display: none !important; }
 
 /* 🎲 テーブルゲームのアイコン（駒の絵） */
 x-ic.ic > img.ic-pic { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* 🛠 開発者のツール（プレイヤー・チャット・記録・この端末） */
+.dbg-box { width: min(94vw, 720px); max-height: min(88vh, 820px); display: flex; flex-direction: column; }
+.dbg-box .hub-popup-body { overflow-y: auto; }
+.dbg-who { font-size: 0.78rem; color: #9aa7c7; margin-bottom: 8px; }
+.dbg-tabs, .dbg-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.dbg-tabs button, .dbg-filter button { padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; background: #1d2540; border: 1px solid #34406a; color: #c9d3ee; }
+.dbg-filter button { padding: 4px 10px; font-size: 0.75rem; }
+.dbg-tabs button.on, .dbg-filter button.on { background: #ffb347; border-color: #ffb347; color: #2a1a00; font-weight: bold; }
+.dbg-search { display: flex; gap: 6px; margin-bottom: 8px; }
+.dbg-search input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid #34406a; background: #0f1526; color: #fff; font-size: 0.9rem; }
+.dbg-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: #9aa7c7; margin: 4px 0 6px; }
+.dbg-list { display: flex; flex-direction: column; gap: 4px; max-height: 46vh; overflow-y: auto; padding-right: 2px; }
+.dbg-empty { color: #7d88a8; font-size: 0.85rem; padding: 10px; text-align: center; }
+.dbg-prow { background: #161d33; border: 1px solid #263055; border-radius: 10px; }
+.dbg-prow.open { border-color: #ffb347; }
+.dbg-phead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; cursor: pointer; }
+.dbg-phead:hover { background: rgba(255, 255, 255, 0.04); border-radius: 10px; }
+.dbg-pname { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.dbg-pname b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 12em; }
+.dbg-dot { width: 8px; height: 8px; border-radius: 50%; background: #56607e; flex: none; }
+.dbg-prow.on .dbg-dot { background: #3ddc84; box-shadow: 0 0 6px #3ddc84; }
+.dbg-acct { font-size: 0.72rem; color: #9fb4ff; }
+.dbg-badge { font-size: 0.68rem; padding: 1px 7px; border-radius: 999px; background: #2a3354; color: #dfe6ff; }
+.dbg-badge.r-owner { background: #6b4a00; color: #ffd76a; }
+.dbg-badge.r-sub { background: #4a2a6b; color: #e2c2ff; }
+.dbg-badge.r-mod { background: #1f4a6b; color: #b6e3ff; }
+.dbg-badge.mute { background: #5a2330; color: #ffc0c8; }
+.dbg-pmeta { font-size: 0.72rem; color: #8f9abb; white-space: nowrap; }
+.dbg-pact { padding: 4px 10px 10px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid #263055; }
+.dbg-arow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.dbg-alabel { font-size: 0.75rem; color: #9aa7c7; width: 9em; flex: none; white-space: nowrap; }
+.dbg-dim { font-size: 0.75rem; color: #6c7698; }
+.dbg-btn.on { background: #ffb347; border-color: #ffb347; color: #2a1a00; }
+.dbg-btn.ok { background: #1d4a32; border-color: #3ddc84; }
+.dbg-btn.small { padding: 3px 7px; font-size: 0.72rem; }
+.dbg-chatrow { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; background: #161d33; border-radius: 8px; font-size: 0.82rem; }
+.dbg-chatrow b { color: #9fb4ff; flex: none; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbg-ctime { font-size: 0.7rem; color: #7d88a8; flex: none; }
+.dbg-ctext { flex: 1; min-width: 0; word-break: break-all; color: #e3e8f7; }
+.dbg-note.bad { background: rgba(255, 90, 110, 0.12); border-color: rgba(255, 90, 110, 0.45); color: #ffc0c8; }
+@media (max-width: 520px) { .dbg-alabel { width: 100%; } .dbg-pmeta { display: none; } }
+
+/* =====================================================================
+   ✨ デザインを整える（2026-11-29）: 今の雰囲気（こい紺・金）のまま、色・角の丸さ・影・ボタンの形をそろえる
+   ゲームを選ぶ画面（.bg-panel）は灰色だったのを、ホームと同じ紺に。選んでいるボタンは金のふち＋うすい金
+   ホバーでボタンが動かないように、変えるのは色と影だけ（押したときだけ少し沈む）
+   ===================================================================== */
+:root {
+    --ui-panel: linear-gradient(180deg, #1a2239 0%, #141a2d 100%);
+    --ui-panel-2: #121829;
+    --ui-line: #2c3858;
+    --ui-line-2: #3d4c7c;
+    --ui-text: #e8ecf8;
+    --ui-sub: #9aa7c7;
+    --ui-gold: #ffcf4a;
+    --ui-btn: #1e2742;
+    --ui-btn-hover: #27335a;
+    --ui-radius: 16px;
+    --ui-radius-s: 10px;
+    --ui-shadow: 0 14px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+#bg-root:not([data-theme]) { background: radial-gradient(ellipse at 50% 0%, #1b2445 0%, #0e1323 60%, #0a0d19 100%); }
+.bg-panel { background: var(--ui-panel); border: 1px solid var(--ui-line); border-radius: var(--ui-radius); padding: 18px 20px; box-shadow: var(--ui-shadow); color: var(--ui-text); }
+.bg-panel h2 { font-size: 1.5rem; letter-spacing: 0.04em; margin: 2px 0 14px; color: var(--ui-gold); text-shadow: 0 0 18px rgba(255, 207, 74, 0.28); }
+.bg-row { gap: 10px; margin: 10px 0; }
+.bg-label { color: var(--ui-sub); font-size: 0.82rem; font-weight: bold; min-width: 6.5em; }
+.bg-row > .bg-choice { flex: 1; justify-content: flex-start; }
+.bg-choice button { background: var(--ui-btn); border: 1px solid var(--ui-line-2); color: var(--ui-text); border-radius: var(--ui-radius-s); padding: 7px 13px; transition: background 0.15s, border-color 0.15s, box-shadow 0.15s; }
+.bg-choice button:hover:not(:disabled) { background: var(--ui-btn-hover); border-color: #5a6ca6; }
+.bg-choice button.on { background: rgba(255, 207, 74, 0.16); border-color: var(--ui-gold); box-shadow: 0 0 0 1px var(--ui-gold) inset, 0 0 12px rgba(255, 207, 74, 0.25); color: #fff3c4; }
+.bg-choice button:active:not(:disabled) { transform: translateY(1px); }
+.bg-rule { background: var(--ui-panel-2); border: 1px solid var(--ui-line); border-radius: var(--ui-radius-s); color: #cdd5ea; padding: 10px 12px; }
+.bg-note { color: var(--ui-sub); }
+.bg-mode { border: 1px solid var(--ui-line); border-radius: 12px; background: rgba(255, 255, 255, 0.02); padding: 12px; }
+.bg-mode-title { color: var(--ui-text); }
+.bg-big, .lb-create { background: linear-gradient(180deg, #36a96f 0%, #26824f 100%); border-radius: 12px; box-shadow: 0 4px 14px rgba(38, 130, 79, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18); letter-spacing: 0.03em; transition: filter 0.15s, box-shadow 0.15s; }
+.bg-big { padding: 12px; font-size: 1.05rem; }
+.bg-big:hover, .lb-create:hover { filter: brightness(1.08); box-shadow: 0 6px 18px rgba(38, 130, 79, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+.bg-big:active, .lb-create:active { transform: translateY(1px); filter: brightness(0.96); }
+.bg-back { background: var(--ui-btn); border: 1px solid var(--ui-line-2); color: var(--ui-text); border-radius: 12px; padding: 10px; transition: background 0.15s; }
+.bg-back:hover { background: var(--ui-btn-hover); }
+.hub-popup-box { border: 1px solid var(--ui-line-2); border-radius: var(--ui-radius); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); background: linear-gradient(180deg, #172036 0%, #121829 100%); }
+.home-panel { border-radius: 12px; border-color: var(--ui-line); background: linear-gradient(180deg, rgba(26, 34, 57, 0.92) 0%, rgba(18, 24, 41, 0.92) 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+.mg-root select, .bg-panel select, .bg-panel input[type="text"], .bg-panel input[type="number"] { background: var(--ui-panel-2); color: var(--ui-text); border: 1px solid var(--ui-line-2); border-radius: 8px; padding: 5px 8px; font-family: inherit; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #7fb2ff; outline-offset: 2px; }
+.bk-mode { border-width: 1px; border-color: var(--ui-line-2); background: linear-gradient(180deg, #1d2745 0%, #172038 100%); border-radius: 14px; transition: border-color 0.15s, box-shadow 0.15s; }
+.bk-mode:hover { border-color: #5a6ca6; box-shadow: 0 0 14px rgba(90, 108, 166, 0.35); }
+@media (max-width: 520px) { .bg-panel { padding: 14px 12px; border-radius: 14px; } .bg-label { min-width: 100%; } }
+.bg-row { align-items: flex-start; }
+.bg-row > .bg-label { padding-top: 9px; }
+.lb-none { background: var(--ui-panel-2); border: 1px dashed var(--ui-line); color: var(--ui-sub); border-radius: var(--ui-radius-s); }
+/* 部屋の一覧・ダイアログ・上のボタン・小さなボタンも、灰色をやめて紺に */
+.lb-item { background: var(--ui-panel-2); border-color: var(--ui-line); border-radius: var(--ui-radius-s); }
+.lb-room { background: var(--ui-panel-2); border-radius: 12px; border-color: rgba(255, 207, 74, 0.6); }
+.lb-leave, .bg-top-btns button { background: var(--ui-btn); border: 1px solid var(--ui-line-2); color: var(--ui-text); border-radius: var(--ui-radius-s); transition: background 0.15s; }
+.lb-leave:hover, .bg-top-btns button:hover { background: var(--ui-btn-hover); }
+.mj-win-box { background: rgba(10, 14, 26, 0.6); border: 1px solid var(--ui-line); }
+.if-buyn button, .bk-set-toggles button { background: var(--ui-btn); border-color: var(--ui-line-2); }
+.if-buyn button.on { background: rgba(255, 207, 74, 0.16); border-color: var(--ui-gold); color: #fff3c4; box-shadow: 0 0 0 1px var(--ui-gold) inset; }
+/* スマホの上の欄: ゲームの名前は1行（長いときは「…」） */
+.hub-bar-cur { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

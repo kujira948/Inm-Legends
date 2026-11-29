@@ -148,6 +148,11 @@ const hostPlayerName = process.env.HOST_NAME || 'いなむーレジェンズ サ
 let connectedPlayers = new Map(); // ws -> { id, name }
 // 👤 アカウント連携（accounts.js）
 const Accounts = require('./accounts')({ Store, getOrCreateUser, sockets: () => connectedPlayers.keys() });
+// 🛠 開発者のツール（プレイヤーの一覧・タイムアウト・キック・データ消去・アカウント消去・権限）
+const AdminTools = require('./admin-tools')({
+    Store, Accounts, sockets: () => connectedPlayers.keys(), scoreOf: (d, k) => scoreOf(d, k), startElo: START_ELO, onlineChanged: () => broadcastOnlinePlayers(),
+    chat: { get: () => Store.getChat(), announce: text => announce(text), remove: pred => removeChat(pred) }
+});
 
 // 各プレイヤーのいまの状態（対戦中 / 対戦待ち / 待機中）
 function playerStatus(ws) {
@@ -258,6 +263,9 @@ function handleLobbyChat(ws, data) {
     if (typeof data.text !== 'string') return;
     // 🔑 開発者用コマンド（チャットには流さない）
     if (/^\s*\/admin(\s|$)/i.test(data.text)) { Admin.handle(ws, data.text.trim().slice(0, 400)); return; }
+    // ⏳ タイムアウト中は書けない
+    const muted = AdminTools.muted(ws);
+    if (muted) { ws.send(JSON.stringify({ type: 'lobby_chat_error', reason: muted })); return; }
     // 改行などの見えない文字は消す
     const text = data.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, CHAT_MAX_LENGTH);
     if (!text) return;
@@ -317,13 +325,7 @@ const Admin = {
         if (cmd === 'お知らせ' || cmd === 'announce') {
             const msgText = rest.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200);
             if (!msgText) { this.reply(ws, '使い方: /admin パスワード お知らせ 文'); return; }
-            const msg = { id: now.toString(36) + 'a', name: '📢 お知らせ', text: msgText, time: now, announce: true };
-            const list = Store.getChat(); list.push(msg); Store.setChat(list.length > CHAT_MAX_SAVED ? list.slice(-CHAT_MAX_SAVED) : list);
-            const news = Store.getNews().concat([{ text: msgText, time: now }]).slice(-30); Store.setNews(news);
-            const out1 = JSON.stringify({ type: 'announcement', text: msgText }), out2 = JSON.stringify({ type: 'lobby_chat', message: msg });
-            const out3 = JSON.stringify({ type: 'news_list', list: news });
-            wss.clients.forEach(c => { if (c.readyState === WebSocket.OPEN) c.send(out3); });
-            wss.clients.forEach(c => { if (c.readyState === WebSocket.OPEN) { c.send(out1); c.send(out2); } });
+            announce(msgText);
             this.reply(ws, `お知らせを ${wss.clients.size} 人に出しました。`, true);
             console.log(`[開発者] お知らせ: ${msgText}`);
         } else if (cmd === '全開放' || cmd === 'unlock') {
@@ -342,10 +344,31 @@ const Admin = {
             this.reply(ws, n ? `「${rest}」のアカウントを ${n} 件消しました。` + (skipped ? `（オンラインの ${skipped} 件は消していません）` : '') : `「${rest}」という名前のオフラインのアカウントはありません。` + (skipped ? `（オンラインの人は消せません）` : ''), n > 0);
             console.log(`[開発者] 消去「${rest}」: ${n}件`);
         } else {
-            this.reply(ws, '使えるコマンド: お知らせ <文> ／ 全開放 ／ 消去 <名前>', true);
+            this.reply(ws, '使えるコマンド: お知らせ <文> ／ 全開放 ／ 消去 <名前>（プレイヤーの管理は、左下の🛠「開発者のツール」）', true);
         }
     }
 };
+
+// 📢 全員に大きなお知らせ（チャットとお知らせの欄にも残す）
+function announce(msgText) {
+    const now = Date.now();
+    const msg = { id: now.toString(36) + 'a', name: '📢 お知らせ', text: msgText, time: now, announce: true };
+    const list = Store.getChat(); list.push(msg); Store.setChat(list.length > CHAT_MAX_SAVED ? list.slice(-CHAT_MAX_SAVED) : list);
+    const news = Store.getNews().concat([{ text: msgText, time: now }]).slice(-30); Store.setNews(news);
+    const out1 = JSON.stringify({ type: 'announcement', text: msgText }), out2 = JSON.stringify({ type: 'lobby_chat', message: msg });
+    const out3 = JSON.stringify({ type: 'news_list', list: news });
+    wss.clients.forEach(c => { if (c.readyState === WebSocket.OPEN) c.send(out3); });
+    wss.clients.forEach(c => { if (c.readyState === WebSocket.OPEN) { c.send(out1); c.send(out2); } });
+}
+// 🛠 全体チャットを消す（pred に合うもの）。みんなの画面からも消す。消した数を返す
+function removeChat(pred) {
+    const list = Store.getChat(), ids = list.filter(pred).map(m => m.id);
+    if (!ids.length) return 0;
+    Store.setChat(list.filter(m => !ids.includes(m.id)));
+    const out = JSON.stringify({ type: 'lobby_chat_delete', ids });
+    wss.clients.forEach(c => { if (c.readyState === WebSocket.OPEN) c.send(out); });
+    return ids.length;
+}
 
 // 💌 個人チャット: 相手（playerId）にそのまま届ける。保存しない
 function handleDM(ws, data) {
@@ -354,6 +377,8 @@ function handleDM(ws, data) {
     const text = data.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 100);
     if (!text) return;
     if (/^\s*\/admin(\s|$)/i.test(text)) { ws.send(JSON.stringify({ type: 'dm_error', to: data.to, reason: '個人チャットではコマンドは使えません。' })); return; }
+    const muted = AdminTools.muted(ws);
+    if (muted) { ws.send(JSON.stringify({ type: 'dm_error', to: data.to, reason: muted })); return; }
     if (ws.lastDM && now - ws.lastDM < 700) { ws.send(JSON.stringify({ type: 'dm_error', to: data.to, reason: '少しゆっくり送ってください。' })); return; }
     ws.lastDM = now;
     let target = null;
@@ -417,6 +442,8 @@ wss.on('connection', (ws) => {
 
             // 👤 アカウント連携・記録の保存
             if (Accounts.handle(ws, data)) return;
+            // 🛠 開発者のツール（権限は admin-tools.js が確かめる）
+            if (AdminTools.handle(ws, data)) return;
 
             switch (data.type) {
                 case 'register_player':
@@ -432,6 +459,7 @@ wss.on('connection', (ws) => {
                     connectedPlayers.set(ws, { id: ws.playerId, name: ws.playerName });
                     touchUser(ws);
                     Accounts.onRegister(ws);
+                    AdminTools.onRegister(ws);
                     broadcastOnlinePlayers();
                     break;
 

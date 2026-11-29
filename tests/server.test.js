@@ -243,7 +243,42 @@ module.exports = async function serverTest() {
             const N = await client('Other', 'acc_n_' + Date.now()); await sleep(150);
             N.send(JSON.stringify({ type: 'lobby_chat', text: '/admin ヘルプ' })); await sleep(250);
             ok(/ちがいます/.test((last(N, 'admin_result') || {}).text || ''), '管理者でない人は、パスワードなしでは使えない');
-            [M, N].forEach(w => w.close());
+            // 🛠 開発者のツール
+            const adm = async (W, action, o) => { W.msgs = W.msgs.filter(x => x.type !== 'adm_res'); W.send(JSON.stringify(Object.assign({ type: 'adm', action }, o || {}))); for (let i = 0; i < 20 && !last(W, 'adm_res'); i++) await sleep(50); return last(W, 'adm_res') || {}; };
+            ok((await adm(N, 'list')).ok === false, '開発者のツール: 権限のない人は使えない');
+            const L = await adm(M, 'list', { q: 'Other' });
+            const pN = ((L.players || {}).list || []).find(p => p.name === 'Other');
+            ok(!!pN && pN.online > 0 && !/acc_n_/.test(JSON.stringify(L)), '開発者のツール: プレイヤーをさがせる（token は外に出さない）');
+            const pM = ((await adm(M, 'list', { q: 'Kanri' })).players.list || []).find(p => p.acct === '管理者');
+            ok(!!pM && pM.role === 'owner', '開発者のツール: 管理者は「管理者」と出る');
+            // タイムアウト: チャットだけ書けない
+            ok((await adm(M, 'timeout', { pid: pN.pid, min: 5 })).ok, '開発者のツール: タイムアウトにできる');
+            N.send(JSON.stringify({ type: 'lobby_chat', text: 'こんにちは' })); await sleep(250);
+            ok(/タイムアウト中/.test((last(N, 'lobby_chat_error') || {}).reason || ''), 'タイムアウト中は全体チャットに書けない');
+            ok((await adm(M, 'untimeout', { pid: pN.pid })).ok, '開発者のツール: タイムアウトを解除できる');
+            // 権限: モデレーターは一覧・タイムアウトはできるが、データ消去と管理者には何もできない
+            ok((await adm(M, 'role', { pid: pN.pid, role: 'mod' })).ok && (last(N, 'adm_role') || {}).role === 'mod', '開発者のツール: モデレーターにできる（本人に知らせる）');
+            ok((await adm(N, 'list')).ok === true, 'モデレーターは一覧を見られる');
+            ok((await adm(N, 'wipe', { pid: pM.pid })).ok === false && (await adm(N, 'timeout', { pid: pM.pid, min: 5 })).ok === false, 'モデレーターは、データ消去や管理者へのタイムアウトはできない');
+            ok((await adm(N, 'role', { pid: pM.pid, role: '' })).ok === false, 'モデレーターは権限を渡せない');
+            await adm(M, 'role', { pid: pN.pid, role: '' });
+            // 名前の変更・データ消去・アカウント消去・キック
+            ok((await adm(M, 'rename', { pid: pN.pid, name: 'へんこう' })).ok && (last(N, 'adm_rename') || {}).name === 'へんこう', '開発者のツール: 名前を変えられる');
+            ok((await adm(M, 'wipe', { pid: pN.pid })).ok && !!last(N, 'adm_wipe'), '開発者のツール: データ消去（本人の端末にも消すように知らせる）');
+            N.send(JSON.stringify({ type: 'acct_create', name: 'けされる人', pass: 'pass1234' })); await sleep(250);
+            ok((await adm(M, 'acctdel', { pid: pN.pid })).ok && !!last(N, 'adm_acct_removed'), '開発者のツール: アカウントを消せる');
+            const Z = await client('Z', 'acc_z_' + Date.now()); await sleep(150);
+            Z.send(JSON.stringify({ type: 'acct_login', name: 'けされる人', pass: 'pass1234' })); await sleep(250);
+            ok(/ちがいます/.test((last(Z, 'acct_error') || {}).reason || ''), '消したアカウントにはログインできない');
+            let closed = false; N.on('close', () => { closed = true; });
+            ok((await adm(M, 'kick', { pid: pN.pid })).ok && !!last(N, 'adm_kicked'), '開発者のツール: キックできる');
+            await sleep(500); ok(closed, 'キックされた人は接続が切れる');
+            // チャットを消す
+            const C = await client('Chatter', 'acc_c_' + Date.now()); await sleep(150);
+            C.send(JSON.stringify({ type: 'lobby_chat', text: 'けしてね' })); await sleep(250);
+            const cm = ((await adm(M, 'list')).chat || []).find(m => m.text === 'けしてね');
+            ok(!!cm && (await adm(M, 'chatdel', { id: cm.id })).ok && ((last(C, 'lobby_chat_delete') || {}).ids || []).includes(cm.id), '開発者のツール: 全体チャットを消せる（みんなの画面からも）');
+            [M, N, Z, C].forEach(w => w.close());
         }
         // 画面とサービスワーカーに版の番号
         const html = await (await fetch(base + '/')).text();

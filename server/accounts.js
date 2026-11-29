@@ -38,7 +38,8 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets }) {
     // 🛠 アカウント「管理者」は開発者のもの（デバッグの画面・開発者コマンドがパスワードなしで使える）。
     //   ほかの人が先に作らないように、この名前で新しく作るときは開発者パスワード（環境変数 ADMIN_KEY）がいる
     const ADMIN_NAME = keyOf('管理者');
-    function isAdmin(ws) { const d = ws && ws.userToken ? accountOf(ws.userToken) : null; return !!(d && d.account && d.account.key === ADMIN_NAME); }
+    function isAdminToken(t) { const d = t ? accountOf(t) : null; return !!(d && d.account && d.account.key === ADMIN_NAME); }
+    function isAdmin(ws) { return !!ws && isAdminToken(ws.userToken); }
     // アカウント名 → token（必要なときに作り直す）
     function findToken(key) {
         for (const [t, d] of Store.users) if (d && d.account && d.account.key === key) return t;
@@ -180,5 +181,7 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets }) {
         }
         return false;
     }
-    return { handle, onRegister, onClose, isAdmin, _active: active };
+    // 🛠 アカウントを消したとき（admin-tools.js）: 遊んでいる端末の記録を忘れる
+    function forget(token) { active.delete(token); }
+    return { handle, onRegister, onClose, isAdmin, isAdminToken, forget, _active: active };
 };

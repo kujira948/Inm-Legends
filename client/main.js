@@ -3332,6 +3332,7 @@ function appendLobbyChatMessage(m) {
     const row = document.createElement('div');
     const myName = (document.getElementById('player-name') || {}).value || '';
     row.className = 'lobby-chat-msg' + (m.name && m.name === myName.trim() ? ' me' : '') + (m.announce ? ' announce' : '');
+    if (m.id) row.dataset.id = m.id; // 🛠 開発者が消したとき、この行も消す
     const time = document.createElement('span');
     time.className = 'lobby-chat-time';
     const d = new Date(m.time || Date.now());
@@ -3360,7 +3361,8 @@ function sendLobbyChat() {
     if (!input || !isChatEnabled()) return;
     let text = input.value.trim();
     if (!text) return;
-    if (!/^\/admin(\s|$)/i.test(text) && text.length > 50) { text = text.slice(0, 50); }
+    // 50文字より長いときは、だまって切らずに知らせる（/admin のコマンドは長くてよい）
+    if (!/^\/admin(\s|$)/i.test(text) && text.length > 50) { showLobbyChatNote(`50文字までです（今 ${text.length}文字）。短くしてから送ってください。`); return; }
     if (!socket || socket.readyState !== WebSocket.OPEN) {
         showLobbyChatNote('サーバーにつながっていません。');
         return;
@@ -3583,7 +3585,9 @@ function connectToServer() {
             // オンライン対戦の途中なら、試合を止めて急いでつなぎ直す
             const inMatch = Reconnect.inOnlineMatch();
             if (inMatch) Reconnect.lost();
-            connectToServer.retryTimer = setTimeout(connectToServer, inMatch ? 1000 : 5000);
+            // 🛠 開発者にキックされたあとは、しばらくつなぎ直さない
+            const kicked = Math.max(0, (connectToServer.kickedUntil || 0) - Date.now());
+            connectToServer.retryTimer = setTimeout(connectToServer, Math.max(kicked, inMatch ? 1000 : 5000));
         };
     } catch (err) {
         console.log('WebSocket接続待機（オフライン）:', err.message);
@@ -3595,6 +3599,8 @@ function handleServerMessage(data) {
     if (data.type === 'news_list') { if (window.Home) Home.setNews(data.list); return; }
     if (data.type === 'match_error') { if (typeof cancelMatchmaking === 'function') { try { cancelMatchmaking(); } catch (e) {} } if (typeof bigNotice === 'function') bigNotice(data.reason || '相手をさがせませんでした', '', 4000); return; }
     // 👤 アカウント連携（account.js）
+    // 🛠 開発者のツール（debug.js）
+    if (typeof data.type === 'string' && data.type.startsWith('adm_')) { if (window.Debug) Debug.onServer(data); return; }
     if (typeof data.type === 'string' && (data.type.startsWith('acct_') || data.type.startsWith('cloud_'))) {
         if (window.Account) Account.onServer(data);
         return;
@@ -3686,6 +3692,9 @@ function handleServerMessage(data) {
         case 'lobby_chat':
             appendLobbyChatMessage(data.message);
             notifyLobbyChat(data.message);
+            break;
+        case 'lobby_chat_delete': // 🛠 開発者が全体チャットを消した
+            (data.ids || []).forEach(id => document.querySelectorAll('#lobby-chat-messages .lobby-chat-msg').forEach(r => { if (r.dataset.id === String(id)) r.remove(); }));
             break;
         case 'lobby_chat_error':
             showLobbyChatNote(data.reason || '送信できませんでした。');

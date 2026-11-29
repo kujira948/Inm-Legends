@@ -1,21 +1,176 @@
 // =====================================================================
-// 🛠 デバッグの画面（2026-11-28）: アカウント「管理者」でログインしているときだけ、左下に「🛠」ボタンが出る
-//   管理者かどうかはサーバーが決める（Account.isAdmin()）。ここでできるのは、この端末の記録を変えることだけ
-//   （サーバーの開発者コマンドは、全体チャットに「/admin コマンド」。管理者はパスワードなし）
+// 🛠 開発者のツール（2026-11-28 / 2026-11-29 に作り直し）
+//   左下の「🛠」ボタン。出るのは、アカウント「管理者」と、管理者に権限をもらった人（副管理者・モデレーター）だけ
+//   👥 プレイヤー: さがす・タイムアウト（チャットだけ止める）・キック・名前を変える・データ消去・アカウント消去・権限
+//   💬 チャット: 1つずつ消す・全部消す・お知らせ　📜 記録: だれが何をしたか
+//   🧪 この端末: この端末の記録を変える（スター・農園・キングなど。管理者だけ）
+//   どれができるかはサーバー（server/admin-tools.js）が決める。ここはボタンを出すだけ
 // =====================================================================
 (function () {
     'use strict';
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    const send = o => { try { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify(o)); return true; } } catch (e) {} return false; };
+    const LV = { owner: 3, sub: 2, mod: 1 };
+    const ROLE_JP = { owner: '管理者', sub: '副管理者', mod: 'モデレーター' };
+    const ago = ms => { if (!ms) return '不明'; const m = Math.floor((Date.now() - ms) / 60000); return m < 1 ? 'さっき' : m < 60 ? `${m}分前` : m < 1440 ? `${Math.floor(m / 60)}時間前` : `${Math.floor(m / 1440)}日前`; };
+    const left = until => { const ms = until - Date.now(); return ms <= 0 ? '' : ms >= 86400000 ? `${Math.ceil(ms / 86400000)}日` : ms >= 3600000 ? `${Math.ceil(ms / 3600000)}時間` : `${Math.ceil(ms / 60000)}分`; };
     const D = {
-        fab: null, box: null, note: '',
-        isAdmin() { return !!(window.Account && Account.isAdmin && Account.isAdmin()); },
+        fab: null, box: null, note: '', role: null, tab: 'players', q: '', filter: 'all', open1: null, data: null,
+        lv() { return Math.max(LV[this.role] || 0, window.Account && Account.isAdmin && Account.isAdmin() ? 3 : 0); },
+        isAdmin() { return this.lv() >= 3; },   // 管理者（この端末の記録も変えられる）
+        canUse() { return this.lv() > 0; },
         init() {
-            const f = mk('button', 'dbg-fab', '🛠'); f.id = 'dbg-fab'; f.title = 'デバッグ（管理者だけ）'; f.hidden = true;
+            const f = mk('button', 'dbg-fab', '🛠'); f.id = 'dbg-fab'; f.title = '開発者のツール'; f.hidden = true;
             f.onclick = () => this.open();
             document.body.appendChild(f); this.fab = f;
-            setInterval(() => { f.hidden = !this.isAdmin(); }, 1000);
+            setInterval(() => { f.hidden = !this.canUse(); if (!this.canUse() && this.isShown()) this.close(); }, 1000);
         },
-        say(t) { this.note = t; const n = this.box && this.box.querySelector('.dbg-note'); if (n) n.textContent = t; },
+        say(t, bad) { this.note = t; const n = this.box && this.box.querySelector('.dbg-note'); if (n) { n.textContent = t; n.classList.toggle('bad', !!bad); } },
+        req(action, o) { if (!send(Object.assign({ type: 'adm', action }, o || {}))) this.say('⚠ サーバーにつながっていません', true); },
+        refresh() { this.req('list', { q: this.q }); },
+
+        // ---------------- サーバーから ----------------
+        onServer(d) {
+            switch (d.type) {
+                case 'adm_role': this.role = d.role || null; break;
+                case 'adm_res':
+                    if (d.players) { this.data = d; if (d.role) this.role = d.role; if (this.isShown()) this.render(); }
+                    else { if (d.text) this.say((d.ok ? '✅ ' : '⚠ ') + d.text, !d.ok); if (d.ok) this.refresh(); }
+                    break;
+                case 'adm_notice': this.notice(d.text || ''); break;
+                case 'adm_kicked':
+                    if (typeof connectToServer !== 'undefined') connectToServer.kickedUntil = Date.now() + 60000; // 1分はつなぎ直さない
+                    this.notice(d.text || ''); break;
+                case 'adm_rename':
+                    try { localStorage.setItem('inamu_player_name', d.name); const i = document.getElementById('player-name'); if (i) i.value = d.name; } catch (e) {}
+                    this.notice(`✏ 開発者が、あなたの名前を「${d.name}」に変えました。`); break;
+                case 'adm_wipe': {
+                    // この端末のゲームの記録を消す（端末の番号・アカウント・名前は残す）
+                    const keep = ['inamu_user_token', 'inamu_account', 'inamu_player_name'];
+                    try { Object.keys(localStorage).filter(k => k.startsWith('inamu_') && !keep.includes(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+                    this.notice('🗑 開発者が、あなたの記録を消しました。読みこみ直します。');
+                    if (!window.__noWipeReload) setTimeout(() => location.reload(), 2500);
+                    break;
+                }
+                case 'adm_acct_removed':
+                    try { if (window.Account) { Account.setInfo(null); Account.state = null; if (Account.renderPanel) Account.renderPanel(); } } catch (e) {}
+                    this.notice('👤 開発者が、あなたのアカウントを消しました。この端末の記録はそのまま残っています。'); break;
+            }
+        },
+        notice(t) { try { if (typeof bigNotice === 'function') bigNotice(t, 'announce', 8000); } catch (e) {} },
+
+        // ---------------- 画面 ----------------
+        isShown() { return !!(this.box && !this.box.classList.contains('hidden')); },
+        open() {
+            if (!this.canUse()) return;
+            if (!this.box) {
+                const m = mk('div', 'hub-popup'); m.id = 'dbg-popup';
+                m.innerHTML = '<div class="hub-popup-box dbg-box"><div class="hub-popup-title"><span>🛠 開発者のツール</span><button aria-label="閉じる">✕</button></div><div class="hub-popup-body"></div></div>';
+                m.querySelector('.hub-popup-title button').onclick = () => this.close();
+                m.addEventListener('click', e => { if (e.target === m) this.close(); });
+                document.body.appendChild(m); this.box = m;
+            }
+            this.box.classList.remove('hidden');
+            if (this.tab === 'local' && !this.isAdmin()) this.tab = 'players';
+            this.render(); this.refresh();
+        },
+        close() { if (this.box) this.box.classList.add('hidden'); },
+        render() {
+            const B = this.box.querySelector('.hub-popup-body'); B.innerHTML = '';
+            const who = mk('div', 'dbg-who', `あなたは「${ROLE_JP[this.isAdmin() ? 'owner' : this.role] || '？'}」`);
+            const tabs = mk('div', 'dbg-tabs');
+            [['players', '👥 プレイヤー'], ['chat', '💬 チャット'], ['log', '📜 記録']].concat(this.isAdmin() ? [['local', '🧪 この端末']] : []).forEach(([k, l]) => { const b = mk('button', k === this.tab ? 'on' : '', l); b.onclick = () => { this.tab = k; this.render(); }; tabs.appendChild(b); });
+            B.append(who, tabs);
+            const body = mk('div', 'dbg-body'); B.appendChild(body);
+            if (this.tab === 'players') this.renderPlayers(body);
+            else if (this.tab === 'chat') this.renderChat(body);
+            else if (this.tab === 'log') this.renderLog(body);
+            else this.renderLocal(body);
+            B.appendChild(mk('div', 'dbg-note' + (/^⚠/.test(this.note) ? ' bad' : ''), this.note || 'ボタンを押すと、サーバーに頼みます'));
+        },
+        btn(label, fn, cls) { const b = mk('button', 'dbg-btn' + (cls ? ' ' + cls : ''), label); b.onclick = e => { e.stopPropagation(); try { fn(); } catch (er) { this.say('⚠ ' + er.message, true); } }; return b; },
+        renderPlayers(P) {
+            const bar = mk('div', 'dbg-search');
+            const inp = mk('input'); inp.type = 'search'; inp.placeholder = '名前・アカウント名でさがす'; inp.value = this.q; inp.maxLength = 20;
+            inp.onkeydown = e => { if (e.key === 'Enter') { this.q = inp.value; this.refresh(); } };
+            bar.append(inp, this.btn('🔍 さがす', () => { this.q = inp.value; this.refresh(); }), this.btn('🔄', () => this.refresh()));
+            const fl = mk('div', 'dbg-filter');
+            [['all', 'すべて'], ['online', 'オンライン'], ['mute', 'タイムアウト中'], ['role', '権限あり']].forEach(([k, l]) => { const b = mk('button', k === this.filter ? 'on' : '', l); b.onclick = () => { this.filter = k; this.render(); }; fl.appendChild(b); });
+            P.append(bar, fl);
+            const d = this.data;
+            if (!d) { P.appendChild(mk('div', 'dbg-empty', '読みこみ中…')); return; }
+            let list = d.players.list;
+            if (this.filter === 'online') list = list.filter(p => p.online);
+            if (this.filter === 'mute') list = list.filter(p => p.mute > Date.now());
+            if (this.filter === 'role') list = list.filter(p => p.role);
+            P.appendChild(mk('div', 'dbg-count', `${list.length}人（全部で ${d.players.total}人${d.players.total > 200 ? '・新しい200人だけ' : ''}）`));
+            const L = mk('div', 'dbg-list');
+            if (!list.length) L.appendChild(mk('div', 'dbg-empty', 'いません'));
+            list.forEach(p => {
+                const row = mk('div', 'dbg-prow' + (p.online ? ' on' : '') + (this.open1 === p.pid ? ' open' : ''));
+                row.dataset.pid = p.pid;
+                const head = mk('div', 'dbg-phead');
+                const nm = mk('div', 'dbg-pname'); nm.append(mk('span', 'dbg-dot'), mk('b', '', p.name));
+                if (p.acct) nm.appendChild(mk('span', 'dbg-acct', '👤 ' + p.acct));
+                if (p.role) nm.appendChild(mk('span', 'dbg-badge r-' + p.role, ROLE_JP[p.role]));
+                if (p.mute > Date.now()) nm.appendChild(mk('span', 'dbg-badge mute', '⏳ あと' + left(p.mute)));
+                head.append(nm, mk('span', 'dbg-pmeta', `${p.online ? 'オンライン' : ago(p.lastSeen)}・🏆${p.score.toLocaleString()}`));
+                head.onclick = () => { this.open1 = this.open1 === p.pid ? null : p.pid; this.render(); };
+                row.appendChild(head);
+                if (this.open1 === p.pid) row.appendChild(this.actions(p));
+                L.appendChild(row);
+            });
+            P.appendChild(L);
+        },
+        // 1人にできること（えらさに合わせて出す。自分と同じかえらい人にはできない）
+        actions(p) {
+            const A = mk('div', 'dbg-pact'), lv = this.lv(), pid = p.pid;
+            if ((LV[p.role] || 0) >= lv) { A.appendChild(mk('div', 'dbg-empty', `「${ROLE_JP[p.role]}」には何もできません`)); return A; }
+            const row = (label, btns) => { const r = mk('div', 'dbg-arow'); r.appendChild(mk('span', 'dbg-alabel', label)); btns.forEach(b => r.appendChild(b)); A.appendChild(r); };
+            row('⏳ タイムアウト', [[5, '5分'], [60, '1時間'], [1440, '1日'], [10080, '7日']].map(([m, l]) => this.btn(l, () => this.req('timeout', { pid, min: m })))
+                .concat(p.mute > Date.now() ? [this.btn('✅ 解除', () => this.req('untimeout', { pid }), 'ok')] : []));
+            row('🔧 そのほか', [
+                this.btn('🚪 キック', () => { if (!p.online) return this.say('⚠ オンラインではありません', true); if (confirm(`「${p.name}」の接続を切りますか？（1分ほどつなぎ直せません）`)) this.req('kick', { pid }); }),
+                this.btn('✏ 名前を変える', () => { const n = prompt(`「${p.name}」の新しい名前（20文字まで）`, p.name); if (n && n.trim()) this.req('rename', { pid, name: n.trim() }); })
+            ]);
+            if (lv >= 2) row('🗑 消す', [
+                this.btn('🗑 データ消去', () => { if (confirm(`「${p.name}」の記録（点・レート・保存した記録・その人の端末の記録）を全部消しますか？\n元にもどせません。`)) this.req('wipe', { pid }); }, 'danger'),
+                p.acct ? this.btn('👤 アカウント消去', () => { if (confirm(`アカウント「${p.acct}」を消しますか？\nこの名前とパスワードでログインできなくなります。元にもどせません。`)) this.req('acctdel', { pid }); }, 'danger') : mk('span', 'dbg-dim', 'アカウントなし')
+            ]);
+            if (lv >= 3) row('🛠 権限', [['', 'なし'], ['mod', 'モデレーター'], ['sub', '副管理者']].map(([r, l]) => this.btn(l, () => { if (r && !confirm(`「${p.name}」を「${l}」にしますか？`)) return; this.req('role', { pid, role: r }); }, (p.role || '') === r ? 'on' : '')));
+            return A;
+        },
+        renderChat(P) {
+            const lv = this.lv(), d = this.data;
+            if (lv >= 2) {
+                const an = mk('div', 'dbg-search');
+                const inp = mk('input'); inp.placeholder = '全員に出すお知らせ（200文字まで）'; inp.maxLength = 200;
+                an.append(inp, this.btn('📢 出す', () => { if (inp.value.trim() && confirm('全員にお知らせを出しますか？')) { this.req('announce', { text: inp.value.trim() }); inp.value = ''; } }));
+                P.appendChild(an);
+            }
+            const head = mk('div', 'dbg-count', '全体チャット（新しい60件）');
+            if (lv >= 2) head.appendChild(this.btn('🗑 全部消す', () => { if (confirm('全体チャットを全部消しますか？')) this.req('chatclear'); }, 'danger'));
+            P.appendChild(head);
+            const L = mk('div', 'dbg-list');
+            const msgs = d ? d.chat.slice().reverse() : [];
+            if (!msgs.length) L.appendChild(mk('div', 'dbg-empty', d ? 'ありません' : '読みこみ中…'));
+            msgs.forEach(m => {
+                const r = mk('div', 'dbg-chatrow');
+                const t = new Date(m.time || 0);
+                r.append(mk('span', 'dbg-ctime', `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`), mk('b', '', m.name), mk('span', 'dbg-ctext', m.text), this.btn('🗑', () => this.req('chatdel', { id: m.id }), 'danger small'));
+                L.appendChild(r);
+            });
+            P.appendChild(L);
+        },
+        renderLog(P) {
+            const L = mk('div', 'dbg-list'), log = this.data ? this.data.log : [];
+            P.appendChild(mk('div', 'dbg-count', 'だれが何をしたか（新しい順・サーバーを起動しなおすと消えます）'));
+            if (!log.length) L.appendChild(mk('div', 'dbg-empty', 'まだありません'));
+            log.forEach(x => { const r = mk('div', 'dbg-chatrow'); r.append(mk('span', 'dbg-ctime', ago(x.at)), mk('b', '', x.by), mk('span', 'dbg-ctext', x.what)); L.appendChild(r); });
+            P.appendChild(L);
+        },
+
+        // ---------------- 🧪 この端末（管理者だけ） ----------------
         // 農園: 記録を読みこんで、変えて、保存して、画面を新しくする
         farm(fn, msg) {
             const F = window.IdleFarm; if (!F) return;
@@ -34,25 +189,11 @@
             }, 4);
             this.say('🎵 オートプレイ ON（曲を始めると自動で押す）');
         },
-        open() {
-            if (!this.isAdmin()) return;
-            if (!this.box) {
-                const m = mk('div', 'hub-popup'); m.id = 'dbg-popup';
-                m.innerHTML = '<div class="hub-popup-box dbg-box"><div class="hub-popup-title"><span>🛠 デバッグ（管理者）</span><button aria-label="閉じる">✕</button></div><div class="hub-popup-body"></div></div>';
-                m.querySelector('.hub-popup-title button').onclick = () => this.close();
-                m.addEventListener('click', e => { if (e.target === m) this.close(); });
-                document.body.appendChild(m); this.box = m;
-            }
-            this.box.classList.remove('hidden');
-            this.render();
-        },
-        close() { if (this.box) this.box.classList.add('hidden'); },
-        render() {
-            const B = this.box.querySelector('.hub-popup-body'); B.innerHTML = '';
+        renderLocal(B) {
             const sec = (title, btns) => {
                 B.appendChild(mk('div', 'dbg-sec', title));
                 const row = mk('div', 'dbg-row');
-                btns.forEach(([label, fn, danger]) => { const b = mk('button', 'dbg-btn' + (danger ? ' danger' : ''), label); b.onclick = () => { try { fn(); } catch (e) { this.say('⚠ ' + e.message); } }; row.appendChild(b); });
+                btns.forEach(([label, fn, danger]) => row.appendChild(this.btn(label, fn, danger ? 'danger' : '')));
                 B.appendChild(row);
             };
             const ask = (text, fn) => () => { if (confirm(text)) fn(); };
@@ -87,11 +228,9 @@
                 ['🎵 オートプレイ ON/OFF', () => this.rhythmAuto()],
                 ['🔓 図鑑のシークレットを全部開放', () => { const disc = JSON.parse(localStorage.getItem('inamu_discovered_chimeras') || '[]'); const all = [...new Set(disc.concat(Object.values(SECRET_CHIMERAS).map(c => c.id)))]; if (typeof CloudSyncManager !== 'undefined') CloudSyncManager.saveDiscoveredChimeras(all); else localStorage.setItem('inamu_discovered_chimeras', JSON.stringify(all)); this.say('🔓 図鑑を全部開放しました'); }]
             ]);
-            const info = mk('div', 'dbg-info');
             const ver = (document.querySelector('meta[name="app-version"]') || {}).content || '?';
             let size = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); size += k.length + (localStorage.getItem(k) || '').length; } } catch (e) {}
-            info.textContent = `版 ${ver}・この端末の記録 ${(size / 1024).toFixed(1)}KB・サーバーのコマンドは全体チャットに「/admin ヘルプ」（パスワードなし）`;
-            B.append(mk('div', 'dbg-note', this.note || 'ボタンを押すと、この端末の記録が変わります'), info);
+            B.appendChild(mk('div', 'dbg-info', `版 ${ver}・この端末の記録 ${(size / 1024).toFixed(1)}KB・全体チャットの「/admin ヘルプ」も使えます`));
         }
     };
     window.Debug = D;

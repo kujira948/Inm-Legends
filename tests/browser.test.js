@@ -204,6 +204,33 @@ module.exports = async function browserTest() {
                 return out; })()`);
             ok(tap.show && tap.dm && tap.longOpen, 'スマホ: 名前をタップすると情報が出る（個人チャットは開かない）・長くおすと個人チャット ' + JSON.stringify(tap));
         }
+        // 🛠 開発者のツール（画面）: 権限があると🛠が出る・モデレーターには「この端末」のタブがない・サーバーが断ると知らせる
+        {
+            const r = await A(`(async () => {
+                const out = { fab0: document.getElementById('dbg-fab').hidden };
+                Debug.onServer({ type: 'adm_role', role: 'mod' }); await new Promise(r => setTimeout(r, 1100));
+                out.fab1 = !document.getElementById('dbg-fab').hidden;
+                Debug.open(); await new Promise(r => setTimeout(r, 500));
+                const tabs = [...document.querySelectorAll('#dbg-popup .dbg-tabs button')].map(b => b.textContent);
+                out.tabs = tabs.length === 3 && !tabs.some(t => t.includes('この端末'));
+                out.denied = /権限がありません/.test(document.querySelector('#dbg-popup .dbg-note').textContent);
+                Debug.close(); Debug.onServer({ type: 'adm_role', role: null });
+                // チャットを消す知らせ・長すぎるチャット
+                appendLobbyChatMessage({ id: 'zz1', name: 'X', text: 'けす', time: Date.now() });
+                handleServerMessage({ type: 'lobby_chat_delete', ids: ['zz1'] });
+                out.chatDel = !document.querySelector('#lobby-chat-messages [data-id="zz1"]');
+                const inp = document.getElementById('lobby-chat-input'); inp.value = 'あ'.repeat(60); sendLobbyChat();
+                out.long = inp.value.length === 60;
+                inp.value = '';
+                // データ消去: この端末のゲームの記録を消す（端末の番号・名前は残す）
+                window.__noWipeReload = true; localStorage.setItem('inamu_zz_test', '1'); const tok = localStorage.getItem('inamu_user_token');
+                Debug.onServer({ type: 'adm_wipe' });
+                out.wipe = !localStorage.getItem('inamu_zz_test') && localStorage.getItem('inamu_user_token') === tok && !!localStorage.getItem('inamu_player_name');
+                return out; })()`);
+            ok(r.fab0 && r.fab1 && r.tabs && r.denied, '開発者のツール: 権限があると🛠が出る（モデレーターは「この端末」なし・サーバーが断ると知らせる） ' + JSON.stringify(r));
+            ok(r.chatDel && r.long, '全体チャット: 開発者が消すと画面からも消える・50文字より長いと送らずに知らせる');
+            ok(r.wipe, '開発者のデータ消去: この端末のゲームの記録が消える（端末の番号・名前は残る）');
+        }
         // 🏠 部屋の一覧（全部のゲーム）: 作る → ほかの人の一覧に出る
         await A(`RoomsUI.open(); document.querySelector('#rooms-lobby .lb-create').click(); [...document.querySelectorAll('.rooms-game')].find(b => b.textContent.includes('リバーシ')).click(); document.querySelector('#rooms-create .lb-create').click(); 1`);
         await B(`RoomsUI.open(); 1`); await sleep(700);
