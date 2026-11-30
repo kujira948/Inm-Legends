@@ -107,9 +107,12 @@
             const t = R.play(this.state, i);
             if (!t) return;
             this.state = t;
+            this._mvFresh = true;
             snd('rv', 'place', { gap: 0 }); // 🔊 石を置く「コトッ」→ ひっくり返る石の数だけ「カチッ」
             (t.flipped || []).slice(0, 8).forEach((_, k) => setTimeout(() => snd('rv', 'flip', { gap: 0 }), 90 + k * 45));
             this.after();
+            this._mvFresh = false;
+            try { const sk = (this.seats[t.board[i] - 1] || {}).skin, cell = this.el.board && this.el.board.children[i]; if (sk && window.Skins) { Skins.fx('reversi', sk, cell); (t.flipped || []).slice(0, 10).forEach((f, k) => setTimeout(() => Skins.fx('reversi', sk, this.el.board.children[f], 0.45), 90 + k * 45)); } } catch (e) {}
         },
         after() {
             const s = this.state;
@@ -135,7 +138,7 @@
                 const c = document.createElement('div');
                 c.className = 'rv-cell' + (legal.includes(i) ? ' rv-can' : '') + (s.last === i ? ' rv-last' : '');
                 c.dataset.i = i;
-                if (s.board[i]) { const d = document.createElement('div'); d.className = 'rv-disc ' + (s.board[i] === 1 ? 'rv-black' : 'rv-white') + (flipped.has(i) ? ' rv-flip' : '') + this.skinCls(s.board[i] - 1); c.appendChild(d); }
+                if (s.board[i]) { const d = document.createElement('div'); d.className = 'rv-disc ' + (s.board[i] === 1 ? 'rv-black' : 'rv-white') + (flipped.has(i) ? ' rv-flip' : '') + (this._mvFresh && s.last === i ? ' sk-mv' : '') + this.skinCls(s.board[i] - 1); c.appendChild(d); }
                 if ([18, 21, 42, 45].includes(i)) { const st = document.createElement('i'); st.className = 'rv-star'; c.appendChild(st); }
                 B.appendChild(c);
             }

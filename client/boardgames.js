@@ -259,6 +259,7 @@
                     const pe = document.createElement('div');
                     pe.className = 'bg-piece bg-piece-' + s.game + this.skinCls(p.o); // 🎨 駒は持ち主のスキン
                     const skn = (this.seats[p.o] || {}).skin;
+                    if (skn && this._mvFresh && last && last.t[0] === x && last.t[1] === y) pe.classList.add('sk-mv'); // ✨ スキンの動き
                     if (s.game === 'chess' && s.n === 2 && skn && window.Skins) Skins.chessPiece(pe, skn, p.o, p.t); // ♟ 2人のチェスは駒の絵
                     pe.textContent = E.label(s, p) + (s.game === 'chess' ? '\uFE0E' : ''); // ♟ が絵文字にならないように
                     const ang = ((s.rot[p.o] - k + 4) % 4) * 90;
@@ -277,6 +278,7 @@
             }
             b.innerHTML = '';
             b.appendChild(frag);
+            this._mvFresh = false;
             this.renderPlayers();
             this.renderHands();
             this.renderTurn();
@@ -456,7 +458,9 @@
                 this.clock = E.clockAfterMove(this.tc, c, this.state.turn, now);
             }
             this.announce(before, this.state);
+            this._mvFresh = true; // ✨ 次に描くとき、置いた駒に動きを付ける
             this.render();
+            try { const sk = (this.seats[before.turn] || {}).skin, t = legal.t; if (sk && window.Skins && t) Skins.fx(before.game, sk, this.el.board.querySelector(`.bg-cell[data-x="${t[0]}"][data-y="${t[1]}"]`)); } catch (e) {}
             this.afterMove();
         },
         setClockFromServer(c) { this.clock = c ? { left: c.left.slice(), seat: c.seat, turnStart: Date.now() } : null; },

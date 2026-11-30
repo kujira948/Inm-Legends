@@ -678,6 +678,8 @@
             for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y); segLen.push(l); total += l; }
             const deco = [];
             for (let i = 0; i < 26; i++) { const gx = Math.floor(Math.random() * GW), gy = Math.floor(Math.random() * GH); if (!pathCells.has(gx + ',' + gy)) deco.push({ x: gx + 0.15 + Math.random() * 0.7, y: gy + 0.15 + Math.random() * 0.7, c: Math.floor(Math.random() * 3) }); }
+            // ✨ スキンのつぶ: マップの上を、ずっと少しずつ（雪・火の粉・おかし・ネオン）
+            try { const skId = window.Skins && Skins.on('king'); Skins.FX.ambient('king', skId ? Skins.THEME['king:' + skId] : null, () => (this.st && this.isOpen() && !this.el.game.hidden ? this.el.canvas.getBoundingClientRect() : (this.st ? false : null)), 3, false); } catch (e) {}
             this.st = { map, D, theme: (window.Skins && Skins.data('king')) || THEMES[map.theme], pathCells, pts, segLen, total, deco, wave: 0, lives: D.lives + (g.castle || 0), maxLives: D.lives + (g.castle || 0), mana: D.mana + 8 * (g.mana || 0), regen: TUNE.regen + 0.06 * (g.regen || 0), cdMul: 1 - 0.04 * (g.skill || 0), mult: rewardMult(this.mapIdx), earned: 0, deck: M.deck.slice(), ulv: Object.fromEntries(M.deck.map(k => [k, (M.units[k] || {}).lv || 0])), gups: { ...g }, towers: [], enemies: [], shots: [], fx: [], parts: [], nums: [], spawnQ: [], spawnT: 0, sel: null, pick: null, over: false, time: 0, waveActive: false, auto: 8, cleared: false, paused: false, skillCd: { thunder: 0, repair: 0, stop: 0 }, aiming: null, stopT: 0, shake: 0, castleFlash: 0, kills: 0, weakKills: 0 };
             this.speed = 1; this.el.root.querySelector('#td-btn-speed').textContent = '×1';
             this.el.root.querySelector('#td-btn-pause').textContent = '⏸';
@@ -1063,6 +1065,7 @@
                 st.mana -= sp.cost;
                 st.towers.push({ o: st.me || 0, key: st.pick, spec: sp, x: gx, y: gy, lv: 1, cd: 0, hp: sp.hp || 0, maxHp: sp.hp || 0, spent: sp.cost, haste: 0, power: 0, recoil: 0, hitT: 0, placed: st.time });
                 snd('place', { gap: 0 }); this.parts(gx + 0.5, gy + 0.8, ELEM[sp.el].col, 8, 1.5);
+                try { const skId = window.Skins && Skins.on('king'); if (skId) { const cv = this.el.canvas, r = cv.getBoundingClientRect(), P = this.portrait, cs = this.cell, k = r.width / cv.width; Skins.fx('king', skId, { x: r.left + ((P ? gy : gx) + 0.5) * cs * k, y: r.top + ((P ? gx : gy) + 0.5) * cs * k }, 0.8); } } catch (e) {} // ✨ スキンのつぶ
                 this.renderBar();
                 return;
             }

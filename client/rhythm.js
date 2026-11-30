@@ -228,12 +228,19 @@
             if (g === 'miss') { P.combo = 0; snd('miss', { gap: 60 }); P.hp -= HP_MISS[this.diff] || 7; P.hpHit = performance.now(); if (P.hp <= 0 && !P.ended && !P.custom) { P.hp = 0; this.fail(); } } // クリエイト譜面は、HPが0でも続ける
             else { P.combo++; P.maxCombo = Math.max(P.maxCombo, P.combo); P.points += { perfect: 1, great: 0.7, good: 0.4 }[g]; P.hp = Math.min(100, P.hp + HP_GAIN * (g === 'good' ? 0.5 : 1)); }
             P.last = { g, at: performance.now() };
-            if (g !== 'miss') { P.fx.push({ lane, at: performance.now(), g }); this.spark(lane, g); }
+            if (g !== 'miss') { P.fx.push({ lane, at: performance.now(), g }); this.spark(lane, g); this.skinFx(lane, g); }
             else P.missAt[lane] = performance.now();
             // コンボの区切り（50ごと）
             if (g !== 'miss' && P.combo > 0 && P.combo % 50 === 0) { P.mile = { n: P.combo, at: performance.now() }; snd('combo', { gap: 0 }); for (let l = 0; l < LANES; l++) this.spark(l, 'perfect', 10); }
         },
         // 判定ラインから火花
+        // ✨ スキンのつぶ（PERFECT・GREAT のとき）
+        skinFx(lane, g) {
+            if (g === 'good' || !window.Skins || !this.laneCX) return;
+            const id = Skins.on('rhythm'); if (!id) return;
+            const r = this.el.canvas.getBoundingClientRect();
+            Skins.fx('rhythm', id, { x: r.left + this.laneCX(lane), y: r.top + this.H * 0.84 }, g === 'perfect' ? 0.8 : 0.55);
+        },
         spark(lane, g, n) {
             const P = this.play; if (!P || !this.W) return;
             const cnt = n || { perfect: 16, great: 10, good: 6 }[g] || 4;

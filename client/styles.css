@@ -2833,3 +2833,46 @@ body.sk-home #bg-canvas { opacity: 0.35; }
 .rhe-code { width: 100%; box-sizing: border-box; background: #0f1524; color: #cfe; border: 1px solid #3a4566; border-radius: 8px; font-family: monospace; font-size: 0.72rem; padding: 6px; -webkit-user-select: text; user-select: text; }
 .rh-create-row { justify-content: center; margin-top: 6px; }
 .rh-create-row button { border-color: #9b7cf0 !important; }
+
+/* ===== ✨ スキンの動き（置いた駒・石・捨てた牌に sk-mv）と、つぶのキャンバス・🏠 動く背景（2026-12-01） ===== */
+/*   駒は transform で向きを変えているので、動きは scale・translate・rotate（別のプロパティ）で付ける */
+#skin-fx { position: fixed; inset: 0; z-index: 1345; pointer-events: none; }
+#skin-amb { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+#skin-bg { position: fixed; inset: -6%; z-index: 0; pointer-events: none; background-size: cover; background-position: center; animation: skPan 48s ease-in-out infinite alternate; will-change: transform; }
+@keyframes skPan { 0% { transform: scale(1.02) translate(0, 0); } 50% { transform: scale(1.08) translate(-1.5%, 1%); } 100% { transform: scale(1.05) translate(1.5%, -1%); } }
+.sk-demo { cursor: pointer; }
+@keyframes skPop { 0% { scale: 0.4; } 55% { scale: 1.25; } 80% { scale: 0.95; } 100% { scale: 1; } }
+@keyframes skSway { 0% { translate: 0 -55%; rotate: -14deg; opacity: 0.3; } 60% { translate: 0 4%; rotate: 7deg; opacity: 1; } 100% { translate: 0 0; rotate: 0deg; } }
+@keyframes skFrost { 0% { scale: 1.35; filter: brightness(2.2) blur(2px); } 100% { scale: 1; filter: none; } }
+@keyframes skGold { 0% { translate: 0 -40%; filter: drop-shadow(0 0 0 #ffd700); } 50% { translate: 0 0; filter: drop-shadow(0 0 12px #ffd700); } 100% { filter: drop-shadow(0 0 0 rgba(255, 215, 0, 0)); } }
+@keyframes skThunk { 0% { translate: 0 -45%; } 60% { translate: 0 0; scale: 1.12 0.85; } 80% { scale: 0.95 1.06; } 100% { scale: 1; } }
+@keyframes skFlash { 0% { filter: brightness(2.5) drop-shadow(0 0 14px #9fe8ff); scale: 1.2; } 100% { filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.45)); scale: 1; } }
+@keyframes skSlide { 0% { translate: -30% 0; opacity: 0; } 100% { translate: 0 0; opacity: 1; } }
+@keyframes skGem { 0% { scale: 0.6; rotate: -25deg; filter: drop-shadow(0 0 16px #d8b0ff) brightness(1.8); } 70% { scale: 1.12; rotate: 4deg; } 100% { scale: 1; rotate: 0deg; } }
+@keyframes skCoin { 0% { rotate: y 0deg; } 100% { rotate: y 720deg; } }
+@keyframes skTwinkle { 0% { box-shadow: 0 0 0 0 rgba(255, 248, 208, 0.9); scale: 0.7; } 60% { box-shadow: 0 0 18px 6px rgba(200, 208, 255, 0.6); scale: 1.08; } 100% { box-shadow: 0 3px 4px rgba(0, 0, 0, 0.5); scale: 1; } }
+@keyframes skGlowTile { 0% { translate: 0 -30%; filter: drop-shadow(0 0 10px var(--skc, #ffd700)); } 100% { translate: 0 0; filter: none; } }
+/* ☗ 将棋 */
+.bg-piece-shogi.sk-kaya.sk-mv { animation: skPop 0.45s ease-out; }
+.bg-piece-shogi.sk-sakura.sk-mv { animation: skSway 0.6s ease-out; }
+.bg-piece-shogi.sk-ice.sk-mv { animation: skFrost 0.5s ease-out; }
+.bg-piece-shogi.sk-urushi.sk-mv { animation: skGold 0.7s ease-out; }
+/* ♟ チェス */
+.bg-piece-chess.sk-wood.sk-mv { animation: skThunk 0.45s ease-out; }
+.bg-piece-chess.sk-ocean.sk-mv { animation: skFlash 0.55s ease-out; }
+.bg-piece-chess.sk-marble.sk-mv { animation: skSlide 0.4s ease-out; }
+.bg-piece-chess.sk-purple.sk-mv { animation: skGem 0.6s ease-out; }
+/* ⚫ リバーシ（置いた石・ひっくり返る石） */
+.rv-disc.sk-wood.sk-mv { animation: skThunk 0.4s ease-out; }
+.rv-disc.sk-blue.sk-mv { animation: skFlash 0.5s ease-out; }
+.rv-disc.sk-night.sk-mv { animation: skTwinkle 0.7s ease-out; }
+.rv-disc.sk-gold.sk-mv { animation: skCoin 0.6s ease-out; }
+.rv-disc.rv-flip.sk-gold { animation: skCoin 0.5s ease-out; }
+.rv-disc.rv-flip.sk-night { animation: rvflip 0.35s ease-out, skTwinkle 0.6s ease-out; }
+.rv-disc.rv-flip.sk-blue { animation: rvflip 0.35s ease-out, skFlash 0.5s ease-out; }
+/* 🀄 捨てた牌 */
+.mj-t.sk-mv.sk-blue { --skc: #7fb6ef; animation: skGlowTile 0.45s ease-out; }
+.mj-t.sk-mv.sk-red { --skc: #f08a7a; animation: skGlowTile 0.45s ease-out; }
+.mj-t.sk-mv.sk-purple { --skc: #b99af0; animation: skGlowTile 0.45s ease-out; }
+.mj-t.sk-mv.sk-black { --skc: #ffd700; animation: skGlowTile 0.6s ease-out; }
+@media (prefers-reduced-motion: reduce) { #skin-bg { animation: none; } .sk-mv { animation: none !important; } }

@@ -20,7 +20,8 @@
 (function () {
     'use strict';
     const KEY = 'inamu_skins';
-    const COST = [1000, 2500, 5000, 10000];
+    // 2026-12-01: 全部半分に（前は 1000・2500・5000・10000）。前に買った人には、差額のスターを1回だけ返す（refundHalf）
+    const COST = [500, 1250, 2500, 5000], COST_BEFORE = [1000, 2500, 5000, 10000];
     // sw: 見本の色（見本を描けないとき）・d: ゲームにわたす中身
     const CAT = {
         // 🏠 ホームの奥の背景（body の背景。上に黒をうすく重ねる）
@@ -70,7 +71,7 @@
     const ONLINE = ['shogi', 'chess', 'reversi', 'mahjong', 'block']; // 相手の画面にも出るゲーム
     // 前にあって、なくなったスキン（いなむーの盤・農園の景色）。買っていたらスターで返す
     const OLD_COST = { 'inamu:sakura': 1000, 'inamu:ocean': 2500, 'inamu:gold': 5000, 'inamu:neon': 10000, 'farm:sakura': 1000, 'farm:sunset': 2500, 'farm:night': 5000, 'farm:gold': 10000 };
-    const load = () => { let v = null; try { v = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} v = v || {}; return { own: v.own || {}, on: v.on || {} }; };
+    const load = () => { let v = null; try { v = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} v = v || {}; return { own: v.own || {}, on: v.on || {}, half: !!v.half }; };
     const save = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} };
     const itemOf = (game, id) => (CAT[game] && typeof id === 'string' && CAT[game].items.find(i => i.id === id)) || null;
     const snd = k => { try { if (window.SoundManager) SoundManager.sfx('ui', k, { gap: 0 }); } catch (e) {} };
@@ -96,8 +97,146 @@
         return im.complete && im.naturalWidth ? im : null;
     }
 
+    // =====================================================================
+    // ✨ スキンのパーティクル（2026-12-01）: スキンごとに、専用のつぶ（花びら・氷・金・木くず・あわ・火花・雪・火の粉・…）
+    //   画面いっぱいの透明なキャンバス（#skin-fx・ゲームの上・ダイアログの下）にまとめて描く。ホームの背景は奥のキャンバス（#skin-amb）
+    //   Skins.fxAt(ゲーム, スキン, 要素か {x, y}, 大きさ) … その場所でパッ・Skins.ambient(…) … ずっと少しずつ（ホーム・キングのマップ）
+    // =====================================================================
+    const THEME = {
+        'shogi:kaya': { s: 'chip', c: ['#ffd98a', '#e9a94a', '#fff3c4'], n: 14 },
+        'shogi:sakura': { s: 'petal', c: ['#ffb7d5', '#ffd6e8', '#ff8fbf'], n: 16 },
+        'shogi:ice': { s: 'shard', c: ['#ffffff', '#cdeffd', '#7fd0ff'], n: 16 },
+        'shogi:urushi': { s: 'glint', c: ['#ffd700', '#fff3a0', '#e8c45a'], n: 18 },
+        'chess:wood': { s: 'chip', c: ['#f3d9ae', '#8a5530', '#d2a468'], n: 14 },
+        'chess:ocean': { s: 'bubble', c: ['#bff4ff', '#7fd8f0', '#ffffff'], n: 12 },
+        'chess:marble': { s: 'dust', c: ['#ffffff', '#c8ccd4', '#8a8f99'], n: 18 },
+        'chess:purple': { s: 'glint', c: ['#ffffff', '#d8b0ff', '#8a40d8'], n: 18 },
+        'reversi:wood': { s: 'chip', c: ['#f0d2a0', '#6a4020', '#c99a5e'], n: 12 },
+        'reversi:blue': { s: 'glint', c: ['#9fd0ff', '#ffffff', '#3d7bff'], n: 14 },
+        'reversi:night': { s: 'star', c: ['#fff8d0', '#c8d0ff', '#ffffff'], n: 14 },
+        'reversi:gold': { s: 'coin', c: ['#ffd700', '#e0e0ea', '#fff3a0'], n: 10 },
+        'mahjong:blue': { s: 'confetti', c: ['#3d7ccf', '#7fb6ef', '#ffffff'], n: 12 },
+        'mahjong:red': { s: 'confetti', c: ['#c94a4a', '#f08a7a', '#ffffff'], n: 12 },
+        'mahjong:purple': { s: 'confetti', c: ['#8a5cd6', '#b99af0', '#ffffff'], n: 12 },
+        'mahjong:black': { s: 'glint', c: ['#d4af37', '#fff3a0', '#ffffff'], n: 14 },
+        'block:pastel': { s: 'confetti', c: ['#7fd8ff', '#ffe066', '#d4a0ff', '#ff9eb4', '#8ef0a6'], n: 16 },
+        'block:mono': { s: 'brick', c: ['#2f9bff', '#ffd21f', '#ff3b3b', '#3ccf5a'], n: 12 },
+        'block:neon': { s: 'spark', c: ['#00f0ff', '#ff00ff', '#39ff14', '#fff200'], n: 16 },
+        'block:jewel': { s: 'glint', c: ['#ffffff', '#00bcd4', '#ffc400', '#9c27b0'], n: 16 },
+        'rhythm:sakura': { s: 'petal', c: ['#ffb7d5', '#ffd6e8', '#ffffff'], n: 7 },
+        'rhythm:ocean': { s: 'bubble', c: ['#9fe8ff', '#ff9ee0', '#ffffff'], n: 6 },
+        'rhythm:fire': { s: 'spark', c: ['#ff5a78', '#ffd25a', '#78dcff', '#ffffff'], n: 9 },
+        'rhythm:mono': { s: 'snow', c: ['#ffffff', '#8cffd0', '#c864ff'], n: 7 },
+        'king:candy': { s: 'confetti', c: ['#ff5aa0', '#6ec8ff', '#fff078', '#ffffff'], n: 12 },
+        'king:ice': { s: 'snow', c: ['#ffffff', '#cdeffd'], n: 12 },
+        'king:lava': { s: 'ember', c: ['#ff6a00', '#ffb300', '#ff3d00'], n: 12 },
+        'king:neon': { s: 'spark', c: ['#00e5ff', '#ff00ff', '#39ff14'], n: 12 },
+        'home:sakura': { s: 'petal', c: ['#ffb7d5', '#ffd6e8', '#ff8fbf'], n: 10 },
+        'home:jelly': { s: 'bubble', c: ['#9fe8ff', '#ff9ee0', '#be8cff'], n: 10 },
+        'home:fireworks': { s: 'spark', c: ['#ff5a78', '#ffd25a', '#78dcff', '#be78ff'], n: 24 },
+        'home:aurora': { s: 'snow', c: ['#ffffff', '#8cffd0', '#c8e6ff'], n: 10 }
+    };
+    const FX = {
+        layers: {}, parts: [], amb: [], raf: 0, last: 0,
+        layer(back) {
+            const id = back ? 'skin-amb' : 'skin-fx';
+            if (this.layers[id] && document.body.contains(this.layers[id].cv)) return this.layers[id];
+            const cv = document.createElement('canvas'); cv.id = id; cv.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(cv);
+            const L = this.layers[id] = { cv, x: cv.getContext('2d'), back };
+            const fit = () => { const d = Math.min(2, window.devicePixelRatio || 1); cv.width = innerWidth * d; cv.height = innerHeight * d; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; L.d = d; };
+            fit(); window.addEventListener('resize', fit);
+            return L;
+        },
+        // つぶを1つ（形ごとに動き方がちがう）
+        make(th, x, y, sc, back, ambient) {
+            const R = Math.random, col = th.c[Math.floor(R() * th.c.length)], a = R() * Math.PI * 2;
+            const p = { x, y, s: th.s, col, rot: R() * 6.28, vr: (R() - 0.5) * 8, life: 1, max: 1, size: (3 + R() * 3) * sc, ax: 0, ay: 0, vx: 0, vy: 0, ph: R() * 6.28, back };
+            const sp = (lo, hi) => (lo + R() * (hi - lo)) * sc;
+            switch (th.s) {
+                case 'petal': p.vx = ambient ? sp(-30, 30) : Math.cos(a) * sp(40, 120); p.vy = ambient ? sp(25, 60) : Math.sin(a) * sp(40, 120) - 40; p.ay = 50; p.life = p.max = ambient ? 9 : 1.8; p.size = sp(4, 7); break;
+                case 'bubble': p.vx = ambient ? sp(-10, 10) : Math.cos(a) * sp(20, 70); p.vy = ambient ? -sp(20, 50) : -sp(40, 110); p.life = p.max = ambient ? 10 : 1.4; p.size = sp(3, 8); break;
+                case 'spark': { const v = sp(140, 340); p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; p.ay = 160; p.life = p.max = 0.75; p.size = sp(1.5, 2.5); break; }
+                case 'star': case 'glint': { const v = sp(30, 140); p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; p.ay = th.s === 'star' ? 30 : 0; p.life = p.max = th.s === 'star' ? 1.1 : 0.8; p.size = sp(4, 8); break; }
+                case 'snow': p.vx = ambient ? sp(-12, 12) : Math.cos(a) * sp(20, 80); p.vy = ambient ? sp(15, 40) : Math.sin(a) * sp(20, 80); p.ay = ambient ? 0 : 40; p.life = p.max = ambient ? 12 : 1.5; p.size = sp(1.5, 3.2); break;
+                case 'ember': p.vx = sp(-25, 25); p.vy = -sp(30, 90); p.life = p.max = ambient ? 4 : 1.3; p.size = sp(1.5, 3); break;
+                case 'dust': { const v = sp(20, 90); p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v - 20; p.ay = 20; p.life = p.max = 1.0; p.size = sp(1.5, 3); break; }
+                case 'coin': p.vx = sp(-90, 90); p.vy = -sp(160, 300); p.ay = 600; p.life = p.max = 1.1; p.size = sp(4, 6); break;
+                case 'brick': case 'chip': case 'shard': case 'confetti': default: p.vx = Math.cos(a) * sp(60, 200); p.vy = Math.sin(a) * sp(60, 200) - sp(60, 160); p.ay = th.s === 'confetti' ? 260 : 520; p.life = p.max = th.s === 'confetti' ? 1.4 : 0.9; p.size = th.s === 'brick' ? sp(4, 6) : sp(3, 6);
+            }
+            return p;
+        },
+        burst(th, x, y, sc) {
+            if (!th || this.reduce()) return;
+            sc = sc || 1;
+            for (let i = 0; i < Math.round(th.n * Math.min(1.5, sc)); i++) this.parts.push(this.make(th, x, y, sc, false, false));
+            if (th.s === 'spark' && sc >= 1) for (let i = 0; i < 6; i++) this.parts.push(Object.assign(this.make(th, x, y, sc * 0.6, false, false), { col: '#ffffff' }));
+            if (this.parts.length > 900) this.parts.splice(0, this.parts.length - 900);
+            this.go();
+        },
+        // ずっと出す（ホームの背景・キングのマップ）。rect() が null を返したら止まる
+        ambient(key, th, rect, rate, back) { this.amb = this.amb.filter(a => a.key !== key); if (th && !this.reduce()) { this.amb.push({ key, th, rect, rate, back, acc: 0, fw: 0 }); this.go(); } },
+        reduce() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } },
+        go() { if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.tick(t)); } },
+        tick(now) {
+            const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+            // ずっと出すもの
+            this.amb = this.amb.filter(a => {
+                const r = a.rect(); if (r === null) return false; if (!r) return true; // null: やめる・false: いまは休む
+                a.acc += dt * a.rate;
+                if (a.th.s === 'spark' && a.back) { a.fw -= dt; if (a.fw <= 0) { a.fw = 1.2 + Math.random() * 2.2; const x = r.left + r.width * (0.1 + Math.random() * 0.8), y = r.top + r.height * (0.1 + Math.random() * 0.4); for (let i = 0; i < a.th.n; i++) this.parts.push(this.make(a.th, x, y, 1.2, true, false)); } return true; }
+                while (a.acc >= 1) {
+                    a.acc -= 1;
+                    const up = a.th.s === 'bubble' || a.th.s === 'ember';
+                    const x = r.left + Math.random() * r.width, y = up ? r.bottom + 6 : r.top - 6;
+                    const p = this.make(a.th, x, y, 1, a.back, true); p.clip = a.back ? null : r; this.parts.push(p);
+                }
+                return true;
+            });
+            for (const p of this.parts) { p.vx += p.ax * dt; p.vy += p.ay * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.life -= dt; if (p.s === 'petal' || p.s === 'snow' || p.s === 'bubble') p.x += Math.sin(now / 500 + p.ph) * 18 * dt; }
+            this.parts = this.parts.filter(p => p.life > 0 && p.y < innerHeight + 40 && p.y > -60);
+            for (const back of [false, true]) {
+                const has = this.parts.some(p => !!p.back === back) || this.amb.some(a => !!a.back === back);
+                const id = back ? 'skin-amb' : 'skin-fx'; if (!has && !this.layers[id]) continue;
+                const L = this.layer(back), x = L.x;
+                x.setTransform(L.d, 0, 0, L.d, 0, 0); x.clearRect(0, 0, innerWidth, innerHeight);
+                for (const p of this.parts) if (!!p.back === back) this.draw(x, p, now);
+            }
+            if (this.parts.length || this.amb.length) this.raf = requestAnimationFrame(t => this.tick(t));
+            else { this.raf = 0; for (const id in this.layers) { const L = this.layers[id]; L.x.setTransform(1, 0, 0, 1, 0, 0); L.x.clearRect(0, 0, L.cv.width, L.cv.height); } }
+        },
+        draw(x, p, now) {
+            if (p.clip && (p.x < p.clip.left || p.x > p.clip.right || p.y < p.clip.top || p.y > p.clip.bottom)) return;
+            const k = p.life / p.max, al = Math.min(1, k * 2.2, (p.max - p.life) * 8 + 0.2);
+            x.save(); x.globalAlpha = al; x.translate(p.x, p.y); x.fillStyle = p.col; x.strokeStyle = p.col;
+            const s = p.size;
+            switch (p.s) {
+                case 'petal': x.rotate(p.rot); x.beginPath(); x.ellipse(0, 0, s, s * 0.55, 0, 0, Math.PI * 2); x.fill(); break;
+                case 'bubble': x.lineWidth = 1.2; x.beginPath(); x.arc(0, 0, s, 0, Math.PI * 2); x.stroke(); x.globalAlpha = al * 0.7; x.fillStyle = '#fff'; x.beginPath(); x.arc(-s * 0.35, -s * 0.35, s * 0.25, 0, Math.PI * 2); x.fill(); break;
+                case 'spark': { const v = Math.hypot(p.vx, p.vy) || 1, L = Math.min(18, v * 0.05); x.rotate(Math.atan2(p.vy, p.vx)); x.shadowColor = p.col; x.shadowBlur = 8; x.lineWidth = s; x.lineCap = 'round'; x.beginPath(); x.moveTo(-L, 0); x.lineTo(0, 0); x.stroke(); break; }
+                case 'star': case 'glint': { const tw = p.s === 'glint' ? 0.6 + 0.4 * Math.sin(now / 60 + p.ph) : 1, r = s * tw; x.shadowColor = p.col; x.shadowBlur = 6; x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.28 : r; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); break; }
+                case 'snow': case 'dust': x.shadowColor = p.col; x.shadowBlur = 4; x.beginPath(); x.arc(0, 0, s, 0, Math.PI * 2); x.fill(); break;
+                case 'ember': { const fl = 0.6 + 0.4 * Math.sin(now / 40 + p.ph); x.globalAlpha = al * fl; x.shadowColor = p.col; x.shadowBlur = 10; x.beginPath(); x.arc(0, 0, s, 0, Math.PI * 2); x.fill(); break; }
+                case 'coin': x.scale(Math.abs(Math.cos(now / 90 + p.ph)) + 0.15, 1); x.beginPath(); x.arc(0, 0, s, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(120,80,0,0.6)'; x.lineWidth = 1; x.stroke(); break;
+                case 'brick': x.rotate(p.rot); x.fillRect(-s / 2, -s / 2, s, s); x.strokeStyle = 'rgba(0,0,0,0.4)'; x.lineWidth = 1; x.strokeRect(-s / 2, -s / 2, s, s); x.fillStyle = 'rgba(255,255,255,0.5)'; x.beginPath(); x.arc(0, 0, s * 0.22, 0, Math.PI * 2); x.fill(); break;
+                case 'shard': x.rotate(p.rot); x.beginPath(); x.moveTo(0, -s); x.lineTo(s * 0.45, s * 0.6); x.lineTo(-s * 0.45, s * 0.6); x.closePath(); x.fill(); x.globalAlpha = al * 0.8; x.strokeStyle = '#ffffff'; x.lineWidth = 0.8; x.stroke(); break;
+                case 'confetti': x.rotate(p.rot); x.scale(1, Math.cos(now / 120 + p.ph)); x.fillRect(-s / 2, -s * 0.3, s, s * 0.6); break;
+                default: x.rotate(p.rot); x.fillRect(-s / 2, -s * 0.3, s, s * 0.6); // chip
+            }
+            x.restore();
+        }
+    };
+    // 要素（か {x, y}）のまん中でパッ
+    function fxAt(game, id, el, sc) {
+        const th = THEME[game + ':' + id]; if (!th || !el) return;
+        let x, y; if (el.getBoundingClientRect) { const r = el.getBoundingClientRect(); if (!r.width) return; x = r.left + r.width / 2; y = r.top + r.height / 2; } else { x = el.x; y = el.y; }
+        FX.burst(th, x, y, sc || 1);
+    }
+
     const Skins = {
-        CAT, COST, ORDER, ONLINE, PREVIEW, image,
+        CAT, COST, ORDER, ONLINE, PREVIEW, image, FX, THEME, fxAt,
+        // ✨ その席の人のスキンのつぶ（相手のスキンも出る）。ないときは何もしない
+        fx(game, id, el, sc) { if (id && itemOf(game, id)) fxAt(game, id, el, sc); },
         // つけているスキンの id（買っていないもの・ないものは null）
         on(game) { const v = load(), id = v.on[game]; return id && v.own[game + ':' + id] && itemOf(game, id) ? id : null; },
         data(game) { return this.dataOf(game, this.on(game)); },
@@ -115,6 +254,7 @@
         // 買う（もう持っていたら、つけるだけ）。買えたら true
         buy(game, id) {
             const it = itemOf(game, id); if (!it) return false;
+            this.refundHalf(); // 値下げの前に買った分を先に返す（このあと新しい値段で買ったものは、返さない）
             const v = load(), k = game + ':' + id;
             if (!v.own[k]) {
                 if (!window.Meta || !Meta.spend(it.cost)) { snd('error'); return false; }
@@ -123,6 +263,7 @@
                 snd('achieve');
             }
             v.on[game] = id; save(v); this.apply(game); this.sendMine();
+            try { const el = this.box && this.box.querySelector('.sk-card.on .sk-sw, .sk-card.on .sk-pv'); setTimeout(() => { const e2 = this.box && this.box.querySelector('.sk-card.on .sk-demo'); fxAt(game, id, e2 || el || { x: innerWidth / 2, y: innerHeight / 2 }, 1.3); }, 30); } catch (e) {}
             return true;
         },
         // つける（id が null なら標準にもどす）
@@ -136,12 +277,29 @@
         apply(game) {
             const d = this.data(game);
             try {
-                if (game === 'home') { const b = document.body.style; if (d && d.img) { b.background = `linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)), url(${d.img}) center / cover no-repeat fixed, #000`; } else b.background = ''; document.body.classList.toggle('sk-home', !!(d && d.img)); } // ホームの画面（#menu）を、すけるように（styles.css）
+                if (game === 'home') {
+                    // 🏠 奥の背景: ゆっくり動く絵（#skin-bg）＋ 専用のつぶ（奥のキャンバス）。ホームの画面（#menu）は、すけるように（styles.css）
+                    let bg = document.getElementById('skin-bg');
+                    if (d && d.img) { if (!bg) { bg = document.createElement('div'); bg.id = 'skin-bg'; document.body.prepend(bg); } bg.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)), url(${d.img})`; bg.dataset.sk = id; }
+                    else if (bg) bg.remove();
+                    document.body.classList.toggle('sk-home', !!(d && d.img));
+                    const home = () => document.querySelector('.mg-root:not([hidden])') ? false : { left: 0, top: 0, right: innerWidth, bottom: innerHeight, width: innerWidth, height: innerHeight };
+                    FX.ambient('home', d && d.img ? THEME['home:' + id] : null, home, id === 'fireworks' ? 1 : 2.2, true);
+                }
                 else if (game === 'block' && window.BlockGame && BlockGame.skin) BlockGame.skin(d);
                 else if (game === 'rhythm' && window.RhythmGame && RhythmGame.skin) RhythmGame.skin(d);
             } catch (e) {}
         },
         applyAll() { ORDER.forEach(g => this.apply(g)); },
+        // 💸 値下げの前に買ったスキン: 差額を1回だけ返す
+        refundHalf() {
+            const v = load(); if (v.half) return 0;
+            let n = 0;
+            Object.keys(v.own).forEach(k => { const [g, id] = k.split(':'); const G = CAT[g]; if (!G) return; const i = G.items.findIndex(it => it.id === id); if (i >= 0) n += COST_BEFORE[i] - COST[i]; });
+            v.half = true; save(v);
+            if (n) try { if (window.Meta && Meta.refund) Meta.refund(n, 'スキンが半額になったので、差額を返しました'); } catch (e) {}
+            return n;
+        },
         // なくなったスキン（いなむー・農園）を買っていたら、スターで返す
         refundOld() {
             const v = load(); let n = 0;
@@ -154,7 +312,7 @@
         },
         // ---------------- 🎨 スキンの画面 ----------------
         open(game) {
-            this.refundOld();
+            this.refundOld(); this.refundHalf();
             this.tab = CAT[game] ? game : (CAT[this.tab] ? this.tab : ORDER[0]);
             const box = document.createElement('div'); box.className = 'sk-box'; this.box = box;
             const m = window.Hub && Hub.popup('🎨 スキン', '', box);
@@ -171,7 +329,7 @@
         render(box) {
             box.innerHTML = '';
             const stars = window.Meta ? Meta.stars() : 0;
-            box.appendChild(mk('div', 'sk-head', `🌟 ${stars.toLocaleString()}　見た目だけ変わります。対戦の相手にも見えます`));
+            box.appendChild(mk('div', 'sk-head', `🌟 ${stars.toLocaleString()}　見た目・動き・つぶが変わります（強さは同じ）。対戦の相手にも見えます。見本を押すと、つぶが出ます`));
             const tabs = mk('div', 'sk-tabs');
             ORDER.forEach(g => { const b = mk('button', 'sk-tab' + (g === this.tab ? ' on' : ''), CAT[g].icon); b.title = CAT[g].name; const n = CAT[g].items.filter(i => this.owned(g, i.id)).length; if (n) b.appendChild(mk('i', '', String(n))); b.onclick = () => { this.tab = g; this.confirm = null; snd('click'); this.render(box); }; tabs.appendChild(b); });
             box.appendChild(tabs);
@@ -188,7 +346,8 @@
             G.items.forEach(it => {
                 const own = this.owned(this.tab, it.id), on = cur === it.id;
                 const c = mk('div', 'sk-card' + (on ? ' on' : '') + (own ? ' own' : ''));
-                c.appendChild(this.swatch(this.tab, it));
+                const sw = this.swatch(this.tab, it); sw.title = '押すと、このスキンのつぶが出ます'; sw.classList.add('sk-demo'); sw.onclick = () => fxAt(this.tab, it.id, sw, 1.2);
+                c.appendChild(sw);
                 c.appendChild(mk('b', '', it.name));
                 let b;
                 if (on) { b = mk('button', 'sk-btn on', '✅ 使用中'); b.disabled = true; }
@@ -204,5 +363,5 @@
     window.Skins = Skins;
     try { Skins.applyAll(); } catch (e) {}
     // Meta（スター）が使えるようになってから、なくなったスキンの分を返す
-    setTimeout(() => { try { Skins.refundOld(); } catch (e) {} }, 1500);
+    setTimeout(() => { try { Skins.refundOld(); Skins.refundHalf(); } catch (e) {} }, 1500);
 })();

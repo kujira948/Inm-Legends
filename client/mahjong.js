@@ -469,6 +469,7 @@
                 const pond = el('div', 'mj-pond');
                 v.discards[s].forEach(d => pond.appendChild(Art.img(d.t, 'mj-pt' + (d.taken ? ' mj-taken' : '') + (d.tsumogiri ? ' mj-tg' : ''), d.riichi, this.sk(s))));
                 if (v.react && v.react.from === s && !v.react.chankan && pond.lastChild) pond.lastChild.classList.add('mj-last');
+                if (this._fxSeat === s && pond.lastChild) { const el = pond.lastChild, sk = this.sk(s); el.classList.add('sk-mv', 'sk-' + sk); this._fxSeat = null; requestAnimationFrame(() => { try { Skins.fx('mahjong', sk, el); } catch (er) {} }); } // ✨ スキンの動きとつぶ
                 side.appendChild(pond);
                 // 山（残りの枚数に合わせて、辺ごとに少しずつ減る）
                 const per = n === 2 ? 34 : n === 3 ? 27 : 17;
@@ -589,7 +590,7 @@
             for (const e of evs) {
                 if (e.q <= this.lastSeq) continue;
                 this.lastSeq = e.q;
-                if (e.e === 'discard') snd('mj', 'tile');
+                if (e.e === 'discard') { snd('mj', 'tile'); if (this.sk(e.seat)) this._fxSeat = e.seat; }
                 else if (e.e === 'draw' && e.seat === v.seat) snd('mj', 'draw');
                 else if (e.e === 'call') { snd('mj', 'call'); this.popFor = { seat: e.seat, text: { pon: 'ポン！', chi: 'チー！', minkan: 'カン！', ankan: 'カン！', kakan: 'カン！', kita: '抜き！' }[e.call], at: Date.now() }; }
                 else if (e.e === 'riichi') { snd('mj', 'riichi'); this.popFor = { seat: e.seat, text: 'リーチ！', at: Date.now() }; }

@@ -769,7 +769,7 @@
                     else if (e === 'lock' && viewing) snd('bk', 'lock', { gap: 40 });
                     else if (e === 'garbage' && viewing) { snd('bk', 'garbage', { gap: 80 }); this.addFx({ k: 'garbage', dur: 450 }); if (this.set.shake) this.shakeT = 0.25; }
                     else if (e === 'dead' && viewing) this.koFx(l.g);
-                    else if (e && e.hard && viewing) { this.addFx({ k: 'trail', dur: 220, ...e.hard }); snd('bk', 'hard', { gap: 0 }); if (this.set.shake) this.bumpT = 0.09; }
+                    else if (e && e.hard && viewing) { this.addFx({ k: 'trail', dur: 220, ...e.hard }); snd('bk', 'hard', { gap: 0 }); if (this.set.shake) this.bumpT = 0.09; this.hardFx(e.hard, l); }
                     else if (e && e.locked && viewing) this.addFx({ k: 'lockflash', dur: 180, cells: e.locked.cells });
                     if (e && e.attack && viewing) { snd('bk', 'attack', { gap: 0 }); this.addFx({ k: 'atk', dur: 900, n: e.attack }); }
                     if (e && e.attack) {
@@ -782,7 +782,10 @@
         addFx(f) { f.at = performance.now(); (this.fx = this.fx || []).push(f); if (this.fx.length > 60) this.fx.shift(); },
         burst(px, py, col, n, sp) { const P = this.bparts = this.bparts || []; for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = (sp || 1) * (60 + Math.random() * 260); P.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, life: 0.5 + Math.random() * 0.5, c: col, s: 2 + Math.random() * 3 }); } if (P.length > 700) P.splice(0, P.length - 700); },
         clearFx(c) {
-            const cs = this.cell, ox = cs * (this.side || 5), oy = 2, pitch = 1 + 0.06 * Math.min(12, Math.max(0, c.combo || 0));
+            const cs = this.cell, ox = cs * (this.side || 5), oy = 2 + TOP_ROWS * cs, pitch = 1 + 0.06 * Math.min(12, Math.max(0, c.combo || 0));
+            // ✨ スキンのつぶ（消した段に）
+            const skId = this.view === this.me && window.Skins ? Skins.on('block') : null;
+            if (skId) { const cv = this.el.main, r = cv.getBoundingClientRect(), k = r.width / cv.width; (c.rows || []).forEach(rw => { if (rw.y >= 0) for (let i = 0; i < W; i += 3) Skins.fx('block', skId, { x: r.left + (ox + (i + 1) * cs) * k, y: r.top + (oy + (rw.y + 0.5) * cs) * k }, c.n >= 4 || c.tspin ? 0.9 : 0.6); }); }
             snd('bk', c.pc ? 'pc' : c.tspin ? 'tspin' : 'clear' + Math.min(4, c.n), { gap: 0, pitch });
             if (c.b2b) setTimeout(() => snd('bk', 'b2b', { gap: 0 }), 120);
             (c.rows || []).forEach(r => {
@@ -794,9 +797,16 @@
             else if (c.n >= 4) this.addFx({ k: 'text', dur: 1000, text: 'QUAD!', col: '#5ee7ff' });
             if (c.n >= 4 || (c.tspin && c.n >= 2) || c.pc) { if (this.set.shake) this.shakeT = Math.max(this.shakeT || 0, 0.18); }
         },
+        // ✨ 一気に落としたところに、スキンのつぶ（小さく）
+        hardFx(h, l) {
+            const skId = l === this.me && window.Skins ? Skins.on('block') : null; if (!skId) return;
+            const cv = this.el.main, r = cv.getBoundingClientRect(), k = r.width / cv.width, cs = this.cell, ox = cs * (this.side || 5), oy = 2 + TOP_ROWS * cs;
+            const cl = CELLS[h.t][h.r], bx = h.x + cl.reduce((a, c) => a + c[0], 0) / 4 + 0.5, by = h.to + Math.max(...cl.map(c => c[1])) + 1 - (H - VIS);
+            Skins.fx('block', skId, { x: r.left + (ox + bx * cs) * k, y: r.top + (oy + by * cs) * k }, 0.5);
+        },
         koFx(g) {
             snd('bk', 'ko', { gap: 0 });
-            const cs = this.cell, ox = cs * (this.side || 5), oy = 2;
+            const cs = this.cell, ox = cs * (this.side || 5), oy = 2 + TOP_ROWS * cs;
             for (let y = 0; y < VIS; y += 2) for (let i = 0; i < W; i += 2) { const v = g.board[H - VIS + y][i]; if (v) this.burst(ox + (i + 0.5) * cs, oy + (y + 0.5) * cs, COLORS[v], 1, 1.6); }
             this.addFx({ k: 'text', dur: 1400, text: 'K.O.', col: '#ff6b81' });
             if (this.set.shake) this.shakeT = 0.4;
