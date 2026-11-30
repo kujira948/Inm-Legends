@@ -394,6 +394,16 @@ R8-main/
 - **ホーム**（home.js `window.Home`）: パソコンは「ランキング（今週/全体）・オンライン＋オフライン｜ゲームのホーム（🌟の欄・ボタン・記録）｜📢お知らせ＋💬全体チャット｜🏠部屋の一覧（いつも開いている: `RoomsUI.mountPanel`）」、右の壁にゲームの一覧（`.hub-wall`・`#hub-wall-toggle` で開け閉め・来るたびに開いている）。1360px以下は部屋の一覧をチャットの下に。スマホは縦に並ぶ。お知らせは開発者の「お知らせ」（サーバーに残る `news_list`・store の `news`）・アカウントの案内（アカウントがない人だけ）・更新情報 `NOTES`。
 - テーブルゲームのボタンは「▶ 遊ぶ・🌐 部屋で対戦・👥 交代で遊ぶ」（すぐCPUと対戦はなくした）。`.btn-big` の赤（!important）に負けないように色を !important で。
 
+### ③-56 意見箱から（ブロック・ランキング・テストアカウント・デイリーボーナス・効果音・クリエイト譜面・スキンの動き）（2026-12-01）
+- **ブロック**（block.js）: 出てくる高さは `spawnY`（ぶつかる・すぐ着地するなら、見えない上の段へ2段まで。盤の上に `TOP_ROWS` 段を見せる）。前は、おじゃまでせり上がった直後のミノが出てすぐ置かれていた。⏩ 先行入力: カウントダウン中に押したもの（`this.buf`）を GO で使う・左右は DAS がたまる。🤖 つよい・さいきょうは `cpuSmart`（`searchMoves` で全部の動かし方・`placeB`・`evalSmart`: 穴・でこぼこ・井戸・TSD のくぼみ・攻撃・B2B。さいきょうは2手読み）。古いさいきょうに 12戦12勝・攻撃は約2.8倍。
+- **ランキング**（server.js）: ジャンルは inamu・table・block・rhythm（`SCORE_GENRES`）。`rankHidden`: 権限のある人・テストは出さない。管理者は 🛠 で人ごとに出す・出さない（`rankset`・`d.rankShow`）。一覧の名前は権限ごとの色（`role-owner/sub/mod/test`）。
+- **🧪 テストアカウント**（admin-tools.js `mktest`・accounts.js `createTest`）: 管理者が作る（ログイン名 test-xxxxx とパスワード）。だれも使わなくなって10分か、作って24時間で消える（`sweepTests`）。
+- **画面**: 部屋の一覧に部屋の数の赤丸（`online_players_update.rooms` → `Home.setRooms`）・右上の 🏅 実績と 📮 意見箱はアイコンだけ・✍ レビューのおねがい（dm.js `ReviewAsk`: ホームで15分・3日に1回）・リズムのコンボは右。
+- **🎁 デイリーボーナス**（meta.js `loginBonus`: 🌟30〜250・7日）・**🎮 プレイ報酬**（`playReward`: 遊び終わるたび🌟3・勝ち🌟6・1日150まで）。
+- **🔔 効果音**（sfx.js の `NATURAL`）: たたいたものの音（`M(高さ, 材質, …)`: 木・石・金属・ガラス・マリンバ・鐘）。将棋・チェスに駒の音（`bg`）・リバーシ（`rv`）。残りの四角い波などは三角の波にしてこもらせる・鳴らすたびに高さを少しゆらす。
+- **✏ クリエイト譜面**（rhythm-edit.js `RhythmEdit`）: 置く・長押し・フリック・消す・もどす・試し聴き・自動でつくる・保存（inamu_rhythm_custom・30こ）・共有コード（IRC1:）・遊ぶ（`RhythmGame.start({ custom })`）。自己ベスト・実績・報酬には入らない。HPが0でも続く。
+- **🎨 スキン**: 全部半額（🌟500〜5000）。前に買った分は差額を1回だけ返す（`refundHalf`・買う前にも確かめる）。✨ スキンごとの専用のつぶ（skins.js `THEME`・`FX`。#skin-fx はゲームの上、#skin-amb は奥）と動き（styles.css の `sk-mv`: 置いた駒・石・捨てた牌。駒は transform で向きを変えているので scale・translate・rotate で動かす）。ブロックは消したとき・一気に落としたとき、リズムは押したとき、キングは塔を置いたときとマップの上（ずっと）、ホームは #skin-bg がゆっくり動く＋つぶ。見本を押すとつぶが出る。
+
 ### ③-55 💌 個人チャットは1日残る・右上の小さなお知らせ・📋 意見箱のコピー・🏠 オンラインの欄（2026-12-01）
 - **個人チャット**: 相手は pid（token から作った番号・admin-tools の `_pidOf`）でさす。オンラインの一覧（`online_players_update` の players[].pid）・プロフィール（p.pid）にのる。
   - サーバー（server.js `handleDM`）: Store の dms（MongoDB の meta `dms`・ファイルは server/dms.json で Git に入れない）に `{ a, b, an, bn, text, time }` を残し、24時間たったら消す（5000件まで）。to は pid か、オンラインの人の playerId（前の画面から）。オフラインの人にも送れる（`dm_offline`）。
