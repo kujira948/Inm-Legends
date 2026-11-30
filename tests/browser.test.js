@@ -138,7 +138,7 @@ module.exports = async function browserTest() {
         ok(await A(`!document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('inamu-records').textContent.includes('CPU') && getComputedStyle(document.querySelector('#menu .home-rate')).display === 'none'`), 'いなむーレジェンズのホーム: レートはなく、CPUに勝った時間などの記録が出る');
         // 🏠 ホームの欄: ランキング（今週・全体）・お知らせ（アカウントの案内）・部屋の一覧・右の壁のゲームの一覧（開け閉め）・オフライン
         ok(await A(`(async () => {
-            const btns = [...document.querySelectorAll('#home-btns .home-big-btn')]; if (btns.length !== 4 || !document.querySelector('#home-btns .hb-fb')) return false;
+            const btns = [...document.querySelectorAll('#home-btns .home-big-btn')]; if (btns.length !== 3 || !document.querySelector('#top-right .tr-fb') || document.querySelector('#top-right .tr-ach').textContent.includes('実績')) return false;
             const wait = () => new Promise(r => setTimeout(r, 400));
             btns[2].click(); await wait(); const pop = document.getElementById('hub-popup');
             const rank = !pop.classList.contains('hidden') && pop.querySelectorAll('.rank-tabs button').length === 5 && !!pop.querySelector('.rank-list');
@@ -147,7 +147,7 @@ module.exports = async function browserTest() {
             document.querySelector('#home-btns .hb-news').click(); await wait(); const news = !!pop.querySelector('.news-list') && !pop.querySelector('.news-guide') && !document.querySelector('#home-btns .hb-badge'); pop.classList.add('hidden');
             document.querySelector('#home-btns .hb-rooms').click(); await wait(); const rooms = !!document.querySelector('#rooms-modal:not(.hidden) #rooms-lobby .lb-create'); RoomsUI.close();
             return rank && genre && news && rooms && !document.getElementById('home-rank') && !document.getElementById('waiting-count') && document.body.classList.contains('hub-open') && !!document.querySelector('.home-online #offline-players-list');
-        })()`), 'ホーム: 部屋の一覧・お知らせ・ランキング（全体・ジャンル別）・📮 意見箱はボタン。押すと画面にリストが出る');
+        })()`), 'ホーム: 部屋の一覧・お知らせ・ランキング（全体・ジャンル別）はボタン（📮 意見箱・🏅 実績は右上のアイコン）。押すと画面にリストが出る');
         ok(await A(`(() => { const p = n => { const im = document.querySelector('x-ic.ic-' + n + ' img.ic-pic'); return !!im && /^data:image\\/png/.test(im.src); }; return ['shogi', 'pawn', 'mahjong', 'discB'].every(p) && ['shogi', 'pawn', 'mahjong', 'discB'].every(n => /^data:image\\/png/.test(Icons.picture(n) || '')); })()`), 'テーブルゲームのアイコンは、そのゲームの駒の絵（将棋・チェス・麻雀・リバーシ）');
         ok(await A(`(() => { const i = document.querySelector('#online-players-list .pl-info'); return !!i && getComputedStyle(i).opacity === '0' && /🏆/.test(i.textContent); })()`), 'ホーム: オンラインの人は名前だけ（何をしているか・スコアはカーソルを合わせると出る）');
         // 🏠 ゲームのホームはまん中の列（左右の列は同じ幅）

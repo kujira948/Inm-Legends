@@ -22,7 +22,7 @@ const NEED = { list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1
 //   🏆 rankset（管理者）: その人をランキングに出すか（show 出す・hide 出さない・auto ふつう＝権限のある人とテストは出さない）
 //   🧪 mktest（管理者）: テストアカウントを作る（名前とパスワードを返す）。使い捨て: だれもつないでいなくなって10分たつか、作って24時間で消す
 const TEST_IDLE_MS = +process.env.TEST_IDLE_MS || 10 * 60 * 1000, TEST_MAX_MS = 24 * 3600 * 1000, TEST_SWEEP_MS = +process.env.TEST_SWEEP_MS || 60 * 1000; // （テストでは短くする）
-const FB_CAT = { bug: '🐞 不具合', idea: '💡 要望', other: '💬 その他' };
+const FB_CAT = { bug: '🐞 不具合', idea: '💡 要望', review: '⭐ レビュー', other: '💬 その他' };
 const FB_MAX = 300, FB_GAP_MS = 30000, FB_PER_DAY = 10;
 
 module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, startElo, chat, onlineChanged }) {

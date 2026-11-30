@@ -140,7 +140,7 @@
     //   権限のある人には fb_new が届き、💌 個人チャットに「📮 名前」として出る（そのまま返事もできる。相手がオンラインなら届く）
     //   🛠 開発者のツールの「📮 意見箱」タブに一覧がある
     // =====================================================================
-    const FB_CATS = [['bug', '🐞 不具合'], ['idea', '💡 要望'], ['other', '💬 その他']];
+    const FB_CATS = [['bug', '🐞 不具合'], ['idea', '💡 要望'], ['review', '⭐ レビュー'], ['other', '💬 その他']];
     const mkE = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     const Feedback = {
         cat: 'idea', draft: '', box: null, sending: false,
@@ -156,7 +156,7 @@
             const cats = mkE('div', 'fb-cats');
             FB_CATS.forEach(([k, l]) => { const b = mkE('button', 'fb-cat' + (k === this.cat ? ' on' : ''), l); b.onclick = () => { this.cat = k; this.render(); }; cats.appendChild(b); });
             const ta = mkE('textarea', 'fb-text'); ta.maxLength = 500; ta.rows = 5; ta.value = this.draft;
-            ta.placeholder = this.cat === 'bug' ? 'どのゲームで、何をしたら、どうなったか' : this.cat === 'idea' ? 'こうしてほしい・こんなものがほしい' : '感想など';
+            ta.placeholder = this.cat === 'bug' ? 'どのゲームで、何をしたら、どうなったか' : this.cat === 'idea' ? 'こうしてほしい・こんなものがほしい' : this.cat === 'review' ? '遊んでみての感想（よかったところ・もっとこうなるとうれしいところ）' : '感想など';
             const cnt = mkE('div', 'fb-count', `${ta.value.length} / 500`);
             ta.oninput = () => { this.draft = ta.value; cnt.textContent = `${ta.value.length} / 500`; };
             const send = mkE('button', 'fb-send', this.sending ? '送っています…' : '📮 送る'); send.disabled = this.sending;
@@ -188,4 +188,36 @@
         }
     };
     window.Feedback = Feedback;
+
+    // =====================================================================
+    // ✍ レビューのおねがい（2026-12-01）: ときどき、右下に「ゲームのレビューを書いてください！！」を出す
+    //   条件: このページを開いて15分たった・ホームを見ている・前に出してから3日たった（「あとで」は1日・「もう出さない」なら出さない）
+    //   「書く」で意見箱（⭐ レビュー）を開く。保存: inamu_review = { next, never }
+    // =====================================================================
+    const REVIEW_KEY = 'inamu_review', OPENED = Date.now();
+    const rv = () => { try { return JSON.parse(localStorage.getItem(REVIEW_KEY) || '{}'); } catch (e) { return {}; } };
+    const rvSave = o => { try { localStorage.setItem(REVIEW_KEY, JSON.stringify(Object.assign(rv(), o))); } catch (e) {} };
+    const ReviewAsk = {
+        check(force) {
+            const s = rv();
+            if (document.getElementById('review-ask')) return;
+            if (!force) {
+                if (s.never || Date.now() < (s.next || 0) || Date.now() - OPENED < 15 * 60 * 1000) return;
+                if (!document.body.classList.contains('hub-open')) return; // ホームを見ているときだけ（ゲームのじゃまをしない）
+                if (!(window.Account && Account.info())) return;
+            }
+            rvSave({ next: Date.now() + 3 * 86400000 });
+            const box = mkE('div', ''); box.id = 'review-ask';
+            box.append(mkE('b', '', '✍ ゲームのレビューを書いてください！！'), mkE('p', '', '遊んでみてどうでしたか？ よかったところ・こうしてほしいところを、📮意見箱で教えてください。いただいた声で、もっとおもしろくします！'));
+            const row = mkE('div', 'ra-btns');
+            const go = mkE('button', 'ra-go', '✍ 書く'); go.onclick = () => { box.remove(); Feedback.cat = 'review'; Feedback.open(); };
+            const later = mkE('button', '', 'あとで'); later.onclick = () => { box.remove(); rvSave({ next: Date.now() + 86400000 }); };
+            const never = mkE('button', '', 'もう出さない'); never.onclick = () => { box.remove(); rvSave({ never: true }); };
+            const x = mkE('button', 'ra-x', '✕'); x.onclick = () => box.remove();
+            row.append(go, later, never); box.append(row, x);
+            document.body.appendChild(box);
+        }
+    };
+    window.ReviewAsk = ReviewAsk;
+    setInterval(() => { try { ReviewAsk.check(); } catch (e) {} }, 60 * 1000);
 })();

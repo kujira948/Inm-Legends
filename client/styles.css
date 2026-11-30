@@ -2779,3 +2779,16 @@ body.sk-home #bg-canvas { opacity: 0.35; }
 .home-list-row .name.role-mod { background: linear-gradient(90deg, #1f5fa8, #3d7ccf); color: #fff !important; }
 .home-list-row .name.role-test { background: #3a4252; color: #c8d0dc !important; font-style: italic; }
 .dbg-badge.r-test { background: #3a4252; color: #c8d0dc; }
+
+/* ===== 右上: 🏅 実績・📮 意見箱はアイコンだけ・🏠 部屋の数の赤丸・✍ レビューのおねがい（2026-12-01） ===== */
+#top-right .tr-icon { background: rgba(15, 21, 36, 0.92); border: 1px solid #4a5d8c; border-radius: 999px; padding: 6px 9px; font-size: 0.85rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+#top-right .tr-icon:hover { background: #1e2742; }
+#top-right .tr-fb { border-color: #e0a020; }
+.home-big-btn .hb-badge.hb-count { min-width: 22px; text-align: center; font-size: 0.75rem; padding: 2px 6px; }
+#review-ask { position: fixed; right: 14px; bottom: 14px; z-index: 1450; width: min(320px, calc(100vw - 28px)); box-sizing: border-box; background: linear-gradient(135deg, rgba(40, 30, 70, 0.97), rgba(20, 26, 48, 0.97)); border: 2px solid #ffd700; border-radius: 14px; padding: 12px 14px; color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); animation: toastIn 0.35s ease-out; }
+#review-ask b { display: block; font-size: 1rem; color: #ffe680; margin-bottom: 4px; }
+#review-ask p { margin: 0 0 10px; font-size: 0.8rem; color: #dfe6f3; line-height: 1.5; }
+#review-ask .ra-btns { display: flex; gap: 6px; }
+#review-ask button { flex: 1; border-radius: 8px; padding: 7px 4px; font-weight: bold; font-size: 0.8rem; cursor: pointer; border: 1px solid #4a5d8c; background: #22305a; color: #fff; }
+#review-ask button.ra-go { background: linear-gradient(#e0a020, #b07000); border-color: #ffd700; }
+#review-ask .ra-x { position: absolute; top: 4px; right: 8px; flex: none; background: none; border: none; color: #9fb0d0; padding: 2px 4px; font-size: 0.9rem; }

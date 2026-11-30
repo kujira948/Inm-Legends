@@ -593,8 +593,9 @@
                 w = document.createElement('div'); w.id = 'top-right';
                 const st = document.createElement('button'); st.className = 'tr-stars'; st.title = 'スター（実績・ミッションでもらえる。🎨スキンを買うのに使う）'; st.onclick = () => this.openAch();
                 const sk = document.createElement('button'); sk.className = 'tr-skin'; sk.textContent = '🎨'; sk.title = '🎨 スキン（🌟スターで買う・全部のゲーム）'; sk.onclick = () => window.Skins && Skins.open(window.Hub ? Hub.current : null);
-                const ac = document.createElement('button'); ac.className = 'tr-ach'; ac.textContent = '🏅 実績'; ac.title = '実績（全部のゲーム）'; ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'inamu');
-                w.append(st, sk, ac); document.body.appendChild(w);
+                const ac = document.createElement('button'); ac.className = 'tr-ach tr-icon'; ac.textContent = '🏅'; ac.title = '🏅 実績（全部のゲーム）'; ac.setAttribute('aria-label', '実績'); ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'inamu');
+                const fb = document.createElement('button'); fb.className = 'tr-fb tr-icon'; fb.textContent = '📮'; fb.title = '📮 意見箱（管理する人に直接とどく）'; fb.setAttribute('aria-label', '意見箱'); fb.onclick = () => window.Feedback && Feedback.open();
+                w.append(st, sk, ac, fb); document.body.appendChild(w);
             }
             if (acc.parentElement !== w) w.appendChild(acc);
             w.hidden = acc.hidden;

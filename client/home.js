@@ -86,19 +86,22 @@
             this.sync();
         },
 
+        // 🏠 部屋の数（サーバーの online_players_update の rooms）。変わったらボタンを描き直す
+        rooms: 0,
+        setRooms(n) { if (n === this.rooms) return; this.rooms = n; this.renderBtns(); },
         // ---------------- 左のボタン（🏠 部屋の一覧・📢 お知らせ・🏆 ランキング）。押すと画面にリストが出る ----------------
         renderBtns() {
             const B = this.btns; if (!B) return;
             B.innerHTML = '';
             const btn = (cls, ic, label, sub, fn) => { const b = mk('button', '', 'home-big-btn ' + cls); b.append(mk('span', '', 'hb-ic', ic), mk('span', '', 'hb-t', label)); if (sub) b.appendChild(mk('span', '', 'hb-sub', sub)); b.onclick = fn; B.appendChild(b); return b; };
             const inRoom = !!(window.Lobby && Lobby.room); this._inRoom = inRoom;
-            const rb = btn('hb-rooms', '🏠', '部屋の一覧', inRoom ? '部屋にいます（押すと開く）' : 'みんなと遊ぶ部屋', () => window.RoomsUI && RoomsUI.open());
-            if (inRoom) rb.appendChild(mk('span', '', 'hb-badge in', '●'));
+            const rb = btn('hb-rooms', '🏠', '部屋の一覧', inRoom ? '部屋にいます（押すと開く）' : this.rooms ? `いま ${this.rooms}部屋あります` : 'みんなと遊ぶ部屋', () => window.RoomsUI && RoomsUI.open());
+            if (this.rooms) { const c = mk('span', '', 'hb-badge hb-count', String(this.rooms > 99 ? '99+' : this.rooms)); c.title = `いま ${this.rooms}部屋あります`; rb.appendChild(c); } // 🔴 部屋の数
+            else if (inRoom) rb.appendChild(mk('span', '', 'hb-badge in', '●'));
             const nb = btn('hb-news', '📢', 'お知らせ', '', () => this.openNews());
             if (this.newsUnread()) nb.appendChild(mk('span', '', 'hb-badge', '新'));
             const D = this.rankData.all, me = D && D.me;
             btn('hb-rank', '🏆', 'ランキング', me && me.rank ? `あなた ${me.rank}位` : '全体・ジャンル別', () => this.openRank());
-            btn('hb-fb', '📮', '意見箱', '管理する人に届く', () => window.Feedback && Feedback.open());
         },
 
         // ---------------- 🏆 ランキング（全体・ジャンル別） ----------------

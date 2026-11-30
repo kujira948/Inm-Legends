@@ -328,6 +328,7 @@ function broadcastOnlinePlayers() {
             type: 'online_players_update',
             hostName: hostPlayerName,
             players: playersList,
+            rooms: Lobby._rooms.size, // 🏠 いま作られている部屋の数（ホームの「部屋の一覧」に赤丸で出す）
             waiting: {
                 rated: matchmakingQueues.rated.filter(isOpen).length,
                 unrated: matchmakingQueues.unrated.filter(isOpen).length + matchmakingQueues.event.filter(isOpen).length

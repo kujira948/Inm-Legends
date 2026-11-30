@@ -498,10 +498,11 @@
             }
             if (P.combo >= 3 && !P.calib) {
                 const pop = P.last && P.last.g !== 'miss' ? Math.max(0, 1 - (now - P.last.at) / 120) : 0;
-                const fs = Math.round(h * 0.126 * (1 + pop * 0.18));
-                x.textAlign = 'center'; x.font = `bold ${fs}px sans-serif`;
-                const cg = x.createLinearGradient(0, h * 0.36 - fs, 0, h * 0.36); cg.addColorStop(0, '#ffffff'); cg.addColorStop(1, P.combo >= 100 ? '#ffd27e' : P.combo >= 50 ? '#ff8ae2' : '#c08bff');
-                x.fillStyle = cg; x.globalAlpha = 0.9; x.fillText(String(P.combo), w / 2, h * 0.38); x.font = 'bold 20px sans-serif'; x.fillText('COMBO', w / 2, h * 0.38 + 28); x.globalAlpha = 1;
+                // 2026-12-01: 右に寄せる（まん中のノーツが見やすいように）。スコアの下
+                const fs = Math.round(Math.min(h * 0.1, w * 0.15) * (1 + pop * 0.18)), cx = w - 16, cy = h * 0.4;
+                x.textAlign = 'right'; x.font = `bold ${fs}px sans-serif`;
+                const cg = x.createLinearGradient(0, cy - fs, 0, cy); cg.addColorStop(0, '#ffffff'); cg.addColorStop(1, P.combo >= 100 ? '#ffd27e' : P.combo >= 50 ? '#ff8ae2' : '#c08bff');
+                x.fillStyle = cg; x.globalAlpha = 0.92; x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 8; x.fillText(String(P.combo), cx, cy); x.font = `bold ${Math.round(Math.max(13, fs * 0.24))}px sans-serif`; x.fillText('COMBO', cx, cy + Math.max(18, fs * 0.32)); x.globalAlpha = 1; x.shadowBlur = 0;
             }
             if (P.last && now - P.last.at < 500) {
                 const age = now - P.last.at, sc = age < 90 ? 1.35 - age / 90 * 0.35 : 1;

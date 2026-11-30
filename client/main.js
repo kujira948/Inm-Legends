@@ -3653,6 +3653,7 @@ function handleServerMessage(data) {
     switch (data.type) {
         case 'online_players_update':
             if (window.DM) DM.setOnline(data.players); // 💌 playerId → pid
+            if (window.Home && Home.setRooms) Home.setRooms(data.rooms || 0); // 🏠 部屋の数
             updateOnlinePlayersUI(data.hostName, data.players, data.waiting);
             break;
         case 'welcome':
