@@ -29,7 +29,7 @@
             { id: 'sakura', name: '夜桜', sw: ['#2a0f1f', '#ff9ecf'], d: { img: 'skins/rh_sakura.jpg' } },
             { id: 'jelly', name: '深海のクラゲ', sw: ['#021a3a', '#78c8ff'], d: { img: 'skins/rh_jelly.jpg' } },
             { id: 'fireworks', name: '花火大会', sw: ['#04041a', '#ffd25a'], d: { img: 'skins/rh_fireworks.jpg' } },
-            { id: 'aurora', name: 'オーロラ', sw: ['#020614', '#3cffa0'], d: { img: 'skins/rh_aurora.jpg' } }] },
+            { id: 'aurora', name: '月の静寂', sw: ['#03040e', '#cfd8ff'], d: { img: 'skins/rh_moon.jpg' } }] },
         shogi: { icon: '☗', name: '将棋', what: '駒', items: [
             { id: 'kaya', name: '榧（かや）の駒', sw: ['#f7c873', '#c98a34', '#3a210c'] },
             { id: 'sakura', name: '桜の駒', sw: ['#fff5f9', '#f5b0c9', '#6a1f3a'] },
@@ -59,7 +59,7 @@
             { id: 'sakura', name: '夜桜', sw: ['#2a0f1f', '#ff9ecf', '#ffd6ea'], d: { st: 'petal', img: 'skins/rh_sakura.jpg', lanes: ['#ff9ecf', '#ffc1e3', '#ffd6ea', '#ff7eb6'], bg: ['#2a0f1f', '#4a1b36'] } },
             { id: 'ocean', name: '深海のクラゲ', sw: ['#021a3a', '#ff78dc', '#78c8ff'], d: { st: 'jelly', img: 'skins/rh_jelly.jpg', lanes: ['#ff78dc', '#78c8ff', '#be8cff', '#78ffdc'], bg: ['#021a2e', '#010612'] } },
             { id: 'fire', name: '花火大会', sw: ['#04041a', '#ff5a78', '#ffd25a', '#78dcff'], d: { st: 'spark', img: 'skins/rh_fireworks.jpg', lanes: ['#ff5a78', '#ffd25a', '#78dcff', '#be78ff'], bg: ['#04041a', '#1e1432'] } },
-            { id: 'mono', name: 'オーロラ', sw: ['#020614', '#3cffa0', '#50dcff', '#c864ff'], d: { st: 'crystal', img: 'skins/rh_aurora.jpg', lanes: ['#3cffa0', '#50dcff', '#c864ff', '#8cffd0'], bg: ['#020614', '#0c1a32'] } }] },
+            { id: 'mono', name: '月の静寂', sw: ['#03040e', '#cfd8ff', '#6f7fb8'], d: { st: 'veil', img: 'skins/rh_moon.jpg', lanes: ['#cfd8ff', '#a9c4ff', '#d9c8ff', '#bfe9ff'], bg: ['#03040e', '#0c1030'] } }] },
         king: { icon: '🏰', name: 'キングディフェンス', what: 'マップ', items: [
             { id: 'candy', name: 'おかしの国', sw: ['#ffd1e8', '#fff5d6', '#ff8fc8'], d: { gimg: 'skins/king_candy_g.png', pimg: 'skins/king_candy_p.png', g1: '#ffd1e8', g2: '#ffc4e1', p1: '#fff5d6', p2: '#ffeec2', edge: '#ff8fc8', deco: ['#ff6fa8', '#8fd3ff', '#ffffff'] } },
             { id: 'ice', name: '氷の国', sw: ['#cdeffd', '#7fb8e6', '#ffffff'], d: { gimg: 'skins/king_ice_g.png', pimg: 'skins/king_ice_p.png', g1: '#cdeffd', g2: '#bfe7fa', p1: '#7fb8e6', p2: '#74aedd', edge: '#ffffff', deco: ['#ffffff', '#9fe8ff', '#b3e5fc'] } },
@@ -126,7 +126,7 @@
         'rhythm:sakura': { s: 'petal', c: ['#ffb7d5', '#ffd6e8', '#ffffff'], n: 7 },
         'rhythm:ocean': { s: 'bubble', c: ['#9fe8ff', '#ff9ee0', '#ffffff'], n: 6 },
         'rhythm:fire': { s: 'spark', c: ['#ff5a78', '#ffd25a', '#78dcff', '#ffffff'], n: 9 },
-        'rhythm:mono': { s: 'snow', c: ['#ffffff', '#8cffd0', '#c864ff'], n: 7 },
+        'rhythm:mono': { s: 'mote', c: ['#ffffff', '#cfd8ff', '#a9c4ff'], n: 6 },
         'king:candy': { s: 'confetti', c: ['#ff5aa0', '#6ec8ff', '#fff078', '#ffffff'], n: 12 },
         'king:ice': { s: 'snow', c: ['#ffffff', '#cdeffd'], n: 12 },
         'king:lava': { s: 'ember', c: ['#ff6a00', '#ffb300', '#ff3d00'], n: 12 },
@@ -134,7 +134,7 @@
         'home:sakura': { s: 'petal', c: ['#ffb7d5', '#ffd6e8', '#ff8fbf'], n: 10 },
         'home:jelly': { s: 'bubble', c: ['#9fe8ff', '#ff9ee0', '#be8cff'], n: 10 },
         'home:fireworks': { s: 'spark', c: ['#ff5a78', '#ffd25a', '#78dcff', '#be78ff'], n: 24 },
-        'home:aurora': { s: 'snow', c: ['#ffffff', '#8cffd0', '#c8e6ff'], n: 10 }
+        'home:aurora': { s: 'mote', c: ['#ffffff', '#cfd8ff', '#a9c4ff'], n: 6 }
     };
     const FX = {
         layers: {}, parts: [], amb: [], raf: 0, last: 0,
@@ -159,6 +159,7 @@
                 case 'spark': { const v = sp(140, 340); p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; p.ay = 160; p.life = p.max = 0.75; p.size = sp(1.5, 2.5); break; }
                 case 'star': case 'glint': { const v = sp(30, 140); p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; p.ay = th.s === 'star' ? 30 : 0; p.life = p.max = th.s === 'star' ? 1.1 : 0.8; p.size = sp(4, 8); break; }
                 case 'snow': p.vx = ambient ? sp(-12, 12) : Math.cos(a) * sp(20, 80); p.vy = ambient ? sp(15, 40) : Math.sin(a) * sp(20, 80); p.ay = ambient ? 0 : 40; p.life = p.max = ambient ? 12 : 1.5; p.size = sp(1.5, 3.2); break;
+                case 'mote': { const v = sp(10, 45); p.vx = ambient ? sp(-6, 6) : Math.cos(a) * v; p.vy = ambient ? -sp(6, 18) : Math.sin(a) * v - 15; p.life = p.max = ambient ? 9 : 1.6; p.size = sp(1.2, 2.6); break; } // 光の粒（月の静寂）: ゆっくり浮かぶ
                 case 'ember': p.vx = sp(-25, 25); p.vy = -sp(30, 90); p.life = p.max = ambient ? 4 : 1.3; p.size = sp(1.5, 3); break;
                 case 'dust': { const v = sp(20, 90); p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v - 20; p.ay = 20; p.life = p.max = 1.0; p.size = sp(1.5, 3); break; }
                 case 'coin': p.vx = sp(-90, 90); p.vy = -sp(160, 300); p.ay = 600; p.life = p.max = 1.1; p.size = sp(4, 6); break;
@@ -187,7 +188,7 @@
                 if (a.th.s === 'spark' && a.back) { a.fw -= dt; if (a.fw <= 0) { a.fw = 1.2 + Math.random() * 2.2; const x = r.left + r.width * (0.1 + Math.random() * 0.8), y = r.top + r.height * (0.1 + Math.random() * 0.4); for (let i = 0; i < a.th.n; i++) this.parts.push(this.make(a.th, x, y, 1.2, true, false)); } return true; }
                 while (a.acc >= 1) {
                     a.acc -= 1;
-                    const up = a.th.s === 'bubble' || a.th.s === 'ember';
+                    const up = a.th.s === 'bubble' || a.th.s === 'ember' || a.th.s === 'mote';
                     const x = r.left + Math.random() * r.width, y = up ? r.bottom + 6 : r.top - 6;
                     const p = this.make(a.th, x, y, 1, a.back, true); p.clip = a.back ? null : r; this.parts.push(p);
                 }
@@ -215,6 +216,7 @@
                 case 'bubble': x.lineWidth = 1.2; x.beginPath(); x.arc(0, 0, s, 0, Math.PI * 2); x.stroke(); x.globalAlpha = al * 0.7; x.fillStyle = '#fff'; x.beginPath(); x.arc(-s * 0.35, -s * 0.35, s * 0.25, 0, Math.PI * 2); x.fill(); break;
                 case 'spark': { const v = Math.hypot(p.vx, p.vy) || 1, L = Math.min(18, v * 0.05); x.rotate(Math.atan2(p.vy, p.vx)); x.shadowColor = p.col; x.shadowBlur = 8; x.lineWidth = s; x.lineCap = 'round'; x.beginPath(); x.moveTo(-L, 0); x.lineTo(0, 0); x.stroke(); break; }
                 case 'star': case 'glint': { const tw = p.s === 'glint' ? 0.6 + 0.4 * Math.sin(now / 60 + p.ph) : 1, r = s * tw; x.shadowColor = p.col; x.shadowBlur = 6; x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.28 : r; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); break; }
+                case 'mote': { const tw = 0.55 + 0.45 * Math.sin(now / 700 + p.ph); x.globalAlpha = al * tw; x.shadowColor = p.col; x.shadowBlur = 12; x.beginPath(); x.arc(0, 0, s, 0, Math.PI * 2); x.fill(); break; }
                 case 'snow': case 'dust': x.shadowColor = p.col; x.shadowBlur = 4; x.beginPath(); x.arc(0, 0, s, 0, Math.PI * 2); x.fill(); break;
                 case 'ember': { const fl = 0.6 + 0.4 * Math.sin(now / 40 + p.ph); x.globalAlpha = al * fl; x.shadowColor = p.col; x.shadowBlur = 10; x.beginPath(); x.arc(0, 0, s, 0, Math.PI * 2); x.fill(); break; }
                 case 'coin': x.scale(Math.abs(Math.cos(now / 90 + p.ph)) + 0.15, 1); x.beginPath(); x.arc(0, 0, s, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(120,80,0,0.6)'; x.lineWidth = 1; x.stroke(); break;

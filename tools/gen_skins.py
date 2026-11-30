@@ -397,6 +397,44 @@ def bk_tiles():
 # =====================================================================
 # 2026-11-30 その2: チェスの駒の絵・ブロックのミノの絵・リズムの背景（深海・花火・オーロラ）・キングの地面と道
 # =====================================================================
+
+def rh_moon():
+    """月の静寂: 藍色の夜空・にじんだ満月・少しの星・静かな湖に映る光・うすい霧（シンプルで神秘的に）"""
+    W, H = 960, 540
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    hor = int(H * 0.66)
+    sky = cmap(y / hor, [(0, (3, 4, 14)), (0.7, (9, 12, 34)), (1, (16, 22, 52))])
+    mx, my, mr = W * 0.5, H * 0.3, 40
+    d = np.hypot(x - mx, y - my)
+    halo = np.exp(-np.maximum(0, d - mr) / 90.0) * 0.55 + np.exp(-np.maximum(0, d - mr) / 22.0) * 0.5
+    out = sky + halo[..., None] * np.array([150, 165, 210])
+    disc = np.clip((mr - d) / 1.5, 0, 1)
+    tex = 0.94 + 0.06 * fbm(W, H, 18, 601)
+    out = out * (1 - disc[..., None]) + (np.array([236, 240, 255]) * tex[..., None]) * disc[..., None]
+    r = rng(602)
+    for _ in range(70):
+        px, py = int(r.random() * W), int(r.random() * hor * 0.9)
+        if np.hypot(px - mx, py - my) < 140: continue
+        b = 90 + r.random() * 110
+        out[py, px] = np.maximum(out[py, px], [b, b, b + 15])
+    # 湖: 空を上下にかえして暗く、月の光は細い線がゆらぐ
+    lake = sky[hor - (H - hor):hor][::-1] * 0.45 + (halo[hor - (H - hor):hor][::-1] * 0.12)[..., None] * np.array([150, 165, 210]) * np.exp(-np.arange(H - hor)[:, None, None] / 60.0)
+    yy = np.arange(H - hor, dtype=np.float32)[:, None]
+    xx = np.arange(W, dtype=np.float32)[None, :]
+    wob = np.sin(yy * 0.9 + noise(W, H - hor, 6, 603)[:, :] * 6) * (3 + yy * 0.08)
+    streak = np.exp(-((xx - mx - wob) / (6 + yy * 0.25)) ** 2) * (0.5 + 0.5 * (noise(W, H - hor, 3, 604) > 0.45)) * np.exp(-yy / 140)
+    lake = lake + streak[..., None] * np.array([150, 165, 210])
+    out[hor:] = lake
+    out[hor:hor + 1] = out[hor:hor + 1] * 0.6 + np.array([70, 80, 120]) * 0.4
+    img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).convert('RGBA')
+    # うすい霧（水の上に横長に）
+    mist = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dm = ImageDraw.Draw(mist)
+    for k in range(5):
+        cy = hor - 20 + k * 14 + r.random() * 10
+        dm.ellipse([W * (r.random() * 0.4 - 0.1), cy - 10, W * (0.6 + r.random() * 0.5), cy + 10], fill=(170, 180, 220, 26))
+    img = Image.alpha_composite(img, mist.filter(ImageFilter.GaussianBlur(10)))
+    save(img, 'rh_moon.jpg', 88)
+
 def blur(a, r):
     im = Image.fromarray(np.clip(a * 255, 0, 255).astype(np.uint8))
     return np.asarray(im.filter(ImageFilter.GaussianBlur(r)), np.float32) / 255.0
@@ -683,44 +721,6 @@ def rh_fireworks():
     d.rectangle([0, hor, W, hor + 3], fill=(10, 10, 24, 255))
     save(img, 'rh_fireworks.jpg')
 
-
-def rh_aurora():
-    W, H = 960, 540
-    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
-    out = cmap(y / H, [(0, (2, 6, 20)), (0.6, (8, 20, 46)), (1, (12, 26, 50))])
-    r = rng(401)
-    for _ in range(int(W * H / 700)):
-        px, py = int(r.random() * W), int(r.random() * H * 0.7)
-        b = 120 + r.random() * 135
-        out[py, px] = [b, b, b]
-    au = np.zeros((H, W, 3), np.float32)
-    streak = (0.3 + 0.7 * noise(W, 1, 5, 402)[0])[None, :] * np.ones((H, 1))
-    for k, (c, base, amp, ph) in enumerate([((60, 255, 160), 0.42, 0.12, 0.0), ((80, 220, 255), 0.30, 0.08, 1.7), ((200, 100, 255), 0.22, 0.07, 3.1)]):
-        curve = (base + amp * np.sin(x / W * math.pi * 2.2 + ph) + 0.03 * np.sin(x / W * 17 + ph)) * H
-        dy = curve - y
-        inten = np.where(dy > 0, np.exp(-dy / (H * 0.16)), np.exp(dy / 6)) * (0.55 + 0.45 * streak)
-        au += inten[..., None] * np.array(c) * 0.75
-    out = out + au
-    hor = int(H * 0.72)
-    img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).convert('RGBA')
-    # 湖に映る
-    refl = img.crop((0, hor - (H - hor), W, hor)).transpose(Image.FLIP_TOP_BOTTOM).filter(ImageFilter.GaussianBlur(3))
-    img.paste(Image.blend(Image.new('RGBA', refl.size, (4, 10, 24, 255)), refl, 0.5), (0, hor))
-    d = ImageDraw.Draw(img)
-    # 雪山
-    pts = [(0, hor)]; xx = 0
-    while xx < W:
-        xx += 60 + r.random() * 90
-        pts.append((xx, hor - 40 - r.random() * 110)); pts.append((xx + 40 + r.random() * 50, hor - r.random() * 20))
-    pts.append((W, hor))
-    d.polygon(pts, fill=(14, 22, 40, 255))
-    for i in range(1, len(pts) - 1, 2):
-        px, py = pts[i]
-        d.polygon([(px, py), (px - 22, py + 26), (px - 8, py + 20), (px + 4, py + 30), (px + 20, py + 22)], fill=(200, 220, 240, 255))
-    d.rectangle([0, hor, W, hor + 2], fill=(20, 30, 50, 255))
-    save(img, 'rh_aurora.jpg')
-
-
 # ---------------- 🏰 キングの地面と道（くり返せる 128×128 = 2マス） ----------------
 def tnoise(S, scale, seed):
     """くり返せるノイズ"""
@@ -831,7 +831,7 @@ def main():
     tile_back('mj_purple.png', '#5b34a0', '#b99af0', 'kikko', 43)
     tile_back('mj_black.png', '#141414', '#d4af37', 'shippo', 44)
     # 🎵 リズムの背景
-    rh_sakura(); rh_jelly(); rh_fireworks(); rh_aurora()
+    rh_sakura(); rh_jelly(); rh_fireworks(); rh_moon()
     # 🟦 ブロックのミノ
     block_sheets()
     # 🏰 キングの地面と道

@@ -19,7 +19,7 @@
     const HP_MISS = [5, 7, 9, 12, 13, 13], HP_GAIN = 0.6;
     const LANE_COL = ['#ff7eb6', '#7ec8ff', '#7effc2', '#ffd27e'];
     const BASE_LANE = LANE_COL.slice(), BG_COL = ['#120a2a', '#2b1446']; // 🎨 スキン（skins.js）でかわる
-    let NOTE_ST = 'def'; // 🎨 ノーツの形（def / petal / bubble / flame / pixel）
+    let NOTE_ST = 'def'; // 🎨 ノーツの形（def / petal 夜桜 / veil 月の静寂 / jelly / spark / …）
     let BG_IMG = null;   // 🖼 スキンの背景の画像（skins/rh_….jpg）
     // レーンの色（6レーンのときは、4色をくり返す）
     const laneCol = l => LANE_COL[LANES === 6 ? [0, 1, 2, 3, 1, 0][l] : l];
@@ -556,13 +556,21 @@
     function skinNote(x, x1, x2, y, th, col) {
         const w = x2 - x1, r = th / 2;
         if (NOTE_ST === 'jelly' || NOTE_ST === 'spark' || NOTE_ST === 'crystal') { skinNote2(x, x1, x2, y, th, col); return; }
+        // 2026-12-01: 夜桜と月の静寂は、シンプルで神秘的に（光る細い線と、やわらかいにじみ）
+        if (NOTE_ST === 'petal' || NOTE_ST === 'veil') {
+            const g = x.createLinearGradient(x1, 0, x2, 0); g.addColorStop(0, col + '00'); g.addColorStop(0.22, col); g.addColorStop(0.5, '#ffffff'); g.addColorStop(0.78, col); g.addColorStop(1, col + '00');
+            const sh = 0.85 + 0.15 * Math.sin(performance.now() / 650 + x1 * 0.02);
+            const hg = x.createLinearGradient(0, y - th, 0, y + th); hg.addColorStop(0, col + '00'); hg.addColorStop(0.5, col + (NOTE_ST === 'veil' ? '50' : '40')); hg.addColorStop(1, col + '00');
+            x.globalAlpha = sh; x.fillStyle = hg; x.fillRect(x1 + w * 0.15, y - th, w * 0.7, th * 2); // にじみ
+            const lh = Math.max(2, th * (NOTE_ST === 'veil' ? 0.26 : 0.4));
+            x.fillStyle = g; x.shadowColor = NOTE_ST === 'veil' ? '#ffffff' : col; x.shadowBlur = 12;
+            x.beginPath(); x.ellipse(x1 + w / 2, y, w / 2, lh / 2, 0, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0;
+            if (NOTE_ST === 'petal') { const s = Math.max(1.5, th * 0.24); x.fillStyle = 'rgba(255,240,246,0.9)'; x.beginPath(); x.ellipse(x1 + w / 2, y, s, s * 0.55, -0.6, 0, Math.PI * 2); x.fill(); } // 花びらをひとつだけ
+            x.globalAlpha = 1;
+            return;
+        }
         const pill = () => { x.beginPath(); x.moveTo(x1 + r, y - r); x.lineTo(x2 - r, y - r); x.arc(x2 - r, y, r, -Math.PI / 2, Math.PI / 2); x.lineTo(x1 + r, y + r); x.arc(x1 + r, y, r, Math.PI / 2, -Math.PI / 2); x.closePath(); };
-        if (NOTE_ST === 'petal') { // 桜: まんなかに花
-            pill(); x.fillStyle = col; x.shadowColor = col; x.shadowBlur = 8; x.fill(); x.shadowBlur = 0;
-            const cx = x1 + w / 2, fr = Math.max(2, th * 0.42); x.fillStyle = '#fff';
-            for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 - Math.PI / 2; x.beginPath(); x.ellipse(cx + Math.cos(a) * fr * 0.6, y + Math.sin(a) * fr * 0.6, fr * 0.45, fr * 0.3, a, 0, Math.PI * 2); x.fill(); }
-            x.fillStyle = '#ffd84a'; x.beginPath(); x.arc(cx, y, fr * 0.25, 0, Math.PI * 2); x.fill();
-        } else if (NOTE_ST === 'bubble') { // あわ: すきとおった玉をならべる
+        if (NOTE_ST === 'bubble') { // あわ: すきとおった玉をならべる
             const n = 3, rr = Math.min(w / (n * 2), th * 0.75);
             for (let i = 0; i < n; i++) { const cx = x1 + w * (i + 0.5) / n; x.beginPath(); x.arc(cx, y, rr, 0, Math.PI * 2); x.fillStyle = col + '55'; x.fill(); x.strokeStyle = col; x.lineWidth = Math.max(1.5, rr * 0.22); x.stroke();
                 x.fillStyle = 'rgba(255,255,255,0.8)'; x.beginPath(); x.arc(cx - rr * 0.35, y - rr * 0.35, rr * 0.22, 0, Math.PI * 2); x.fill(); }
