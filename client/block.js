@@ -8,6 +8,9 @@
     'use strict';
     const W = 10, H = 40, VIS = 20;
     const SPAWN_Y = H - VIS; // ブロックが出てくる段: 見えているいちばん上（2026-11-28: 前は1段上で、ブロックの上半分が見えなかった）
+    // 2026-12-01: 積み上がって、出る場所にぶつかる・出てすぐ着地するときは、20段目より上（見えない2段）に出す（tetr.io などと同じ）。
+    //   上の2段は、盤の上に少しだけ見せる（TOP_ROWS）。そこでも置けないときだけ負け
+    const TOP_ROWS = 2;
     const snd = (g, k, o) => { try { if (window.SoundManager) SoundManager.sfx(g, k, o || {}); } catch (e) {} };
     const send = o => { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(o)); };
     const CPU_JP = ['', 'とてもよわい', 'よわい', 'ふつう', 'つよい', 'さいきょう'];
@@ -100,12 +103,15 @@
             this.spawn();
         }
         refill() { if (!this.bag.length) { this.bag = TYPES.split(''); for (let i = 6; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } } this.queue.push(this.bag.pop()); }
+        // 出てくる高さ: ふつうは見えているいちばん上。ぶつかる・すぐ着地するなら、上の見えない段へ（2段まで）
+        spawnY(t) { let y = SPAWN_Y; for (let k = 0; k < TOP_ROWS && (!this.fits(t, 0, 3, y) || !this.fits(t, 0, 3, y + 1)); k++) y--; return y; }
         spawn(type) {
             const t = type || this.queue.shift();
             if (!type) this.refill();
-            this.cur = { t, r: 0, x: 3, y: SPAWN_Y };
+            this.cur = { t, r: 0, x: 3, y: this.spawnY(t) };
             this.lockT = 0; this.lockResets = 0; this.lastRot = false; this.fall = 0;
             if (!this.fits(this.cur.t, 0, this.cur.x, this.cur.y)) { this.dead = true; this.events.push('dead'); }
+            else this.events.push('spawn');
         }
         fits(t, r, x, y) {
             for (const [cx, cy] of CELLS[t][r]) {
@@ -269,6 +275,7 @@
     }
     function cpuStep(g, level) {
         if (g.dead) return;
+        if (level >= 4) { cpuSmart(g, level); return; } // つよい・さいきょう
         const p = bestPlacement(g, level);
         if (!p) { g.hardDrop(); return; }
         if (p.hold) g.doHold();
@@ -278,6 +285,150 @@
         for (let i = 0; i < p.r; i++) g.rotate(1);
         let guard = 20;
         while (c.x !== p.x && guard--) if (!g.move(p.x > c.x ? 1 : -1)) break;
+        g.hardDrop();
+    }
+
+    // ---------------- 🤖 つよいCPU（2026-12-01: つよい・さいきょう） ----------------
+    //   置き方を全部さがす（左右・回転・ゆっくり落とす → すきまに差しこむ・Tスピン）。さいきょうは次のブロックまで読む（2手）
+    //   点のつけ方（テンプレ）: 穴・でこぼこ・高さ・右か左のはしの「井戸」（テトリス用のたて穴）・Tスピンダブルのくぼみ（TSD）・攻撃・B2B・REN
+    const fitsB = (b, t, r, x, y) => { for (const [cx, cy] of CELLS[t][r]) { const X = x + cx, Y = y + cy; if (X < 0 || X >= W || Y >= H) return false; if (Y >= 0 && b[Y][X]) return false; } return true; };
+    function rotB(b, t, r, x, y, d) {
+        if (t === 'O') return null;
+        const nr = (r + d + 4) % 4, tests = (d === 2 ? KICK_180 : t === 'I' ? KICK_I : KICK)[`${r}>${nr}`];
+        for (let i = 0; i < tests.length; i++) { const [kx, ky] = tests[i]; if (fitsB(b, t, nr, x + kx, y - ky)) return { x: x + kx, y: y - ky, r: nr, kick: d === 2 ? -1 : i }; }
+        return null;
+    }
+    // 置ける場所と、そこへの動かし方（さがす）
+    function searchMoves(b, t, sx, sy, sr) {
+        sr = sr || 0;
+        const K = (x, y, r) => (r * 64 + y) * 16 + (x + 3);
+        const start = { x: sx, y: sy, r: sr, rot: false, kick: 0, path: [] };
+        if (!fitsB(b, t, sr, sx, sy)) return [];
+        const seen = new Set([K(sx, sy, sr) * 2]), q = [start], ends = new Map();
+        for (let qi = 0; qi < q.length && qi < 4000; qi++) {
+            const s = q[qi];
+            if (!fitsB(b, t, s.r, s.x, s.y + 1)) { const k = K(s.x, s.y, s.r) * 2 + (s.rot ? 1 : 0); if (!ends.has(k)) ends.set(k, s); }
+            const nexts = [];
+            if (fitsB(b, t, s.r, s.x - 1, s.y)) nexts.push({ x: s.x - 1, y: s.y, r: s.r, rot: false, kick: 0, a: 'L' });
+            if (fitsB(b, t, s.r, s.x + 1, s.y)) nexts.push({ x: s.x + 1, y: s.y, r: s.r, rot: false, kick: 0, a: 'R' });
+            if (fitsB(b, t, s.r, s.x, s.y + 1)) { let y = s.y + 1; while (fitsB(b, t, s.r, s.x, y + 1)) y++; nexts.push({ x: s.x, y, r: s.r, rot: false, kick: 0, a: 'D' }); }
+            for (const [d, a] of [[1, 'CW'], [-1, 'CCW'], [2, 'F']]) { const o = rotB(b, t, s.r, s.x, s.y, d); if (o) nexts.push({ x: o.x, y: o.y, r: o.r, rot: true, kick: o.kick, a }); }
+            for (const n of nexts) {
+                // 回して着いたところ（Tスピン）は、別の場所としてあつかう
+                const k = K(n.x, n.y, n.r) * 2 + (n.rot && t === 'T' ? 1 : 0);
+                if (seen.has(k)) continue;
+                seen.add(k);
+                q.push({ x: n.x, y: n.y, r: n.r, rot: n.rot, kick: n.kick, path: s.path.concat([n.a]) });
+            }
+        }
+        return [...ends.values()];
+    }
+    // 置いてみる: 新しい盤・消えた段・Tスピン・攻撃
+    function placeB(b, t, s, st) {
+        let ts = null;
+        if (t === 'T' && s.rot) {
+            const filled = (x, y) => x < 0 || x >= W || y >= H || (y >= 0 && b[y][x]);
+            const cx = s.x + 1, cy = s.y + 1, cor = [[cx - 1, cy - 1], [cx + 1, cy - 1], [cx + 1, cy + 1], [cx - 1, cy + 1]];
+            if (cor.filter(([x, y]) => filled(x, y)).length >= 3) { const front = [[0, 1], [1, 2], [2, 3], [3, 0]][s.r]; ts = { mini: front.filter(i => filled(...cor[i])).length < 2 && s.kick !== 4 }; }
+        }
+        const nb = b.map(row => row.slice());
+        let above = true;
+        for (const [cx, cy] of CELLS[t][s.r]) { const y = s.y + cy; if (y >= 0) nb[y][s.x + cx] = t; if (y >= H - VIS) above = false; }
+        let n = 0;
+        for (let y = 0; y < H; y++) if (nb[y].every(v => v)) { nb.splice(y, 1); nb.unshift(new Array(W).fill(0)); n++; }
+        const special = n === 4 || (!!ts && n > 0);
+        const pc = n > 0 && nb.every(r => r.every(v => !v));
+        const combo = n ? st.combo + 1 : -1;
+        const atk = n ? attackOf(n, !!ts, ts && ts.mini, special && st.b2b, combo, pc) : 0;
+        return { b: nb, n, ts, atk, pc, combo, b2b: n ? special : st.b2b, broke: n > 0 && st.b2b && !special, dead: above && !n };
+    }
+    function evalSmart(b, r, st) {
+        const hs = new Array(W).fill(0); let holes = 0, covered = 0, colT = 0;
+        for (let x = 0; x < W; x++) {
+            let top = -1;
+            for (let y = 0; y < H; y++) { if (b[y][x]) { if (top < 0) { top = y; hs[x] = H - y; } } else if (top >= 0) { holes++; covered += Math.min(6, y - top); } }
+            for (let y = H - VIS - 2; y < H - 1; y++) if (!!b[y][x] !== !!b[y + 1][x]) colT++;
+        }
+        let rowT = 0; for (let y = H - VIS - 2; y < H; y++) { let p = true; for (let x = 0; x < W; x++) { const f = !!b[y][x]; if (f !== p) rowT++; p = f; } if (!p) rowT++; }
+        const maxH = Math.max(...hs);
+        // 井戸（いちばん低い列）。はし（0 か 9）なら、テトリス用に深いほどよい
+        let wc = 0; for (let x = 1; x < W; x++) if (hs[x] < hs[wc]) wc = x;
+        const nb = (x) => x < 0 || x >= W ? 99 : hs[x];
+        const wellD = Math.min(nb(wc - 1), nb(wc + 1)) - hs[wc];
+        let bump = 0, bump2 = 0;
+        for (let x = 0; x < W - 1; x++) { if (x === wc || x + 1 === wc) continue; const d = Math.abs(hs[x] - hs[x + 1]); bump += d; bump2 += d * d; }
+        let otherWells = 0; for (let x = 0; x < W; x++) { if (x === wc) continue; const d = Math.min(nb(x - 1), nb(x + 1)) - hs[x]; if (d >= 3) otherWells += d - 2; }
+        // Tスピンダブルのくぼみ（テンプレ）: 下の段は1マスだけ、上の段は3マスあいていて、どちらかの上に屋根
+        let tsd = 0;
+        for (let y = H - VIS; y < H - 1 && tsd < 1; y++) for (let x = 0; x <= W - 3; x++) {
+            const lo = b[y + 1], mid = b[y], hi = b[y - 1];
+            if (!lo[x + 1] && lo[x] && lo[x + 2] && !mid[x] && !mid[x + 1] && !mid[x + 2] && (hi[x] || hi[x + 2]) && !hi[x + 1]) {
+                const fl = lo.filter(v => v).length, fm = mid.filter(v => v).length;
+                if (fl === W - 1 && fm === W - 3) { tsd = 1; break; }
+                if (fl >= W - 3 && fm >= W - 6) tsd = Math.max(tsd, 0.25 + 0.08 * (fl + fm - (2 * W - 9))); // つくっているとちゅうも少し
+            }
+        }
+        let s = -6.5 * holes - 0.6 * covered - 1.1 * colT - 0.45 * rowT - 0.32 * bump - 0.06 * bump2 - 2.2 * otherWells;
+        s -= 0.6 * Math.pow(Math.max(0, maxH - 7), 1.4) + (maxH > 15 ? 25 : 0);
+        s += (wc === 0 || wc === W - 1 ? 0.9 : 0.35) * Math.min(4, Math.max(0, wellD));
+        s += tsd * 3.2;
+        // 消したとき
+        if (r) {
+            const danger = maxH > 11 || st.pending > 3, big = r.n === 4 || (r.ts && r.n >= 2) || r.pc;
+            // 安全なときは、テトリス・Tスピンのために小さく消さない（あぶないときは、なんでも消す）
+            s += (big || danger ? 3.2 : 0.8) * r.atk;
+            if (r.n === 4) s += 4;
+            if (r.ts && r.n >= 2) s += 5;
+            if (r.n && !big) s += danger ? 1.6 * r.n : -2.2 * r.n;
+            if (r.broke) s -= 3.5;
+            if (r.b2b) s += 1.2;
+            if (r.combo > 0) s += 0.6 * r.combo;
+            if (r.pc) s += 20;
+            if (r.ts && r.ts.mini && r.n === 0) s -= 1;
+            if (r.dead) s -= 1000;
+        }
+        return s;
+    }
+    // 2手目（次のブロック）: ふつうに落とすだけで、いちばんよいところ
+    function bestDrop(b, t, st) {
+        let best = -1e9;
+        for (let r = 0; r < 4; r++) {
+            if (t === 'O' && r) break;
+            for (let x = -2; x < W; x++) {
+                let y = SPAWN_Y - 2; if (!fitsB(b, t, r, x, y)) continue;
+                while (fitsB(b, t, r, x, y + 1)) y++;
+                const p = placeB(b, t, { x, y, r, rot: false, kick: 0 }, st);
+                const v = evalSmart(p.b, p, st); if (v > best) best = v;
+            }
+        }
+        return best;
+    }
+    function cpuSmart(g, level) {
+        const st = { b2b: g.b2b, combo: g.combo, pending: g.pendingTotal() };
+        const cands = [];
+        const tryPiece = (t, hold, next) => {
+            const sx = hold ? 3 : g.cur.x, sy = hold ? g.spawnY(t) : g.cur.y, sr = hold ? 0 : g.cur.r;
+            for (const s of searchMoves(g.board, t, sx, sy, sr)) {
+                const p = placeB(g.board, t, s, st);
+                cands.push({ s, t, hold, next, p, v: evalSmart(p.b, p, st) });
+            }
+        };
+        tryPiece(g.cur.t, false, g.queue[0]);
+        if (g.canHold) { const ht = g.hold || g.queue[0]; if (ht !== g.cur.t) tryPiece(ht, true, g.hold ? g.queue[0] : g.queue[1]); }
+        if (!cands.length) { g.hardDrop(); return; }
+        cands.sort((a, b) => b.v - a.v);
+        let best = cands[0];
+        if (level >= 5) {
+            let bv = -1e9;
+            for (const c of cands.slice(0, 10)) { const st2 = { b2b: c.p.b2b, combo: c.p.combo, pending: Math.max(0, st.pending - c.p.atk) }; const v = c.v + 0.85 * bestDrop(c.p.b, c.next, st2); if (v > bv) { bv = v; best = c; } }
+        }
+        if (best.hold) { g.doHold(); if (g.cur.t !== best.t) { g.hardDrop(); return; } }
+        // 動かし方どおりに
+        for (const a of best.s.path) {
+            if (a === 'L') g.move(-1); else if (a === 'R') g.move(1);
+            else if (a === 'CW') g.rotate(1); else if (a === 'CCW') g.rotate(-1); else if (a === 'F') g.rotate(2);
+            else if (a === 'D') { while (g.softDrop(false)); }
+        }
         g.hardDrop();
     }
 
@@ -507,9 +658,9 @@
             const availH = vh - (touch && !landscapeTouch && this.me ? 250 : 100);
             const oppRatio = opps === 1 ? (narrow ? 0.42 : 0.8) : (narrow ? 0.4 : 0.5);
             const widthCells = W + this.side * 2 + (opps === 1 ? W * oppRatio + 1.5 : opps > 1 && !narrow ? (W * oppRatio + 1) * Math.min(opps, 2) : 0);
-            this.cell = Math.max(12, Math.floor(Math.min(availH / VIS, (Math.min(vw, 1200) - 24) / widthCells)));
+            this.cell = Math.max(12, Math.floor(Math.min(availH / (VIS + TOP_ROWS), (Math.min(vw, 1200) - 24) / widthCells)));
             const c = this.el.main, cs = this.cell;
-            c.width = Math.round((W + this.side * 2) * cs); c.height = VIS * cs + 4;
+            c.width = Math.round((W + this.side * 2) * cs); c.height = (VIS + TOP_ROWS) * cs + 4;
             this.el.opps.innerHTML = '';
             this.oppCanvas = {};
             others.forEach(o => {
@@ -533,6 +684,13 @@
         },
         press(k, down) {
             const g = this.me && this.me.g;
+            // ⏩ 先行入力（2026-12-01）: カウントダウンの間に押したものは覚えておいて、GO のときに使う（一気に落とすは使わない）。左右は押しっぱなしで DAS がたまる
+            if (g && this.countdown > 0 && !this.over && !g.dead && this.set.buffer !== false) {
+                this.buf = (this.buf || []).filter(x => x !== k);
+                if (down && k !== 'hard') { this.buf.push(k); if (k === 'left' || k === 'right') { this.keys.left = this.keys.right = null; this.keys[k] = { t: 0, rep: 0 }; } else if (k === 'soft') this.keys.soft = { t: 0 }; }
+                else if (!down) this.keys[k] = null;
+                return;
+            }
             if (!g || this.countdown > 0 || this.over || g.dead) { this.keys[k] = null; return; }
             if (!down) { this.keys[k] = null; return; }
             if (k === 'left' || k === 'right') { this.keys.left = this.keys.right = null; this.keys[k] = { t: 0, rep: 0 }; if (g.move(k === 'left' ? -1 : 1)) snd('bk', 'move', { gap: 25 }); return; }
@@ -560,7 +718,21 @@
         },
 
         update(dt) {
-            if (this.countdown > 0) { const before = Math.ceil(this.countdown); this.countdown -= dt; if (Math.ceil(this.countdown) !== before && this.countdown > 0) snd('ui', 'count'); if (this.countdown <= 0) snd('ui', 'go'); return; }
+            if (this.countdown > 0) {
+                const before = Math.ceil(this.countdown); this.countdown -= dt;
+                for (const k of ['left', 'right']) if (this.keys[k]) this.keys[k].t += dt * 1000; // ⏩ DAS をためる
+                if (Math.ceil(this.countdown) !== before && this.countdown > 0) snd('ui', 'count');
+                if (this.countdown <= 0) {
+                    snd('ui', 'go');
+                    // ⏩ 先行入力: ホールド → 回転 → 左右 の順に
+                    const b = this.buf || []; this.buf = [];
+                    const held = { left: this.keys.left, right: this.keys.right, soft: this.keys.soft };
+                    ['hold', 'cw', 'ccw', '180'].forEach(k => { if (b.includes(k)) this.press(k, true); });
+                    ['left', 'right'].forEach(k => { if (held[k]) { const t = held[k].t; this.press(k, true); if (this.keys[k]) this.keys[k].t = t; } });
+                    if (held.soft) this.press('soft', true);
+                }
+                return;
+            }
             if (this.over) return;
             this.elapsed += dt;
             this.handleHeld(dt);
@@ -711,20 +883,20 @@
             if (this.shakeT > 0) { this.shakeT -= 1 / 60; x.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6); }
             if (this.bumpT > 0) { this.bumpT -= 1 / 60; x.translate(0, 3); }
             const now = performance.now(), fdt = Math.min(0.05, (now - (this._fl || now)) / 1000); this._fl = now;
-            const sd = this.side || 5, ox = cs * sd, oy = 2;
+            const sd = this.side || 5, ox = cs * sd, oy = 2 + TOP_ROWS * cs; // 盤の上の2段は、出てくるブロックを見せる
             x.fillStyle = boardFill(x); x.fillRect(ox, oy, W * cs, VIS * cs);
             if (S.grid) {
                 x.strokeStyle = 'rgba(255,255,255,0.05)'; x.lineWidth = 1;
                 for (let i = 1; i < W; i++) { x.beginPath(); x.moveTo(ox + i * cs + 0.5, oy); x.lineTo(ox + i * cs + 0.5, oy + VIS * cs); x.stroke(); }
                 for (let j = 1; j < VIS; j++) { x.beginPath(); x.moveTo(ox, oy + j * cs + 0.5); x.lineTo(ox + W * cs, oy + j * cs + 0.5); x.stroke(); }
             }
-            for (let y = 0; y < VIS; y++) for (let i = 0; i < W; i++) { const val = g.board[H - VIS + y][i]; if (val) block(x, ox + i * cs, oy + y * cs, cs, COLORS[val]); }
+            for (let y = -TOP_ROWS; y < VIS; y++) for (let i = 0; i < W; i++) { const val = g.board[H - VIS + y][i]; if (val) { if (y < 0) x.globalAlpha = 0.6; block(x, ox + i * cs, oy + y * cs, cs, COLORS[val]); x.globalAlpha = 1; } }
             if (!g.dead) { // カウントダウンの間も、最初のブロックを見せる（上から暗くする）
                 if (S.ghost) {
                     const gy = g.ghostY();
                     for (const [cx, cy] of CELLS[g.cur.t][g.cur.r]) { const yy = gy + cy - (H - VIS); if (yy >= 0) { x.strokeStyle = COLORS[g.cur.t]; x.globalAlpha = 0.45; x.lineWidth = 2; x.strokeRect(ox + (g.cur.x + cx) * cs + 2, oy + yy * cs + 2, cs - 4, cs - 4); x.globalAlpha = 1; } }
                 }
-                for (const [cx, cy] of CELLS[g.cur.t][g.cur.r]) { const yy = g.cur.y + cy - (H - VIS); if (yy >= 0) block(x, ox + (g.cur.x + cx) * cs, oy + yy * cs, cs, COLORS[g.cur.t]); }
+                for (const [cx, cy] of CELLS[g.cur.t][g.cur.r]) { const yy = g.cur.y + cy - (H - VIS); if (yy >= -TOP_ROWS) { if (yy < 0) x.globalAlpha = 0.75; block(x, ox + (g.cur.x + cx) * cs, oy + yy * cs, cs, COLORS[g.cur.t]); x.globalAlpha = 1; } }
             }
             // エフェクト
             this.fx = (this.fx || []).filter(f => now - f.at < f.dur);
