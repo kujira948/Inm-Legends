@@ -269,7 +269,7 @@ module.exports = async function browserTest() {
         ok(await A(`Reversi.state.moves >= 2 && Reversi.state.turn === 0`), 'リバーシ: 打つとCPUが打ち返す');
         await A(`Reversi.close(); BlockGame.open(); document.getElementById('bk-btn-40').click(); 1`);
         ok(await A(`(() => { const g = BlockGame.me.g; return BlockGame.countdown > 0 && g.cur.y === 20 && g.pieces === 0; })()`), 'ブロック: 最初のブロックは、見えているいちばん上の段から出る（カウントダウンの間も見える）');
-        await sleep(2700);
+        for (let i = 0; i < 30 && await A(`BlockGame.countdown > 0`); i++) await sleep(150); // カウントダウンが終わるまで
         await A(`for (let i = 0; i < 6; i++) BlockGame.press('hard', true); 1`); await sleep(200);
         ok(await A(`BlockGame.me.g.pieces === 6 && !BlockGame.me.g.dead`), '落ちものパズル: 40ラインでブロックを落とせる');
         {
