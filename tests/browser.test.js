@@ -22,7 +22,7 @@ module.exports = async function browserTest() {
         ok(await A(`document.title`) === 'いなむーレジェンズ', 'ホーム画面が開く');
         { let gone = false; for (let i = 0; i < 40 && !gone; i++) { gone = await A(`!document.getElementById('boot')`); if (!gone) await sleep(250); } ok(gone, 'ロード画面: 読みこみ終わると消える'); }
         await sleep(800);
-        ok((await A(`document.getElementById('progress-summary').textContent`)).includes('称号') && await A(`(() => { const t = document.getElementById('top-right'); return !!t && !t.hidden && /🌟/.test(t.textContent) && /実績/.test(t.textContent) && !!t.querySelector('#btn-account') && /ミッション/.test(document.querySelector('#menu .home-main').textContent); })()`), 'ホームに称号・ミッション、右上に🌟スターと実績が出る');
+        ok((await A(`document.getElementById('progress-summary').textContent`)).includes('称号') && await A(`(() => { const t = document.getElementById('top-right'); return !!t && !t.hidden && /🌟/.test(t.textContent) && !!t.querySelector('.tr-ach') && !!t.querySelector('.tr-fb') && !!t.querySelector('#btn-account') && /ミッション/.test(document.querySelector('#menu .home-main').textContent); })()`), 'ホームに称号・ミッション、右上に🌟スターと実績が出る');
         // すべての音が鳴らせる
         const snd = await A(`(async () => { SoundManager.init(); try { await SoundManager.ctx.resume(); } catch (e) {} let n = 0, bad = 0;
             for (const tab of Object.values(SOUND_RECIPES)) for (const k of Object.keys(tab)) { try { SoundManager.play(tab[k], 0, 1, true); n++; } catch (e) { bad++; } }
