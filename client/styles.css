@@ -2792,3 +2792,13 @@ body.sk-home #bg-canvas { opacity: 0.35; }
 #review-ask button { flex: 1; border-radius: 8px; padding: 7px 4px; font-weight: bold; font-size: 0.8rem; cursor: pointer; border: 1px solid #4a5d8c; background: #22305a; color: #fff; }
 #review-ask button.ra-go { background: linear-gradient(#e0a020, #b07000); border-color: #ffd700; }
 #review-ask .ra-x { position: absolute; top: 4px; right: 8px; flex: none; background: none; border: none; color: #9fb0d0; padding: 2px 4px; font-size: 0.9rem; }
+
+/* ===== 🎁 デイリーボーナス（meta.js の loginBonus） ===== */
+.login-box { display: flex; flex-direction: column; gap: 10px; width: 100%; min-width: 0; }
+.login-head { text-align: center; font-size: 1.3rem; font-weight: bold; color: #ffe680; text-shadow: 0 0 12px rgba(255, 215, 0, 0.5); }
+.login-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.login-day { display: flex; flex-direction: column; align-items: center; gap: 2px; background: #161c2c; border: 2px solid #2f3a5a; border-radius: 10px; padding: 6px 2px; font-size: 0.7rem; color: #9fb0d0; }
+.login-day b { font-size: 0.68rem; color: #c8d3ef; }
+.login-day.got { background: #1d3a2a; border-color: #3c8a5a; color: #9fe8b8; }
+.login-day.now { border-color: #ffd700; background: #3a3010; color: #ffe680; box-shadow: 0 0 10px rgba(255, 215, 0, 0.4); }
+.login-day:last-child span { color: #ffd700; font-weight: bold; }

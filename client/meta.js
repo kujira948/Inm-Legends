@@ -12,7 +12,11 @@
 // =====================================================================
 (function () {
     'use strict';
-    const K = { stars: 'inamu_stars', gs: 'inamu_gstats', daily: 'inamu_daily', weekly: 'inamu_weekly', play: 'inamu_playtime' };
+    const K = { stars: 'inamu_stars', gs: 'inamu_gstats', daily: 'inamu_daily', weekly: 'inamu_weekly', play: 'inamu_playtime', login: 'inamu_daily_bonus', reward: 'inamu_daily_reward' };
+    // 🎁 デイリーボーナス（2026-12-01）: 1日1回、はじめて開いたとき。続けて来るほど多い（7日でひとまわり。1日あくと1日目から）
+    const LOGIN_BONUS = [30, 40, 50, 60, 80, 100, 250];
+    // 🎮 プレイ報酬（2026-12-01）: ゲームを1回遊び終わるたびに 🌟（勝ち・クリアは多め）。1日 150 まで
+    const PLAY_REWARD = { play: 3, win: 6 }, PLAY_REWARD_MAX = 150;
     const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
     const TIER_STARS = [0, 5, 15, 40, 100];
@@ -454,6 +458,7 @@
         // ゲームからの知らせ
         emit(game, type, data) {
             data = data || {};
+            if (type === 'result') this.playReward(game, data);
             const R = REDUCE[game] && REDUCE[game][type];
             if (R) { const all = this.gstats(); const G = all[game] || (all[game] = {}); try { R(G, data); } catch (e) { console.error(e); } save(K.gs, all); }
             this.daily(game, type, data); this.daily(game, type, data, 'weekly');
@@ -681,8 +686,46 @@
             box.appendChild(list);
             return box;
         },
+        // ---------------- 🎁 デイリーボーナス・🎮 プレイ報酬 ----------------
+        loginState() { return Object.assign({ last: '', streak: 0, total: 0 }, load(K.login, {})); },
+        // 今日まだもらっていなければ、もらう（画面を出す）。もらったら true
+        loginBonus(silent) {
+            const s = this.loginState(), d = today();
+            if (s.last === d) return false;
+            const y = jstDate(); y.setUTCDate(y.getUTCDate() - 1);
+            const streak = s.last === y.toISOString().slice(0, 10) ? s.streak + 1 : 1;
+            const n = LOGIN_BONUS[(streak - 1) % LOGIN_BONUS.length];
+            save(K.login, { last: d, streak, total: (s.total || 0) + n });
+            const w = this.wallet(); w.stars += n; w.earned += n; save(K.stars, w); this.changed();
+            if (!silent) this.showLogin(streak, n);
+            return true;
+        },
+        showLogin(streak, n) {
+            const box = mk('div', 'login-box');
+            box.appendChild(mk('div', 'login-head', `${streak}日目 🌟+${n}`));
+            const row = mk('div', 'login-days');
+            const cyc = (streak - 1) % LOGIN_BONUS.length;
+            LOGIN_BONUS.forEach((v, i) => { const c = mk('div', 'login-day' + (i < cyc ? ' got' : i === cyc ? ' now' : '')); c.append(mk('b', '', `${i + 1}日目`), mk('span', '', `🌟${v}`)); row.appendChild(c); });
+            box.appendChild(row);
+            box.appendChild(mk('div', 'daily-note', '毎日来ると、もらえるスターが増えます（7日目は 🌟250）。1日あくと1日目から。ゲームを遊び終わるたびにも 🌟（1日 150 まで）'));
+            try { const m = window.Hub && Hub.popup('🎁 デイリーボーナス', '', box); if (m) m.dataset.kind = 'login'; } catch (e) {}
+            try { if (window.SoundManager) SoundManager.sfx('ui', 'achieve', { gap: 0, important: true }); } catch (e) {}
+        },
+        playReward(game, data) {
+            const d = today(), r = Object.assign({ day: '', got: 0 }, load(K.reward, {}));
+            if (r.day !== d) { r.day = d; r.got = 0; }
+            if (r.got >= PLAY_REWARD_MAX || data.failed) return;
+            const win = !!(data.win || data.clear || data.cleared || (data.rank && /^[SA]/.test(data.rank)) || data.place === 1);
+            const n = Math.min(PLAY_REWARD_MAX - r.got, win ? PLAY_REWARD.win : PLAY_REWARD.play);
+            r.got += n; save(K.reward, r);
+            const w = this.wallet(); w.stars += n; w.earned += n; save(K.stars, w); this.changed();
+            this.toast(`🌟+${n}　プレイ報酬${win ? '（勝ち）' : ''}　今日 ${r.got}/${PLAY_REWARD_MAX}`);
+        },
         init() {
             this._pc = 0;
+            // 🎁 アカウントがあって、画面が落ち着いてから（記録の読みこみを待つ）
+            const tryLogin = () => { if (window.Account && Account.info() && (!Account.state || Account.state === 'active' || Account.state === 'none')) { this.loginBonus(); return true; } return false; };
+            setTimeout(() => { if (!tryLogin()) { const t = setInterval(() => { if (tryLogin()) clearInterval(t); }, 3000); } }, 4000);
             ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { this.lastInput = Date.now(); }, { passive: true, capture: true }));
             setInterval(() => this.tickPlay(), 1000);
             setInterval(() => { this.scan(false); this.reportScore(); }, 30000);

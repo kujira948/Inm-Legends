@@ -83,6 +83,8 @@ async function launchBrowser(debugPort) {
             return r.result && r.result.result ? r.result.result.value : undefined;
         };
         for (let i = 0; i < 60; i++) { if (await ev(`typeof gameState !== 'undefined' && typeof Progress !== 'undefined'`) === true) break; await sleep(250); }
+        // 🎁 デイリーボーナスの画面は、テストのじゃまになるので、今日はもらったことにする（ボーナスのテストは Meta.loginBonus を直接よぶ）
+        await ev(`localStorage.setItem('inamu_daily_bonus', JSON.stringify({ last: new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10), streak: 1 })); 1`);
         if (keepGate) await ev(`localStorage.setItem('inamu_tutorial_done', '1'); document.getElementById('tutorial-modal').classList.add('hidden'); 1`);
         else {
             await ev(`localStorage.setItem('inamu_tutorial_done', '1'); document.getElementById('tutorial-modal').classList.add('hidden');

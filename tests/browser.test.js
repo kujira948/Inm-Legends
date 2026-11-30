@@ -420,6 +420,9 @@ module.exports = async function browserTest() {
             ok(r.farmAch.star === 1 && r.farmAch.leaf === 5 && r.farmAch.leaf2 === 5 && r.farmAch.again === 0, '農園の実績: スターは少なめ（★1で🌟1）・🍀実りの葉がもらえる（★1で🍀5・1回だけ） ' + JSON.stringify(r.farmAch));
             ok(r.skin.okMono && r.skin.monoI === '#2f9bff' && r.skin.okWood && r.skin.chessAttr === 'wood' && !r.skin.noJewel && r.skin.cards === 5 && r.skin.pv === 5 && r.skin.myPiece && r.skin.foePlain && r.skin.chessOff && r.skin.noInamu && r.skin.all && r.skin.spent === 3500, '🎨 スキン: スターで買って、つける・もどす（自分の駒だけスキン・CPUの駒は標準・いなむーと農園にはない・高いものは買えない） ' + JSON.stringify(r.skin));
             ok(r.score > 0, 'ランキングの点が計算される (' + r.score + ')');
+            ok(await A(`(() => { localStorage.removeItem('inamu_daily_bonus'); const s0 = Meta.stars(); const a = Meta.loginBonus(true); const s1 = Meta.stars(); const b = Meta.loginBonus(true);
+                localStorage.removeItem('inamu_daily_reward'); Meta.emit('reversi', 'result', { win: true, mode: 'cpu' }); const got = JSON.parse(localStorage.getItem('inamu_daily_reward') || '{}').got;
+                return a && !b && s1 - s0 === 30 && Meta.loginState().streak === 1 && got === 6; })()`), '🎁 デイリーボーナス（1日1回・1日目は🌟30）・🎮 プレイ報酬（勝ちは🌟6・1日150まで）');
             // 🏅 実績を20こずつ追加（全部のゲーム）・キングは記録から取れる実績がある
             const ac = await A(`(() => { const n = {}; for (const g of Meta.GAME_ORDER) n[g] = Meta.list(g).length;
                 const s = TowerDefense.meta(); s.coins = 20000; TowerDefense.writeSave(s); TowerDefense.checkAch();
