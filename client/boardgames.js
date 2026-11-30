@@ -441,6 +441,13 @@
             if (!legal) { this.say('その手は指せません。'); this.render(); return; }
             const before = this.state;
             this.state = E.play(this.state, legal);
+            // 🔊 駒を置く音（将棋は「パチッ」・チェスは「コトッ」。取ったら2回・王手は鐘）
+            try {
+                const cnt = st => st.board.filter(Boolean).length, cap = cnt(this.state) < cnt(before);
+                const sfx = k => window.SoundManager && SoundManager.sfx('bg', k, { gap: 0 });
+                sfx(before.game === 'shogi' ? (cap ? 'shogiCap' : 'shogi') : (cap ? 'chessCap' : 'chess'));
+                const t = this.state.turn; if (this.state.winner === null && this.state.alive[t] && E.inCheck(this.state, t)) setTimeout(() => sfx('check'), 120);
+            } catch (e) {}
             if (this.mode === 'online') { if (clockMsg) this.setClockFromServer(clockMsg); }
             else if (this.clock) {
                 // CPUが考えた時間は数えない
@@ -560,6 +567,7 @@
             body.innerHTML = '';
             const h = document.createElement('h3');
             const meWin = this.mode !== 'local' && s.winner === this.mySeat;
+            try { if (window.SoundManager && !s._sounded) { s._sounded = true; SoundManager.sfx('ui', this.mode === 'local' || meWin ? 'win' : s.winner === -1 ? 'close' : 'lose', { gap: 0 }); } } catch (e) {}
             if (this.mode !== 'local' && window.Records && !s._recorded) { s._recorded = true; Records.add(this.game, { win: meWin, draw: s.winner === -1, mode: this.mode }); if (window.Meta) Meta.emit(this.game, 'result', { win: meWin, draw: s.winner === -1, mode: this.mode, n: s.n, level: this.cpuLevel, ply: s.ply }); }
             h.textContent = s.winner === -1 ? '引き分け' : (this.mode === 'local' ? `${this.seatLabel(s.winner, s.n)} の勝ち！` : (meWin ? '🏆 あなたの勝ち！' : `${this.who(s.winner, s.n)} の勝ち`));
             const p = document.createElement('p'); p.textContent = s.reason || '';

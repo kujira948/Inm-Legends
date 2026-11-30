@@ -107,7 +107,8 @@
             const t = R.play(this.state, i);
             if (!t) return;
             this.state = t;
-            snd('mj', 'tile');
+            snd('rv', 'place', { gap: 0 }); // 🔊 石を置く「コトッ」→ ひっくり返る石の数だけ「カチッ」
+            (t.flipped || []).slice(0, 8).forEach((_, k) => setTimeout(() => snd('rv', 'flip', { gap: 0 }), 90 + k * 45));
             this.after();
         },
         after() {
