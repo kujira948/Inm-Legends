@@ -11,6 +11,11 @@
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     const send = o => { try { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify(o)); return true; } } catch (e) {} return false; };
     const LV = { owner: 3, sub: 2, mod: 1 };
+    // 📋 文をコピー（使えないブラウザでは、かくした入れ物から）
+    async function copyText(t) {
+        try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+        try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+    }
     const ROLE_JP = { owner: '管理者', sub: '副管理者', mod: 'モデレーター' };
     const ago = ms => { if (!ms) return '不明'; const m = Math.floor((Date.now() - ms) / 60000); return m < 1 ? 'さっき' : m < 60 ? `${m}分前` : m < 1440 ? `${Math.floor(m / 60)}時間前` : `${Math.floor(m / 1440)}日前`; };
     const left = until => { const ms = until - Date.now(); return ms <= 0 ? '' : ms >= 86400000 ? `${Math.ceil(ms / 86400000)}日` : ms >= 3600000 ? `${Math.ceil(ms / 3600000)}時間` : `${Math.ceil(ms / 60000)}分`; };
@@ -173,9 +178,11 @@
             else if (!list.length) L.appendChild(mk('div', 'dbg-empty', 'まだありません'));
             list.forEach(x => {
                 const r = mk('div', 'dbg-chatrow dbg-fbrow');
-                const reply = this.btn('💌', () => { if (window.DM) DM.open(x.from, '📮 ' + x.name); }, 'small');
-                reply.title = '個人チャットで返事（相手がオンラインのときだけ届く）';
-                r.append(mk('span', 'dbg-ctime', ago(x.at)), mk('b', '', `${x.name} ${x.catJp}`), mk('span', 'dbg-ctext', x.text), reply);
+                const reply = this.btn('💌', () => { if (window.DM) DM.open(x.pid || x.from, x.name); }, 'small');
+                reply.title = '個人チャットで返事（オフラインの人にも、次に来たときに届く）';
+                const cp = this.btn('📋', () => copyText(x.text).then(ok => this.say(ok ? '📋 コピーしました' : '⚠ コピーできませんでした', !ok)), 'small');
+                cp.title = '文をコピー';
+                r.append(mk('span', 'dbg-ctime', ago(x.at)), mk('b', '', `${x.name} ${x.catJp}`), mk('span', 'dbg-ctext', x.text), reply, cp);
                 if (this.lv() >= 2) r.appendChild(this.btn('🗑', () => { this.req('fbdel', { id: x.id }); this.fb = this.fb.filter(y => y.id !== x.id); this.render(); }, 'danger small'));
                 L.appendChild(r);
             });

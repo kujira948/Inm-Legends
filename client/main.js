@@ -3272,7 +3272,7 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
                 li.append(name, right);
                 // 💌 個人チャット（自分以外）: マウスはクリック・スマホは長くおす（タップは、何をしているか・スコアを出すだけ）
                 const prof = () => window.Home && Home.openProfile({ id: p.id, name: p.name });
-                if (p.id !== myPlayerId && window.DM) { li.classList.add('dm-able'); li.title = `${p.name} のプロフィール（スマホは長くおすと個人チャット）`; rowPress(li, () => DM.open(p.id, p.name), prof); }
+                if (p.id !== myPlayerId && window.DM) { li.classList.add('dm-able'); li.title = `${p.name} のプロフィール（スマホは長くおすと個人チャット）`; rowPress(li, () => DM.open(p.pid || p.id, p.name), prof); }
                 else { li.title = 'あなたのプロフィール'; rowPress(li, null, prof); }
                 if (shownPlayerRow === 'on:' + p.id) li.classList.add('show');
                 li.dataset.row = 'on:' + p.id;
@@ -3651,13 +3651,14 @@ function handleServerMessage(data) {
     }
     switch (data.type) {
         case 'online_players_update':
+            if (window.DM) DM.setOnline(data.players); // 💌 playerId → pid
             updateOnlinePlayersUI(data.hostName, data.players, data.waiting);
             break;
         case 'welcome':
             myPlayerId = data.playerId;
             AppInstall.checkVersion(data.version);
             Presence.last = ''; setTimeout(() => { Presence.tick(); requestOfflinePlayers(); }, 300);
-            if (window.DM && DM.convs.size) DM.reset(); // つなぎ直すと相手の番号が変わるので、個人チャットは消える
+            if (window.DM) DM.reset(); // 💌 個人チャットは消さない（1日分は、つないだあとサーバーから届く）
             // つなぎ直したとき: サーバーでは前の部屋から出ているので、一覧をもう一度受け取る
             if (window.Lobby && Lobby.box) { if (Lobby.room) { Lobby.room = null; Lobby.note = '通信が切れたので、部屋から出ました。'; } Lobby.sendMsg({ type: 'lobby_watch', game: Lobby.game }); Lobby.render(); }
             break;
@@ -3690,7 +3691,7 @@ function handleServerMessage(data) {
             if (box) box.scrollTop = box.scrollHeight;
             break;
         }
-        case 'dm': case 'dm_sent': case 'dm_error':
+        case 'dm': case 'dm_sent': case 'dm_error': case 'dm_history': case 'dm_offline':
             if (window.DM) DM.onServer(data);
             break;
         case 'fb_new': case 'fb_res': // 📮 意見箱（dm.js）

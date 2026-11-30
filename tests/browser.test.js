@@ -207,7 +207,7 @@ module.exports = async function browserTest() {
         await A(`Hub.select('inamu'); 1`); await B(`Hub.select('inamu'); 1`);
         const bId = await B(`myPlayerId`);
         await A(`DM.open(${JSON.stringify(bId)}, 'Ren'); DM.el.input.value = 'やあ'; DM.send(); 1`); await sleep(500);
-        ok((await B(`[...DM.convs.values()].map(c => c.msgs.map(m => m.text).join()).join()`)) === 'やあ' && await A(`DM.convs.get(${JSON.stringify(bId)}).msgs[0].me === true`), '個人チャット: オンラインの人にだけ届く');
+        ok((await B(`[...DM.convs.values()].map(c => c.msgs.map(m => m.text).join()).join()`)) === 'やあ' && await A(`DM.convs.get(DM.key(${JSON.stringify(bId)})).msgs[0].me === true`), '個人チャット: 届く（相手は pid でさす）');
         await A(`DM.close(); 1`); await B(`DM.close(); 1`);
         // 📱 スマホ: 名前をタップしても個人チャットは開かない（何をしているか・スコアが出る）。長くおすと開く
         {

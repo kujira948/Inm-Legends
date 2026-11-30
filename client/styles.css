@@ -2761,3 +2761,13 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 body.sk-home #menu.overlay { background: rgba(10, 12, 20, 0.42); }
 body.sk-home #bg-canvas { opacity: 0.35; }
 @media (max-width: 480px) { .sk-tabs { gap: 3px; } .sk-tab { width: 36px; height: 34px; font-size: 1rem; } }
+
+/* ===== 💌 個人チャットのお知らせ（右上に小さく・押すと開く）・📋 文をえらんでコピーできる（2026-12-01） ===== */
+.achieve-toast.dm-toast { pointer-events: auto; cursor: pointer; border-color: #4fc3f7; display: flex; flex-direction: column; gap: 1px; max-width: 280px; white-space: normal; font-weight: normal; font-size: 0.78rem; padding: 6px 10px; text-align: left; }
+.achieve-toast.dm-toast b { color: #7fd4ff; font-size: 0.78rem; }
+.achieve-toast.dm-toast span { color: #e6ecf7; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.achieve-toast.dm-toast:hover { background: rgba(30, 45, 75, 0.98); }
+.dm-msg, .dbg-fbrow .dbg-ctext, .fb-text { -webkit-user-select: text; user-select: text; cursor: text; }
+/* 🏠 オンライン・オフラインの欄: 中身の高さに合わせる（下の余白をなくす）。多いときは、この欄の中で動かす */
+#menu.home-layout > .home-online { align-self: start; max-height: 100%; }
+@media (min-width: 1001px) { #menu.home-layout > .home-online .home-list { max-height: none; overflow: visible; } }

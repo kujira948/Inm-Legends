@@ -15,3 +15,6 @@ server/chat_history.json
 
 # 📮 意見箱（サーバーが自動で作る・個人の意見なので Git に入れない）
 server/feedback.json
+
+# 💌 個人チャット（1日だけ残す・サーバーが自動で作る）
+server/dms.json

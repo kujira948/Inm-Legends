@@ -174,6 +174,21 @@ module.exports = async function serverTest() {
             const D = await client('Dan', 'ci_D_' + Date.now()); await sleep(150);
             D.send(JSON.stringify({ type: 'acct_create', name: 'dan_acct', pass: 'pass1234', devId: 'dev_same_123' })); await sleep(250);
             D.close(); await sleep(250);
+            // 💌 個人チャットは1日残る: オフラインの人にも送れて、つないだときに dm_history で届く
+            {
+                const tokP = 'ci_P_' + Date.now(), P1 = await client('Piyo', tokP); await sleep(200);
+                const Q = await client('Quu', 'ci_Q_' + Date.now()); await sleep(300);
+                const pidP = ((last(Q, 'online_players_update') || { players: [] }).players.find(p => p.name === 'Piyo') || {}).pid;
+                P1.close(); await sleep(300);
+                Q.send(JSON.stringify({ type: 'dm', to: pidP, text: 'あとで見てね' })); await sleep(250);
+                ok(!!pidP && !!last(Q, 'dm_offline') && !last(Q, 'dm_error'), '💌 個人チャット: オフラインの人にも送れる（一覧に pid がある）');
+                const P2 = await client('Piyo', tokP); await sleep(300);
+                const h = last(P2, 'dm_history');
+                ok(h && h.list.some(m => m.text === 'あとで見てね' && !m.me && m.name === 'Quu'), '💌 個人チャット: つないだときに、1日分が届く');
+                const hq = await client('Quu2', 'ci_Q2_' + Date.now()); await sleep(200);
+                ok(!(last(hq, 'dm_history') || { list: [] }).list.length, '💌 個人チャット: ほかの人の分は届かない');
+                P2.close(); Q.close(); hq.close(); await sleep(100);
+            }
             // 📱 同じ端末（端末の番号が同じ）では、2つ目のアカウントは作れない（ログアウトして新しい token になっても）
             {
                 const D2 = await client('Dan2', 'ci_D2_' + Date.now()); await sleep(150);

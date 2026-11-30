@@ -156,7 +156,7 @@ function profileOf(ws, data) {
     const on = [...connectedPlayers.keys()].find(w => w.userToken === t && w.readyState === WebSocket.OPEN);
     const sc = d.score && d.score.ver === SCORE_VER ? d.score : null;
     return { type: 'profile', p: {
-        name: d.name || 'ゲスト', id: on ? on.playerId : null, online: !!on, activity: on ? playerActivity(on) : null, lastSeen: d.lastSeen || 0,
+        name: d.name || 'ゲスト', id: on ? on.playerId : null, pid: pidOf(t), online: !!on, activity: on ? playerActivity(on) : null, lastSeen: d.lastSeen || 0,
         acct: !!d.account, since: d.account ? d.account.created || 0 : 0, elo: typeof d.elo === 'number' ? d.elo : START_ELO,
         score: sc ? sc.total : 0, parts: sc ? sc.parts || {} : {}, ranks: rankOf(t), prof: d.prof || null, me: t === ws.userToken
     } };
@@ -306,6 +306,7 @@ function broadcastOnlinePlayers() {
         }
         const playersList = Array.from(byKey.values()).map(([ws, p]) => ({
             id: p.id,
+            pid: pidOf(ws.userToken), // 💌 個人チャットの相手の番号（つなぎ直しても変わらない）
             name: p.name || 'ゲスト',
             elo: playerElo(ws),
             score: scoreOf(ws.userToken ? Store.getUser(ws.userToken) : null, 'all'),
@@ -447,7 +448,29 @@ function removeChat(pred) {
     return ids.length;
 }
 
-// 💌 個人チャット: 相手（playerId）にそのまま届ける。保存しない
+// 💌 個人チャット（2026-12-01: 1日残す）: 相手は pid（token から作った番号・つなぎ直しても変わらない）でさす。
+//   to は pid か、オンラインの人の playerId（前の画面から）。オフラインの人にも送れる（次につないだときに届く）。
+//   Store の dms に { a: 送った人の pid, b: 相手の pid, an・bn: 名前, text, time } を残し、24時間たったら消す。
+//   つないだとき（register_player）に dm_history で、自分の1日分を送る
+const DM_KEEP_MS = 24 * 3600 * 1000, DM_MAX = 5000;
+const pidOf = t => (t ? AdminTools._pidOf(t) : null);
+const pidCache = new Map(); // pid -> token
+function tokenOfPid(pid) {
+    const t = pidCache.get(pid);
+    if (t && Store.getUser(t)) return t;
+    for (const tt of Store.users.keys()) if (pidOf(tt) === pid) { pidCache.set(pid, tt); return tt; }
+    return null;
+}
+function dmList() {
+    const now = Date.now(), l = Store.getDMs(), keep = l.filter(m => now - m.time < DM_KEEP_MS);
+    if (keep.length !== l.length) Store.setDMs(keep);
+    return keep;
+}
+function sendDmHistory(ws) {
+    const me = pidOf(ws.userToken); if (!me) return;
+    const list = dmList().filter(m => m.a === me || m.b === me).map(m => ({ with: m.a === me ? m.b : m.a, name: m.a === me ? m.bn : m.an, me: m.a === me, text: m.text, time: m.time }));
+    ws.send(JSON.stringify({ type: 'dm_history', list, keep: DM_KEEP_MS }));
+}
 function handleDM(ws, data) {
     const now = Date.now();
     if (typeof data.text !== 'string' || typeof data.to !== 'string') return;
@@ -458,11 +481,23 @@ function handleDM(ws, data) {
     if (muted) { ws.send(JSON.stringify({ type: 'dm_error', to: data.to, reason: muted })); return; }
     if (ws.lastDM && now - ws.lastDM < 700) { ws.send(JSON.stringify({ type: 'dm_error', to: data.to, reason: '少しゆっくり送ってください。' })); return; }
     ws.lastDM = now;
-    let target = null;
-    for (const c of connectedPlayers.keys()) if (c.playerId === data.to && c.readyState === WebSocket.OPEN) { target = c; break; }
-    if (!target || target === ws) { ws.send(JSON.stringify({ type: 'dm_error', to: data.to, reason: 'その人はもうオンラインではありません。' })); return; }
-    target.send(JSON.stringify({ type: 'dm', from: ws.playerId, name: ws.playerName, text, time: now }));
-    ws.send(JSON.stringify({ type: 'dm_sent', to: data.to, text, time: now }));
+    if (!ws.userToken) { ws.send(JSON.stringify({ type: 'dm_error', to: data.to, reason: 'サーバーにつながってから送ってください。' })); return; }
+    let tt = null;
+    for (const c of connectedPlayers.keys()) if (c.playerId === data.to && c.readyState === WebSocket.OPEN) { tt = c.userToken; break; }
+    if (!tt && /^[0-9a-f]{16}$/.test(data.to)) tt = tokenOfPid(data.to);
+    const tu = tt && Store.getUser(tt);
+    if (!tu || tt === ws.userToken) { ws.send(JSON.stringify({ type: 'dm_error', to: data.to, reason: 'その人が見つかりません。' })); return; }
+    const from = pidOf(ws.userToken), to = pidOf(tt);
+    const m = { a: from, b: to, an: ws.playerName || 'ゲスト', bn: tu.name || 'ゲスト', text, time: now };
+    const list = dmList().concat([m]);
+    Store.setDMs(list.length > DM_MAX ? list.slice(-DM_MAX) : list);
+    let online = false;
+    for (const c of connectedPlayers.keys()) {
+        if (c.readyState !== WebSocket.OPEN) continue;
+        if (c.userToken === tt) { online = true; c.send(JSON.stringify({ type: 'dm', from, name: m.an, text, time: now })); }
+        else if (c.userToken === ws.userToken) c.send(JSON.stringify({ type: 'dm_sent', to, name: m.bn, text, time: now, offline: false }));
+    }
+    if (!online) ws.send(JSON.stringify({ type: 'dm_offline', to })); // オフライン: 次に来たときに届く
 }
 
 // 🎨 スキン: ゲームごとに id（英小文字だけ）を覚える。対戦の開始で、それぞれのゲームのサーバーが skins: [席ごと] にして配る
@@ -553,6 +588,7 @@ wss.on('connection', (ws) => {
                     touchUser(ws);
                     Accounts.onRegister(ws);
                     AdminTools.onRegister(ws);
+                    sendDmHistory(ws); // 💌 1日分の個人チャット
                     broadcastOnlinePlayers();
                     break;
                 }

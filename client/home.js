@@ -200,7 +200,7 @@
             });
             // 個人チャット
             if (p.online && !p.me && p.id && window.DM) {
-                const b = mk('button', '', 'prof-dm', '💌 個人チャット'); b.onclick = () => { const mm = document.getElementById('hub-popup'); if (mm) mm.classList.add('hidden'); DM.open(p.id, p.name); };
+                const b = mk('button', '', 'prof-dm', '💌 個人チャット'); b.onclick = () => { const mm = document.getElementById('hub-popup'); if (mm) mm.classList.add('hidden'); DM.open(p.pid || p.id, p.name); };
                 box.appendChild(b);
             }
             return box;
