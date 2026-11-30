@@ -18,7 +18,10 @@ const WebSocket = require('ws');
 
 const LEVEL = { owner: 3, sub: 2, mod: 1 };
 const ROLE_JP = { owner: '管理者', sub: '副管理者', mod: 'モデレーター' };
-const NEED = { list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, role: 3 };
+const NEED = { list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, role: 3, rankset: 3, mktest: 3 };
+//   🏆 rankset（管理者）: その人をランキングに出すか（show 出す・hide 出さない・auto ふつう＝権限のある人とテストは出さない）
+//   🧪 mktest（管理者）: テストアカウントを作る（名前とパスワードを返す）。使い捨て: だれもつないでいなくなって10分たつか、作って24時間で消す
+const TEST_IDLE_MS = +process.env.TEST_IDLE_MS || 10 * 60 * 1000, TEST_MAX_MS = 24 * 3600 * 1000, TEST_SWEEP_MS = +process.env.TEST_SWEEP_MS || 60 * 1000; // （テストでは短くする）
 const FB_CAT = { bug: '🐞 不具合', idea: '💡 要望', other: '💬 その他' };
 const FB_MAX = 300, FB_GAP_MS = 30000, FB_PER_DAY = 10;
 
@@ -44,7 +47,7 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         for (const [t, d] of Store.users) {
             const name = d.name || 'ゲスト', acct = d.account ? d.account.name : '';
             if (q && !name.normalize('NFKC').toLowerCase().includes(q) && !acct.normalize('NFKC').toLowerCase().includes(q)) continue;
-            out.push({ pid: pidOf(t), name, acct, online: online.get(t) || 0, lastSeen: d.lastSeen || 0, score: scoreOf(d, 'all'), elo: typeof d.elo === 'number' ? d.elo : startElo, role: isOwnerToken(t) ? 'owner' : roleOfToken(t), mute: muteLeft(t) ? d.muteUntil : 0, cloud: !!d.cloud });
+            out.push({ pid: pidOf(t), name, acct, online: online.get(t) || 0, lastSeen: d.lastSeen || 0, score: scoreOf(d, 'all'), elo: typeof d.elo === 'number' ? d.elo : startElo, role: isOwnerToken(t) ? 'owner' : roleOfToken(t), mute: muteLeft(t) ? d.muteUntil : 0, cloud: !!d.cloud, test: !!d.test, rankShow: d.rankShow || 'auto' });
         }
         out.sort((a, b) => (b.online > 0) - (a.online > 0) || b.lastSeen - a.lastSeen);
         return { total: out.length, list: out.slice(0, 200) };
@@ -78,6 +81,10 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
             const list = Store.getFeedback(), n = list.length, next = list.filter(i => i.id !== data.id);
             if (next.length !== n) { Store.setFeedback(next); record(ws, '意見箱の意見を1つ消した'); }
             reply(ws, next.length !== n, next.length !== n ? '意見を消しました。' : 'その意見はもうありません。'); return true;
+        }
+        if (act === 'mktest') {
+            const r = Accounts.createTest(); record(ws, `テストアカウント「${r.name}」を作った`);
+            reply(ws, true, `🧪 テストアカウントを作りました。ログイン名「${r.name}」・パスワード「${r.pass}」（使い捨て: だれも使わなくなって10分か、24時間で消えます）`, { test: { name: r.name, pass: r.pass } }); return true;
         }
         if (act === 'chatclear') { const n = chat.remove(() => true); record(ws, `チャットを全部消した（${n}件）`); reply(ws, true, `チャットを${n}件消しました。`); return true; }
         // ここからは、だれか1人にすること
@@ -124,6 +131,12 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
                 Accounts.forget(t);
                 on.forEach(w => send(w, { type: 'adm_acct_removed', name: an }));
                 record(ws, `アカウント「${an}」を消去`); reply(ws, true, `アカウント「${an}」を消しました（この名前とパスワードではログインできません）。`); break;
+            }
+            case 'rankset': {
+                const m = ['show', 'hide'].includes(data.mode) ? data.mode : null;
+                if (m) d.rankShow = m; else delete d.rankShow;
+                Store.setUser(t, d); onlineChanged();
+                record(ws, `「${who}」のランキング: ${m === 'show' ? '出す' : m === 'hide' ? '出さない' : 'ふつう'}`); reply(ws, true, `「${who}」をランキングに${m === 'show' ? '出す' : m === 'hide' ? '出さない' : 'ふつう（権限・テストなら出さない）'}にしました。`); break;
             }
             case 'role': {
                 const r = data.role === 'sub' || data.role === 'mod' ? data.role : null;
@@ -177,7 +190,22 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         if (d.wipePending) { d.wipePending = false; Store.setUser(t, d); send(ws, { type: 'adm_wipe' }); }
         if (d.acctRemoved) { d.acctRemoved = false; Store.setUser(t, d); send(ws, { type: 'adm_acct_removed' }); }
     }
+    // 🧪 テストアカウントの片づけ: だれもつないでいない時間が10分をこえた・作って24時間たった → 消す
+    function sweepTests() {
+        const now = Date.now(), on = new Set();
+        for (const w of sockets()) if (w.userToken && w.readyState === WebSocket.OPEN) on.add(w.userToken);
+        for (const [t, d] of [...Store.users]) {
+            if (!d || !d.test) continue;
+            const idle = on.has(t) ? 0 : now - Math.max(d.test.at || 0, d.lastSeen || 0);
+            if (now - (d.test.at || 0) > TEST_MAX_MS || idle > TEST_IDLE_MS) {
+                socketsOf(t).forEach(w => { send(w, { type: 'adm_kicked', text: '🧪 テストアカウントの時間が終わりました。' }); try { w.close(4002, 'test'); } catch (e) {} });
+                Accounts.forget(t); Store.deleteUser(t);
+                console.log('[テストアカウント] 消しました', d.account ? d.account.name : t);
+            }
+        }
+    }
+    setInterval(sweepTests, TEST_SWEEP_MS).unref();
     // チャット・個人チャットが書けないとき、その理由
     function muted(ws) { const ms = muteLeft(ws.userToken); return ms ? `タイムアウト中なので、チャットは書けません（あと${fmtLeft(ms)}）。` : null; }
-    return { handle, feedback, onRegister, muted, roleOf, _pidOf: pidOf };
+    return { handle, feedback, onRegister, muted, roleOf, sweepTests, _pidOf: pidOf };
 };

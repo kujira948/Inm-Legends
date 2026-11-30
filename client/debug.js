@@ -40,6 +40,7 @@
                 case 'adm_role': this.role = d.role || null; break;
                 case 'adm_res':
                     if (d.fb) { this.fb = d.fb; if (this.isShown()) this.render(); break; }
+                    if (d.test) { this.lastTest = d.test; this.say('✅ ' + d.text); try { prompt('🧪 テストアカウント（コピーして、べつのブラウザやシークレットウィンドウでログイン）', `ログイン名: ${d.test.name}　パスワード: ${d.test.pass}`); } catch (e) {} this.refresh(); break; }
                     if (d.players) { this.data = d; if (d.role) this.role = d.role; if (this.isShown()) this.render(); }
                     else { if (d.text) this.say((d.ok ? '✅ ' : '⚠ ') + d.text, !d.ok); if (d.ok) this.refresh(); }
                     break;
@@ -101,6 +102,7 @@
             const inp = mk('input'); inp.type = 'search'; inp.placeholder = '名前・アカウント名でさがす'; inp.value = this.q; inp.maxLength = 20;
             inp.onkeydown = e => { if (e.key === 'Enter') { this.q = inp.value; this.refresh(); } };
             bar.append(inp, this.btn('🔍 さがす', () => { this.q = inp.value; this.refresh(); }), this.btn('🔄', () => this.refresh()));
+            if (this.isAdmin()) { const tb = this.btn('🧪 テストアカウントを作る', () => this.req('mktest')); tb.title = '使い捨てのアカウント（だれも使わなくなって10分か、24時間で消える）'; bar.appendChild(tb); }
             const fl = mk('div', 'dbg-filter');
             [['all', 'すべて'], ['online', 'オンライン'], ['mute', 'タイムアウト中'], ['role', '権限あり']].forEach(([k, l]) => { const b = mk('button', k === this.filter ? 'on' : '', l); b.onclick = () => { this.filter = k; this.render(); }; fl.appendChild(b); });
             P.append(bar, fl);
@@ -120,6 +122,8 @@
                 const nm = mk('div', 'dbg-pname'); nm.append(mk('span', 'dbg-dot'), mk('b', '', p.name));
                 if (p.acct) nm.appendChild(mk('span', 'dbg-acct', '👤 ' + p.acct));
                 if (p.role) nm.appendChild(mk('span', 'dbg-badge r-' + p.role, ROLE_JP[p.role]));
+                if (p.test) nm.appendChild(mk('span', 'dbg-badge r-test', '🧪 テスト'));
+                if (p.rankShow && p.rankShow !== 'auto') nm.appendChild(mk('span', 'dbg-badge', p.rankShow === 'show' ? '🏆 出す' : '🙈 ランキングに出さない'));
                 if (p.mute > Date.now()) nm.appendChild(mk('span', 'dbg-badge mute', '⏳ あと' + left(p.mute)));
                 head.append(nm, mk('span', 'dbg-pmeta', `${p.online ? 'オンライン' : ago(p.lastSeen)}・🏆${p.score.toLocaleString()}`));
                 head.onclick = () => { this.open1 = this.open1 === p.pid ? null : p.pid; this.render(); };
@@ -144,6 +148,7 @@
                 this.btn('🗑 データ消去', () => { if (confirm(`「${p.name}」の記録（点・レート・保存した記録・その人の端末の記録）を全部消しますか？\n元にもどせません。`)) this.req('wipe', { pid }); }, 'danger'),
                 p.acct ? this.btn('👤 アカウント消去', () => { if (confirm(`アカウント「${p.acct}」を消しますか？\nこの名前とパスワードでログインできなくなります。元にもどせません。`)) this.req('acctdel', { pid }); }, 'danger') : mk('span', 'dbg-dim', 'アカウントなし')
             ]);
+            if (lv >= 3) row('🏆 ランキング', [['auto', 'ふつう'], ['show', '出す'], ['hide', '出さない']].map(([m, l]) => this.btn(l, () => this.req('rankset', { pid, mode: m }), (p.rankShow || 'auto') === m ? 'on' : '')));
             if (lv >= 3) row('🛠 権限', [['', 'なし'], ['mod', 'モデレーター'], ['sub', '副管理者']].map(([r, l]) => this.btn(l, () => { if (r && !confirm(`「${p.name}」を「${l}」にしますか？`)) return; this.req('role', { pid, role: r }); }, (p.role || '') === r ? 'on' : '')));
             return A;
         },

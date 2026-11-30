@@ -141,7 +141,7 @@ module.exports = async function browserTest() {
             const btns = [...document.querySelectorAll('#home-btns .home-big-btn')]; if (btns.length !== 4 || !document.querySelector('#home-btns .hb-fb')) return false;
             const wait = () => new Promise(r => setTimeout(r, 400));
             btns[2].click(); await wait(); const pop = document.getElementById('hub-popup');
-            const rank = !pop.classList.contains('hidden') && pop.querySelectorAll('.rank-tabs button').length === 4 && !!pop.querySelector('.rank-list');
+            const rank = !pop.classList.contains('hidden') && pop.querySelectorAll('.rank-tabs button').length === 5 && !!pop.querySelector('.rank-list');
             pop.querySelector('.rank-tabs button:nth-child(3)').click(); await wait(); const genre = Home.rankKind === 'g:table' && !!Home.rankData['g:table'];
             Home.rankKind = 'all'; pop.classList.add('hidden');
             document.querySelector('#home-btns .hb-news').click(); await wait(); const news = !!pop.querySelector('.news-list') && !pop.querySelector('.news-guide') && !document.querySelector('#home-btns .hb-badge'); pop.classList.add('hidden');

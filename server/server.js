@@ -118,9 +118,18 @@ app.get('/api/event', (req, res) => res.json({ rule: currentWeeklyRule() }));
 // ランキング上位20件（レート戦をしたことがある人だけ）
 // 🏆 ランキング（全部のゲームの点。kind=week: 今週ふえた点 / all: これまでの点）。token があれば自分の順位も
 function weekId(t = Date.now()) { const d = new Date(t + 9 * 3600 * 1000); const day = (d.getUTCDay() + 6) % 7; return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)).toISOString().slice(0, 10); }
-//   kind=g:inamu / g:table / g:other: ジャンル別（そのジャンルのゲームの点の合計）。点の計算を変えたら SCORE_VER を上げる（前の版の点は数えない）
+//   kind=g:inamu / g:table / g:block / g:rhythm: ジャンル別（そのジャンルのゲームの点の合計）。点の計算を変えたら SCORE_VER を上げる（前の版の点は数えない）
+//   2026-12-01: 「ほかのゲーム」をブロック・リズムに分けた（点はゲームごとに持っているので、計算は変わらない）
+//   🙈 ランキングに出さない人: 権限のある人（管理者・副管理者・モデレーター）・テストアカウント。管理者が人ごとに「出す・出さない」を決められる（d.rankShow）
 const SCORE_VER = 2;
-const SCORE_GENRES = { inamu: ['inamu', 'king', 'farm'], table: ['shogi', 'chess', 'mahjong', 'reversi'], other: ['block', 'rhythm'] };
+const SCORE_GENRES = { inamu: ['inamu', 'king', 'farm'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'] };
+const RANK_KINDS = ['all'].concat(Object.keys(SCORE_GENRES).map(g => 'g:' + g));
+function rankHidden(t, d) {
+    if (!d) return true;
+    if (d.rankShow === 'show') return false;
+    if (d.rankShow === 'hide') return true;
+    return !!(d.role || d.test || Accounts.isAdminToken(t));
+}
 const SCORE_GAMES = [].concat(...Object.values(SCORE_GENRES));
 function scoreOf(d, kind) {
     const sc = d && d.score; if (!sc || sc.ver !== SCORE_VER) return 0;
@@ -133,8 +142,8 @@ let rankCache = { at: 0, lists: {} };
 function rankOf(token) {
     if (Date.now() - rankCache.at > 5000) {
         const lists = {};
-        for (const kind of ['all', 'g:inamu', 'g:table', 'g:other']) {
-            const arr = []; for (const [t, d] of Store.users) { const v = scoreOf(d, kind); if (v > 0) arr.push([t, v]); }
+        for (const kind of RANK_KINDS) {
+            const arr = []; for (const [t, d] of Store.users) { if (rankHidden(t, d)) continue; const v = scoreOf(d, kind); if (v > 0) arr.push([t, v]); }
             arr.sort((a, b) => b[1] - a[1]); lists[kind] = arr.map(x => x[0]);
         }
         rankCache = { at: Date.now(), lists };
@@ -156,7 +165,7 @@ function profileOf(ws, data) {
     const on = [...connectedPlayers.keys()].find(w => w.userToken === t && w.readyState === WebSocket.OPEN);
     const sc = d.score && d.score.ver === SCORE_VER ? d.score : null;
     return { type: 'profile', p: {
-        name: d.name || 'ゲスト', id: on ? on.playerId : null, pid: pidOf(t), online: !!on, activity: on ? playerActivity(on) : null, lastSeen: d.lastSeen || 0,
+        name: d.name || 'ゲスト', id: on ? on.playerId : null, pid: pidOf(t), online: !!on, role: Accounts.isAdminToken(t) ? 'owner' : (d.role || null), test: !!d.test, rankHidden: rankHidden(t, d), activity: on ? playerActivity(on) : null, lastSeen: d.lastSeen || 0,
         acct: !!d.account, since: d.account ? d.account.created || 0 : 0, elo: typeof d.elo === 'number' ? d.elo : START_ELO,
         score: sc ? sc.total : 0, parts: sc ? sc.parts || {} : {}, ranks: rankOf(t), prof: d.prof || null, me: t === ws.userToken
     } };
@@ -165,7 +174,7 @@ app.get('/api/score_ranking', (req, res) => {
     const q = String(req.query.kind || '');
     const kind = q === 'week' ? 'week' : q.startsWith('g:') && SCORE_GENRES[q.slice(2)] ? q : 'all';
     const all = [];
-    for (const [t, d] of Store.users) { const v = scoreOf(d, kind); if (v > 0) all.push({ t, name: d.name || 'ゲスト', score: v }); }
+    for (const [t, d] of Store.users) { if (rankHidden(t, d)) continue; const v = scoreOf(d, kind); if (v > 0) all.push({ t, name: d.name || 'ゲスト', score: v }); }
     all.sort((a, b) => b.score - a.score);
     const token = getUserToken(req);
     const i = token ? all.findIndex(x => x.t === token) : -1;
@@ -173,7 +182,7 @@ app.get('/api/score_ranking', (req, res) => {
 });
 app.get('/api/ranking', (req, res) => {
     const ranking = Array.from(Store.users.values())
-        .filter(d => (d.ratedGames || 0) > 0)
+        .filter(d => (d.ratedGames || 0) > 0 && !d.role && !d.test && d.rankShow !== 'hide')
         .map(d => ({ name: d.name || 'ゲスト', elo: typeof d.elo === 'number' ? d.elo : START_ELO }))
         .sort((a, b) => b.elo - a.elo)
         .slice(0, 20);
@@ -277,8 +286,8 @@ function offlinePlayers() {
     for (const ws of connectedPlayers.keys()) if (ws.userToken) online.add(ws.userToken);
     const out = [];
     for (const [t, d] of Store.users) {
-        if (online.has(t) || !d.account) continue; // アカウントのない人（ゲスト）は出さない（2026-11-29）
-        out.push({ name: d.name || 'ゲスト', elo: typeof d.elo === 'number' ? d.elo : START_ELO, score: scoreOf(d, 'all'), lastSeen: d.lastSeen || 0, rated: d.ratedGames || 0 });
+        if (online.has(t) || !d.account || d.test) continue; // アカウントのない人（ゲスト）・テストアカウントは出さない
+        out.push({ name: d.name || 'ゲスト', role: Accounts.isAdminToken(t) ? 'owner' : (d.role || null), elo: typeof d.elo === 'number' ? d.elo : START_ELO, score: scoreOf(d, 'all'), lastSeen: d.lastSeen || 0, rated: d.ratedGames || 0 });
     }
     out.sort((a, b) => b.lastSeen - a.lastSeen);
     return out.slice(0, 2000);
@@ -307,6 +316,7 @@ function broadcastOnlinePlayers() {
         const playersList = Array.from(byKey.values()).map(([ws, p]) => ({
             id: p.id,
             pid: pidOf(ws.userToken), // 💌 個人チャットの相手の番号（つなぎ直しても変わらない）
+            role: AdminTools.roleOf(ws) || null, test: !!(ws.userToken && (Store.getUser(ws.userToken) || {}).test), // 🎨 名前の色（権限ごと）・テストアカウント
             name: p.name || 'ゲスト',
             elo: playerElo(ws),
             score: scoreOf(ws.userToken ? Store.getUser(ws.userToken) : null, 'all'),

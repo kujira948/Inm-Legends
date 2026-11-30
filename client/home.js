@@ -2,7 +2,7 @@
 // 🏠 ホーム画面の欄（2026-11-29 改）: 左に「🏠 部屋の一覧・📢 お知らせ・🏆 ランキング」のボタンとオンライン・オフライン、
 //   真ん中にゲームのホーム、右に全体チャット、右の壁にゲームの一覧（開け閉めできる）。ボタンを押すと画面にリストが出る
 //   スマホ（せまい画面）は縦に並ぶ。ゲームの一覧は上の「🎮 ゲームを選ぶ」
-//   🏆 ランキング: サーバーの /api/score_ranking（全体・ジャンル別 g:inamu / g:table / g:other）。点は meta.js が計算して送る
+//   🏆 ランキング: サーバーの /api/score_ranking（全体・ジャンル別 g:inamu / g:table / g:block / g:rhythm）。権限のある人・テストアカウントは出ない。点は meta.js が計算して送る
 //   📢 お知らせ: 開発者のお知らせ（news_list）・アカウントの案内・更新情報
 // =====================================================================
 (function () {
@@ -103,7 +103,7 @@
 
         // ---------------- 🏆 ランキング（全体・ジャンル別） ----------------
         //   点は meta.js（Meta.score）。ゲームごとの点（parts）をサーバーが合わせて、ジャンルの順位を出す
-        RANK_KINDS: [['all', '👑 全体'], ['g:inamu', '🥤 いなむー'], ['g:table', '🎲 テーブルゲーム'], ['g:other', '🎮 ほかのゲーム']],
+        RANK_KINDS: [['all', '👑 全体'], ['g:inamu', '🥤 いなむー'], ['g:table', '🎲 テーブルゲーム'], ['g:block', '🟦 ブロック'], ['g:rhythm', '🎵 リズム']],
         async loadRank(kind) {
             kind = kind || this.rankKind;
             try {
@@ -178,7 +178,7 @@
             box.appendChild(head);
             // ランキング（全体・ジャンル別）
             const rk = mk('div', '', 'prof-ranks'), R = p.ranks || {};
-            [['all', '👑 全体'], ['g:inamu', '🥤 いなむー'], ['g:table', '🎲 テーブル'], ['g:other', '🎮 ほか']].forEach(([k, l]) => {
+            [['all', '👑 全体'], ['g:inamu', '🥤 いなむー'], ['g:table', '🎲 テーブル'], ['g:block', '🟦 ブロック'], ['g:rhythm', '🎵 リズム']].forEach(([k, l]) => {
                 const r = R[k] || {}, c = mk('div', '', 'prof-rank');
                 c.append(mk('span', '', 'prof-rank-l', l), mk('b', '', '', r.rank ? `${r.rank}位` : '－'), mk('span', '', 'prof-rank-s', r.of ? `${r.of}人中` : ''));
                 rk.appendChild(c);

@@ -3255,8 +3255,9 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
                 const li = document.createElement('li');
                 li.className = 'home-list-row' + (p.id === myPlayerId ? ' me' : '');
                 const name = document.createElement('span');
-                name.className = 'name';
+                name.className = 'name' + (p.role ? ' role-' + p.role : '') + (p.test ? ' role-test' : ''); // 🎨 権限ごとに名前の背景の色
                 name.textContent = p.name + (p.id === myPlayerId ? '（あなた）' : '');
+                if (p.role || p.test) name.title = { owner: '管理者', sub: '副管理者', mod: 'モデレーター' }[p.role] || 'テストアカウント';
                 const right = document.createElement('span'); // いま何をしているか・スコアは、カーソルを合わせたときだけ出す
                 right.className = 'pl-info';
                 const badge = document.createElement('span');
@@ -3307,7 +3308,7 @@ function updateOfflinePlayersUI(players, now) {
     players.forEach(p => {
         const li = document.createElement('li');
         li.className = 'home-list-row offline';
-        const name = document.createElement('span'); name.className = 'name'; name.textContent = p.name;
+        const name = document.createElement('span'); name.className = 'name' + (p.role ? ' role-' + p.role : ''); name.textContent = p.name;
         const right = document.createElement('span'); right.className = 'pl-info'; // 最後に来た時間・スコアは、カーソルを合わせたときだけ出す
         const seen = document.createElement('span'); seen.className = 'status-badge status-offline'; seen.textContent = relTime(p.lastSeen, now);
         const elo = document.createElement('span'); elo.className = 'elo'; elo.textContent = `🏆${(p.score || 0).toLocaleString()}`; elo.title = 'ランキングの点（全部のゲーム）';

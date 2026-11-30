@@ -4,7 +4,7 @@ const { sleep, ok, startServer } = require('./lib');
 
 module.exports = async function serverTest() {
     console.log('■ サーバー');
-    const srv = await startServer(3871, { ADMIN_KEY: 'test-admin-key' });
+    const srv = await startServer(3871, { ADMIN_KEY: 'test-admin-key', TEST_IDLE_MS: '1500', TEST_SWEEP_MS: '400' });
     const base = 'http://localhost:3871';
     const client = (name, token) => new Promise(res => {
         const ws = new WebSocket('ws://localhost:3871');
@@ -227,8 +227,8 @@ module.exports = async function serverTest() {
             ok(rk.list.length >= 2 && rk.list[0].name === 'A' && rk.list[0].score === 500 && rk.me.rank === 2, 'ランキング: 点の高い順・自分の順位');
             const wk = await (await fetch(base + '/api/score_ranking?kind=week')).json();
             ok(wk.list[0].score === 500, 'ランキング: 今週の点');
-            const gi = await (await fetch(base + '/api/score_ranking?kind=g:inamu')).json(), gt = await (await fetch(base + '/api/score_ranking?kind=g:table')).json(), go = await (await fetch(base + '/api/score_ranking?kind=g:other')).json();
-            ok(gi.list[0].name === 'A' && gi.list[0].score === 150 && gt.list[0].score === 300 && go.list[0].name === 'B' && go.list[0].score === 300 && go.list[1].score === 50, 'ランキング: ジャンル別（いなむー・テーブルゲーム・ほかのゲーム）');
+            const gi = await (await fetch(base + '/api/score_ranking?kind=g:inamu')).json(), gt = await (await fetch(base + '/api/score_ranking?kind=g:table')).json(), go = await (await fetch(base + '/api/score_ranking?kind=g:block')).json(), gr = await (await fetch(base + '/api/score_ranking?kind=g:rhythm')).json();
+            ok(gi.list[0].name === 'A' && gi.list[0].score === 150 && gt.list[0].score === 300 && go.list[0].name === 'B' && go.list[0].score === 300 && go.list[1].score === 50 && gr.kind === 'g:rhythm' && !gr.list.length, 'ランキング: ジャンル別（いなむー・テーブルゲーム・ブロック・リズム）');
             await sleep(2100);
             A.send(JSON.stringify({ type: 'score_report', total: 999999, ver: 2, parts: {} })); await sleep(250);
             const rk2 = await (await fetch(base + '/api/score_ranking?kind=all')).json();
@@ -296,6 +296,29 @@ module.exports = async function serverTest() {
             ok((await adm(N, 'list')).ok === true, 'モデレーターは一覧を見られる');
             ok((await adm(N, 'wipe', { pid: pM.pid })).ok === false && (await adm(N, 'timeout', { pid: pM.pid, min: 5 })).ok === false, 'モデレーターは、データ消去や管理者へのタイムアウトはできない');
             ok((await adm(N, 'role', { pid: pM.pid, role: '' })).ok === false, 'モデレーターは権限を渡せない');
+            // 🙈 権限のある人はランキングに出ない・管理者が「出す」にできる・名前の色のための role が一覧にのる
+            {
+                N.send(JSON.stringify({ type: 'score_report', total: 777, ver: 2, parts: { shogi: 777 } })); await sleep(2300);
+                const inRank = async () => (await (await fetch(base + '/api/score_ranking?kind=all')).json()).list.some(x => x.score === 777);
+                const r1 = await inRank();
+                const onl = (last(N, 'online_players_update') || { players: [] }).players.find(p => p.name === 'Other') || {};
+                ok(!r1 && onl.role === 'mod', '🙈 権限のある人（モデレーター）はランキングに出ない・一覧に role がのる（名前の色）');
+                ok((await adm(M, 'rankset', { pid: pN.pid, mode: 'show' })).ok && await new Promise(r => setTimeout(r, 5200, 1)) && await inRank(), '🏆 管理者が「ランキングに出す」にできる');
+                ok((await adm(N, 'rankset', { pid: pM.pid, mode: 'show' })).ok === false, '🏆 ランキングの設定は管理者だけ');
+                await adm(M, 'rankset', { pid: pN.pid, mode: 'auto' });
+                // 🧪 テストアカウント: 管理者が作れる・ログインできる・だれも使わなくなったら消える
+                const tr = await adm(M, 'mktest');
+                ok(tr.ok && tr.test && /^test-/.test(tr.test.name) && (await adm(N, 'mktest')).ok === false, '🧪 管理者はテストアカウントを作れる（ほかの人は作れない）');
+                const T = await client('TT', 'ci_T_' + Date.now()); await sleep(150);
+                T.send(JSON.stringify({ type: 'acct_login', name: tr.test.name, pass: tr.test.pass })); await sleep(300);
+                const tok = (last(T, 'acct_ok') || {}).token;
+                ok(!!tok, '🧪 テストアカウントでログインできる');
+                T.close(); await sleep(2600);
+                const T2 = await client('TT2', 'ci_T2_' + Date.now()); await sleep(150);
+                T2.send(JSON.stringify({ type: 'acct_login', name: tr.test.name, pass: tr.test.pass })); await sleep(300);
+                ok(!last(T2, 'acct_ok') && !(await adm(M, 'list', { q: tr.test.name })).players.list.some(p => p.acct === tr.test.name), '🧪 テストアカウントは使い捨て（だれも使わなくなったら消える）');
+                T2.close();
+            }
             await adm(M, 'role', { pid: pN.pid, role: '' });
             // 📮 意見箱: 権限のある人（オンライン）にすぐ届く・続けては送れない・一覧に出る・オフラインだった人には次につないだときに届く
             {

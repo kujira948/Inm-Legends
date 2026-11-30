@@ -2201,7 +2201,7 @@ button.bk-mode { cursor: pointer; }
 #offline-players-list .home-list-row .name { color: #b8c0cc; }
 /* 🏆 ランキング */
 .rank-how { margin-left: auto; background: none; border: 1px solid #3a4565; color: #9aa7c7; border-radius: 50%; width: 22px; height: 22px; font-size: 0.75rem; cursor: pointer; padding: 0; }
-.rank-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.rank-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .rank-tabs button { flex: 1; background: #1b2236; color: #cfd8ea; border: 1px solid #3a4565; border-radius: 8px; padding: 5px; font-weight: bold; font-size: 0.78rem; cursor: pointer; }
 .rank-tabs button.on { background: linear-gradient(#3d5a99, #2a3f70); border-color: #ffd700; color: #fff; }
 .rank-row { display: flex; align-items: center; gap: 6px; }
@@ -2771,3 +2771,11 @@ body.sk-home #bg-canvas { opacity: 0.35; }
 /* 🏠 オンライン・オフラインの欄: 中身の高さに合わせる（下の余白をなくす）。多いときは、この欄の中で動かす */
 #menu.home-layout > .home-online { align-self: start; max-height: 100%; }
 @media (min-width: 1001px) { #menu.home-layout > .home-online .home-list { max-height: none; overflow: visible; } }
+
+/* ===== 🎨 権限ごとの名前の背景（オンライン・オフラインの一覧）・🧪 テストアカウント（2026-12-01） ===== */
+.home-list-row .name.role-owner, .home-list-row .name.role-sub, .home-list-row .name.role-mod, .home-list-row .name.role-test { flex: 0 1 auto !important; padding: 0 6px; border-radius: 6px; font-weight: bold; }
+.home-list-row .name.role-owner { background: linear-gradient(90deg, #b8860b, #e0b020); color: #1a1200 !important; }
+.home-list-row .name.role-sub { background: linear-gradient(90deg, #6b3fb5, #8a5cd6); color: #fff !important; }
+.home-list-row .name.role-mod { background: linear-gradient(90deg, #1f5fa8, #3d7ccf); color: #fff !important; }
+.home-list-row .name.role-test { background: #3a4252; color: #c8d0dc !important; font-style: italic; }
+.dbg-badge.r-test { background: #3a4252; color: #c8d0dc; }

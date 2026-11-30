@@ -67,7 +67,7 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets, reti
         ws.acctToken = token;
         const d = accountOf(token);
         if (!d) return;
-        if (!d.account.dev && ws.devId) { d.account.dev = ws.devId; Store.setUser(token, d); } // 前からのアカウント: 作った端末の番号がわからないので、はじめての端末を残す
+        if (!d.account.dev && ws.devId && !d.test) { d.account.dev = ws.devId; Store.setUser(token, d); } // 前からのアカウント: 作った端末の番号がわからないので、はじめての端末を残す
         const cur = active.get(token);
         const isActive = !cur || cur === ws || cur.readyState !== WebSocket.OPEN;
         if (isActive) active.set(token, ws);
@@ -194,5 +194,18 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets, reti
     }
     // 🛠 アカウントを消したとき（admin-tools.js）: 遊んでいる端末の記録を忘れる
     function forget(token) { active.delete(token); }
-    return { handle, onRegister, onClose, isAdmin, isAdminToken, forget, _active: active };
+    // 🧪 テストアカウント（管理者が作る・使い捨て）: test-xxxxx と、ランダムのパスワード。admin-tools.js が、使い終わったら消す
+    function createTest() {
+        let name; do { name = 'test-' + crypto.randomBytes(3).toString('hex').slice(0, 5); } while (findToken(keyOf(name)));
+        const pass = crypto.randomBytes(6).toString('base64').replace(/[^A-Za-z0-9]/g, 'x').slice(0, 8);
+        const token = 'test_' + crypto.randomBytes(9).toString('hex');
+        const d = getOrCreateUser(token);
+        const salt = crypto.randomBytes(16).toString('hex');
+        d.name = 'テスト' + name.slice(5);
+        d.account = { name, key: keyOf(name), salt, hash: hash(pass, salt), created: now(), test: true };
+        d.test = { at: now() };
+        Store.setUser(token, d);
+        return { token, name, pass, display: d.name };
+    }
+    return { handle, onRegister, onClose, isAdmin, isAdminToken, forget, createTest, _active: active };
 };
