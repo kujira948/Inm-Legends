@@ -340,6 +340,7 @@
             result(G, d) {
                 inc(G, 'played');
                 if (d.random) inc(G, 'randomPlays');
+                if (d.custom) return; // ✏ クリエイト譜面は、実績には数えない（遊んだ回数だけ）
                 if (d.failed) { inc(G, 'failed'); return; }
                 const clear = d.score >= 700000;
                 if (clear && !d.random) G['c_' + d.song] = true;
@@ -714,7 +715,7 @@
         playReward(game, data) {
             const d = today(), r = Object.assign({ day: '', got: 0 }, load(K.reward, {}));
             if (r.day !== d) { r.day = d; r.got = 0; }
-            if (r.got >= PLAY_REWARD_MAX || data.failed) return;
+            if (r.got >= PLAY_REWARD_MAX || data.failed || data.custom) return; // クリエイト譜面はもらえない
             const win = !!(data.win || data.clear || data.cleared || (data.rank && /^[SA]/.test(data.rank)) || data.place === 1);
             const n = Math.min(PLAY_REWARD_MAX - r.got, win ? PLAY_REWARD.win : PLAY_REWARD.play);
             r.got += n; save(K.reward, r);

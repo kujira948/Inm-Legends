@@ -447,6 +447,13 @@ module.exports = async function browserTest() {
         await A(`window.__rh = setInterval(() => { const R = RhythmGame, P = R.play; if (!P) return; const t = R.now(); for (const n of P.notes) if (!n.done && !n.holding && Math.abs(n.t - t) < 0.02) { R.hit(n.lane, n.type === 'flick'); if (n.type === 'hold') setTimeout(() => R.release(n.lane), (n.end - n.t) * 1000 + 30); } }, 8); 1`);
         await sleep(5000);
         ok(await A(`RhythmGame.play.judge.perfect > 0 && RhythmGame.play.judge.miss === 0`), '音ゲー: タイミングよく押すと PERFECT になる');
+        // ✏ クリエイト譜面: 置く・消す・もどす・共有コード・自動でつくる・遊ぶ（自己ベストには入らない）
+        ok(await A(`(() => { const okc = window.confirm; window.confirm = () => true; RhythmGame.stop(); RhythmEdit.open(); const E = RhythmEdit, b = E.beat();
+            E.chart = E.fresh('march'); E.renderBar(); E.addNote({ t: b, lane: 0, type: 'tap' }); E.push(); E.addNote({ t: b * 2, lane: 1, type: 'hold', end: b * 3 }); E.doUndo(); const undo = E.chart.notes.length === 1;
+            E.addNote({ t: b * 2, lane: 1, type: 'hold', end: b * 3 }); const back = E.decode(E.code()); const share = back && back.notes.length === 2 && back.notes[1].type === 'hold';
+            const opt = E.el.song.options[0].textContent.includes('田植え');
+            E.tryPlay(); const p = RhythmGame.play, played = p && p.custom && p.notes.length === 2 && RhythmGame.el.title.textContent.includes('クリエイト譜面');
+            RhythmGame.stop(); RhythmGame.toSetup(); window.confirm = okc; return undo && share && opt && played; })()`), '✏ クリエイト譜面: 置く・もどす・共有コード・自分の譜面で遊ぶ');
         ok(await A(`(() => { const P = { judge: { perfect: 2, great: 1, good: 1, miss: 0 }, points: 2 + 0.7 + 0.4 }; return Math.abs(RhythmGame.acc(P) - 77.5) < 0.01; })()`), '音ゲー: 精度（PERFECT 100%・GREAT 70%・GOOD 40%）');
         {
             const r = await A(`(() => {

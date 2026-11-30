@@ -100,7 +100,8 @@ async function launchBrowser(debugPort) {
         ev.sessionId = sessionId;
         return ev;
     }
-    return { open, call, errors, close: () => { try { cdp.close(); } catch (e) {} try { proc.kill(); } catch (e) {} } };
+    // Windows では子のプロセス（描く係など）が残ることがあるので、まとめて止める
+    return { open, call, errors, close: () => { try { cdp.close(); } catch (e) {} try { if (process.platform === 'win32') require('child_process').spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' }); else proc.kill(); } catch (e) {} } };
 }
 
 module.exports = { ROOT, sleep, ok, failCount, startServer, launchBrowser };

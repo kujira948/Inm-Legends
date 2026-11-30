@@ -110,6 +110,7 @@
                     <div class="bg-row"><span class="bg-label">ノーツの速さ</span><div class="bg-choice"><button id="rh-spd-down">－</button><b id="rh-spd"></b><button id="rh-spd-up">＋</button></div></div>
                     <div class="bg-row"><span class="bg-label">タイミング調整</span><div class="bg-choice"><button id="rh-off-down">早く</button><b id="rh-off"></b><button id="rh-off-up">遅く</button><button id="rh-calib" class="rh-calib-btn">⏱ ずれを測る</button></div></div>
                     <button id="rh-btn-start" class="bg-big">▶ スタート</button>
+                    <div class="bg-choice rh-create-row"><button id="rh-btn-create">✏ クリエイト譜面（譜面をつくる・自分の譜面で遊ぶ）</button></div>
                     <button id="rh-btn-close" class="bg-back">🏠 ホーム</button>
                 </div>
                 <div id="rh-game" hidden>
@@ -130,6 +131,7 @@
             $('rh-off-up').onclick = () => { this.offset = Math.round((this.offset + 0.01) * 100) / 100; this.saveSet(); };
             $('rh-btn-start').onclick = () => this.start();
             $('rh-calib').onclick = () => this.start({ calib: true });
+            $('rh-btn-create').onclick = () => window.RhythmEdit && RhythmEdit.open();
             $('rh-btn-close').onclick = () => this.close();
             $('rh-btn-exit').onclick = () => this.toSetup();
             window.addEventListener('keydown', e => this.key(e, true));
@@ -172,16 +174,20 @@
         },
 
         start(opts) {
-            const calib = !!(opts && opts.calib);
+            this.lastOpts = opts || null;
+            const calib = !!(opts && opts.calib), custom = opts && opts.custom; // custom: ✏ クリエイト譜面（rhythm-edit.js）{ name, song, lanes, notes }
             if (!calib && this.songIdx > SONGS.length) this.songIdx = SONGS.length;
             const random = this.songIdx >= SONGS.length;
-            const song = calib ? { id: 'calib', name: '⏱ ずれを測る', bpm: 100, seed: 1 } : random ? { id: 'random', name: 'ランダム曲', bpm: 100 + Math.floor(Math.random() * 80), len: 60, seed: Math.floor(Math.random() * 1e6) } : SONGS[this.songIdx];
-            LANES = !calib && this.diff >= APPEND ? 6 : 4; KEYS = LANES === 6 ? KEYS6 : KEYS4; // APPEND は6レーン
-            const chart = calib ? { beat: 0.6, len: 2 + 24 * 0.6 + 1, notes: Array.from({ length: 24 }, (_, i) => ({ t: 2 + i * 0.6, lane: i % 2 ? 2 : 1, type: 'tap' })) } : makeChart(song, this.diff, song.seed);
+            const cs = custom && SONGS.find(s => s.id === custom.song);
+            const song = calib ? { id: 'calib', name: '⏱ ずれを測る', bpm: 100, seed: 1 } : cs ? { id: 'custom', songId: cs.id, name: '✏ ' + (custom.name || 'クリエイト譜面'), bpm: cs.bpm, seed: cs.seed } : random ? { id: 'random', name: 'ランダム曲', bpm: 100 + Math.floor(Math.random() * 80), len: 60, seed: Math.floor(Math.random() * 1e6) } : SONGS[this.songIdx];
+            LANES = cs ? (custom.lanes === 6 ? 6 : 4) : !calib && this.diff >= APPEND ? 6 : 4; KEYS = LANES === 6 ? KEYS6 : KEYS4; // APPEND は6レーン
+            const chart = calib ? { beat: 0.6, len: 2 + 24 * 0.6 + 1, notes: Array.from({ length: 24 }, (_, i) => ({ t: 2 + i * 0.6, lane: i % 2 ? 2 : 1, type: 'tap' })) }
+                : cs ? { beat: 60 / cs.bpm, len: (window.Music ? Music.compose(Music.SONGS[cs.id]).len : cs.len) + 1.2, notes: custom.notes.filter(n => n.lane < LANES).map(n => ({ ...n })).sort((a, b) => a.t - b.t) }
+                : makeChart(song, this.diff, song.seed);
             const total = chart.notes.reduce((s, n) => s + (n.type === 'hold' ? 2 : 1), 0);
-            this.play = { song, chart, total, notes: chart.notes.map(n => ({ ...n, done: false, holding: false })), judge: { perfect: 0, great: 0, good: 0, miss: 0 }, points: 0, combo: 0, maxCombo: 0, last: null, fx: [], t0: 0, nextBeat: 0, lanesDown: new Array(LANES).fill(false), flickMod: false, ended: false, parts: [], beams: new Array(LANES).fill(0), missAt: new Array(LANES).fill(0), mile: null, audioT0: 0, hp: 100, calib, diffs: [] };
+            this.play = { custom: !!cs, song, chart, total, notes: chart.notes.map(n => ({ ...n, done: false, holding: false })), judge: { perfect: 0, great: 0, good: 0, miss: 0 }, points: 0, combo: 0, maxCombo: 0, last: null, fx: [], t0: 0, nextBeat: 0, lanesDown: new Array(LANES).fill(false), flickMod: false, ended: false, parts: [], beams: new Array(LANES).fill(0), missAt: new Array(LANES).fill(0), mile: null, audioT0: 0, hp: 100, calib, diffs: [] };
             this.el.setup.hidden = true; this.el.game.hidden = false; this.el.dialog.hidden = true;
-            this.el.title.textContent = calib ? '⏱ ずれを測る（音に合わせて、線に重なったら押す）' : `🎵 ${song.name}（${DIFFS[this.diff].name} Lv${levelOf(song, this.diff)}）BPM ${song.bpm}`;
+            this.el.title.textContent = calib ? '⏱ ずれを測る（音に合わせて、線に重なったら押す）' : cs ? `${song.name}（クリエイト譜面・${LANES}レーン・${chart.notes.length}ノーツ）BPM ${song.bpm}` : `🎵 ${song.name}（${DIFFS[this.diff].name} Lv${levelOf(song, this.diff)}）BPM ${song.bpm}`;
             this.layout();
             try { if (window.SoundManager) { SoundManager.init(); if (SoundManager.ctx) SoundManager.ctx.resume(); } } catch (e) {}
             this.play.t0 = performance.now() / 1000 + 1.2; // 1.2秒後に0秒
@@ -195,7 +201,7 @@
                 chart.notes.forEach(n => { const o = ctx.createOscillator(), g = ctx.createGain(), t = at + n.t; o.type = 'square'; o.frequency.value = 1760; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.07); });
                 this.play.audioT0 = at;
             } else if (window.Music && ctx && ctx.state === 'running') {
-                const def = song.id === 'random' ? Music.randomSong(song.seed, song.bpm) : Music.SONGS[song.id];
+                const def = song.id === 'random' ? Music.randomSong(song.seed, song.bpm) : Music.SONGS[song.songId || song.id];
                 if (def) { this.music = Music.play(def, { at: ctx.currentTime + 1.2, vol: 0.75 }); if (this.music) this.play.audioT0 = this.music.at; }
             }
             const loop = () => { this.raf = requestAnimationFrame(loop); this.update(); this.draw(); };
@@ -219,7 +225,7 @@
         mark(g, lane) {
             const P = this.play;
             P.judge[g]++;
-            if (g === 'miss') { P.combo = 0; snd('miss', { gap: 60 }); P.hp -= HP_MISS[this.diff] || 7; P.hpHit = performance.now(); if (P.hp <= 0 && !P.ended) { P.hp = 0; this.fail(); } }
+            if (g === 'miss') { P.combo = 0; snd('miss', { gap: 60 }); P.hp -= HP_MISS[this.diff] || 7; P.hpHit = performance.now(); if (P.hp <= 0 && !P.ended && !P.custom) { P.hp = 0; this.fail(); } } // クリエイト譜面は、HPが0でも続ける
             else { P.combo++; P.maxCombo = Math.max(P.maxCombo, P.combo); P.points += { perfect: 1, great: 0.7, good: 0.4 }[g]; P.hp = Math.min(100, P.hp + HP_GAIN * (g === 'good' ? 0.5 : 1)); }
             P.last = { g, at: performance.now() };
             if (g !== 'miss') { P.fx.push({ lane, at: performance.now(), g }); this.spark(lane, g); }
@@ -370,22 +376,23 @@
             const rank = P.failed ? 'F' : score >= 950000 ? 'S' : score >= 900000 ? 'A' : score >= 800000 ? 'B' : score >= 700000 ? 'C' : 'D';
             const fc = !P.failed && P.judge.miss === 0, ap = fc && P.judge.great === 0 && P.judge.good === 0;
             let nb = false;
-            if (P.song.id !== 'random' && !P.failed) {
+            if (P.song.id !== 'random' && P.song.id !== 'custom' && !P.failed) {
                 const b = this.bests(), k = P.song.id + ':' + this.diff;
                 if (!b[k] || score > b[k].score) { b[k] = { score, rank, fc, ap, acc: Math.round(this.acc(P) * 100) / 100 }; nb = true; try { localStorage.setItem('inamu_rhythm_best', JSON.stringify(b)); } catch (e) {} }
             }
             try { if (window.SoundManager) SoundManager.sfx('ui', rank === 'S' || rank === 'A' ? 'win' : 'achieve', { gap: 0 }); } catch (e) {}
-            if (window.Meta) Meta.emit('rhythm', 'result', { song: P.song.id, random: P.song.id === 'random', diff: this.diff, score, rank, fc, ap, maxCombo: P.maxCombo, failed: !!P.failed });
+            if (window.Meta) Meta.emit('rhythm', 'result', { song: P.song.id, random: P.song.id === 'random' || P.song.id === 'custom', custom: P.song.id === 'custom', diff: this.diff, score, rank, fc, ap, maxCombo: P.maxCombo, failed: !!P.failed });
             const body = this.el.dialogBody; body.innerHTML = '';
-            const h = document.createElement('h3'); h.textContent = `${P.song.name}（${DIFFS[this.diff].name}）`;
+            const h = document.createElement('h3'); h.textContent = P.custom ? `${P.song.name}（クリエイト譜面）` : `${P.song.name}（${DIFFS[this.diff].name}）`;
             const big = document.createElement('div'); big.className = 'rh-res-score'; big.textContent = P.failed ? `💔 FAILED（${score.toLocaleString()}）` : `${score.toLocaleString()}　${rank}`;
             const tag = document.createElement('div'); tag.className = 'rh-res-tag'; tag.textContent = (ap ? 'ALL PERFECT！' : fc ? 'FULL COMBO！' : '') + (nb ? '　自己ベスト更新！' : '');
             const tb = document.createElement('div'); tb.className = 'mj-deltas';
             [['🎯 精度', `${this.acc(P).toFixed(2)}%`], ['PERFECT', P.judge.perfect], ['GREAT', P.judge.great], ['GOOD', P.judge.good], ['MISS', P.judge.miss], ['最大コンボ', P.maxCombo]].forEach(([a, b]) => { const r = document.createElement('div'); const x = document.createElement('span'); x.textContent = a; const y = document.createElement('b'); y.textContent = b; r.append(x, y); tb.appendChild(r); });
             const row = document.createElement('div'); row.className = 'bg-choice';
-            const again = document.createElement('button'); again.textContent = 'もう一度'; again.onclick = () => this.start();
+            const again = document.createElement('button'); again.textContent = 'もう一度'; again.onclick = () => this.start(this.lastOpts && this.lastOpts.custom ? this.lastOpts : undefined);
             const back = document.createElement('button'); back.textContent = '曲をえらぶ'; back.onclick = () => this.toSetup();
             row.append(again, back);
+            if (P.custom && window.RhythmEdit) { const ed = document.createElement('button'); ed.textContent = '✏ 譜面づくりにもどる'; ed.onclick = () => { this.stop(); this.el.dialog.hidden = true; RhythmEdit.open(); }; row.appendChild(ed); }
             body.append(h, big, tag, tb, row);
             this.el.dialog.hidden = false;
         },
@@ -601,6 +608,7 @@
         [[0, 0.7], [1, 0.35], [2, 0.8], [3, 0.5]].forEach(([l, k]) => RG.noteBar(x, laneX, l, H * k, lanes[l], H, 0));
         NOTE_ST = keep; x.shadowBlur = 0;
     };
+    RG.SONGS = SONGS; RG.DIFFS = DIFFS; RG.makeChart = makeChart; // ✏ クリエイト譜面（rhythm-edit.js）から使う
     window.RhythmGame = RG;
     window.RhythmChart = makeChart;
 })();
