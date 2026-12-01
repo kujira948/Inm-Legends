@@ -37,7 +37,8 @@
                 if (i.first && i.sec !== 'intro') add(0, { ch: 'crash' });
                 if (i.fill) for (let s = 8; s < 16; s++) add(s, { ch: 'snare', v: 0.35 + (s - 8) * 0.08 });
             },
-            bass: [[0, 'r', 4], [4, 'f', 4], [8, 'r', 4], [12, 'f', 4]],
+            bass: [[0, 'r', 3], [4, 'f', 3], [8, 'r', 3], [12, 't', 2], [14, 'a', 2, 0.8]],
+            bassB: [[0, 'r', 2], [2, 'f', 2, 0.8], [4, 'o', 2], [6, 'f', 2, 0.8], [8, 'r', 2], [10, 't', 2, 0.8], [12, 'f', 2], [14, 'a', 2, 0.8]],
             chord: { at: [2, 6, 10, 14], len: 1 }
         },
         cola: {
@@ -53,7 +54,8 @@
                 if (i.first && i.sec !== 'intro') add(0, { ch: 'crash' });
                 if (i.fill) [12, 13, 14, 15].forEach((s, k) => add(s, { ch: 'snare', v: 0.5 + k * 0.12 }));
             },
-            bass: [[0, 'r', 2], [2, 'o', 2], [4, 'r', 2], [6, 'o', 2], [8, 'r', 2], [10, 'o', 2], [12, 'f', 2], [14, 'o', 2]],
+            bass: [[0, 'r', 3], [3, 'r', 1, 0.7], [4, 'o', 2], [6, 'r', 2], [8, 'f', 2], [10, 'o', 1, 0.7], [11, 'r', 2], [14, 'a', 2, 0.8]],
+            bassB: [[0, 'r', 2], [2, 'o', 1, 0.7], [3, 'r', 1], [4, 't', 2], [6, 'f', 1, 0.8], [7, 'o', 1, 0.7], [8, 'r', 2], [10, 's', 2, 0.8], [12, 'f', 2], [14, 'a', 1, 0.8], [15, 'o', 1, 0.7]],
             chord: { at: [0], len: 16, pad: true, stab: [6, 14] }
         },
         secret: {
@@ -69,7 +71,8 @@
                 if (i.first && i.sec !== 'intro') add(0, { ch: 'crash' });
                 if (i.fill) for (let s = 8; s < 16; s++) add(s, { ch: 'snare', v: 0.4 + (s - 8) * 0.07 });
             },
-            bass: [[0, 'r', 3], [3, 'r', 3], [6, 'r', 2], [8, 'f', 2], [10, 'r', 3], [13, 'o', 3]],
+            bass: [[0, 'r', 2], [2, 'r', 2, 0.8], [4, 'o', 1], [6, 'r', 2, 0.8], [8, 'r', 2], [10, 'f', 2, 0.8], [12, 'r', 2], [14, 'a', 2, 0.8]],
+            bassB: [[0, 'r', 1], [1, 'r', 1, 0.6], [2, 'o', 2], [4, 'r', 1], [5, 'r', 1, 0.6], [6, 'f', 2], [8, 'r', 1], [9, 'r', 1, 0.6], [10, 'o', 2], [12, 't', 2], [14, 'a', 2, 0.8]],
             chord: { at: [0], len: 16, pad: true }
         }
     };
@@ -86,7 +89,8 @@
             if (i.first && i.sec !== 'intro') add(0, { ch: 'crash', v: 0.7 });
             if (i.fill) [12, 13, 14, 15].forEach((s, k) => add(s, { ch: 'taiko', v: 0.5 + k * 0.15 }));
         },
-        bass: [[0, 'r', 6], [8, 'f', 6]],
+        bass: [[0, 'r', 6], [6, 'f', 2, 0.7], [8, 'o', 4], [12, 'f', 2, 0.8], [14, 'a', 2, 0.7]],
+        bassB: [[0, 'r', 3], [3, 'r', 1, 0.6], [4, 'f', 4], [8, 'r', 3], [11, 'f', 1, 0.6], [12, 'o', 2], [14, 'a', 2, 0.8]],
         chord: { at: [0], len: 16, pad: true }
     };
     STYLES.neon = {
@@ -103,7 +107,8 @@
             if (i.first && i.sec !== 'intro') add(0, { ch: 'crash' });
             if (i.fill) for (let s = 8; s < 16; s++) add(s, { ch: 'snare', v: 0.35 + (s - 8) * 0.08 });
         },
-        bass: [[0, 'r', 1], [2, 'o', 2], [6, 'o', 2], [10, 'o', 2], [14, 'o', 2]],
+        bass: [[0, 'r', 1], [2, 'o', 2], [4, 'r', 1, 0.7], [6, 'o', 2], [8, 'r', 1], [10, 'o', 2], [12, 'f', 1, 0.7], [14, 'o', 2]],
+        bassB: [[0, 'r', 1], [2, 'o', 1], [3, 'r', 1, 0.5], [4, 'r', 1], [6, 'o', 1], [8, 'r', 1], [10, 'o', 1], [11, 'f', 1, 0.5], [12, 't', 1], [14, 'o', 1], [15, 'a', 1, 0.6]],
         chord: { at: [3, 11], len: 1 }
     };
     // ================= 🎻 楽器（音色）と、増やすパート =================
@@ -229,7 +234,8 @@
             if (i.first && i.sec !== 'intro') add(0, { ch: 'crash', v: 0.45 });
             if (i.fill) [14, 15].forEach(s => add(s, { ch: 'snare', v: 0.4 }));
         },
-        bass: [[0, 'r', 5], [7, 'f', 2], [10, 'o', 2], [12, 'f', 3]],
+        bass: [[0, 'r', 5], [6, 't', 1, 0.6], [7, 'f', 2], [10, 's', 2, 0.8], [12, 'f', 2], [14, 'a', 2, 0.8]],
+        bassB: [[0, 'r', 3], [4, 't', 3], [7, 'f', 1, 0.6], [8, 's', 3], [12, 'f', 2], [14, 'a', 2, 0.8]],
         chord: { at: [0], len: 16, pad: true },
         inst: {
             kit: 'lofi',
@@ -262,7 +268,8 @@
             if (i.first && i.sec !== 'intro') add(0, { ch: 'crash' });
             if (i.fill) [12, 13, 14, 15].forEach((s, k) => add(s, { ch: 'snare', v: 0.5 + k * 0.15 }));
         },
-        bass: [[0, 'r', 2], [2, 'o', 2], [4, 'r', 2], [6, 'o', 2], [8, 'r', 2], [10, 'o', 2], [12, 'f', 2], [14, 'o', 2]],
+        bass: [[0, 'r', 2], [2, 'o', 2], [4, 'r', 2], [6, 'o', 2], [8, 'r', 2], [10, 'o', 2], [12, 'f', 2], [14, 'a', 2]],
+        bassB: [[0, 'r', 2], [2, 't', 2], [4, 'f', 2], [6, 'o', 2], [8, 'r', 2], [10, 't', 2], [12, 'f', 2], [14, 'a', 2]],
         chord: { at: [], len: 1 },
         inst: {
             kit: 'chip',
@@ -293,7 +300,8 @@
             if (i.first && i.sec !== 'intro') add(0, { ch: 'crash' });
             if (i.fill) for (let s = 8; s < 16; s++) add(s, { ch: 'snare', v: 0.45 + (s - 8) * 0.08 });
         },
-        bass: [[0, 'r', 2], [2, 'r', 2], [4, 'r', 2], [6, 'r', 2], [8, 'r', 2], [10, 'r', 2], [12, 'f', 2], [14, 'o', 2]],
+        bass: [[0, 'r', 2], [2, 'r', 2, 0.8], [4, 'r', 2], [6, 'r', 2, 0.8], [8, 'r', 2], [10, 'r', 2, 0.8], [12, 'f', 2], [14, 'a', 2]],
+        bassB: [[0, 'r', 2], [2, 'o', 2, 0.8], [4, 'r', 2], [6, 'f', 2, 0.8], [8, 'r', 2], [10, 'o', 2, 0.8], [12, 't', 2], [14, 'a', 2]],
         chord: { at: [], len: 1 },
         inst: {
             lead: [{ w: 'sawtooth', det: [-6, 6], v: 0.02, dist: 6, lp: 3400, q: 1, a: 0.005, d: 0.1, s: 0.8, r: 0.08, vib: [5.5, 22, 0.25], bend: 0.97 }, { w: 'square', v: 0.005, oct: -12, dist: 3, lp: 2000, d: 0.1, s: 0.6, r: 0.06 }],
@@ -333,6 +341,7 @@
             if (i.fill) for (let s = (i.sec === 'B' ? 0 : 8); s < 16; s += (s < 8 ? 2 : 1)) add(s, { ch: 'snare', v: 0.3 + s * 0.04 });   // だんだん細かく
         },
         bass: [[2, 'r', 2], [6, 'r', 2], [10, 'r', 2], [14, 'r', 2]],
+        bassB: [[1, 'r', 1, 0.6], [2, 'r', 1], [3, 'o', 1, 0.7], [5, 'r', 1, 0.6], [6, 'r', 1], [7, 'o', 1, 0.7], [9, 'r', 1, 0.6], [10, 'r', 1], [11, 'o', 1, 0.7], [13, 'r', 1, 0.6], [14, 'r', 1], [15, 'a', 1, 0.7]],
         chord: { at: [0], len: 16, pad: true },
         inst: {
             lead: [{ w: 'sawtooth', det: [-22, -11, 0, 11, 22], v: 0.026, lp: 5000, a: 0.005, d: 0.15, s: 0.7, r: 0.12 }, { w: 'square', v: 0.006, oct: 12, lp: 4000, d: 0.1, s: 0.5, r: 0.08 }],
@@ -371,6 +380,12 @@
         return { id: 'random', name: 'ランダム曲', bpm, key: (scale === 'minor' ? 55 : 58) + Math.floor(r() * 7), scale, style, seed, form: [['intro', 2], ['A', 8], ['B', 8], ['A', 8], ['outro', 1]] };
     }
 
+    // 🥁 ノリ（すべての曲）: メインの区切りで、ゴーストノート（小さなスネア）と、4小節ごとのタムのフィル
+    function groove(add, i, style) {
+        if (!['A', 'B', 'C'].includes(i.sec)) return;
+        if (!['chip', 'wa', 'trance', 'neon'].includes(style)) [7, 15].forEach(s => add(s, { ch: 'ghost', v: 0.28 }));
+        if (i.b % 4 === 3 && !i.fill) [12, 13, 14, 15].forEach((s, k) => add(s, { ch: 'tom', f: [220, 185, 150, 120][k], v: 0.5 + k * 0.12 }));
+    }
     // ---------------- 作曲: 鳴らす音の一覧を作る ----------------
     const cache = {};
     function compose(def) {
@@ -415,10 +430,15 @@
                 bars.push({ bar, sec, b, n, c, t0, fill: b === n - 1 && !last && sec !== 'outro', first: b === 0 });
                 const add = (step, o) => events.push(Object.assign({ t: t0 + step * s16, bar, step, sec, v: 1 }, o));
                 st.drums(add, { sec, b, n, fill: b === n - 1 && !last && sec !== 'outro', first: b === 0 });
-                // ベース
+                // 🥁 ノリ（2026-12-02）: ゴーストノート・4小節ごとの小さなタムのフィル（譜面には使わない音なので、譜面は変わらない）
+                groove(add, { sec, b, n, fill: b === n - 1 && !last && sec !== 'outro' }, def.style);
+                // ベース（2026-12-02: コードの音で動く）: r 根音・f 5度・o オクターブ上・t 3度・s 7度・a 次のコードへつなぐ半音。サビ（B・C）は bassB
                 const root = deg(c) - 24;
+                const nextC = b < n - 1 ? (prog[sec] ? prog[sec][(b + 1) % 4] : c) : (() => { const nx = def.form[si + 1]; return nx && prog[nx[0]] ? prog[nx[0]][0] : 0; })();
+                const nr = deg(nextC) - 24, bassNote = w => w === 'o' ? root + 12 : w === 'f' ? root + 7 : w === 't' ? deg(c + 2) - 24 : w === 's' ? deg(c + 6) - 24 : w === 'a' ? nr + (nr > root ? -1 : 1) : root;
+                const bp = (sec === 'B' || sec === 'C') && st.bassB ? st.bassB : st.bass;
                 if (sec === 'outro') add(0, { ch: 'bass', midi: root, dur: barLen });
-                else if (!(sec === 'intro' && def.style === 'march' && b === 0)) st.bass.forEach(([s, w, len]) => add(s, { ch: 'bass', midi: w === 'r' ? root : w === 'o' ? root + 12 : root + 7, dur: len * s16 * 0.9 }));
+                else if (!(sec === 'intro' && def.style === 'march' && b === 0)) bp.forEach(([s, w, len, v]) => add(s, { ch: 'bass', midi: bassNote(w), dur: len * s16 * 0.9, v: v || 1 }));
                 // 和音
                 const tones = [c, c + 2, c + 4].map(x => deg(x) - 12);
                 if (sec === 'outro') tones.forEach(m => add(0, { ch: 'chord', midi: m, dur: barLen, pad: true }));
@@ -553,7 +573,7 @@
     function mixer(ctx, dest, def, mix) {
         mix = mix || {};
         const beat = 60 / def.bpm;
-        const master = ctx.createGain(); master.gain.value = 0.72; // 楽器が増えた分、前の曲と同じくらいの大きさに
+        const master = ctx.createGain(); master.gain.value = 0.6; // 2026-12-02: 太鼓とベースを作り直して大きくなった分、全体を少し下げる
         const comp = ctx.createDynamicsCompressor();
         comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
         master.connect(comp); comp.connect(dest);
@@ -631,9 +651,28 @@
         src.onended = () => { try { g.disconnect(); } catch (e) {} };
     }
     // 高さが下がる太鼓の音（キック・タム・太鼓など）
-    function drum(ctx, out, t, f0, f1, len, v, bend, type) {
+    // 🥁 金属の音（ハイハット・シンバル）: 少しずらした高さの四角い波を6つ重ねた音を、はじめに1回だけ作って覚える（軽くするため）。
+    //   鳴らすときは、それを再生して、高いところだけ通す
+    const METAL_F = [205.3, 304.4, 369.6, 522.7, 540, 800], METAL_BUF = new WeakMap();
+    function metalBuf(ctx) {
+        let b = METAL_BUF.get(ctx); if (b) return b;
+        const sr = ctx.sampleRate, n = Math.floor(sr * 1.8); b = ctx.createBuffer(1, n, sr); const d = b.getChannelData(0);
+        for (let i = 0; i < n; i++) { let s = 0; for (const f of METAL_F) s += ((i * f * 1.7 / sr) % 1) < 0.5 ? 1 : -1; d[i] = s / 6; }
+        METAL_BUF.set(ctx, b); return b;
+    }
+    function metal(ctx, out, t, len, v, hp, q) {
+        const src = ctx.createBufferSource(); src.buffer = metalBuf(ctx);
+        const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp || 7000; f.Q.value = q || 0.8;
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * 1.1, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        src.connect(f); f.connect(g); g.connect(out); src.start(t, Math.random() * 0.05); src.stop(t + len + 0.02);
+        src.onended = () => { try { g.disconnect(); } catch (e) {} };
+    }
+    // sat: 少しひずませる（キックを太く）
+    const SAT = {};
+    function drum(ctx, out, t, f0, f1, len, v, bend, type, sat) {
         const o = ctx.createOscillator(), g = ctx.createGain();
         if (type) o.type = type;
+        if (sat) { const ws = ctx.createWaveShaper(); ws.curve = SAT[sat] || (SAT[sat] = (() => { const n = 512, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * sat); } return c; })()); ws.connect(out); out = ws; } // このあとの g.connect(out) が、ひずみを通る
         o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + (bend || len * 0.6));
         g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
         o.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.03); o.onended = () => { try { g.disconnect(); } catch (er) {} };
@@ -648,9 +687,10 @@
             crash(ctx, out, t, v) { noise(ctx, out, t, 0.5, 0.045 * v, 'highpass', 3000); }
         },
         lofi: {
-            kick(ctx, out, t, v) { drum(ctx, out, t, 120, 45, 0.3, 0.42 * v, 0.15); },
-            snare(ctx, out, t, v) { noise(ctx, out, t, 0.18, 0.09 * v, 'bandpass', 1500, 0.7); drum(ctx, out, t, 200, 150, 0.06, 0.06 * v); },
-            hat(ctx, out, t, v, e) { noise(ctx, out, t, e.open ? 0.1 : 0.04, 0.022 * v, 'bandpass', 7000, 1); }
+            kick(ctx, out, t, v) { drum(ctx, out, t, 115, 44, 0.42, 0.5 * v, 0.1, 'sine', 1.3); noise(ctx, out, t, 0.02, 0.05 * v, 'lowpass', 900); },
+            snare(ctx, out, t, v) { noise(ctx, out, t, 0.22, 0.12 * v, 'bandpass', 1800, 0.6); drum(ctx, out, t, 210, 160, 0.08, 0.1 * v, 0.05, 'triangle'); },
+            ghost(ctx, out, t, v) { noise(ctx, out, t, 0.08, 0.04 * v, 'bandpass', 1800, 0.6); },
+            hat(ctx, out, t, v, e) { metal(ctx, out, t, e.open ? 0.22 : 0.04, 0.03 * v, 6000); }
         }
     };
     function voice(ctx, mx, e, t, inst) {
@@ -659,25 +699,26 @@
         if (kit && kit[e.ch]) { kit[e.ch](ctx, out, t, v, e); return; }
         switch (e.ch) {
             case 'crackle': noise(ctx, out, t, 0.004 + Math.random() * 0.01, 0.03 * v, 'highpass', 2500); break;   // レコードのぱちぱち
-            case 'kick': drum(ctx, out, t, 160, 44, 0.24, 0.46 * v, 0.12); noise(ctx, out, t, 0.014, 0.1 * v, 'highpass', 2500); break;
+            // 🥁 2026-12-02: 太鼓を作り直し。キック＝重さ（高さが下がる音）＋アタック＋低い響き・スネア＝胴の音2つ＋「パシッ」（2つのザー）
+            case 'kick': drum(ctx, out, t, 160, 50, 0.3, 0.45 * v, 0.06, 'sine', 1.6); noise(ctx, out, t, 0.012, 0.16 * v, 'bandpass', 3000, 0.6); break;
             case 'snare': case 'ghost': {
-                const k = e.ch === 'ghost' ? 0.6 : 1;
-                drum(ctx, out, t, 230, 160, 0.07, 0.11 * v * k);
-                noise(ctx, out, t, 0.16, 0.15 * v * k, 'bandpass', 1900, 0.8);
-                noise(ctx, out, t, 0.07, 0.05 * v * k, 'highpass', 6000);
+                const k = e.ch === 'ghost' ? 0.32 : 1;
+                drum(ctx, out, t, 240, 185, 0.09, 0.18 * v * k, 0.05, 'triangle');
+                if (e.ch === 'ghost') noise(ctx, out, t, 0.1, 0.2 * v * k, 'bandpass', 3200, 0.7);
+                else { noise(ctx, out, t, 0.2, 0.2 * v, 'bandpass', 3200, 0.7); noise(ctx, out, t, 0.09, 0.09 * v, 'highpass', 7000); }
                 break;
             }
-            case 'clap': [0, 0.011, 0.022].forEach(d => noise(ctx, out, t + d, 0.03, 0.05 * v, 'bandpass', 1300, 1.5)); noise(ctx, out, t + 0.03, 0.12, 0.04 * v, 'bandpass', 1300, 1.2); break;
+            case 'clap': [0, 0.01, 0.021].forEach(d => noise(ctx, out, t + d, 0.028, 0.07 * v, 'bandpass', 1200, 1.1)); noise(ctx, out, t + 0.03, 0.2, 0.055 * v, 'bandpass', 1300, 0.9); break;
             case 'taiko': drum(ctx, out, t, 120, 52, 0.5, 0.5 * v, 0.3); noise(ctx, out, t, 0.08, 0.08 * v, 'lowpass', 500); break;
             case 'shime': drum(ctx, out, t, 330, 230, 0.12, 0.2 * v); noise(ctx, out, t, 0.04, 0.06 * v, 'bandpass', 1500, 2); break;
             case 'wood': tone(ctx, out, t, 0.02, 1250, { w: 'triangle', v: 0.06, d: 0.03, s: 0.1, r: 0.02 }, v); noise(ctx, out, t, 0.03, 0.03 * v, 'bandpass', 2600, 3); break;
             case 'kane': tone(ctx, out, t, 0.05, 1850, { w: 'sine', fm: [2.76, 2.5, 0.2], v: 0.035, d: 0.25, s: 0, r: 0.15 }, v); noise(ctx, out, t, 0.05, 0.02 * v, 'highpass', 6000); break;
-            case 'hat': noise(ctx, out, t, e.open ? 0.12 : 0.035, 0.035 * v, 'highpass', 8000); break;
+            case 'hat': metal(ctx, out, t, e.open ? 0.32 : 0.055, 0.095 * v, 7500); if (e.open) noise(ctx, out, t, 0.22, 0.03 * v, 'highpass', 9000); break; // 閉じた音は金属だけ（軽く） // 金属の音（いくつかの四角い波）
             case 'shaker': noise(ctx, out, t, 0.05, 0.022 * v, 'bandpass', 6500, 1.2); break;
             case 'tamb': noise(ctx, out, t, 0.14, 0.04 * v, 'highpass', 8000); noise(ctx, out, t, 0.08, 0.03 * v, 'bandpass', 11000, 2); break;
-            case 'ride': noise(ctx, out, t, 0.5, 0.03 * v, 'bandpass', 7000, 0.8); tone(ctx, out, t, 0.02, 3300, { w: 'sine', v: 0.01, d: 0.3, s: 0, r: 0.1 }, v); break;
-            case 'crash': case 'cym': noise(ctx, out, t, e.ch === 'cym' ? 0.9 : 1.3, (e.ch === 'cym' ? 0.05 : 0.06) * v, 'highpass', 5000); break;
-            case 'tom': drum(ctx, out, t, e.f || 150, (e.f || 150) * 0.6, 0.28, 0.32 * v); break;
+            case 'ride': metal(ctx, out, t, 0.7, 0.035 * v, 5200, 1.6); tone(ctx, out, t, 0.02, 3300, { w: 'sine', v: 0.012, d: 0.4, s: 0, r: 0.1 }, v); break;
+            case 'crash': case 'cym': { const L = e.ch === 'cym' ? 1.0 : 1.6; metal(ctx, out, t, L, 0.05 * v, 4000, 1.2); noise(ctx, out, t, L, 0.05 * v, 'highpass', 5000); break; }
+            case 'tom': drum(ctx, out, t, e.f || 150, (e.f || 150) * 0.55, 0.32, 0.38 * v, 0.12); noise(ctx, out, t, 0.04, 0.05 * v, 'bandpass', (e.f || 150) * 6, 1); break;
             case 'boom': drum(ctx, out, t, 90, 32, 0.9, 0.4 * v, 0.5); noise(ctx, out, t, 0.9, 0.04 * v, 'lowpass', 900, 0, 200); break;
             case 'riser': {
                 // だんだん大きく・高くなるザーッという音（次の区切りの前）

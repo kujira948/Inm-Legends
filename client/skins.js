@@ -136,8 +136,40 @@
         'home:fireworks': { s: 'spark', c: ['#ff5a78', '#ffd25a', '#78dcff', '#be78ff'], n: 24 },
         'home:aurora': { s: 'mote', c: ['#ffffff', '#cfd8ff', '#a9c4ff'], n: 6 }
     };
+
+    // 🏠 ホームの背景の動き（2026-12-02）: 絵の上に重ねて、場面ごとに動かす（奥のキャンバス #skin-amb）
+    //   夜桜: 月の光がゆっくり明るくなったり暗くなったり・深海: 光の筋がゆらぐ・花火: 下から打ち上がって開く・月の静寂: 星がまたたき、湖の光の道がきらめく
+    const STARS = Array.from({ length: 70 }, (_, i) => { const r = (n => () => (n = (n * 16807) % 2147483647) / 2147483647)(i * 7919 + 13); return { x: r(), y: r() * 0.6, s: 0.6 + r() * 1.4, p: r() * 6.28, sp: 0.6 + r() * 1.6 }; });
+    const SCENES = {
+        sakura(x, W, H, t) {
+            const a = 0.07 + 0.05 * Math.sin(t * 0.5), g = x.createRadialGradient(W * 0.76, H * 0.22, 10, W * 0.76, H * 0.22, H * 0.7);
+            g.addColorStop(0, `rgba(255,225,240,${a})`); g.addColorStop(1, 'rgba(255,225,240,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+        },
+        jelly(x, W, H, t) {
+            for (let k = 0; k < 5; k++) {
+                const cx = W * (0.1 + 0.2 * k) + Math.sin(t * 0.18 + k * 1.7) * W * 0.06, top = 26 + 20 * Math.sin(t * 0.3 + k), bot = 120 + 60 * Math.sin(t * 0.22 + k * 2.1);
+                const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(150,220,255,${0.07 + 0.03 * Math.sin(t * 0.7 + k)})`); g.addColorStop(1, 'rgba(150,220,255,0)');
+                x.fillStyle = g; x.beginPath(); x.moveTo(cx - top, 0); x.lineTo(cx + top, 0); x.lineTo(cx + bot + H * 0.25, H); x.lineTo(cx - bot + H * 0.25, H); x.closePath(); x.fill();
+            }
+        },
+        fireworks(x, W, H, t, sc) {
+            sc.rk = sc.rk || []; sc.next = sc.next === undefined ? t + 0.5 : sc.next;
+            if (t > sc.next) { sc.next = t + 0.9 + Math.random() * 1.6; sc.rk.push({ x: W * (0.12 + Math.random() * 0.76), y: H, ty: H * (0.12 + Math.random() * 0.3), v: H * (0.75 + Math.random() * 0.3) }); }
+            sc.rk = sc.rk.filter(r => {
+                r.y -= r.v * (sc.dt || 0.016); r.v *= 0.985;
+                x.strokeStyle = 'rgba(255,230,180,0.8)'; x.lineWidth = 2; x.beginPath(); x.moveTo(r.x, r.y); x.lineTo(r.x + Math.sin(r.y * 0.05) * 2, r.y + 26); x.stroke();
+                if (r.y <= r.ty) { const th = THEME['home:fireworks']; for (let i = 0; i < th.n + 8; i++) FX.parts.push(FX.make(th, r.x, r.y, 1.3, true, false)); return false; }
+                return true;
+            });
+        },
+        aurora(x, W, H, t) { // 月の静寂
+            for (const s of STARS) { const a = 0.25 + 0.6 * (0.5 + 0.5 * Math.sin(t * s.sp + s.p)); x.fillStyle = `rgba(220,228,255,${a})`; x.beginPath(); x.arc(s.x * W, s.y * H, s.s, 0, Math.PI * 2); x.fill(); }
+            const cx = W * 0.5, y0 = H * 0.68;
+            for (let i = 0; i < 26; i++) { const yy = y0 + Math.pow(i / 26, 1.3) * H * 0.32, w = 6 + i * 2.2, fl = 0.5 + 0.5 * Math.sin(t * 3 + i * 1.9); x.fillStyle = `rgba(210,220,255,${0.05 + 0.12 * fl})`; x.fillRect(cx - w / 2 + Math.sin(t * 1.3 + i) * (4 + i * 0.6), yy, w * (0.3 + 0.7 * fl), 1.5); }
+        }
+    };
     const FX = {
-        layers: {}, parts: [], amb: [], raf: 0, last: 0,
+        layers: {}, parts: [], amb: [], raf: 0, last: 0, scene: null, // scene: { id, on() } ホームの背景の動き
         layer(back) {
             const id = back ? 'skin-amb' : 'skin-fx';
             if (this.layers[id] && document.body.contains(this.layers[id].cv)) return this.layers[id];
@@ -201,6 +233,7 @@
                 const id = back ? 'skin-amb' : 'skin-fx'; if (!has && !this.layers[id]) continue;
                 const L = this.layer(back), x = L.x;
                 x.setTransform(L.d, 0, 0, L.d, 0, 0); x.clearRect(0, 0, innerWidth, innerHeight);
+                if (back && this.scene && SCENES[this.scene.id] && this.scene.on()) { this.scene.dt = dt; try { SCENES[this.scene.id](x, innerWidth, innerHeight, now / 1000, this.scene); } catch (e) {} }
                 for (const p of this.parts) if (!!p.back === back) this.draw(x, p, now);
             }
             if (this.parts.length || this.amb.length) this.raf = requestAnimationFrame(t => this.tick(t));
@@ -286,7 +319,9 @@
                     else if (bg) bg.remove();
                     document.body.classList.toggle('sk-home', !!(d && d.img));
                     const home = () => document.querySelector('.mg-root:not([hidden])') ? false : { left: 0, top: 0, right: innerWidth, bottom: innerHeight, width: innerWidth, height: innerHeight };
-                    FX.ambient('home', d && d.img ? THEME['home:' + id] : null, home, id === 'fireworks' ? 1 : 2.2, true);
+                    FX.ambient('home', d && d.img && id !== 'fireworks' ? THEME['home:' + id] : null, home, 2.2, true);
+                    FX.scene = d && d.img ? { id, on: () => !!home() } : null; // 場面ごとの動き（花火は打ち上げも、ここで）
+                    if (FX.scene && id === 'fireworks') FX.ambient('home', { s: 'none', c: ['#fff'], n: 0 }, home, 0, true); // 動かしつづけるため
                 }
                 else if (game === 'block' && window.BlockGame && BlockGame.skin) BlockGame.skin(d);
                 else if (game === 'rhythm' && window.RhythmGame && RhythmGame.skin) RhythmGame.skin(d);

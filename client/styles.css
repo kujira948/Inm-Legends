@@ -2759,7 +2759,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .sk-pv-home { color: #9fb0d0; font-size: 0.8rem; }
 /* 🏠 ホームの背景のスキンをつけているとき: ホームの画面をすかして、奥の背景を見せる */
 body.sk-home #menu.overlay { background: rgba(10, 12, 20, 0.42); }
-body.sk-home #bg-canvas { opacity: 0.35; }
+#bg-canvas { display: none; } /* 2026-12-02: ホームの奥でユニットが降ってくるのはやめた */
 @media (max-width: 480px) { .sk-tabs { gap: 3px; } .sk-tab { width: 36px; height: 34px; font-size: 1rem; } }
 
 /* ===== 💌 個人チャットのお知らせ（右上に小さく・押すと開く）・📋 文をえらんでコピーできる（2026-12-01） ===== */
@@ -2838,8 +2838,8 @@ body.sk-home #bg-canvas { opacity: 0.35; }
 /*   駒は transform で向きを変えているので、動きは scale・translate・rotate（別のプロパティ）で付ける */
 #skin-fx { position: fixed; inset: 0; z-index: 1345; pointer-events: none; }
 #skin-amb { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
-#skin-bg { position: fixed; inset: -6%; z-index: 0; pointer-events: none; background-size: cover; background-position: center; animation: skPan 48s ease-in-out infinite alternate; will-change: transform; }
-@keyframes skPan { 0% { transform: scale(1.02) translate(0, 0); } 50% { transform: scale(1.08) translate(-1.5%, 1%); } 100% { transform: scale(1.05) translate(1.5%, -1%); } }
+#skin-bg { position: fixed; inset: -8%; z-index: 0; pointer-events: none; background-size: cover; background-position: center; animation: skPan 30s ease-in-out infinite alternate; will-change: transform; }
+@keyframes skPan { 0% { transform: scale(1.02) translate(0, 0); } 50% { transform: scale(1.12) translate(-3%, 1.5%); } 100% { transform: scale(1.07) translate(3%, -1.5%); } }
 .sk-demo { cursor: pointer; }
 @keyframes skPop { 0% { scale: 0.4; } 55% { scale: 1.25; } 80% { scale: 0.95; } 100% { scale: 1; } }
 @keyframes skSway { 0% { translate: 0 -55%; rotate: -14deg; opacity: 0.3; } 60% { translate: 0 4%; rotate: 7deg; opacity: 1; } 100% { translate: 0 0; rotate: 0deg; } }
@@ -2876,3 +2876,6 @@ body.sk-home #bg-canvas { opacity: 0.35; }
 .mj-t.sk-mv.sk-purple { --skc: #b99af0; animation: skGlowTile 0.45s ease-out; }
 .mj-t.sk-mv.sk-black { --skc: #ffd700; animation: skGlowTile 0.6s ease-out; }
 @media (prefers-reduced-motion: reduce) { #skin-bg { animation: none; } .sk-mv { animation: none !important; } }
+/* 🏠 背景のスキンをつけているとき: 欄も少しすかして、動く背景が見えるように（2026-12-02） */
+body.sk-home #menu.overlay { background: rgba(8, 10, 18, 0.28); }
+body.sk-home #menu .home-panel { background: rgba(18, 24, 40, 0.7) !important; backdrop-filter: blur(3px); }

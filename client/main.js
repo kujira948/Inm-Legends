@@ -1332,7 +1332,6 @@ const Camera = {
 
 const bgCanvas = document.getElementById('bg-canvas');
 const bgCtx = bgCanvas.getContext('2d');
-let bgParticles = [];
 
 function resizeBg() {
     bgCanvas.width = window.innerWidth;
@@ -1341,38 +1340,6 @@ function resizeBg() {
 window.addEventListener('resize', resizeBg);
 resizeBg();
 
-class Particle {
-    constructor() {
-        this.reset();
-        this.y = Math.random() * bgCanvas.height;
-    }
-    reset() {
-        this.x = Math.random() * bgCanvas.width;
-        this.y = -40;
-        this.speed = 1 + Math.random() * 2;
-        this.rot = Math.random() * Math.PI * 2;
-        this.rotSpeed = (Math.random() - 0.5) * 0.05;
-        this.scale = 0.5 + Math.random() * 0.8;
-        const keys = Object.keys(ASSETS).filter(k => k !== 'bullet' && !k.startsWith('player_'));
-        this.typeKey = keys[Math.floor(Math.random() * keys.length)];
-    }
-    update() {
-        this.y += this.speed;
-        this.rot += this.rotSpeed;
-        if (this.y > bgCanvas.height + 40) this.reset();
-    }
-    draw() {
-        const spr = ASSETS[this.typeKey];
-        if (!spr) return;
-        bgCtx.save();
-        bgCtx.translate(this.x, this.y);
-        bgCtx.rotate(this.rot);
-        bgCtx.scale(this.scale, this.scale);
-        bgCtx.globalAlpha = 0.6; // 透明度を上げる
-        bgCtx.drawImage(spr, -16, -16);
-        bgCtx.restore();
-    }
-}
 
 // DPS 計測システム
 const DPSManager = {
@@ -2223,7 +2190,7 @@ function init() {
         updateUnitUI();
     });
 
-    for (let i = 0; i < 50; i++) bgParticles.push(new Particle()); // 粒子を増やす
+    // 2026-12-02: ホームの奥で、いなむーのユニットが降ってくるのはやめた（奥は真っ黒か、🎨 スキンの背景）
 
     setupEventListeners();
 
@@ -4534,14 +4501,6 @@ function gameLoop(timestamp = 0) {
         }
     }
 
-    // 背景アニメーション（将棋・チェスの画面が上にかぶっているときは止める）
-    if (!anyGameOpen() && gameUI.classList.contains('hidden')) { // 試合中も止める（盤が見やすく、軽くなる）
-        bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
-        bgParticles.forEach(p => {
-            p.update();
-            p.draw();
-        });
-    }
 
     requestAnimationFrame(gameLoop);
 }
