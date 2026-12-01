@@ -2764,23 +2764,9 @@ function notifyLobbyChat(m) {
     const myName = ((document.getElementById('player-name') || {}).value || '').trim();
     if (m.name && m.name === myName) return; // 自分の発言
     if (lobbyChatVisible()) return;
-    let box = document.getElementById('chat-toasts');
-    if (!box) {
-        box = document.createElement('div');
-        box.id = 'chat-toasts';
-        document.body.appendChild(box);
-    }
-    const t = document.createElement('div');
-    t.className = 'chat-toast';
-    const nm = document.createElement('span');
-    nm.className = 'chat-toast-name';
-    nm.textContent = (m.name || '???') + '：';
-    const tx = document.createElement('span');
-    tx.textContent = m.text || '';
-    t.append('💬 ', nm, tx);
-    box.appendChild(t);
-    while (box.children.length > 3) box.removeChild(box.firstChild);
-    setTimeout(() => { t.classList.add('hide'); setTimeout(() => t.remove(), 400); }, 4000);
+    if (window.DM && DM.isOpen() && DM.cur === 'global') return;
+    // 2026-12-02: 右上に小さく（押すと、💬 チャットの全体チャットが開く）
+    if (window.DM && DM.toast) DM.toast('🌐 ' + String(m.name ?? ''), String(m.text ?? ''), () => DM.open('global'));
 }
 
 // チャット設定（初期値はON。OFFのときだけ '0' を保存）
@@ -3658,9 +3644,10 @@ function handleServerMessage(data) {
             if (box) box.innerHTML = '';
             (data.messages || []).forEach(appendLobbyChatMessage);
             if (box) box.scrollTop = box.scrollHeight;
+            if (window.DM) DM.setGlobal(data.messages); // 💬 チャットの全体チャット
             break;
         }
-        case 'dm': case 'dm_sent': case 'dm_error': case 'dm_history': case 'dm_offline':
+        case 'dm': case 'dm_sent': case 'dm_error': case 'dm_history': case 'dm_offline': case 'room_chat': case 'room_chat_error': case 'room_new':
             if (window.DM) DM.onServer(data);
             break;
         case 'fb_new': case 'fb_res': // 📮 意見箱（dm.js）
@@ -3686,10 +3673,12 @@ function handleServerMessage(data) {
             break;
         case 'lobby_chat':
             appendLobbyChatMessage(data.message);
+            if (window.DM) DM.addGlobal(data.message);
             notifyLobbyChat(data.message);
             break;
         case 'lobby_chat_delete': // 🛠 開発者が全体チャットを消した
             (data.ids || []).forEach(id => document.querySelectorAll('#lobby-chat-messages .lobby-chat-msg').forEach(r => { if (r.dataset.id === String(id)) r.remove(); }));
+            if (window.DM) DM.delGlobal(data.ids || []);
             break;
         case 'lobby_chat_error':
             showLobbyChatNote(data.reason || '送信できませんでした。');

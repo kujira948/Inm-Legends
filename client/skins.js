@@ -273,7 +273,16 @@
         // ✨ その席の人のスキンのつぶ（相手のスキンも出る）。ないときは何もしない
         fx(game, id, el, sc) { if (id && itemOf(game, id)) fxAt(game, id, el, sc); },
         // つけているスキンの id（買っていないもの・ないものは null）
-        on(game) { const v = load(), id = v.on[game]; return id && v.own[game + ':' + id] && itemOf(game, id) ? id : null; },
+        on(game) { if (this.trying && this.trying.game === game) return this.trying.id; const v = load(), id = v.on[game]; return id && v.own[game + ':' + id] && itemOf(game, id) ? id : null; },
+        // 👀 試着（2026-12-02・リズム）: 買う前に、そのスキンで1曲遊べる（保存しない・曲が終わったら、もとにもどる）
+        tryOn(game, id) {
+            if (game !== 'rhythm' || !itemOf(game, id) || !window.RhythmGame) return;
+            this.trying = { game, id, at: Date.now() }; this.apply(game);
+            const m = document.getElementById('hub-popup'); if (m) m.classList.add('hidden');
+            RhythmGame.open(); RhythmGame.songIdx = 0; RhythmGame.diff = Math.min(RhythmGame.diff || 0, 2); RhythmGame.start();
+            try { if (window.Meta) Meta.toast(`👀 「${itemOf(game, id).name}」を試着中（この曲が終わるまで）`); } catch (e) {}
+        },
+        endTry(game) { if (!this.trying || this.trying.game !== game || Date.now() - (this.trying.at || 0) < 300) return; this.trying = null; this.apply(game); },
         data(game) { return this.dataOf(game, this.on(game)); },
         // id のスキンの中身（相手のスキンにも使う）。ないものは null
         dataOf(game, id) { const it = itemOf(game, id); return it ? (it.d || it.id) : null; },
@@ -392,6 +401,7 @@
                 else if (this.confirm === it.id) { b = mk('button', 'sk-btn buy sure', `本当に買う？ 🌟${it.cost.toLocaleString()}`); b.onclick = () => { this.confirm = null; this.buy(this.tab, it.id); this.render(box); }; }
                 else { b = mk('button', 'sk-btn buy', `🌟${it.cost.toLocaleString()}`); b.disabled = stars < it.cost; b.onclick = () => { this.confirm = it.id; snd('click'); this.render(box); }; }
                 c.appendChild(b);
+                if (this.tab === 'rhythm' && !own) { const tr = mk('button', 'sk-btn sk-try', '👀 試着（1曲遊ぶ）'); tr.onclick = () => this.tryOn('rhythm', it.id); c.appendChild(tr); }
                 grid.appendChild(c);
             });
             box.appendChild(grid);

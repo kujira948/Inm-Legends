@@ -27,6 +27,7 @@
         init() {
             const f = mk('button', 'dbg-fab', '🛠'); f.id = 'dbg-fab'; f.title = '開発者のツール'; f.hidden = true;
             f.onclick = () => this.open();
+            this.badge = mk('span', 'dbg-fab-badge'); this.badge.hidden = true; f.appendChild(this.badge); // 📮 まだ見ていない意見の数
             document.body.appendChild(f); this.fab = f;
             setInterval(() => { f.hidden = !this.canUse(); if (!this.canUse() && this.isShown()) this.close(); }, 1000);
         },
@@ -40,6 +41,7 @@
                 case 'adm_role': this.role = d.role || null; break;
                 case 'adm_res':
                     if (d.fb) { this.fb = d.fb; if (this.isShown()) this.render(); break; }
+                    if (d.rankSelf && !d.players) { if (this.data) this.data.rankSelf = d.rankSelf; this.say('✅ ' + d.text); if (this.isShown()) this.render(); break; }
                     if (d.test) { this.lastTest = d.test; this.say('✅ ' + d.text); try { prompt('🧪 テストアカウント（コピーして、べつのブラウザやシークレットウィンドウでログイン）', `ログイン名: ${d.test.name}　パスワード: ${d.test.pass}`); } catch (e) {} this.refresh(); break; }
                     if (d.players) { this.data = d; if (d.role) this.role = d.role; if (this.isShown()) this.render(); }
                     else { if (d.text) this.say((d.ok ? '✅ ' : '⚠ ') + d.text, !d.ok); if (d.ok) this.refresh(); }
@@ -85,8 +87,12 @@
         render() {
             const B = this.box.querySelector('.hub-popup-body'); B.innerHTML = '';
             const who = mk('div', 'dbg-who', `あなたは「${ROLE_JP[this.isAdmin() ? 'owner' : this.role] || '？'}」`);
+            // 🏆 自分をランキングに出すか（2026-12-02: 権限のある人は、ふつうは出ない）
+            const rs = this.data && this.data.rankSelf === 'show';
+            const rb = this.btn(rs ? '🏆 自分をランキングに出す: ON' : '🙈 自分をランキングに出さない', () => this.req('rankself', { mode: rs ? 'hide' : 'show' }), rs ? 'ok small' : 'small');
+            rb.title = '押すと切りかわります'; who.appendChild(rb);
             const tabs = mk('div', 'dbg-tabs');
-            [['players', '👥 プレイヤー'], ['chat', '💬 チャット'], ['fb', '📮 意見箱'], ['log', '📜 記録']].concat(this.isAdmin() ? [['local', '🧪 この端末']] : []).forEach(([k, l]) => { const b = mk('button', k === this.tab ? 'on' : '', l); b.onclick = () => { this.tab = k; if (k === 'fb') this.req('fb'); this.render(); }; tabs.appendChild(b); });
+            [['players', '👥 プレイヤー'], ['chat', '💬 チャット'], ['fb', '📮 意見箱'], ['log', '📜 記録']].concat(this.isAdmin() ? [['local', '🧪 この端末']] : []).forEach(([k, l]) => { const b = mk('button', k === this.tab ? 'on' : '', l + (k === 'fb' && this.fbUnread ? ` (${this.fbUnread})` : '')); b.onclick = () => { this.tab = k; if (k === 'fb') { this.req('fb'); this.fbUnread = 0; this.renderBadge(); } this.render(); }; tabs.appendChild(b); });
             B.append(who, tabs);
             const body = mk('div', 'dbg-body'); B.appendChild(body);
             if (this.tab === 'players') this.renderPlayers(body);
@@ -175,7 +181,11 @@
             P.appendChild(L);
         },
         // 📮 意見箱: 送られた意見（新しい順・100件）。届いたときは 💌 にも出る
-        onFeedback(it) { if (this.fb && !this.fb.some(x => x.id === it.id)) this.fb.unshift(it); if (this.isShown() && this.tab === 'fb') this.render(); },
+        onFeedback(it) {
+            if (this.fb && !this.fb.some(x => x.id === it.id)) this.fb.unshift(it);
+            if (this.isShown() && this.tab === 'fb') this.render(); else { this.fbUnread = (this.fbUnread || 0) + 1; this.renderBadge(); }
+        },
+        renderBadge() { if (!this.badge) return; const n = this.fbUnread || 0; this.badge.hidden = !n; this.badge.textContent = n > 99 ? '99+' : String(n); this.badge.title = `📮 意見箱に ${n}件`; },
         renderFb(P) {
             const L = mk('div', 'dbg-list'), list = this.fb || [];
             P.appendChild(mk('div', 'dbg-count', `意見 ${list.length}件（新しい順）`));

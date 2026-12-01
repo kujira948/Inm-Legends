@@ -1,37 +1,47 @@
 // =====================================================================
-// 💌 個人チャット（2026-11-28）: オンラインの人を押すと、その人とだけ話せる
-//   2026-12-01: 1日残る。相手は pid（つなぎ直しても変わらない番号）でさす。サーバーが24時間とっておき、
-//   つないだときに dm_history で送ってくる。オフラインの人にも送れる（次に来たときに届く）
-//   届いたときのお知らせは、右上に小さく（押すと開く）。読んだところは inamu_dm_read に覚える
+// 💬 チャット（2026-11-28 個人チャット → 2026-12-02 チャットに）
+//   右下の 💬 ボタン（いつも出ている・角の丸い四角）を押すと、一覧が開く:
+//     🌐 全体チャット・🏠 部屋のチャット（部屋に入っているとき）・オンラインの人・これまでの個人チャット → 押すと、そこで話せる
+//   個人チャット: 相手は pid（つなぎ直しても変わらない番号）。サーバーが24時間とっておき、つないだときに dm_history で届く。
+//     オフラインの人にも送れる（次に来たときに届く）。読んだところは inamu_dm_read
+//   全体チャット: ホームの全体チャットと同じ（main.js から addGlobal / setGlobal）。部屋のチャット: lobby_rchat → room_chat（保存しない）
+//   🔔 部屋ができたとき（room_new）・個人チャット・部屋のチャットが届いたときは、右上に小さく（押すと開く）
 // =====================================================================
 (function () {
     'use strict';
+    const mk0 = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    const hm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    const GAME_JP = { inamu: 'いなむー', shogi: '将棋', chess: 'チェス', mahjong: '麻雀', reversi: 'リバーシ', block: 'ブロック', king: 'キング' };
     const DM = {
         convs: new Map(),   // pid -> { name, msgs: [{ me, text, time }], unread }
         idMap: {},          // オンラインの人の playerId -> pid（main.js の一覧から）
+        online: [],         // オンラインの人 [{ id, pid, name, role }]
+        global: [],         // 全体チャット [{ name, text, time }]
+        room: [], roomUnread: 0, roomId: null,
         key(id) { return (id && this.idMap[id]) || id; },
-        setOnline(list) { (list || []).forEach(p => { if (p.id && p.pid) this.idMap[p.id] = p.pid; }); },
+        setOnline(list) { this.online = list || []; this.online.forEach(p => { if (p.id && p.pid) this.idMap[p.id] = p.pid; }); if (this.isOpen() && !this.cur) this.render(); },
         readAt() { try { return JSON.parse(localStorage.getItem('inamu_dm_read') || '{}'); } catch (e) { return {}; } },
         markRead(id) { try { const r = this.readAt(); r[id] = Date.now(); localStorage.setItem('inamu_dm_read', JSON.stringify(r)); } catch (e) {} },
-        cur: null,
+        cur: null,          // null: 一覧・'global'・'room'・pid
         el: null,
         init() {
-            const box = document.createElement('div');
-            box.id = 'dm-box'; box.className = 'hidden';
+            const box = mk0('div'); box.id = 'dm-box'; box.className = 'hidden';
             box.innerHTML = `
-                <div class="dm-head"><div class="dm-tabs"></div><button class="dm-close" aria-label="閉じる">✕</button></div>
-                <div class="dm-note">💌 個人チャット（1日たつと消えます。オフラインの人にも送れます）</div>
+                <div class="dm-head"><button class="dm-back" title="一覧">≡</button><b class="dm-title">💬 チャット</b><button class="dm-close" aria-label="閉じる">✕</button></div>
+                <div class="dm-note"></div>
+                <div class="dm-list"></div>
                 <div class="dm-msgs"></div>
                 <div class="dm-row"><input type="text" class="dm-input" maxlength="100" placeholder="メッセージ（100文字まで）"><button class="dm-send">送信</button></div>`;
             document.body.appendChild(box);
-            const fab = document.createElement('button');
-            fab.id = 'dm-fab'; fab.className = 'hidden'; fab.textContent = '💌';
+            const fab = mk0('button'); fab.id = 'dm-fab'; fab.title = '💬 チャット（全体・部屋・個人）';
             document.body.appendChild(fab);
-            this.el = { box, fab, tabs: box.querySelector('.dm-tabs'), msgs: box.querySelector('.dm-msgs'), input: box.querySelector('.dm-input') };
+            this.el = { box, fab, title: box.querySelector('.dm-title'), note: box.querySelector('.dm-note'), list: box.querySelector('.dm-list'), msgs: box.querySelector('.dm-msgs'), row: box.querySelector('.dm-row'), input: box.querySelector('.dm-input') };
             box.querySelector('.dm-close').onclick = () => this.close();
+            box.querySelector('.dm-back').onclick = () => { this.cur = null; this.render(); };
             box.querySelector('.dm-send').onclick = () => this.send();
-            this.el.input.addEventListener('keydown', e => { if (e.key === 'Enter') this.send(); });
-            fab.onclick = () => { const unread = [...this.convs].find(([k, c]) => c.unread); const first = (unread && unread[0]) || this.cur || [...this.convs.keys()][0]; if (first) this.open(first); };
+            this.el.input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) this.send(); });
+            fab.onclick = () => { if (this.isOpen()) { this.close(); return; } const unread = [...this.convs].find(([k, c]) => c.unread); this.open(unread ? unread[0] : this.roomUnread ? 'room' : null); };
+            this.renderFab();
         },
         conv(id, name) {
             let c = this.convs.get(id);
@@ -39,25 +49,35 @@
             if (name) c.name = name;
             return c;
         },
+        // id なし: 一覧を開く
         open(id, name) {
             if (!this.el) this.init();
-            id = this.key(id);
-            this.conv(id, name).unread = 0; this.markRead(id);
-            this.cur = id;
+            if (id && id !== 'global' && id !== 'room') { id = this.key(id); this.conv(id, name).unread = 0; this.markRead(id); }
+            if (id === 'room') this.roomUnread = 0;
+            this.cur = id || null;
             this.el.box.classList.remove('hidden');
             this.render();
-            setTimeout(() => this.el.input.focus(), 30);
+            if (this.cur) setTimeout(() => this.el.input.focus(), 30);
         },
         close() { if (this.el) this.el.box.classList.add('hidden'); this.cur = null; this.renderFab(); },
         isOpen() { return !!(this.el && !this.el.box.classList.contains('hidden')); },
+        sock() { return typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN ? socket : null; },
         send() {
-            const text = (this.el.input.value || '').trim();
+            const text = (this.el.input.value || '').trim(), s = this.sock();
             if (!text || !this.cur) return;
-            if (typeof socket === 'undefined' || !socket || socket.readyState !== WebSocket.OPEN) { this.note('サーバーにつながっていません。'); return; }
-            socket.send(JSON.stringify({ type: 'dm', to: this.cur, text }));
+            if (!s) { this.note('サーバーにつながっていません。'); return; }
+            if (this.cur === 'global') s.send(JSON.stringify({ type: 'lobby_chat', text }));
+            else if (this.cur === 'room') s.send(JSON.stringify({ type: 'lobby_rchat', text }));
+            else s.send(JSON.stringify({ type: 'dm', to: this.cur, text }));
             this.el.input.value = '';
         },
-        note(text) { const c = this.convs.get(this.cur); if (c) { c.msgs.push({ sys: true, text, time: Date.now() }); this.render(); } },
+        note(text) { const L = this.cur === 'global' ? this.global : this.cur === 'room' ? this.room : (this.convs.get(this.cur) || {}).msgs; if (L) { L.push({ sys: true, text, time: Date.now() }); this.render(); } },
+        // 全体チャット（main.js から）
+        myName() { try { return (localStorage.getItem('inamu_player_name') || '').trim(); } catch (e) { return ''; } },
+        setGlobal(list) { const me = this.myName(); this.global = (list || []).map(m => ({ name: m.name, text: m.text, time: m.time, id: m.id, me: !!me && m.name === me })); if (this.cur === 'global') this.render(); },
+        addGlobal(m) { if (!m) return; const me = this.myName(); this.global.push({ name: m.name, text: m.text, time: m.time, id: m.id, me: !!me && m.name === me }); if (this.global.length > 200) this.global.shift(); if (this.cur === 'global' && this.isOpen()) this.render(); },
+        delGlobal(ids) { this.global = this.global.filter(m => !ids.includes(m.id)); if (this.cur === 'global') this.render(); },
+        inRoom() { return !!(window.Lobby && Lobby.room); },
         onServer(d) {
             if (!this.el) this.init();
             if (d.type === 'dm') {
@@ -65,7 +85,7 @@
                 if (c.msgs.some(m => !m.me && m.time === d.time && m.text === d.text)) return; // 同じものが2回（タブが2つ）
                 c.msgs.push({ me: false, text: d.text, time: d.time });
                 if (this.isOpen() && this.cur === d.from) { this.markRead(d.from); this.render(); }
-                else { c.unread++; this.toast(d.name, d.text, d.from); this.renderFab(); }
+                else { c.unread++; this.toast('💌 ' + d.name, d.text, () => this.open(d.from)); this.renderFab(); if (this.isOpen() && !this.cur) this.render(); }
                 try { if (window.SoundManager) SoundManager.sfx('ui', 'open', { gap: 0 }); } catch (e) {}
             } else if (d.type === 'dm_sent') {
                 const c = this.conv(this.key(d.to), d.name);
@@ -84,55 +104,85 @@
                 this.convs = new Map();
                 (d.list || []).forEach(m => { const c = this.conv(m.with, m.name); c.msgs.push({ me: !!m.me, text: m.text, time: m.time }); if (!m.me && m.time > (rd[m.with] || 0)) c.unread++; });
                 for (const [k, c] of old) if (!this.convs.has(k) && c.msgs.some(m => !m.sys)) this.convs.set(k, c); // 意見箱のお知らせなど
-                if (this.cur && !this.convs.has(this.cur)) this.cur = null;
-                if (this.isOpen() && this.cur) { this.convs.get(this.cur).unread = 0; this.render(); } else this.renderFab();
+                if (this.cur && this.cur !== 'global' && this.cur !== 'room' && !this.convs.has(this.cur)) this.cur = null;
+                if (this.isOpen()) { const c = this.convs.get(this.cur); if (c) c.unread = 0; this.render(); } else this.renderFab();
+            } else if (d.type === 'room_chat') {
+                if (this.roomId !== d.room) { this.roomId = d.room; this.room = []; }
+                this.room.push({ name: d.name, text: d.text, time: d.time, me: !!d.mine });
+                if (this.isOpen() && this.cur === 'room') this.render();
+                else if (!d.mine) { this.roomUnread++; this.toast('🏠 ' + d.name + '（部屋）', d.text, () => this.open('room')); this.renderFab(); }
+            } else if (d.type === 'room_chat_error') { if (this.cur === 'room') this.note(d.reason); }
+            else if (d.type === 'room_new') {
+                // 🔔 だれかが部屋を作った（押すと部屋の一覧）
+                this.toast('🏠 部屋ができました', `${d.host} さん・${GAME_JP[d.game] || d.game}${d.desc ? '（' + String(d.desc).slice(0, 40) + '）' : ''}`, () => { if (window.RoomsUI) RoomsUI.open(); });
+                try { if (window.SoundManager) SoundManager.sfx('ui', 'open', { gap: 200 }); } catch (e) {}
             }
         },
-        // 右上に小さく出すお知らせ（押すと、その人との個人チャットを開く）
-        toast(name, text, id) {
+        // 右上に小さく出すお知らせ（押すと開く）
+        toast(title, text, onclick) {
             let box = document.getElementById('achieve-toasts');
-            if (!box) { box = document.createElement('div'); box.id = 'achieve-toasts'; document.body.appendChild(box); }
-            const t = document.createElement('div'); t.className = 'achieve-toast dm-toast';
-            const b = document.createElement('b'); b.textContent = '💌 ' + name; const s = document.createElement('span'); s.textContent = text;
-            t.append(b, s); t.title = '押すと開く';
-            t.onclick = () => { t.remove(); this.open(id); };
+            if (!box) { box = mk0('div'); box.id = 'achieve-toasts'; document.body.appendChild(box); }
+            const t = mk0('div', 'achieve-toast dm-toast');
+            t.append(mk0('b', '', title), mk0('span', '', text)); t.title = '押すと開く';
+            t.onclick = () => { t.remove(); onclick && onclick(); };
             box.appendChild(t);
             while (box.children.length > 5) box.firstChild.remove();
             setTimeout(() => t.classList.add('out'), 5200); setTimeout(() => t.remove(), 5800);
         },
         // つなぎ直したとき: 記録はサーバーから dm_history で届くので、ここでは消さない
         reset() { this.renderFab(); },
+        unread() { return [...this.convs.values()].reduce((s, c) => s + c.unread, 0) + this.roomUnread; },
         renderFab() {
             if (!this.el) return;
-            const unread = [...this.convs.values()].reduce((s, c) => s + c.unread, 0);
-            this.el.fab.classList.toggle('hidden', this.isOpen() || !this.convs.size);
-            this.el.fab.textContent = unread ? `💌 ${unread}` : '💌';
-            this.el.fab.classList.toggle('has', unread > 0);
+            const n = this.unread(), f = this.el.fab;
+            f.classList.remove('hidden');
+            f.innerHTML = ''; f.append(mk0('span', 'dm-fab-ic', '💬'));
+            if (n) f.appendChild(mk0('span', 'dm-fab-n', n > 99 ? '99+' : String(n)));
+            f.classList.toggle('has', n > 0);
+            f.classList.toggle('open', this.isOpen());
         },
         render() {
             if (!this.el) return;
-            const T = this.el.tabs; T.innerHTML = '';
-            for (const [id, c] of this.convs) {
-                const b = document.createElement('button');
-                b.className = 'dm-tab' + (id === this.cur ? ' on' : '');
-                b.textContent = c.name + (c.unread ? ` (${c.unread})` : '');
-                b.onclick = () => this.open(id);
-                T.appendChild(b);
+            const E = this.el, cur = this.cur;
+            if (cur === 'room' && !this.inRoom()) this.cur = null;
+            const listMode = !this.cur;
+            E.list.hidden = !listMode; E.msgs.hidden = listMode; E.row.hidden = listMode;
+            E.box.querySelector('.dm-back').hidden = listMode;
+            if (listMode) {
+                E.title.textContent = '💬 チャット'; E.note.textContent = 'だれと話す？（個人チャットは1日たつと消えます）';
+                E.list.innerHTML = '';
+                const row = (ic, name, sub, n, fn, cls) => { const b = mk0('button', 'dm-li' + (cls ? ' ' + cls : '')); b.append(mk0('span', 'dm-li-ic', ic), mk0('b', '', name)); if (sub) b.appendChild(mk0('span', 'dm-li-sub', sub)); if (n) b.appendChild(mk0('i', 'dm-li-n', String(n))); b.onclick = fn; E.list.appendChild(b); };
+                const last = L => L.length ? `${L[L.length - 1].name ? L[L.length - 1].name + ': ' : ''}${L[L.length - 1].text}` : '';
+                row('🌐', '全体チャット', last(this.global), 0, () => this.open('global'), 'dm-li-global');
+                if (this.inRoom()) row('🏠', '部屋のチャット', last(this.room) || '部屋に入っている人だけ', this.roomUnread, () => this.open('room'), 'dm-li-room');
+                const me = typeof myPlayerId !== 'undefined' ? myPlayerId : null, seen = new Set();
+                const others = this.online.filter(p => p.id !== me && p.pid);
+                E.list.appendChild(mk0('div', 'dm-sec', `🟢 オンライン（${others.length}人）`));
+                if (!others.length) E.list.appendChild(mk0('div', 'dm-empty', 'ほかにオンラインの人はいません'));
+                others.forEach(p => { seen.add(p.pid); const c = this.convs.get(p.pid); row('👤', p.name, c && c.msgs.length ? c.msgs[c.msgs.length - 1].text : '', c ? c.unread : 0, () => this.open(p.pid, p.name), p.role ? 'role-' + p.role : ''); });
+                const past = [...this.convs].filter(([k]) => !seen.has(k));
+                if (past.length) { E.list.appendChild(mk0('div', 'dm-sec', '🕘 これまでの個人チャット')); past.forEach(([k, c]) => row('💌', c.name, c.msgs.length ? c.msgs[c.msgs.length - 1].text : '', c.unread, () => this.open(k), 'dm-li-off')); }
+            } else {
+                const L = this.cur === 'global' ? this.global : this.cur === 'room' ? this.room : (this.convs.get(this.cur) || { msgs: [] }).msgs;
+                E.title.textContent = this.cur === 'global' ? '🌐 全体チャット' : this.cur === 'room' ? '🏠 部屋のチャット' : '💌 ' + ((this.convs.get(this.cur) || {}).name || '');
+                E.note.textContent = this.cur === 'global' ? 'みんなに見えます' : this.cur === 'room' ? '同じ部屋の人だけに見えます（保存されません）' : '個人チャット（1日たつと消えます。オフラインの人にも送れます）';
+                const group = this.cur === 'global' || this.cur === 'room';
+                E.msgs.innerHTML = '';
+                for (const m of L) {
+                    const r = mk0('div', 'dm-msg' + (m.sys ? ' sys' : m.me ? ' me' : ''));
+                    if (group && !m.sys && !m.me && m.name) r.appendChild(mk0('b', 'dm-msg-name', m.name));
+                    r.appendChild(document.createTextNode(m.text));
+                    if (!m.sys && m.time) r.title = hm(m.time);
+                    E.msgs.appendChild(r);
+                }
+                E.msgs.scrollTop = E.msgs.scrollHeight;
             }
-            const M = this.el.msgs; M.innerHTML = '';
-            const c = this.convs.get(this.cur);
-            if (c) for (const m of c.msgs) {
-                const r = document.createElement('div');
-                r.className = 'dm-msg' + (m.sys ? ' sys' : m.me ? ' me' : '');
-                r.textContent = m.text;
-                if (!m.sys && m.time) { const tm = new Date(m.time); r.title = `${tm.getMonth() + 1}/${tm.getDate()} ${String(tm.getHours()).padStart(2, '0')}:${String(tm.getMinutes()).padStart(2, '0')}`; }
-                M.appendChild(r);
-            }
-            M.scrollTop = M.scrollHeight;
             this.renderFab();
         }
     };
     window.DM = DM;
+    // 💬 ボタンはいつも出す
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => DM.el || DM.init()); else setTimeout(() => DM.el || DM.init(), 0);
 
     // =====================================================================
     // 📮 意見箱（2026-11-30）: 不具合・要望・その他を、権限のある人（管理者・副管理者・モデレーター）に直接送る

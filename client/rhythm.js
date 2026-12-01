@@ -97,7 +97,7 @@
         el: {}, raf: 0, songIdx: 0, diff: 1, speed: 6, offset: 0, play: null,
         isOpen() { return !!(this.el.root && !this.el.root.hidden); },
         init() {
-            try { const s = JSON.parse(localStorage.getItem('inamu_rhythm_set') || '{}'); if (s.speed) this.speed = s.speed; if (typeof s.offset === 'number') this.offset = s.offset; } catch (e) {}
+            try { const s = JSON.parse(localStorage.getItem('inamu_rhythm_set') || '{}'); if (s.speed) this.speed = s.speed; if (typeof s.offset === 'number') this.offset = s.offset; if (s.easing === false) this.easing = false; } catch (e) {}
             const root = document.createElement('div');
             root.id = 'rh-root'; root.className = 'mg-root'; root.hidden = true;
             root.innerHTML = `
@@ -108,6 +108,7 @@
                     <div class="bg-row"><span class="bg-label">難しさ</span><div class="bg-choice" id="rh-diffs"></div></div>
                     <div class="bg-note" id="rh-best"></div>
                     <div class="bg-row"><span class="bg-label">ノーツの速さ</span><div class="bg-choice"><button id="rh-spd-down">－</button><b id="rh-spd"></b><button id="rh-spd-up">＋</button></div></div>
+                    <div class="bg-row"><span class="bg-label">ノーツの動き</span><div class="bg-choice" id="rh-ease"><button data-e="1">イージング ON（奥はゆっくり）</button><button data-e="0">OFF（同じ速さ）</button></div></div>
                     <div class="bg-row"><span class="bg-label">タイミング調整</span><div class="bg-choice"><button id="rh-off-down">早く</button><b id="rh-off"></b><button id="rh-off-up">遅く</button><button id="rh-calib" class="rh-calib-btn">⏱ ずれを測る</button></div></div>
                     <button id="rh-btn-start" class="bg-big">▶ スタート</button>
                     <div class="bg-choice rh-create-row"><button id="rh-btn-create">✏ クリエイト譜面（譜面をつくる・自分の譜面で遊ぶ）</button></div>
@@ -130,6 +131,7 @@
             $('rh-off-down').onclick = () => { this.offset = Math.round((this.offset - 0.01) * 100) / 100; this.saveSet(); };
             $('rh-off-up').onclick = () => { this.offset = Math.round((this.offset + 0.01) * 100) / 100; this.saveSet(); };
             $('rh-btn-start').onclick = () => this.start();
+            $('rh-ease').onclick = e => { const b = e.target.closest('button'); if (b) { this.easing = b.dataset.e === '1'; this.saveSet(); } };
             $('rh-calib').onclick = () => this.start({ calib: true });
             $('rh-btn-create').onclick = () => window.RhythmEdit && RhythmEdit.open();
             $('rh-btn-close').onclick = () => this.close();
@@ -143,7 +145,7 @@
             cv.addEventListener('pointercancel', e => this.pUp(e));
             window.addEventListener('resize', () => { if (this.play) this.layout(); });
         },
-        saveSet() { try { localStorage.setItem('inamu_rhythm_set', JSON.stringify({ speed: this.speed, offset: this.offset })); } catch (e) {} this.renderSetup(); },
+        saveSet() { try { localStorage.setItem('inamu_rhythm_set', JSON.stringify({ speed: this.speed, offset: this.offset, easing: this.easing !== false })); } catch (e) {} this.renderSetup(); },
         bests() { try { return JSON.parse(localStorage.getItem('inamu_rhythm_best') || '{}'); } catch (e) { return {}; } },
         open() {
             if (!this.el.root) this.init();
@@ -151,14 +153,15 @@
             this.el.root.hidden = false;
             this.toSetup();
         },
-        close() { this.stop(); if (this.el.root) this.el.root.hidden = true; },
+        close() { this.stop(); if (this.el.root) this.el.root.hidden = true; if (window.Skins && Skins.endTry) Skins.endTry('rhythm'); },
         stop() { cancelAnimationFrame(this.raf); this.raf = 0; clearTimeout(this.resT); if (this.music) { this.music.stop(0.3); this.music = null; } this.play = null; },
-        toSetup() { this.stop(); this.el.game.hidden = true; this.el.setup.hidden = false; this.el.dialog.hidden = true; this.renderSetup(); },
+        toSetup() { this.stop(); this.el.game.hidden = true; this.el.setup.hidden = false; this.el.dialog.hidden = true; if (window.Skins && Skins.endTry) Skins.endTry('rhythm'); this.renderSetup(); },
         renderSetup() {
             const r = this.el.root;
             this.el.songs.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.i === this.songIdx));
             this.el.diffs.querySelectorAll('button').forEach(b => { b.classList.toggle('on', +b.dataset.i === this.diff); const sg = SONGS[this.songIdx]; b.textContent = DIFFS[+b.dataset.i].name + (sg ? ` Lv${levelOf(sg, +b.dataset.i)}` : ''); });
             r.querySelector('#rh-spd').textContent = String(this.speed);
+            r.querySelectorAll('#rh-ease button').forEach(b => b.classList.toggle('on', (b.dataset.e === '1') === (this.easing !== false)));
             r.querySelector('#rh-off').textContent = `${this.offset >= 0 ? '+' : ''}${Math.round(this.offset * 1000)}ms`;
             const song = SONGS[this.songIdx];
             const b = song && this.bests()[song.id + ':' + this.diff];
@@ -450,7 +453,7 @@
             x.beginPath(); x.moveTo(laneX(0, judgeY, 0), judgeY); x.lineTo(laneX(LANES - 1, judgeY, 1), judgeY); x.stroke(); x.shadowBlur = 0;
             const t = this.now();
             const span = 2.6 / (this.speed * 0.35 + 0.3); // 画面に見える秒数
-            const yOf = tt => { const f = 1 - (tt - t) / span; return topY + (judgeY - topY) * Math.pow(Math.max(0, f), 1.12); }; // 1.12: 奥でおそくなりすぎない（前は 1.3）
+            const ez = this.easing === false ? 1 : 1.12, yOf = tt => { const f = 1 - (tt - t) / span; return topY + (judgeY - topY) * Math.pow(Math.max(0, f), ez); }; // イージング: ON は奥でゆっくり→手前で速く（1.12乗）・OFF は同じ速さ
             // 拍の線
             for (let b = Math.ceil(t / P.chart.beat); b * P.chart.beat < t + span; b++) {
                 if (b < 0) continue;
@@ -562,10 +565,10 @@
             const sh = 0.85 + 0.15 * Math.sin(performance.now() / 650 + x1 * 0.02);
             const hg = x.createLinearGradient(0, y - th, 0, y + th); hg.addColorStop(0, col + '00'); hg.addColorStop(0.5, col + (NOTE_ST === 'veil' ? '50' : '40')); hg.addColorStop(1, col + '00');
             x.globalAlpha = sh; x.fillStyle = hg; x.fillRect(x1 + w * 0.15, y - th, w * 0.7, th * 2); // にじみ
-            const lh = Math.max(2, th * (NOTE_ST === 'veil' ? 0.26 : 0.4));
+            const lh = Math.max(3, th * (NOTE_ST === 'veil' ? 0.26 : 0.75)); // 夜桜は太め（2026-12-02）
             x.fillStyle = g; x.shadowColor = NOTE_ST === 'veil' ? '#ffffff' : col; x.shadowBlur = 12;
             x.beginPath(); x.ellipse(x1 + w / 2, y, w / 2, lh / 2, 0, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0;
-            if (NOTE_ST === 'petal') { const s = Math.max(1.5, th * 0.24); x.fillStyle = 'rgba(255,240,246,0.9)'; x.beginPath(); x.ellipse(x1 + w / 2, y, s, s * 0.55, -0.6, 0, Math.PI * 2); x.fill(); } // 花びらをひとつだけ
+            if (NOTE_ST === 'petal') { const s = Math.max(2, th * 0.34); x.fillStyle = 'rgba(255,240,246,0.9)'; x.beginPath(); x.ellipse(x1 + w / 2, y, s, s * 0.55, -0.6, 0, Math.PI * 2); x.fill(); } // 花びらをひとつだけ
             x.globalAlpha = 1;
             return;
         }

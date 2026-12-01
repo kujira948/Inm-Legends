@@ -544,8 +544,27 @@ wss.on('connection', (ws) => {
             const data = JSON.parse(text);
 
             // 🏠 部屋（いなむー・チェス・将棋・麻雀）
+            // 💬 部屋のチャット（2026-12-02）: 同じ部屋の人にだけ届く（保存しない）
+            if (data.type === 'lobby_rchat') {
+                const room = ws.lobbyRoom && Lobby._rooms.get(ws.lobbyRoom);
+                const text = typeof data.text === 'string' ? data.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 100) : '';
+                const muted = AdminTools.muted(ws);
+                if (muted) { ws.send(JSON.stringify({ type: 'room_chat_error', reason: muted })); return; }
+                if (!room || !text) return;
+                if (ws.lastRChat && Date.now() - ws.lastRChat < 700) return;
+                ws.lastRChat = Date.now();
+                const msg = JSON.stringify({ type: 'room_chat', room: room.id, name: ws.playerName || 'ゲスト', mine: false, text, time: Date.now() });
+                room.members.forEach(m => { if (m.readyState === WebSocket.OPEN) m.send(m === ws ? msg.replace('"mine":false', '"mine":true') : msg); });
+                return;
+            }
             if (typeof data.type === 'string' && data.type.startsWith('lobby_') && data.type !== 'lobby_chat') {
+                const before = ws.lobbyRoom;
                 Lobby.handle(ws, data, leaveEverything);
+                // 🔔 部屋ができたら、ほかのオンラインの人に知らせる
+                if (data.type === 'lobby_create' && ws.lobbyRoom && ws.lobbyRoom !== before) {
+                    const room = Lobby._rooms.get(ws.lobbyRoom);
+                    if (room) { const out = JSON.stringify({ type: 'room_new', id: room.id, game: room.game, host: ws.playerName || 'ゲスト', desc: room.desc }); for (const c of connectedPlayers.keys()) if (c !== ws && c.readyState === WebSocket.OPEN && c.userToken !== ws.userToken) c.send(out); }
+                }
                 broadcastOnlinePlayers();
                 return;
             }

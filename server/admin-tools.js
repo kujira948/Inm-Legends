@@ -18,7 +18,7 @@ const WebSocket = require('ws');
 
 const LEVEL = { owner: 3, sub: 2, mod: 1 };
 const ROLE_JP = { owner: '管理者', sub: '副管理者', mod: 'モデレーター' };
-const NEED = { list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, role: 3, rankset: 3, mktest: 3 };
+const NEED = { rankself: 1, list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, role: 3, rankset: 3, mktest: 3 };
 //   🏆 rankset（管理者）: その人をランキングに出すか（show 出す・hide 出さない・auto ふつう＝権限のある人とテストは出さない）
 //   🧪 mktest（管理者）: テストアカウントを作る（名前とパスワードを返す）。使い捨て: だれもつないでいなくなって10分たつか、作って24時間で消す
 const TEST_IDLE_MS = +process.env.TEST_IDLE_MS || 10 * 60 * 1000, TEST_MAX_MS = 24 * 3600 * 1000, TEST_SWEEP_MS = +process.env.TEST_SWEEP_MS || 60 * 1000; // （テストでは短くする）
@@ -66,7 +66,7 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         if (!lv) { reply(ws, false, '開発者のツールを使う権限がありません。'); return true; }
         if (!NEED[act]) { reply(ws, false, 'そのことはできません。'); return true; }
         if (lv < NEED[act]) { reply(ws, false, `「${ROLE_JP[role]}」はこれを使えません。`); return true; }
-        if (act === 'list') { reply(ws, true, '', Object.assign({ players: listPlayers(data.q), chat: chat.get().slice(-60).map(m => ({ id: m.id, name: m.name, text: m.text, time: m.time })), log: log.slice(0, 40), role }, {})); return true; }
+        if (act === 'list') { reply(ws, true, '', Object.assign({ rankSelf: ((Store.getUser(ws.userToken) || {}).rankShow === 'show') ? 'show' : 'hide', players: listPlayers(data.q), chat: chat.get().slice(-60).map(m => ({ id: m.id, name: m.name, text: m.text, time: m.time })), log: log.slice(0, 40), role }, {})); return true; }
         if (act === 'announce') {
             const text = String(data.text || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200);
             if (!text) { reply(ws, false, 'お知らせの文を入れてください。'); return true; }
@@ -81,6 +81,13 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
             const list = Store.getFeedback(), n = list.length, next = list.filter(i => i.id !== data.id);
             if (next.length !== n) { Store.setFeedback(next); record(ws, '意見箱の意見を1つ消した'); }
             reply(ws, next.length !== n, next.length !== n ? '意見を消しました。' : 'その意見はもうありません。'); return true;
+        }
+        // 🏆 権限のある人は、自分をランキングに出すか決められる（ふつうは出ない）
+        if (act === 'rankself') {
+            const d = Store.getUser(ws.userToken); if (!d) { reply(ws, false, '記録が見つかりません。'); return true; }
+            if (data.mode === 'show') d.rankShow = 'show'; else delete d.rankShow;
+            Store.setUser(ws.userToken, d); onlineChanged(); record(ws, `自分をランキングに${data.mode === 'show' ? '出す' : '出さない'}`);
+            reply(ws, true, `自分をランキングに${data.mode === 'show' ? '出す' : '出さない'}にしました。`, { rankSelf: data.mode === 'show' ? 'show' : 'hide' }); return true;
         }
         if (act === 'mktest') {
             const r = Accounts.createTest(); record(ws, `テストアカウント「${r.name}」を作った`);

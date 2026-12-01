@@ -196,7 +196,7 @@
             box.appendChild(rk);
             // 数字
             const nums = mk('div', '', 'prof-nums');
-            [[`🏆 ${(p.score || 0).toLocaleString()}`, 'ランキングの点'], [`🏅 ${(pr.ach || [0, 0])[0]} / ${(pr.ach || [0, 0])[1]}`, '実績'], [`🌟 ${(pr.stars || 0).toLocaleString()}`, 'これまでにもらったスター'], [`⚔ ${p.elo}`, 'いなむーのレート']]
+            [[`🏆 ${(p.score || 0).toLocaleString()}`, 'ランキングの点'], [`🏅 ${(pr.ach || [0, 0])[0]} / ${(pr.ach || [0, 0])[1]}`, '実績'], [`🌟 ${(pr.stars || 0).toLocaleString()}`, 'これまでにもらったスター']]
                 .forEach(([v, l]) => { const c = mk('div', '', 'prof-num'); c.append(mk('b', '', '', v), mk('span', '', '', l)); nums.appendChild(c); });
             box.appendChild(nums);
             // ゲームごとの点と遊んだ分

@@ -514,6 +514,25 @@
             if ((kind || 'daily') === 'daily') this.daily('*', 'dailyBonus', {}, 'weekly'); // ウィークリーの「デイリーを全部クリア」
             this.renderDaily();
         },
+        // 📥 まとめて受け取る（2026-12-02）: デイリー・ウィークリーの、終わっているミッションと「全部クリア」のごほうびを全部
+        claimAll() {
+            let stars = 0, n = 0;
+            for (const kind of ['daily', 'weekly']) {
+                const M = MSETS[kind], D = this.dailyState(kind);
+                D.list.forEach(it => { const def = M.defs.find(m => m.id === it.id); if (def && it.done && !it.claimed) { it.claimed = true; stars += def.reward; n++; } });
+                save(M.key, D);
+                if (!D.bonus && D.list.every(x => x.claimed)) {
+                    D.bonus = true; save(M.key, D); stars += M.bonus; n++;
+                    try { if (window.TowerDefense && TowerDefense.addCoins) TowerDefense.addCoins(M.coins); } catch (e) {}
+                    if (kind === 'daily') this.daily('*', 'dailyBonus', {}, 'weekly'); // ウィークリーの「デイリーを全部クリア」が進む → このあとウィークリーも受け取れるかも
+                }
+            }
+            // ウィークリーが今のデイリーのごほうびで終わったときのために、もう1回だけ
+            { const M = MSETS.weekly, D = this.dailyState('weekly'); D.list.forEach(it => { const def = M.defs.find(m => m.id === it.id); if (def && it.done && !it.claimed) { it.claimed = true; stars += def.reward; n++; } }); if (!D.bonus && D.list.every(x => x.claimed)) { D.bonus = true; stars += M.bonus; n++; } save(M.key, D); }
+            if (stars) { this.addStars(stars, `📥 まとめて受け取り（${n}こ）`); try { if (window.SoundManager) SoundManager.sfx('ui', 'win', { gap: 0 }); } catch (e) {} }
+            this.renderDaily();
+            return stars;
+        },
         // kind をわたさないと、デイリーとウィークリーを合わせた数
         dailyCount(kind) {
             const one = k => { const D = this.dailyState(k); return { done: D.list.filter(x => x.done).length, claimable: D.list.filter(x => x.done && !x.claimed).length + (!D.bonus && D.list.every(x => x.claimed) ? 1 : 0), n: D.list.length }; };
@@ -647,6 +666,8 @@
                 tabs.appendChild(b);
             });
             box.appendChild(tabs);
+            const ca = this.dailyCount('daily').claimable + this.dailyCount('weekly').claimable;
+            if (ca) { const all = mk('button', 'daily-all', `📥 まとめて受け取る（${ca}こ・デイリーとウィークリー）`); all.onclick = () => this.claimAll(); box.appendChild(all); }
             box.appendChild(mk('div', 'daily-note', `${M.when}に新しい${M.n}個。全部のゲームで進む。1つクリアで🌟、全部受け取ると 🌟${M.bonus}＋👑${M.coins}（キング）`));
             D.list.forEach(it => {
                 const def = M.defs.find(m => m.id === it.id); if (!def) return;
