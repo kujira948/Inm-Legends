@@ -18,11 +18,11 @@
             b.querySelector('.coach-skip').onclick = () => this.stop(false);
             this.el.next.onclick = () => this.advance();
         },
-        run(key, title, steps, onEnd) {
+        run(key, title, steps, onEnd, icon) {
             if (!this.el) this.init();
             this.stop(null);
             this.key = key; this.steps = steps; this.i = -1; this.onEnd = onEnd;
-            this.el.title.textContent = '🎓 ' + title;
+            this.el.title.textContent = (icon || '🎓') + ' ' + title;
             this.el.box.classList.remove('hidden');
             this.advance();
             this.timer = setInterval(() => this.tick(), 250);
@@ -36,15 +36,23 @@
             const s = this.steps[this.i];
             try { if (s.enter) s.enter(); } catch (e) { console.error(e); }
             this.el.text.textContent = s.text;
-            this.el.dots.textContent = this.steps.map((_, k) => k < this.i ? '●' : k === this.i ? '◉' : '○').join('');
+            this.el.dots.textContent = this.steps.length > 9 ? `${this.i + 1} / ${this.steps.length}` : this.steps.map((_, k) => k < this.i ? '●' : k === this.i ? '◉' : '○').join(''); // 長いときは数で
             this.el.next.classList.toggle('hidden', !s.next);
             this.el.box.classList.remove('pop'); void this.el.box.offsetWidth; this.el.box.classList.add('pop');
+            // 光らせる場所が画面の外なら、見えるところまでスクロール（スマホで下のほうにあるとき）
+            if (s.target) setTimeout(() => { try { const e = [...document.querySelectorAll(s.target)].find(x => { const r = x.getBoundingClientRect(); return r.width && r.height; }); if (!e) return; const r = e.getBoundingClientRect(); if (r.bottom > innerHeight - 20 || r.top < 0) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (er) {} }, 80);
         },
         tick() {
             const s = this.steps && this.steps[this.i];
             if (!s) return;
             // 光らせる場所（画面が作り直されても付け直す）
             if (s.target) document.querySelectorAll(s.target).forEach(e => e.classList.add('coach-hl'));
+            // 光らせる場所に吹き出しが重なるときは、吹き出しを下へ（2026-12-02）
+            if (s.target) {
+                const bx = this.el.box, br = bx.getBoundingClientRect(), low = bx.classList.contains('low');
+                const hit = [...document.querySelectorAll(s.target)].some(e => { const r = e.getBoundingClientRect(); if (!r.width || !r.height) return false; const top = low ? 58 : br.top, bot = low ? 58 + br.height : br.bottom; return r.top < bot + 6 && r.bottom > top - 6 && r.left < br.right && r.right > br.left; });
+                if (hit !== low) bx.classList.toggle('low', hit);
+            } else this.el.box.classList.remove('low');
             let ok = false;
             try { ok = s.check ? !!s.check() : false; } catch (e) { ok = false; }
             if (ok) this.advance();

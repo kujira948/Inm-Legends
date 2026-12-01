@@ -87,7 +87,7 @@ async function launchBrowser(debugPort) {
         await ev(`localStorage.setItem('inamu_daily_bonus', JSON.stringify({ last: new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10), streak: 1 })); 1`);
         if (keepGate) await ev(`localStorage.setItem('inamu_tutorial_done', '1'); document.getElementById('tutorial-modal').classList.add('hidden'); 1`);
         else {
-            await ev(`localStorage.setItem('inamu_tutorial_done', '1'); document.getElementById('tutorial-modal').classList.add('hidden');
+            await ev(`localStorage.setItem('inamu_tutorial_done', '1'); localStorage.setItem('inamu_tut_guide', '1'); document.getElementById('tutorial-modal').classList.add('hidden');
             document.getElementById('player-name').value = ${JSON.stringify(name)}; savePlayerName(); 1`);
             // 🔒 アカウントがないと遊べないので、アカウントを作る（名前_ランダム・2〜16文字）
             const acct = (name || 'T').slice(0, 8) + '_' + Math.random().toString(36).slice(2, 7);

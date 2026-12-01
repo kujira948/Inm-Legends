@@ -95,7 +95,7 @@
                     break;
                 case 'acct_ok':
                     this.busy = false;
-                    if (d.mode === 'create') { this.setInfo({ name: d.name, syncAt: 0, admin: !!d.admin }); this.state = 'active'; this.lastSnap = null; this.upload(); this.note = ''; this.toast(`✅ アカウント「${d.name}」を作りました`); this.renderPanel(); }
+                    if (d.mode === 'create') { this.setInfo({ name: d.name, syncAt: 0, admin: !!d.admin }); this.state = 'active'; this.lastSnap = null; this.upload(); this.note = ''; this.toast(`✅ アカウント「${d.name}」を作りました`); this.renderPanel(); try { if (window.Guide) Guide.auto(); } catch (e) {} } // 📖 はじめての人にはガイド
                     else this.reloadWith({ token: d.token, cloud: d.cloud, name: d.name, msg: `✅ アカウント「${d.name}」に連携しました` });
                     break;
                 case 'acct_error':

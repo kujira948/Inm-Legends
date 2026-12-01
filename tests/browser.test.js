@@ -138,7 +138,7 @@ module.exports = async function browserTest() {
         ok(await A(`!document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('inamu-records').textContent.includes('CPU') && getComputedStyle(document.querySelector('#menu .home-rate')).display === 'none'`), 'いなむーレジェンズのホーム: レートはなく、CPUに勝った時間などの記録が出る');
         // 🏠 ホームの欄: ランキング（今週・全体）・お知らせ（アカウントの案内）・部屋の一覧・右の壁のゲームの一覧（開け閉め）・オフライン
         ok(await A(`(async () => {
-            const btns = [...document.querySelectorAll('#home-btns .home-big-btn')]; if (btns.length !== 3 || !document.querySelector('#top-right .tr-fb') || document.querySelector('#top-right .tr-ach').textContent.includes('実績')) return false;
+            const btns = [...document.querySelectorAll('#home-btns .home-big-btn')]; if (btns.length !== 4 || !document.querySelector('#home-btns .hb-guide') || !document.querySelector('#top-right .tr-fb') || document.querySelector('#top-right .tr-ach').textContent.includes('実績')) return false;
             const wait = () => new Promise(r => setTimeout(r, 400));
             btns[2].click(); await wait(); const pop = document.getElementById('hub-popup');
             const rank = !pop.classList.contains('hidden') && pop.querySelectorAll('.rank-tabs button').length === 5 && !!pop.querySelector('.rank-list');
@@ -147,7 +147,7 @@ module.exports = async function browserTest() {
             document.querySelector('#home-btns .hb-news').click(); await wait(); const news = !!pop.querySelector('.news-list') && !pop.querySelector('.news-guide') && !document.querySelector('#home-btns .hb-badge'); pop.classList.add('hidden');
             document.querySelector('#home-btns .hb-rooms').click(); await wait(); const rooms = !!document.querySelector('#rooms-modal:not(.hidden) #rooms-lobby .lb-create'); RoomsUI.close();
             return rank && genre && news && rooms && !document.getElementById('home-rank') && !document.getElementById('waiting-count') && document.body.classList.contains('hub-open') && !!document.querySelector('.home-online #offline-players-list');
-        })()`), 'ホーム: 部屋の一覧・お知らせ・ランキング（全体・ジャンル別）はボタン（📮 意見箱・🏅 実績は右上のアイコン）。押すと画面にリストが出る');
+        })()`), 'ホーム: 部屋の一覧・お知らせ・ランキング（全体・ジャンル別）・📖 ガイドはボタン（📮 意見箱・🏅 実績は右上のアイコン）。押すと画面にリストが出る');
         ok(await A(`(() => { const p = n => { const im = document.querySelector('x-ic.ic-' + n + ' img.ic-pic'); return !!im && /^data:image\\/png/.test(im.src); }; return ['shogi', 'pawn', 'mahjong', 'discB'].every(p) && ['shogi', 'pawn', 'mahjong', 'discB'].every(n => /^data:image\\/png/.test(Icons.picture(n) || '')); })()`), 'テーブルゲームのアイコンは、そのゲームの駒の絵（将棋・チェス・麻雀・リバーシ）');
         ok(await A(`(() => { const i = document.querySelector('#online-players-list .pl-info'); return !!i && getComputedStyle(i).opacity === '0' && /🏆/.test(i.textContent); })()`), 'ホーム: オンラインの人は名前だけ（何をしているか・スコアはカーソルを合わせると出る）');
         // 🏠 ゲームのホームはまん中の列（左右の列は同じ幅）
@@ -322,6 +322,19 @@ module.exports = async function browserTest() {
                 return out;
             })()`);
             ok(r.one && r.wall && r.right && r.rightWall && r.back && r.ultra && r.best, 'ブロック: tetr.io と同じ横移動（あとから押した方へ・はなすと残った方へ・ARR 0 は一瞬で端）・⚡ ウルトラ（2分で終わり、ベストが残る） ' + JSON.stringify(r));
+        }
+        {   // 📖 ガイド: ホームの「📖 ガイド」で始まり、押して進む・次へで進む・最後まで行くと記録される
+            const r = await A(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); BlockGame.close();
+                const btn = document.querySelector('.home-big-btn.hb-guide'); if (!btn) return 'nobtn'; localStorage.removeItem('inamu_tut_guide'); btn.click(); await w(300);
+                const out = { on: Coach.isActive() && Coach.i === 0 };
+                const nx = () => document.querySelector('#coach .coach-next').click();
+                nx(); nx(); await w(100); Hub.select('block'); await w(400); out.pick = Coach.i === 3;
+                nx(); nx(); await w(100); out.daily = Coach.i === 5 && !!document.querySelector('#hub-popup .daily-box'); nx(); nx(); await w(100);
+                document.querySelector('#top-right .tr-skin').click(); await w(400); out.skin = Coach.i === 8; document.querySelector('#hub-popup .hub-popup-title button').click(); await w(400);
+                nx(); nx(); nx(); await w(100); document.getElementById('dm-fab').click(); await w(400); out.chat = Coach.i === 13; DM.close(); await w(400);
+                nx(); nx(); nx(); await w(200); out.done = !Coach.isActive() && localStorage.getItem('inamu_tut_guide') === '1' && Hub.current === 'inamu';
+                return JSON.stringify(out); })()`);
+            ok(/"on":true,"pick":true,"daily":true,"skin":true,"chat":true,"done":true/.test(r), '📖 ガイド: このサイトの全部を案内（押して進む・次へで進む・終わると記録） ' + r);
         }
         await A(`BlockGame.close(); TowerDefense.open(); document.getElementById('td-btn-start').click(); 1`);
         await A(`(() => { const T = TowerDefense, st = T.st; st.pick = 'TRI_FIRE'; const r = T.el.canvas.getBoundingClientRect(); T.clickCanvas({ clientX: r.left + 4.5 * r.width / 16, clientY: r.top + 2.5 * r.height / 9 }); st.pick = null; T.nextWave(true); T.speed = 3; })(); 1`); await sleep(2500);

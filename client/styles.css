@@ -1942,7 +1942,9 @@ button.bk-mode { cursor: pointer; }
 #coach.pop { animation: coachPop 0.35s ease-out; }
 @keyframes coachPop { 0% { transform: translateX(-50%) scale(0.9); opacity: 0.4; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
 .coach-head { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: #8fd3ff; font-weight: bold; }
-.coach-dots { flex: 1; letter-spacing: 2px; color: #ffd700; }
+.coach-dots { flex: 1; letter-spacing: 2px; color: #ffd700; min-width: 0; overflow: hidden; white-space: nowrap; }
+.coach-title { white-space: nowrap; flex: none; }
+#coach.low { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); } /* 光らせる場所が上にあるときは、下に出す */
 .coach-skip { background: none; border: none; color: #aaa; font-size: 1rem; }
 .coach-text { font-size: clamp(0.9rem, 3.6vw, 1.05rem); line-height: 1.5; margin-top: 4px; }
 .coach-foot { text-align: right; }
