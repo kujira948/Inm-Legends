@@ -1852,7 +1852,9 @@ body { height: 100vh; height: 100dvh; }
 .if-ach.got { opacity: 1; border-left: 3px solid #ffd700; }
 .if-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
 .if-toast.small { top: 30%; font-size: 1rem; padding: 8px 16px; border-color: #9fe39f; background: rgba(20, 60, 30, 0.95); }
-#if-golden { position: fixed; z-index: 1340; cursor: pointer; animation: ifglow 0.8s ease-in-out infinite alternate; padding: 10px; margin: -10px; touch-action: none; }
+#if-golden { position: fixed; z-index: 1340; cursor: pointer; animation: none; filter: drop-shadow(0 0 8px #ffd700); padding: 10px; margin: -10px; touch-action: none; will-change: transform; }
+#if-golden::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 215, 0, 0.5), rgba(255, 215, 0, 0) 70%); animation: ifglow2 0.8s ease-in-out infinite alternate; pointer-events: none; z-index: -1; }
+@keyframes ifglow2 { from { opacity: 0.25; } to { opacity: 1; } } /* 光りかたは opacity だけで（軽い） */
 #if-golden[hidden] { display: none; }
 .if-toast { pointer-events: none; } /* お知らせの下にあるキメラ・ボタンも押せるように */
 
@@ -2277,7 +2279,7 @@ button.bk-mode { cursor: pointer; }
 .if-tnode-ic { font-size: 1.3rem; }
 .if-tnode-d { color: #a9c9b0; font-size: 0.6rem; }
 .if-tnode.got { background: linear-gradient(#5a4a10, #2d2408); border-color: #ffd700; box-shadow: 0 0 12px rgba(255, 215, 0, 0.6); }
-.if-tnode.can { border-color: #7bed9f; animation: ifnew 1s ease-in-out infinite alternate; }
+.if-tnode.can { border-color: #7bed9f; box-shadow: 0 0 8px rgba(123, 237, 159, 0.6); }
 .if-tnode.poor { border-color: #6a7a60; }
 .if-tnode.lock { opacity: 0.45; filter: grayscale(0.7); }
 @media (max-width: 560px) { .if-tnode { min-width: 52px; padding: 3px 2px; } .if-tnode-d { display: none; } .if-tnode b { font-size: 0.58rem; } }
