@@ -222,7 +222,8 @@
             const b = this.el.board;
             b.style.setProperty('--cell', cell + 'px');
             b.style.gridTemplateColumns = `repeat(${N}, ${cell}px)`;
-            b.className = 'bg-board-' + s.game + (s.n === 2 ? ' bg-two' : '');
+            const skb = s.game === 'chess' && window.Skins ? Skins.on('chess') : null; // ♟ チェスは盤のスキン（自分の画面だけ）
+            b.className = 'bg-board-' + s.game + (s.n === 2 ? ' bg-two' : '') + (skb ? ' skb-' + skb : '');
             this.el.root.dataset.theme = s.game; // 盤の見た目（チェス: 緑とクリーム、将棋: 木の盤）
             const tgt = new Map();
             this.targets.forEach(m => tgt.set(m.t[0] + ',' + m.t[1], m));
@@ -236,7 +237,7 @@
                 d.className = 'bg-cell';
                 if (!s.valid[y * N + x]) { d.classList.add('bg-void'); frag.appendChild(d); continue; }
                 d.dataset.x = x; d.dataset.y = y;
-                if (s.game === 'chess') d.classList.add((x + y) % 2 ? 'bg-dark' : 'bg-light');
+                if (s.game === 'chess') { d.classList.add((x + y) % 2 ? 'bg-dark' : 'bg-light'); if (skb) d.style.backgroundPosition = `${-(vx % 4) * cell}px ${-(vy % 4) * cell}px`; } // 絵は4マスぶん。マスごとに場所をずらす
                 else if (s.game === 'shogi' && s.n > 2) {
                     // 3・4人の将棋: 各自の陣地（腕）にうすく色をつける
                     const arm = s.arm;
@@ -257,10 +258,9 @@
                 const p = s.board[y * N + x];
                 if (p) {
                     const pe = document.createElement('div');
-                    pe.className = 'bg-piece bg-piece-' + s.game + this.skinCls(p.o); // 🎨 駒は持ち主のスキン
-                    const skn = (this.seats[p.o] || {}).skin;
-                    if (skn && this._mvFresh && last && last.t[0] === x && last.t[1] === y) pe.classList.add('sk-mv'); // ✨ スキンの動き
-                    if (s.game === 'chess' && s.n === 2 && skn && window.Skins) Skins.chessPiece(pe, skn, p.o, p.t); // ♟ 2人のチェスは駒の絵
+                    pe.className = 'bg-piece bg-piece-' + s.game + (s.game === 'chess' ? '' : this.skinCls(p.o)); // 🎨 駒は持ち主のスキン（チェスは盤のスキンなので、駒はそのまま）
+                    const skn = s.game === 'chess' ? skb : (this.seats[p.o] || {}).skin;
+                    if (skn && this._mvFresh && last && last.t[0] === x && last.t[1] === y) { pe.classList.add('sk-mv'); if (s.game === 'chess') pe.classList.add('skm-' + skn); } // ✨ スキンの動き
                     pe.textContent = E.label(s, p) + (s.game === 'chess' ? '\uFE0E' : ''); // ♟ が絵文字にならないように
                     const ang = ((s.rot[p.o] - k + 4) % 4) * 90;
                     if (s.game === 'shogi') {
@@ -460,7 +460,7 @@
             this.announce(before, this.state);
             this._mvFresh = true; // ✨ 次に描くとき、置いた駒に動きを付ける
             this.render();
-            try { const sk = (this.seats[before.turn] || {}).skin, t = legal.t; if (sk && window.Skins && t) Skins.fx(before.game, sk, this.el.board.querySelector(`.bg-cell[data-x="${t[0]}"][data-y="${t[1]}"]`)); } catch (e) {}
+            try { const sk = before.game === 'chess' ? Skins.on('chess') : (this.seats[before.turn] || {}).skin, t = legal.t; if (sk && window.Skins && t) Skins.fx(before.game, sk, this.el.board.querySelector(`.bg-cell[data-x="${t[0]}"][data-y="${t[1]}"]`)); } catch (e) {}
             this.afterMove();
         },
         setClockFromServer(c) { this.clock = c ? { left: c.left.slice(), seat: c.seat, turnStart: Date.now() } : null; },

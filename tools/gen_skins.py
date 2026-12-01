@@ -4,7 +4,7 @@
 #   ノイズと図形で描いて client/skins/ に保存する（乱数の種が決まっているので、何度作っても同じ絵）
 #   使うところ: styles.css（駒・石）・mahjong.js（牌の裏）・rhythm.js（背景）・block.js（盤の模様）
 # =====================================================================
-import os, math
+import os, math, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -815,8 +815,8 @@ def main():
     save(sakura_wood(P, P, 2), 'shogi_sakura.png')
     save(frost(P, P, 3), 'shogi_ice.png')
     save(lacquer(P, P, 4), 'shogi_urushi.png')
-    # ♟ チェスの駒（形から描いた絵・skins/chess/）
-    chess_pieces()
+    # ♟ チェスの盤（2026-12-02 から。前は駒の絵だった）
+    chess_boards()
     # ⚫ リバーシの石
     save(wood_rings(P, P, 21, '#f3d6a6', '#c99a5e'), 'rv_wood_w.png')
     save(wood_rings(P, P, 22, '#6a4020', '#2a1608'), 'rv_wood_b.png')
@@ -834,9 +834,86 @@ def main():
     rh_sakura(); rh_jelly(); rh_fireworks(); rh_moon()
     # 🟦 ブロックのミノ
     block_sheets()
-    # 🏰 キングの地面と道
-    king_tiles()
+    # 🏰 キングの地面と道（2026-12-02 からは使っていない。キングはユニットのスキンに）
+    # king_tiles()
+
+
+# ---------------- ♟ チェスの盤（2026-12-02）: 明るいマスと暗いマスの絵（512×512 = 4マスぶん。マスごとに場所をずらして貼る） ----------------
+def cb_save(arr, name):
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert('RGB')
+    print(name, save_webp(img, name, 84) // 1024, 'KB')
+
+
+def sparkle(out, seed, n, col=(255, 255, 255), big=0.08):
+    """小さな光の点（ときどき十字に光る）"""
+    h, w = out.shape[:2]
+    r = rng(seed)
+    for _ in range(n):
+        px, py = int(r.random() * w), int(r.random() * h)
+        b = 0.5 + r.random() * 0.5
+        out[py, px] = out[py, px] * (1 - b) + np.array(col) * b
+        if r.random() < big:
+            L = int(3 + r.random() * 6)
+            for k in range(-L, L + 1):
+                a = (1 - abs(k) / (L + 1)) * b * 0.8
+                for (qx, qy) in ((px + k, py), (px, py + k)):
+                    if 0 <= qx < w and 0 <= qy < h:
+                        out[qy, qx] = out[qy, qx] * (1 - a) + np.array(col) * a
+    return out
+
+
+def cb_wood(S, seed, c_light, c_dark, lines=26):
+    """大きな盤の木目: ゆるくまがった、たての木目＋細い繊維"""
+    y, x = np.mgrid[0:S, 0:S].astype(np.float32)
+    n = fbm(S, S, 170, seed, 3)
+    g = (np.sin((x / S * lines + n * 3.0) * math.pi * 2) + 1) / 2
+    r = rng(seed + 4)
+    fib = np.asarray(Image.fromarray((r.random((S // 48 + 2, S)) * 255).astype(np.uint8)).resize((S, S + 96), Image.BICUBIC), np.float32)[:S] / 255.0
+    t = 0.5 + 0.28 * (g ** 1.6 - 0.4) + 0.14 * (fib - 0.5) + 0.12 * (fbm(S, S, 90, seed + 2) - 0.5)
+    return cmap(t, [(0, hexc(c_dark)), (0.62, hexc(c_light)), (1, tuple(min(255, c + 16) for c in hexc(c_light)))])
+
+
+def cb_marble(S, seed, c0, c1, vein, k=0.85):
+    """やわらかいすじの大理石"""
+    y, x = np.mgrid[0:S, 0:S].astype(np.float32)
+    n = fbm(S, S, S / 3, seed, 6)
+    v = np.abs(np.sin((x / S * 1.3 + y / S * 0.9 + n * 2.2 + fbm(S, S, 24, seed + 7, 3) * 0.25) * math.pi * 1.5))
+    vm = blur(np.clip(1 - v * 3.5, 0, 1) ** 3, 1.6)
+    t = 0.3 + 0.5 * fbm(S, S, S / 2.5, seed + 2, 5)
+    out = cmap(t, [(0, hexc(c0)), (1, hexc(c1))])
+    return out * (1 - vm[..., None] * k) + np.array(hexc(vein)) * vm[..., None] * k
+
+
+def cb_water(S, seed, c0, c1):
+    """水の底の光の網（大きめ・おだやか）"""
+    a = fbm(S, S, 110, seed, 3)
+    b = fbm(S, S, 110, seed + 50, 3)
+    v = np.abs(np.sin(a * 11)) * np.abs(np.sin(b * 11))
+    web = blur(np.clip(1 - v * 3.0, 0, 1) ** 2, 1.2)
+    t = 0.25 + 0.4 * fbm(S, S, 200, seed + 9, 3) + 0.45 * web
+    return cmap(t, [(0, hexc(c0)), (0.75, hexc(c1)), (1, (235, 255, 255))])
+
+
+def chess_boards():
+    S = 512
+    # 木の盤: メープル（明るい）とウォールナット（暗い）
+    cb_save(cb_wood(S, 301, '#f4ddb2', '#d2a86c'), 'cb_wood_l.webp')
+    cb_save(cb_wood(S, 302, '#80502a', '#3a200e', lines=22), 'cb_wood_d.webp')
+    # 大理石の盤: 白い大理石と、深い緑の大理石（白いすじ）
+    cb_save(cb_marble(S, 311, '#e6e6ea', '#ffffff', '#8f95a0', 0.7), 'cb_marble_l.webp')
+    cb_save(cb_marble(S, 312, '#0b3328', '#1f5c45', '#cfe9dd', 0.75), 'cb_marble_d.webp')
+    # 海のガラスの盤: 水の光のゆらめき
+    cb_save(cb_water(S, 321, '#8fd6e8', '#dff8ff'), 'cb_ocean_l.webp')
+    cb_save(cb_water(S, 322, '#062a55', '#2f86c0'), 'cb_ocean_d.webp')
+    # 星空とアメジストの盤: 明るいマスは紫の水晶・暗いマスは星空
+    am = gem(S, S, 331, '#8f6fd0', '#c9b2f5', '#f4ecff')
+    cb_save(sparkle(am, 332, 60, big=0.2), 'cb_purple_l.webp')
+    sky = starry(S, S, 333)
+    cb_save(sparkle(sky, 334, 40, (230, 220, 255), big=0.3), 'cb_purple_d.webp')
 
 
 if __name__ == '__main__':
-    main()
+    if len(sys.argv) > 1:
+        globals()[sys.argv[1]]()  # 例: py tools/gen_skins.py chess_boards（その絵だけ作る）
+    else:
+        main()

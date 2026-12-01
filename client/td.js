@@ -163,6 +163,57 @@
         if (shape === 'prism') ['#ff6a3d', '#3fa4ff', '#45d16e'].forEach((col, i) => { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); x.moveTo(24 - 9 + i * 1.7, 29 - i * 3.6); x.lineTo(24 + 9 - i * 1.7, 29 - i * 3.6); x.stroke(); });
         SPR[k] = c; return c;
     }
+    // 🎨 ユニットのスキン（2026-12-02・skins.js の king）: 輪郭はそのままの形で、ユニットごとの飾りが動く（12コマをくり返す）
+    //   st: flame 炎 / ripple 波紋 / leaf 葉 / halo 光の輪 / gear 歯車 / volcano 火山 / frost 雪 / spore 胞子 / comet 流れ星 / orbit 土星の輪 / falls 滝 / beam 光の柱 / void 闇の渦 / rainbow にじ
+    const SKIN_NF = 12;
+    function unitSkinSprite(key, f, dd) {
+        const d = dd || (window.Skins && Skins.kingSkin && Skins.kingSkin(key)); if (!d) return unitSprite(key);
+        f = ((f % SKIN_NF) + SKIN_NF) % SKIN_NF;
+        const k = 'us' + key + d.st + f; if (SPR[k]) return SPR[k];
+        const U = UNITS[key] || {}, shape = U.shape || 'circle', ph = f / SKIN_NF, A = ph * Math.PI * 2, [c1, c2, c3] = d.c;
+        const c = document.createElement('canvas'); c.width = 48; c.height = 48;
+        const x = c.getContext('2d'); x.lineJoin = 'round'; x.lineCap = 'round';
+        const cx = 24, cy = 23, r = 17, TAU = Math.PI * 2;
+        const dot = (px0, py0, rr, col, a) => { x.globalAlpha = a === undefined ? 1 : a; x.fillStyle = col; x.beginPath(); x.arc(px0, py0, rr, 0, TAU); x.fill(); x.globalAlpha = 1; };
+        const glint = (px0, py0, s, col, a) => { x.globalAlpha = a; x.strokeStyle = col; x.lineWidth = 1.2; x.beginPath(); x.moveTo(px0 - s, py0); x.lineTo(px0 + s, py0); x.moveTo(px0, py0 - s); x.lineTo(px0, py0 + s); x.stroke(); x.globalAlpha = 1; };
+        const st = d.st;
+        // ---- うしろの飾り
+        if (st === 'ripple') for (const o of [0, 0.5]) { const q = (ph + o) % 1; x.globalAlpha = (1 - q) * 0.75; shapePath(x, shape, cx, cy, r * (1 + q * 0.3)); x.strokeStyle = c1; x.lineWidth = 1.6; x.stroke(); x.globalAlpha = 1; }
+        if (st === 'halo') { x.save(); x.setLineDash([3.5, 3.5]); x.lineDashOffset = -ph * 14; x.strokeStyle = c2; x.lineWidth = 1.6; x.shadowColor = c1; x.shadowBlur = 6; x.beginPath(); x.arc(cx, cy, 21, 0, TAU); x.stroke(); x.restore(); }
+        if (st === 'gear') { x.fillStyle = c2; for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + ph * TAU / 12; x.save(); x.translate(cx + Math.cos(a) * 20.5, cy + Math.sin(a) * 20.5); x.rotate(a); x.fillRect(-2, -2.2, 4, 4.4); x.restore(); } x.strokeStyle = c2; x.lineWidth = 1.2; x.beginPath(); x.arc(cx, cy, 19, 0, TAU); x.stroke(); }
+        if (st === 'orbit') { x.save(); x.translate(cx, cy); x.rotate(-0.35); x.strokeStyle = c2; x.lineWidth = 2.2; x.globalAlpha = 0.85; x.beginPath(); x.ellipse(0, 0, 22, 7, 0, Math.PI, TAU); x.stroke(); x.restore(); }
+        if (st === 'void') { const g = x.createRadialGradient(cx, cy, 1, cx, cy, 16); g.addColorStop(0, '#000'); g.addColorStop(0.6, c2 + '88'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.globalAlpha = 0.7 + 0.3 * Math.sin(A); x.beginPath(); x.arc(cx, cy, 16, 0, TAU); x.fill(); x.globalAlpha = 1; }
+        if (st === 'beam') { for (let i = 0; i < 3; i++) { const a = 0.25 + 0.2 * Math.sin(A + i * 2.1), w = 3 + i; const g = x.createLinearGradient(0, 0, 0, 24); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, c1); x.globalAlpha = a; x.fillStyle = g; x.fillRect(cx - w / 2 + (i - 1) * 5, 0, w, 24); } x.globalAlpha = 1; }
+        if (st === 'volcano') { const g = x.createRadialGradient(cx, cy + 4, 2, cx, cy, 18); g.addColorStop(0, c2); g.addColorStop(1, 'rgba(0,0,0,0)'); x.globalAlpha = 0.35 + 0.25 * Math.sin(A * 2); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, 18, 0, TAU); x.fill(); x.globalAlpha = 1; }
+        // ---- 輪郭（形はユニットのまま）
+        shapePath(x, shape, cx, cy, r);
+        x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = 6.5; x.stroke();
+        let gr;
+        if (st === 'rainbow' && x.createConicGradient) { gr = x.createConicGradient(A, cx, cy); ['#ff6a8a', '#ffd84a', '#7fffd4', '#7ab8ff', '#d58cff', '#ff6a8a'].forEach((col, i) => gr.addColorStop(i / 5, col)); }
+        else { gr = x.createLinearGradient(0, cy - r, 0, cy + r); gr.addColorStop(0, c1); gr.addColorStop(1, c2); }
+        x.shadowColor = st === 'void' ? c1 : c2; x.shadowBlur = 8 + 3 * Math.sin(A); x.strokeStyle = gr; x.lineWidth = 3.4; x.stroke();
+        x.shadowBlur = 0; x.strokeStyle = c3 || 'rgba(255,255,255,0.8)'; x.globalAlpha = 0.85; x.lineWidth = 1; x.stroke(); x.globalAlpha = 1;
+        if (shape === 'prism') ['#ff6a3d', '#3fa4ff', '#45d16e'].forEach((col, i) => { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); x.moveTo(24 - 9 + i * 1.7, 29 - i * 3.6); x.lineTo(24 + 9 - i * 1.7, 29 - i * 3.6); x.stroke(); });
+        // ---- 前の飾り
+        if (st === 'flame') {
+            for (let i = 0; i < 3; i++) { const fx = cx + (i - 1) * 6, h = 7 + 3 * Math.sin(A * 2 + i * 2.2), by = cy - r * 0.62 + Math.abs(i - 1) * 3; const g = x.createLinearGradient(0, by - h, 0, by); g.addColorStop(0, c3); g.addColorStop(1, c2); x.fillStyle = g; x.globalAlpha = 0.9; x.beginPath(); x.moveTo(fx - 3, by); x.quadraticCurveTo(fx - 3.5, by - h * 0.5, fx + Math.sin(A + i) * 1.5, by - h); x.quadraticCurveTo(fx + 3.5, by - h * 0.5, fx + 3, by); x.closePath(); x.fill(); x.globalAlpha = 1; }
+            for (let i = 0; i < 2; i++) { const q = (ph + i / 2) % 1; dot(cx - 6 + i * 12 + Math.sin(A * 2 + i) * 2, cy - r - q * 6 + 2, 1.3, c1, 1 - q); }
+        }
+        if (st === 'ripple') dot(cx, cy - 4 + Math.sin(A) * 2, 2.6, c3, 0.9);
+        if (st === 'leaf') for (let i = 0; i < 3; i++) { const a = A + i * TAU / 3; x.save(); x.translate(cx + Math.cos(a) * 19, cy + Math.sin(a) * 19); x.rotate(a + Math.PI / 2); x.fillStyle = i % 2 ? c1 : c2; x.beginPath(); x.ellipse(0, 0, 4.2, 2.2, 0, 0, TAU); x.fill(); x.strokeStyle = c3; x.lineWidth = 0.7; x.beginPath(); x.moveTo(-3.5, 0); x.lineTo(3.5, 0); x.stroke(); x.restore(); }
+        if (st === 'halo') for (let i = 0; i < 4; i++) { const a = A * 0.5 + i * TAU / 4; glint(cx + Math.cos(a) * 21, cy + Math.sin(a) * 21, 2.6, c3, 0.6 + 0.4 * Math.sin(A * 2 + i)); }
+        if (st === 'gear') { x.strokeStyle = c1; x.lineWidth = 1.4; x.beginPath(); x.arc(cx, cy, 4, 0, TAU); x.stroke(); for (let i = 0; i < 3; i++) { const a = -A / 3 + i * TAU / 3; x.beginPath(); x.moveTo(cx + Math.cos(a) * 4, cy + Math.sin(a) * 4); x.lineTo(cx + Math.cos(a) * 9, cy + Math.sin(a) * 9); x.stroke(); } }
+        if (st === 'volcano') for (let i = 0; i < 4; i++) { const q = (ph + i / 4) % 1, dir = (i % 2 ? 1 : -1) * (0.4 + (i >> 1) * 0.35); dot(cx + dir * q * 16, cy - r * 0.7 - q * 10 + q * q * 14, 1.6 - q * 0.6, q < 0.5 ? c3 : c1, 1 - q); }
+        if (st === 'frost') { for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + A / 6; glint(cx + Math.cos(a) * 20, cy + Math.sin(a) * 20, 2.4, c1, 0.5 + 0.5 * Math.sin(A * 2 + i * 1.7)); } x.save(); x.setLineDash([2, 3]); x.globalAlpha = 0.55; shapePath(x, shape, cx, cy, r * 0.6); x.strokeStyle = c3; x.lineWidth = 1; x.stroke(); x.restore(); }
+        if (st === 'spore') for (let i = 0; i < 5; i++) { const q = (ph + i / 5) % 1; dot(cx - 10 + i * 5 + Math.sin(A + i * 1.3) * 2, cy + 8 - q * 26, 1.2 + (i % 2) * 0.8, i % 2 ? c1 : c2, Math.sin(q * Math.PI)); }
+        if (st === 'comet') { for (let j = 0; j < 8; j++) { const a = A - j * 0.13; dot(cx + Math.cos(a) * 20, cy + Math.sin(a) * 20, 2.4 - j * 0.25, j ? c1 : c3, 1 - j / 8); } }
+        if (st === 'orbit') { x.save(); x.translate(cx, cy); x.rotate(-0.35); x.strokeStyle = c1; x.lineWidth = 2.2; x.beginPath(); x.ellipse(0, 0, 22, 7, 0, 0, Math.PI); x.stroke(); const mx = Math.cos(A) * 22, my = Math.sin(A) * 7; x.restore(); const rx = cx + mx * Math.cos(-0.35) - my * Math.sin(-0.35), ry = cy + mx * Math.sin(-0.35) + my * Math.cos(-0.35); dot(rx, ry, 2.2, c3, 1); }
+        if (st === 'falls') for (let i = 0; i < 5; i++) { const q = (ph + i / 5) % 1, fx = cx - 12 + i * 6; x.globalAlpha = 0.8; x.strokeStyle = i % 2 ? c1 : c3; x.lineWidth = 1.4; x.beginPath(); x.moveTo(fx, cy - 9 + q * 18); x.lineTo(fx, cy - 9 + q * 18 + 5); x.stroke(); x.globalAlpha = 1; if (q > 0.8) dot(fx, cy + 10, 1.4, c3, (1 - q) * 4); }
+        if (st === 'beam') for (let i = 0; i < 3; i++) { const q = (ph + i / 3) % 1; dot(cx - 6 + i * 6, cy + 12 - q * 30, 1.2, c3, Math.sin(q * Math.PI)); }
+        if (st === 'void') for (let i = 0; i < 5; i++) { const q = (ph + i / 5) % 1, a = i * TAU / 5 + q * 3; dot(cx + Math.cos(a) * (21 * (1 - q) + 2), cy + Math.sin(a) * (21 * (1 - q) + 2), 1.5, c1, Math.min(1, q * 3) * (1 - q * 0.6)); }
+        if (st === 'rainbow') for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - A; glint(cx + Math.cos(a) * 21, cy + Math.sin(a) * 21, 2.2, ['#ff6a8a', '#ffd84a', '#7fffd4', '#7ab8ff', '#d58cff'][i], 0.5 + 0.5 * Math.sin(A * 3 + i)); }
+        SPR[k] = c; return c;
+    }
     // 敵の絵（48×48・目がある）
     function enemySprite(type, el, frame) {
         const k = 'e' + type + el + frame; if (SPR[k]) return SPR[k];
@@ -268,8 +319,9 @@
     const clearCoins = mult => ({ clear: Math.round(150 * mult), first: Math.round(250 * mult), star3: Math.round(150 * mult) });
     const IMG = {};
     function unitImg(key) {
-        if (IMG[key]) return IMG[key];
-        try { return (IMG[key] = unitSprite(key).toDataURL()); } catch (e) { return ''; }
+        const d = window.Skins && Skins.kingSkin && Skins.kingSkin(key), ik = key + (d ? ':' + d.st : '');
+        if (IMG[ik]) return IMG[ik];
+        try { return (IMG[ik] = (d ? unitSkinSprite(key, 2, d) : unitSprite(key)).toDataURL()); } catch (e) { return ''; }
     }
     // ユニットの強化（Lv）と全体の強化を入れた塔の強さ
     function upgradedSpec(key, ulv, g) {
@@ -679,8 +731,7 @@
             const deco = [];
             for (let i = 0; i < 26; i++) { const gx = Math.floor(Math.random() * GW), gy = Math.floor(Math.random() * GH); if (!pathCells.has(gx + ',' + gy)) deco.push({ x: gx + 0.15 + Math.random() * 0.7, y: gy + 0.15 + Math.random() * 0.7, c: Math.floor(Math.random() * 3) }); }
             // ✨ スキンのつぶ: マップの上を、ずっと少しずつ（雪・火の粉・おかし・ネオン）
-            try { const skId = window.Skins && Skins.on('king'); Skins.FX.ambient('king', skId ? Skins.THEME['king:' + skId] : null, () => (this.st && this.isOpen() && !this.el.game.hidden ? this.el.canvas.getBoundingClientRect() : (this.st ? false : null)), 3, false); } catch (e) {}
-            this.st = { map, D, theme: (window.Skins && Skins.data('king')) || THEMES[map.theme], pathCells, pts, segLen, total, deco, wave: 0, lives: D.lives + (g.castle || 0), maxLives: D.lives + (g.castle || 0), mana: D.mana + 8 * (g.mana || 0), regen: TUNE.regen + 0.06 * (g.regen || 0), cdMul: 1 - 0.04 * (g.skill || 0), mult: rewardMult(this.mapIdx), earned: 0, deck: M.deck.slice(), ulv: Object.fromEntries(M.deck.map(k => [k, (M.units[k] || {}).lv || 0])), gups: { ...g }, towers: [], enemies: [], shots: [], fx: [], parts: [], nums: [], spawnQ: [], spawnT: 0, sel: null, pick: null, over: false, time: 0, waveActive: false, auto: 8, cleared: false, paused: false, skillCd: { thunder: 0, repair: 0, stop: 0 }, aiming: null, stopT: 0, shake: 0, castleFlash: 0, kills: 0, weakKills: 0 };
+            this.st = { map, D, theme: THEMES[map.theme], pathCells, pts, segLen, total, deco, wave: 0, lives: D.lives + (g.castle || 0), maxLives: D.lives + (g.castle || 0), mana: D.mana + 8 * (g.mana || 0), regen: TUNE.regen + 0.06 * (g.regen || 0), cdMul: 1 - 0.04 * (g.skill || 0), mult: rewardMult(this.mapIdx), earned: 0, deck: M.deck.slice(), ulv: Object.fromEntries(M.deck.map(k => [k, (M.units[k] || {}).lv || 0])), gups: { ...g }, towers: [], enemies: [], shots: [], fx: [], parts: [], nums: [], spawnQ: [], spawnT: 0, sel: null, pick: null, over: false, time: 0, waveActive: false, auto: 8, cleared: false, paused: false, skillCd: { thunder: 0, repair: 0, stop: 0 }, aiming: null, stopT: 0, shake: 0, castleFlash: 0, kills: 0, weakKills: 0 };
             this.speed = 1; this.el.root.querySelector('#td-btn-speed').textContent = '×1';
             this.el.root.querySelector('#td-btn-pause').textContent = '⏸';
             this.el.root.querySelector('#td-btn-speed').hidden = !!this.net; this.el.root.querySelector('#td-btn-pause').hidden = !!this.net;
@@ -1065,7 +1116,7 @@
                 st.mana -= sp.cost;
                 st.towers.push({ o: st.me || 0, key: st.pick, spec: sp, x: gx, y: gy, lv: 1, cd: 0, hp: sp.hp || 0, maxHp: sp.hp || 0, spent: sp.cost, haste: 0, power: 0, recoil: 0, hitT: 0, placed: st.time });
                 snd('place', { gap: 0 }); this.parts(gx + 0.5, gy + 0.8, ELEM[sp.el].col, 8, 1.5);
-                try { const skId = window.Skins && Skins.on('king'); if (skId) { const cv = this.el.canvas, r = cv.getBoundingClientRect(), P = this.portrait, cs = this.cell, k = r.width / cv.width; Skins.fx('king', skId, { x: r.left + ((P ? gy : gx) + 0.5) * cs * k, y: r.top + ((P ? gx : gy) + 0.5) * cs * k }, 0.8); } } catch (e) {} // ✨ スキンのつぶ
+                try { const skId = window.Skins && Skins.kingOn && Skins.kingOn(st.pick) ? st.pick : null; if (skId) { const cv = this.el.canvas, r = cv.getBoundingClientRect(), P = this.portrait, cs = this.cell, k = r.width / cv.width; Skins.fx('king', skId, { x: r.left + ((P ? gy : gx) + 0.5) * cs * k, y: r.top + ((P ? gx : gy) + 0.5) * cs * k }, 0.8); } } catch (e) {} // ✨ スキンのつぶ
                 this.renderBar();
                 return;
             }
@@ -1161,7 +1212,7 @@
             if (sel && sel.spec.range) { x.strokeStyle = 'rgba(255,255,255,0.7)'; x.setLineDash([6, 4]); x.beginPath(); x.arc(X(sel.x + 0.5, sel.y + 0.5), Y(sel.x + 0.5, sel.y + 0.5), (sel.spec.range + (sel.lv - 1) * 0.2) * cs, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
             // 塔
             for (const t of st.towers) {
-                const s = unitSprite(t.key), tx = X(t.x, t.y), ty = Y(t.x, t.y);
+                const s = unitSkinSprite(t.key, Math.floor(st.time * 9 + t.x * 3 + t.y * 5)), tx = X(t.x, t.y), ty = Y(t.x, t.y); // 🎨 スキンがあれば動く絵
                 const pop = Math.min(1, (st.time - (t.placed || 0)) * 5 + 0.2);
                 if (t.spec.kind === 'aura') { x.fillStyle = `rgba(220,230,255,${0.08 + 0.04 * Math.sin(st.time * 3)})`; x.beginPath(); x.arc(tx + cs / 2, ty + cs / 2, t.spec.range * cs, 0, Math.PI * 2); x.fill(); }
                 const sc = (0.92 - (t.recoil > 0 ? t.recoil * 0.08 : 0)) * pop, off = (cs - cs * sc) / 2;
@@ -1422,5 +1473,14 @@
     TD.ACH_LIST = ACH;
     TD.allUnitKeys = () => unitKeys(); // 🛠 デバッグ用
     TD.DATA = { MAPS, UNITS, ELEM, ENEMY, TUNE, elMul, towerSpec, upgradedSpec }; // 🛠 テスト・バランス調べ用
+    // 🎨 スキンの見本（skins.js）: 左に標準・右にスキン（f: コマ）
+    TD.skinPreview = (c, key, f) => {
+        const x = c.getContext('2d'), it = window.Skins && Skins.CAT.king.items.find(i => i.id === key); if (!it) return;
+        x.clearRect(0, 0, c.width, c.height);
+        x.globalAlpha = 0.55; x.drawImage(unitSprite(key), 8, 10, 40, 40); x.globalAlpha = 1;
+        x.fillStyle = '#8a93a8'; x.font = 'bold 16px sans-serif'; x.textAlign = 'center'; x.fillText('→', 60, 36);
+        x.drawImage(unitSkinSprite(key, f || 0, it.d), 74, 2, 56, 56);
+    };
+    TD.skinChanged = () => { for (const k in IMG) if (k.includes(':')) delete IMG[k]; }; // 図鑑の絵を作り直す
     window.TowerDefense = TD;
 })();

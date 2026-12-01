@@ -22,6 +22,7 @@
     const KEY = 'inamu_skins';
     // 2026-12-01: 全部半分に（前は 1000・2500・5000・10000）。前に買った人には、差額のスターを1回だけ返す（refundHalf）
     const COST = [500, 1250, 2500, 5000], COST_BEFORE = [1000, 2500, 5000, 10000];
+    const KING_COST = [0, 250, 500, 1000]; // 🏰 キングのユニットのスキン: ★1・★2・★3 のユニット
     // sw: 見本の色（見本を描けないとき）・d: ゲームにわたす中身
     const CAT = {
         // 🏠 ホームの奥の背景（body の背景。上に黒をうすく重ねる）
@@ -35,11 +36,12 @@
             { id: 'sakura', name: '桜の駒', sw: ['#fff5f9', '#f5b0c9', '#6a1f3a'] },
             { id: 'ice', name: '氷の駒', sw: ['#ffffff', '#a9d8f5', '#12405f'] },
             { id: 'urushi', name: '漆と金の駒', sw: ['#3a2222', '#0d0707', '#e8c45a'] }] },
-        chess: { icon: '♟', name: 'チェス', what: '駒', items: [
-            { id: 'wood', name: '木彫りの駒', sw: ['#f3d9ae', '#4a2610'], d: { img: 1 } },
-            { id: 'ocean', name: 'ガラスの駒', sw: ['#d8f6ff', '#123a9e'], d: { img: 1 } },
-            { id: 'marble', name: '大理石の駒', sw: ['#f4f4f6', '#1a2420'], d: { img: 1 } },
-            { id: 'purple', name: 'ダイヤとアメジストの駒', sw: ['#ffffff', '#8a40d8'], d: { img: 1 } }] },
+        // ♟ チェスは盤のスキン（2026-12-02 から。前は駒）: 明るいマスと暗いマスの絵（skins/cb_*.webp・tools/gen_skins.py の chess_boards）。自分の画面の盤だけ変わる
+        chess: { icon: '♟', name: 'チェス', what: '盤', items: [
+            { id: 'wood', name: '木の盤', sw: ['#f4ddb2', '#5a3418'], d: { board: 1 } },
+            { id: 'ocean', name: '海のガラスの盤', sw: ['#dff8ff', '#062a55'], d: { board: 1 } },
+            { id: 'marble', name: '大理石の盤', sw: ['#ffffff', '#0b3328'], d: { board: 1 } },
+            { id: 'purple', name: '星空とアメジストの盤', sw: ['#c9b2f5', '#0c0a2a'], d: { board: 1 } }] },
         reversi: { icon: '⚫', name: 'リバーシ', what: '石', items: [
             { id: 'wood', name: '木の石', sw: ['#f0d2a0', '#4a2a12'] },
             { id: 'blue', name: 'サファイアの石', sw: ['#dff3ff', '#0b2a6e'] },
@@ -60,18 +62,33 @@
             { id: 'ocean', name: '深海のクラゲ', sw: ['#021a3a', '#ff78dc', '#78c8ff'], d: { st: 'jelly', img: 'skins/rh_jelly.jpg', lanes: ['#ff78dc', '#78c8ff', '#be8cff', '#78ffdc'], bg: ['#021a2e', '#010612'] } },
             { id: 'fire', name: '花火大会', sw: ['#04041a', '#ff5a78', '#ffd25a', '#78dcff'], d: { st: 'spark', img: 'skins/rh_fireworks.jpg', lanes: ['#ff5a78', '#ffd25a', '#78dcff', '#be78ff'], bg: ['#04041a', '#1e1432'] } },
             { id: 'mono', name: '月の静寂', sw: ['#03040e', '#cfd8ff', '#6f7fb8'], d: { st: 'veil', img: 'skins/rh_moon.jpg', lanes: ['#cfd8ff', '#a9c4ff', '#d9c8ff', '#bfe9ff'], bg: ['#03040e', '#0c1030'] } }] },
-        king: { icon: '🏰', name: 'キングディフェンス', what: 'マップ', items: [
-            { id: 'candy', name: 'おかしの国', sw: ['#ffd1e8', '#fff5d6', '#ff8fc8'], d: { gimg: 'skins/king_candy_g.png', pimg: 'skins/king_candy_p.png', g1: '#ffd1e8', g2: '#ffc4e1', p1: '#fff5d6', p2: '#ffeec2', edge: '#ff8fc8', deco: ['#ff6fa8', '#8fd3ff', '#ffffff'] } },
-            { id: 'ice', name: '氷の国', sw: ['#cdeffd', '#7fb8e6', '#ffffff'], d: { gimg: 'skins/king_ice_g.png', pimg: 'skins/king_ice_p.png', g1: '#cdeffd', g2: '#bfe7fa', p1: '#7fb8e6', p2: '#74aedd', edge: '#ffffff', deco: ['#ffffff', '#9fe8ff', '#b3e5fc'] } },
-            { id: 'lava', name: '溶岩の国', sw: ['#3a1a12', '#ff7a2f', '#ffd36a'], d: { gimg: 'skins/king_lava_g.png', pimg: 'skins/king_lava_p.png', g1: '#3a1a12', g2: '#33160f', p1: '#ff7a2f', p2: '#f06a22', edge: '#ffd36a', deco: ['#ff3d00', '#ffab00', '#ffe082'], dark: true } },
-            { id: 'neon', name: 'ネオンの国', sw: ['#0d0b24', '#2a1f5e', '#00e5ff', '#ff00ff'], d: { gimg: 'skins/king_neon_g.png', pimg: 'skins/king_neon_p.png', g1: '#0d0b24', g2: '#120f30', p1: '#2a1f5e', p2: '#33266e', edge: '#00e5ff', deco: ['#ff00ff', '#00e5ff', '#39ff14'], dark: true } }] }
+        // 🏰 キングはユニットごとのスキン（2026-12-02 から。前はマップ）: id はユニットのキー。いくつでも同時につけられる（v.ku）。絵は td.js の unitSkinSprite
+        king: { icon: '🏰', name: 'キングディフェンス', what: 'ユニット', multi: true, items: [
+            { id: 'TRI_FIRE', name: '不死鳥の三角', rar: 1, sw: ['#ffd27a', '#ff4d1a'], d: { st: 'flame', c: ['#ffd27a', '#ff4d1a', '#fff3c4'] } },
+            { id: 'DIA_WATER', name: 'しずくのひし形', rar: 1, sw: ['#bff0ff', '#2f8bff'], d: { st: 'ripple', c: ['#bff0ff', '#2f8bff', '#ffffff'] } },
+            { id: 'SQ_GRASS', name: '森の四角', rar: 1, sw: ['#c8ff9a', '#2fae4a'], d: { st: 'leaf', c: ['#c8ff9a', '#2fae4a', '#f4ffe8'] } },
+            { id: 'CIR_LIGHT', name: '天使の輪の円', rar: 1, sw: ['#fff6c2', '#ffc93a'], d: { st: 'halo', c: ['#fff6c2', '#ffc93a', '#ffffff'] } },
+            { id: 'HEX_NONE', name: '歯車の六角', rar: 1, sw: ['#f2f4f8', '#8a93a6'], d: { st: 'gear', c: ['#f2f4f8', '#8a93a6', '#ffffff'] } },
+            { id: 'PEN_FIRE', name: '火山の五角', rar: 2, sw: ['#ffb347', '#c0200a'], d: { st: 'volcano', c: ['#ffb347', '#c0200a', '#ffe9b0'] } },
+            { id: 'OCT_WATER', name: '雪の結晶の八角', rar: 2, sw: ['#ffffff', '#7fd0ff'], d: { st: 'frost', c: ['#ffffff', '#7fd0ff', '#e8f8ff'] } },
+            { id: 'CROSS_GRASS', name: '毒きのこの十字', rar: 2, sw: ['#d58cff', '#5fd35a'], d: { st: 'spore', c: ['#d58cff', '#5fd35a', '#f6e6ff'] } },
+            { id: 'STAR_DARK', name: '流れ星の星', rar: 2, sw: ['#e2d0ff', '#7a4dff'], d: { st: 'comet', c: ['#e2d0ff', '#7a4dff', '#ffffff'] } },
+            { id: 'RING_NONE', name: '土星の輪', rar: 2, sw: ['#ffe2b0', '#c79a5a'], d: { st: 'orbit', c: ['#ffe2b0', '#c79a5a', '#fffaf0'] } },
+            { id: 'WALL_WATER', name: '滝の壁', rar: 2, sw: ['#d6f6ff', '#1e7fd6'], d: { st: 'falls', c: ['#d6f6ff', '#1e7fd6', '#ffffff'] } },
+            { id: 'PILLAR_LIGHT', name: '神殿の柱', rar: 3, sw: ['#fffbe6', '#e8b020'], d: { st: 'beam', c: ['#fffbe6', '#e8b020', '#ffffff'] } },
+            { id: 'HEPT_DARK', name: 'ブラックホールの七角', rar: 3, sw: ['#c49bff', '#2a0b5e'], d: { st: 'void', c: ['#c49bff', '#5a1fc0', '#f0e6ff'] } },
+            { id: 'PRISM', name: 'オーロラのプリズム', rar: 3, sw: ['#7fffd4', '#ff7ad9', '#7ab8ff'], d: { st: 'rainbow', c: ['#7fffd4', '#ff7ad9', '#ffffff'] } }] },
+        kingOld: { items: [{ id: 'candy' }, { id: 'ice' }, { id: 'lava' }, { id: 'neon' }] } // 前のマップのスキン（返すためだけ。下で消す）
     };
-    Object.values(CAT).forEach(G => G.items.forEach((it, i) => { it.cost = COST[i]; }));
+    // 前のキングのマップのスキン（買っていたらスターで返す・refundOld）
+    const KING_OLD = CAT.kingOld.items.map(i => i.id); delete CAT.kingOld;
+    Object.values(CAT).forEach(G => G.items.forEach((it, i) => { it.cost = G.multi ? KING_COST[it.rar || 1] : COST[i]; }));
     const ORDER = ['home', 'shogi', 'chess', 'reversi', 'mahjong', 'block', 'rhythm', 'king'];
     const ONLINE = ['shogi', 'chess', 'reversi', 'mahjong', 'block']; // 相手の画面にも出るゲーム
     // 前にあって、なくなったスキン（いなむーの盤・農園の景色）。買っていたらスターで返す
     const OLD_COST = { 'inamu:sakura': 1000, 'inamu:ocean': 2500, 'inamu:gold': 5000, 'inamu:neon': 10000, 'farm:sakura': 1000, 'farm:sunset': 2500, 'farm:night': 5000, 'farm:gold': 10000 };
-    const load = () => { let v = null; try { v = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} v = v || {}; return { own: v.own || {}, on: v.on || {}, half: !!v.half }; };
+
+    const load = () => { let v = null; try { v = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} v = v || {}; return { own: v.own || {}, on: v.on || {}, ku: v.ku || {}, half: !!v.half }; };
     const save = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} };
     const itemOf = (game, id) => (CAT[game] && typeof id === 'string' && CAT[game].items.find(i => i.id === id)) || null;
     const snd = k => { try { if (window.SoundManager) SoundManager.sfx('ui', k, { gap: 0 }); } catch (e) {} };
@@ -80,7 +97,16 @@
     // 見本（本物の駒・石・牌・ミノ・ノーツの見た目で）。id が null なら標準
     const PREVIEW = {
         shogi(id) { const w = mk('div', 'sk-pv sk-pv-shogi'); ['王', '飛'].forEach(t => { const c = mk('div', 'sk-pv-cell'); c.appendChild(mk('div', 'bg-piece bg-piece-shogi' + (id ? ' sk-' + id : ''), t)); w.appendChild(c); }); return w; },
-        chess(id) { const w = mk('div', 'sk-pv sk-pv-chess'); [['K', 0, 'bg-cw', 'bg-light', '\u2654'], ['Q', 1, 'bg-cb', 'bg-dark', '\u265B']].forEach(([t, o, c, sq, g]) => { const cell = mk('div', 'sk-pv-cell ' + sq), pe = mk('div', `bg-piece bg-piece-chess ${c}`, g + '\uFE0E'); if (id) Skins.chessPiece(pe, id, o, t); cell.appendChild(pe); w.appendChild(cell); }); return w; },
+        chess(id) { // 4×2 マスの小さな盤（駒は2つ）
+            const w = mk('div', 'sk-pv sk-pv-chess bg-board-chess' + (id ? ' skb-' + id : ''));
+            for (let y = 0; y < 2; y++) for (let x = 0; x < 4; x++) { const cell = mk('div', 'sk-pv-cell ' + ((x + y) % 2 ? 'bg-dark' : 'bg-light')); cell.style.backgroundPosition = `${-x * 22}px ${-y * 22}px`; if (y === 1 && x === 1) cell.appendChild(mk('div', 'bg-piece bg-piece-chess bg-cw', '\u2654\uFE0E')); if (y === 0 && x === 2) cell.appendChild(mk('div', 'bg-piece bg-piece-chess bg-cb', '\u265B\uFE0E')); w.appendChild(cell); }
+            return w;
+        },
+        king(id) { // ユニットの絵（動く）。左が標準・右がスキン
+            const c = mk('canvas', 'sk-pv sk-pv-canvas'); c.width = 132; c.height = 60;
+            let f = 0; const t0 = Date.now(), tick = () => { if (!c.isConnected && Date.now() - t0 > 2000) return; try { if (window.TowerDefense && TowerDefense.skinPreview) TowerDefense.skinPreview(c, id, f++); } catch (e) {} setTimeout(tick, 90); };
+            tick(); return c;
+        },
         reversi(id) { const w = mk('div', 'sk-pv sk-pv-reversi'); ['rv-black', 'rv-white'].forEach(c => { const cell = mk('div', 'sk-pv-cell'); cell.appendChild(mk('div', `rv-disc ${c}${id ? ' sk-' + id : ''}`)); w.appendChild(cell); }); return w; },
         mahjong(id) { const w = mk('div', 'sk-pv sk-pv-mahjong'); if (window.MahjongArt) ['back', 33 * 4, 4 * 4].forEach(t => w.appendChild(MahjongArt.img(t, 'sk-pv-tile', false, id))); return w; },
         block(id) { const c = mk('canvas', 'sk-pv sk-pv-canvas'); c.width = 132; c.height = 60; if (window.BlockGame && BlockGame.preview) BlockGame.preview(c, Skins.dataOf('block', id)); return c; },
@@ -127,10 +153,20 @@
         'rhythm:ocean': { s: 'bubble', c: ['#9fe8ff', '#ff9ee0', '#ffffff'], n: 6 },
         'rhythm:fire': { s: 'spark', c: ['#ff5a78', '#ffd25a', '#78dcff', '#ffffff'], n: 9 },
         'rhythm:mono': { s: 'mote', c: ['#ffffff', '#cfd8ff', '#a9c4ff'], n: 6 },
-        'king:candy': { s: 'confetti', c: ['#ff5aa0', '#6ec8ff', '#fff078', '#ffffff'], n: 12 },
-        'king:ice': { s: 'snow', c: ['#ffffff', '#cdeffd'], n: 12 },
-        'king:lava': { s: 'ember', c: ['#ff6a00', '#ffb300', '#ff3d00'], n: 12 },
-        'king:neon': { s: 'spark', c: ['#00e5ff', '#ff00ff', '#39ff14'], n: 12 },
+        'king:TRI_FIRE': { s: 'ember', c: ['#ffd27a', '#ff4d1a', '#ff8a00'], n: 12 },
+        'king:DIA_WATER': { s: 'bubble', c: ['#bff0ff', '#2f8bff', '#ffffff'], n: 10 },
+        'king:SQ_GRASS': { s: 'petal', c: ['#c8ff9a', '#2fae4a', '#7fe08e'], n: 10 },
+        'king:CIR_LIGHT': { s: 'glint', c: ['#fff6c2', '#ffc93a', '#ffffff'], n: 12 },
+        'king:HEX_NONE': { s: 'chip', c: ['#f2f4f8', '#8a93a6', '#c0c6d2'], n: 12 },
+        'king:PEN_FIRE': { s: 'ember', c: ['#ffb347', '#c0200a', '#ff6a00'], n: 16 },
+        'king:OCT_WATER': { s: 'snow', c: ['#ffffff', '#cdeffd', '#7fd0ff'], n: 14 },
+        'king:CROSS_GRASS': { s: 'bubble', c: ['#d58cff', '#5fd35a', '#f6e6ff'], n: 12 },
+        'king:STAR_DARK': { s: 'glint', c: ['#e2d0ff', '#7a4dff', '#ffffff'], n: 14 },
+        'king:RING_NONE': { s: 'dust', c: ['#ffe2b0', '#c79a5a', '#fffaf0'], n: 14 },
+        'king:WALL_WATER': { s: 'bubble', c: ['#d6f6ff', '#1e7fd6', '#ffffff'], n: 14 },
+        'king:PILLAR_LIGHT': { s: 'glint', c: ['#fffbe6', '#e8b020', '#ffffff'], n: 18 },
+        'king:HEPT_DARK': { s: 'spark', c: ['#c49bff', '#5a1fc0', '#f0e6ff'], n: 16 },
+        'king:PRISM': { s: 'confetti', c: ['#7fffd4', '#ff7ad9', '#7ab8ff', '#fff078'], n: 18 },
         'home:sakura': { s: 'petal', c: ['#ffb7d5', '#ffd6e8', '#ff8fbf'], n: 10 },
         'home:jelly': { s: 'bubble', c: ['#9fe8ff', '#ff9ee0', '#be8cff'], n: 10 },
         'home:fireworks': { s: 'spark', c: ['#ff5a78', '#ffd25a', '#78dcff', '#be78ff'], n: 24 },
@@ -274,7 +310,7 @@
         // ✨ その席の人のスキンのつぶ（相手のスキンも出る）。ないときは何もしない
         fx(game, id, el, sc) { if (id && itemOf(game, id)) fxAt(game, id, el, sc); },
         // つけているスキンの id（買っていないもの・ないものは null）
-        on(game) { if (this.trying && this.trying.game === game) return this.trying.id; const v = load(), id = v.on[game]; return id && v.own[game + ':' + id] && itemOf(game, id) ? id : null; },
+        on(game) { if (this.trying && this.trying.game === game) return this.trying.id; if (CAT[game] && CAT[game].multi) return null; const v = load(), id = v.on[game]; return id && v.own[game + ':' + id] && itemOf(game, id) ? id : null; },
         // 👀 試着（2026-12-02・リズム）: 買う前に、そのスキンで1曲遊べる（保存しない・曲が終わったら、もとにもどる）
         tryOn(game, id) {
             if (game !== 'rhythm' || !itemOf(game, id) || !window.RhythmGame) return;
@@ -289,8 +325,9 @@
         dataOf(game, id) { const it = itemOf(game, id); return it ? (it.d || it.id) : null; },
         // 駒・石に付ける class（ないスキンなら ''）
         cls(game, id) { return itemOf(game, id) ? ' sk-' + id : ''; },
-        // ♟ チェスの駒を絵にする（o: 0 白・1 黒・t: K Q R B N P）。絵は skins/chess/（tools/gen_skins.py）
-        chessPiece(pe, id, o, t) { if (!itemOf('chess', id) || !/^[KQRBNP]$/.test(t)) return false; pe.classList.add('sk-img', 'sk-' + id); pe.style.backgroundImage = `url(skins/chess/${id}_${o ? 'b' : 'w'}_${t}.webp)`; return true; },
+        // 🏰 キングのユニットのスキン（つけているものだけ。毎フレーム呼ばれるので、覚えておいたものを返す）
+        kingSkin(key) { if (!this._king) this.apply('king'); return this._king[key] || null; },
+        kingOn(key) { return !!this.kingSkin(key); },
         valid(game, id) { return !!itemOf(game, id); },
         owned(game, id) { return !!load().own[game + ':' + id]; },
         // サーバーに送る、つけているスキン（相手の画面に出すもの）
@@ -307,7 +344,8 @@
                 try { if (window.Meta) Meta.toast(`🎨 スキン「${it.name}」を手に入れた！（${CAT[game].name}）`); } catch (e) {}
                 snd('achieve');
             }
-            v.on[game] = id; save(v); this.apply(game); this.sendMine();
+            if (CAT[game].multi) v.ku[id] = true; else v.on[game] = id;
+            save(v); this.apply(game); this.sendMine();
             try { const el = this.box && this.box.querySelector('.sk-card.on .sk-sw, .sk-card.on .sk-pv'); setTimeout(() => { const e2 = this.box && this.box.querySelector('.sk-card.on .sk-demo'); fxAt(game, id, e2 || el || { x: innerWidth / 2, y: innerHeight / 2 }, 1.3); }, 30); } catch (e) {}
             return true;
         },
@@ -315,7 +353,9 @@
         equip(game, id) {
             const v = load();
             if (id && !v.own[game + ':' + id]) return false;
-            v.on[game] = id || null; save(v); this.apply(game); this.sendMine(); snd('click');
+            if (CAT[game] && CAT[game].multi) { if (id) { if (v.ku[id]) delete v.ku[id]; else v.ku[id] = true; } else v.ku = {}; } // 🏰 つける・はずす（押すたびに）
+            else v.on[game] = id || null;
+            save(v); this.apply(game); this.sendMine(); snd('click');
             return true;
         },
         // 自分の画面だけで決まるもの（ブロックの自分の盤・リズム）。駒・石・牌は、ゲームが席ごとに Skins.on / 相手のスキンを見る
@@ -333,6 +373,7 @@
                     FX.scene = d && d.img ? { id, on: () => !!home() } : null; // 場面ごとの動き（花火は打ち上げも、ここで）
                     if (FX.scene && id === 'fireworks') FX.ambient('home', { s: 'none', c: ['#fff'], n: 0 }, home, 0, true); // 動かしつづけるため
                 }
+                else if (game === 'king') { const v = load(), m = {}; CAT.king.items.forEach(it => { if (v.ku[it.id] && v.own['king:' + it.id]) m[it.id] = it.d; }); this._king = m; if (window.TowerDefense && TowerDefense.skinChanged) TowerDefense.skinChanged(); }
                 else if (game === 'block' && window.BlockGame && BlockGame.skin) BlockGame.skin(d);
                 else if (game === 'rhythm' && window.RhythmGame && RhythmGame.skin) RhythmGame.skin(d);
             } catch (e) {}
@@ -351,10 +392,11 @@
         refundOld() {
             const v = load(); let n = 0;
             Object.keys(v.own).forEach(k => { if (OLD_COST[k]) { n += OLD_COST[k]; delete v.own[k]; } });
-            delete v.on.inamu; delete v.on.farm;
+            KING_OLD.forEach((id, i) => { const k = 'king:' + id; if (v.own[k]) { n += v.half ? COST[i] : COST_BEFORE[i]; delete v.own[k]; } }); // 🏰 前のキングのマップ（買った値段で返す）
+            delete v.on.inamu; delete v.on.farm; if (KING_OLD.includes(v.on.king)) delete v.on.king;
             if (!n) return 0;
             save(v);
-            try { if (window.Meta && Meta.refund) Meta.refund(n, 'いなむー・農園のスキンがなくなったので、返しました'); } catch (e) {}
+            try { if (window.Meta && Meta.refund) Meta.refund(n, 'なくなったスキン（キングのマップなど）の分を返しました'); } catch (e) {}
             return n;
         },
         // ---------------- 🎨 スキンの画面 ----------------
@@ -376,28 +418,31 @@
         render(box) {
             box.innerHTML = '';
             const stars = window.Meta ? Meta.stars() : 0;
-            box.appendChild(mk('div', 'sk-head', `🌟 ${stars.toLocaleString()}　見た目・動き・つぶが変わります（強さは同じ）。対戦の相手にも見えます。見本を押すと、つぶが出ます`));
+            box.appendChild(mk('div', 'sk-head', `🌟 ${stars.toLocaleString()}　見た目・動き・つぶが変わります（強さは同じ）。駒・石・牌・ミノは対戦の相手にも見えます。見本を押すと、つぶが出ます`));
             const tabs = mk('div', 'sk-tabs');
             ORDER.forEach(g => { const b = mk('button', 'sk-tab' + (g === this.tab ? ' on' : ''), CAT[g].icon); b.title = CAT[g].name; const n = CAT[g].items.filter(i => this.owned(g, i.id)).length; if (n) b.appendChild(mk('i', '', String(n))); b.onclick = () => { this.tab = g; this.confirm = null; snd('click'); this.render(box); }; tabs.appendChild(b); });
             box.appendChild(tabs);
-            const G = CAT[this.tab], cur = this.on(this.tab);
+            const G = CAT[this.tab], cur = this.on(this.tab), multi = !!G.multi;
             G.items.forEach(it => { if (it.d) { image(it.d.img); image(it.d.sheet); image(it.d.gimg); } }); // 見本の画像を先に読みこむ
-            box.appendChild(mk('div', 'sk-title', `${G.icon} ${G.name}の${G.what}`));
+            box.appendChild(mk('div', 'sk-title', `${G.icon} ${G.name}の${G.what}` + (multi ? '（ユニットごとに、いくつでもつけられる）' : '')));
             const grid = mk('div', 'sk-grid');
+            if (!multi) {
             // 標準
             const def = mk('div', 'sk-card' + (!cur ? ' on' : ''));
             def.appendChild(this.swatch(this.tab, null));
             def.appendChild(mk('b', '', '標準'));
             const db = mk('button', 'sk-btn' + (!cur ? ' on' : ''), !cur ? '✅ 使用中' : 'もどす'); db.disabled = !cur; db.onclick = () => { this.equip(this.tab, null); this.render(box); }; def.appendChild(db);
             grid.appendChild(def);
+            }
             G.items.forEach(it => {
-                const own = this.owned(this.tab, it.id), on = cur === it.id;
+                const own = this.owned(this.tab, it.id), on = multi ? this.kingOn(it.id) : cur === it.id;
                 const c = mk('div', 'sk-card' + (on ? ' on' : '') + (own ? ' own' : ''));
                 const sw = this.swatch(this.tab, it); sw.title = '押すと、このスキンのつぶが出ます'; sw.classList.add('sk-demo'); sw.onclick = () => fxAt(this.tab, it.id, sw, 1.2);
                 c.appendChild(sw);
                 c.appendChild(mk('b', '', it.name));
                 let b;
-                if (on) { b = mk('button', 'sk-btn on', '✅ 使用中'); b.disabled = true; }
+                if (on && multi) { b = mk('button', 'sk-btn on', '✅ 使用中（はずす）'); b.onclick = () => { this.equip(this.tab, it.id); this.render(box); }; }
+                else if (on) { b = mk('button', 'sk-btn on', '✅ 使用中'); b.disabled = true; }
                 else if (own) { b = mk('button', 'sk-btn', 'つける'); b.onclick = () => { this.equip(this.tab, it.id); this.render(box); }; }
                 else if (this.confirm === it.id) { b = mk('button', 'sk-btn buy sure', `本当に買う？ 🌟${it.cost.toLocaleString()}`); b.onclick = () => { this.confirm = null; this.buy(this.tab, it.id); this.render(box); }; }
                 else { b = mk('button', 'sk-btn buy', `🌟${it.cost.toLocaleString()}`); b.disabled = stars < it.cost; b.onclick = () => { this.confirm = it.id; snd('click'); this.render(box); }; }

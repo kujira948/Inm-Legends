@@ -2686,8 +2686,10 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .sk-pv-cell { position: relative; display: flex; align-items: center; justify-content: center; }
 .sk-pv-shogi { background: linear-gradient(160deg, #f0c97a, #d9a95a); }
 .sk-pv-shogi .sk-pv-cell { --cell: 46px; width: 40px; height: 50px; }
-.sk-pv-chess { gap: 0; background: #2a3350; }
-.sk-pv-chess .sk-pv-cell { --cell: 46px; width: 50px; height: 50px; }
+.sk-pv-chess { display: grid; grid-template-columns: repeat(4, 22px); grid-auto-rows: 22px; gap: 0; width: auto; height: auto; margin: 7px auto; background: #2a3350; border-radius: 3px; --cell: 22px; }
+.sk-pv-chess .sk-pv-cell { width: 22px; height: 22px; }
+.sk-pv-chess .bg-piece-chess { font-size: 18px; }
+.sk-pv-chess.bg-board-chess[class*="skb-"] .sk-pv-cell { background-size: 88px 88px; }
 .sk-pv-chess .bg-light { background: #eeeed2; }
 .sk-pv-chess .bg-dark { background: #769656; }
 .sk-pv-reversi { background: #1f7a45; }
@@ -2708,13 +2710,25 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 [data-theme="shogi"] .bg-hand-piece.sk-urushi::before { background: url(skins/shogi_urushi.png) center / cover; }
 [data-theme="shogi"] .bg-hand-piece.bg-sel[class*="sk-"]::before { background: linear-gradient(175deg, #c8f0c8, #7fcf8f); }
 
-/* ♟ チェスの駒（2人: 駒の絵 skins/chess/。boardgames.js が Skins.chessPiece で付ける。3・4人: 席の色はそのままで、ふちと光だけ） */
-.bg-piece-chess.sk-img { color: transparent !important; -webkit-text-stroke: 0 !important; width: 92%; height: 92%; display: block; background: center / contain no-repeat; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.45)); }
-.sk-pv-chess .bg-piece-chess.sk-img { width: 46px; height: 46px; }
-.bg-piece-chess.sk-wood:not(.bg-cw):not(.bg-cb) { -webkit-text-stroke-color: #4a2a10; }
-.bg-piece-chess.sk-ocean:not(.bg-cw):not(.bg-cb) { filter: drop-shadow(0 0 4px #7fe3ff); }
-.bg-piece-chess.sk-marble:not(.bg-cw):not(.bg-cb) { -webkit-text-stroke-color: #d4af37; filter: drop-shadow(0 0 4px #ffd700); }
-.bg-piece-chess.sk-purple:not(.bg-cw):not(.bg-cb) { -webkit-text-stroke-color: #fff; filter: drop-shadow(0 0 6px currentColor); }
+/* ♟ チェスの盤のスキン（2026-12-02）: マスの絵は4マスぶん（boardgames.js がマスごとに場所をずらす）・盤のふちの色 */
+.bg-board-chess[class*="skb-"] .bg-cell:not(.bg-void) { background-size: calc(var(--cell) * 4) calc(var(--cell) * 4); background-repeat: repeat; }
+.bg-board-chess.skb-wood .bg-light { background-image: url(skins/cb_wood_l.webp); }
+.bg-board-chess.skb-wood .bg-dark { background-image: url(skins/cb_wood_d.webp); }
+.bg-board-chess.skb-marble .bg-light { background-image: url(skins/cb_marble_l.webp); }
+.bg-board-chess.skb-marble .bg-dark { background-image: url(skins/cb_marble_d.webp); }
+.bg-board-chess.skb-ocean .bg-light { background-image: url(skins/cb_ocean_l.webp); }
+.bg-board-chess.skb-ocean .bg-dark { background-image: url(skins/cb_ocean_d.webp); }
+.bg-board-chess.skb-purple .bg-light { background-image: url(skins/cb_purple_l.webp); }
+.bg-board-chess.skb-purple .bg-dark { background-image: url(skins/cb_purple_d.webp); }
+.bg-board-chess.bg-two.skb-wood { box-shadow: 0 0 0 6px #3a200e, 0 0 0 8px #c89a5a, 0 10px 24px rgba(0, 0, 0, 0.45); }
+.bg-board-chess.bg-two.skb-marble { box-shadow: 0 0 0 6px #e8e8ec, 0 0 0 8px #d4af37, 0 10px 24px rgba(0, 0, 0, 0.45); }
+.bg-board-chess.bg-two.skb-ocean { box-shadow: 0 0 0 6px #04203f, 0 0 0 8px #5fd0ff, 0 0 22px rgba(95, 208, 255, 0.45); }
+.bg-board-chess.bg-two.skb-purple { box-shadow: 0 0 0 6px #0c0a2a, 0 0 0 8px #b48cff, 0 0 22px rgba(180, 140, 255, 0.5); }
+.skb-wood .bg-light .bg-coord { color: #7a4a26; } .skb-wood .bg-dark .bg-coord { color: #f4ddb2; }
+.skb-marble .bg-light .bg-coord { color: #1f5c45; } .skb-marble .bg-dark .bg-coord { color: #e6e6ea; }
+.skb-ocean .bg-light .bg-coord { color: #0b4a80; } .skb-ocean .bg-dark .bg-coord { color: #bff0ff; }
+.skb-purple .bg-light .bg-coord { color: #4a2a8a; } .skb-purple .bg-dark .bg-coord { color: #d9c8ff; }
+.skb-ocean .bg-piece-chess, .skb-purple .bg-piece-chess { filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.35)); }
 
 /* ⚫ リバーシの石（黒・白それぞれ。上に光と影を重ねて、丸く見せる） */
 .rv-disc[class*="sk-"] { background-size: cover; background-position: center; }
@@ -2858,10 +2872,10 @@ body.sk-home #menu.overlay { background: rgba(10, 12, 20, 0.42); }
 .bg-piece-shogi.sk-ice.sk-mv { animation: skFrost 0.5s ease-out; }
 .bg-piece-shogi.sk-urushi.sk-mv { animation: skGold 0.7s ease-out; }
 /* ♟ チェス */
-.bg-piece-chess.sk-wood.sk-mv { animation: skThunk 0.45s ease-out; }
-.bg-piece-chess.sk-ocean.sk-mv { animation: skFlash 0.55s ease-out; }
-.bg-piece-chess.sk-marble.sk-mv { animation: skSlide 0.4s ease-out; }
-.bg-piece-chess.sk-purple.sk-mv { animation: skGem 0.6s ease-out; }
+.bg-piece-chess.skm-wood.sk-mv { animation: skThunk 0.45s ease-out; }
+.bg-piece-chess.skm-ocean.sk-mv { animation: skFlash 0.55s ease-out; }
+.bg-piece-chess.skm-marble.sk-mv { animation: skSlide 0.4s ease-out; }
+.bg-piece-chess.skm-purple.sk-mv { animation: skGem 0.6s ease-out; }
 /* ⚫ リバーシ（置いた石・ひっくり返る石） */
 .rv-disc.sk-wood.sk-mv { animation: skThunk 0.4s ease-out; }
 .rv-disc.sk-blue.sk-mv { animation: skFlash 0.5s ease-out; }
