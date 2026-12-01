@@ -435,13 +435,15 @@
     // ---------------- 設定（キー・速さ・見た目）。この端末に保存 ----------------
     const ACTIONS = [['left', '◀ 左'], ['right', '▶ 右'], ['soft', '▼ ゆっくり落とす'], ['hard', '⤓ 一気に落とす'], ['cw', '⟳ 右回転'], ['ccw', '⟲ 左回転'], ['r180', '🔄 180°回転'], ['hold', '📦 ホールド']];
     const DEFAULT_KEYS = { left: ['ArrowLeft'], right: ['ArrowRight'], soft: ['ArrowDown'], hard: ['Space'], cw: ['ArrowUp', 'KeyX'], ccw: ['KeyZ', 'ControlLeft'], r180: ['KeyA'], hold: ['KeyC', 'ShiftLeft'] };
-    // 横移動: 押しっぱなしでもずっと同じ速さ（はじめの待ち DAS と、くり返しの間 ARR を同じに）。ver 2 で変えたので、前の値は1回だけ入れかえる
-    const DEFAULT_SET = { ver: 2, das: 140, arr: 140, sdf: 30, ghost: true, grid: true, shake: true, keys: DEFAULT_KEYS };
+    // 横移動は tetr.io と同じ（2026-12-02・ver 3）: DAS 167ms（10フレーム）ためると動き出し、そのあと ARR 33ms ごと（0 なら一瞬で端まで）。
+    //   左右を両方押したら、あとから押した方へ動く。DCD: 回転・ホールド・一気に落とすのあと、ためた横移動を少し待つ。SDF: ゆっくり落とすの速さ（×6）
+    //   ver が古いときは、DAS・ARR・SDF を1回だけ新しい値に入れかえる（キーはそのまま）
+    const DEFAULT_SET = { ver: 3, das: 167, arr: 33, sdf: 6, dcd: 0, ghost: true, grid: true, shake: true, fps: false, keys: DEFAULT_KEYS };
     const keyLabel = code => ({ Space: 'スペース', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', ShiftLeft: '左Shift', ShiftRight: '右Shift', ControlLeft: '左Ctrl', ControlRight: '右Ctrl', Enter: 'Enter' })[code] || code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'テンキー');
     function loadSet() {
         let s = {};
         try { s = JSON.parse(localStorage.getItem('inamu_block_settings') || 'null') || {}; } catch (e) {}
-        if (!s.ver || s.ver < 2) { delete s.das; delete s.arr; delete s.sdf; s.ver = 2; try { localStorage.setItem('inamu_block_settings', JSON.stringify(s)); } catch (e) {} }
+        if (!s.ver || s.ver < 3) { delete s.das; delete s.arr; delete s.sdf; delete s.dcd; s.ver = 3; try { localStorage.setItem('inamu_block_settings', JSON.stringify(s)); } catch (e) {} }
         return { ...DEFAULT_SET, ...s, keys: { ...DEFAULT_KEYS, ...(s.keys || {}) } };
     }
 
@@ -450,7 +452,8 @@
         mode: null, level: 3, cpuCount: 1, watchCount: 3, n: 2, raf: 0, el: {}, keys: {}, set: null,
         locals: [], me: null, view: null, opp: {}, names: [], seat: 0, cpuSeats: [], over: false,
         isOpen() { return !!(this.el.root && !this.el.root.hidden); },
-        activityKey() { return 'block-' + (this.mode === '40l' || this.mode === 'endless' ? 'solo' : this.mode === 'cpu' || this.mode === 'watch' ? 'cpu' : 'menu'); },
+        solo() { return this.mode === '40l' || this.mode === 'endless' || this.mode === 'ultra'; },
+        activityKey() { return 'block-' + (this.solo() ? 'solo' : this.mode === 'cpu' || this.mode === 'watch' ? 'cpu' : 'menu'); },
         init() {
             this.set = loadSet();
             const root = document.createElement('div');
@@ -460,6 +463,7 @@
                     <h2>🟦 ブロック</h2>
                     <div class="bk-modes">
                         <button id="bk-btn-40" class="bk-mode"><span class="bk-mode-ic">⏱</span><b>40ライン</b><small id="bk-best"></small></button>
+                        <button id="bk-btn-ultra" class="bk-mode"><span class="bk-mode-ic">⚡</span><b>ウルトラ</b><small id="bk-best-u"></small></button>
                         <button id="bk-btn-endless" class="bk-mode"><span class="bk-mode-ic">♾</span><b>エンドレス</b><small id="bk-best-e"></small></button>
                         <div class="bk-mode bk-mode-box"><button id="bk-btn-cpu" class="bk-mode-main"><span class="bk-mode-ic">🤖</span><b>CPUバトル</b></button>
                             <div class="bg-choice bk-mini" id="bk-cpun"><button data-n="1">1体</button><button data-n="2">2体</button><button data-n="3">3体</button></div></div>
@@ -487,7 +491,7 @@
                 <div id="bk-dialog" class="mg-dialog" hidden><div class="bg-panel" id="bk-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
-            this.el = { bestE: $('bk-best-e'), root, setup: $('bk-setup'), game: $('bk-game'), main: $('bk-main'), opps: $('bk-opps'), msg: $('bk-msg'), title: $('bk-title'), banner: $('bk-banner'), lobby: $('bk-lobby'), dialog: $('bk-dialog'), dialogBody: $('bk-dialog-body'), best: $('bk-best') };
+            this.el = { bestU: $('bk-best-u'), bestE: $('bk-best-e'), root, setup: $('bk-setup'), game: $('bk-game'), main: $('bk-main'), opps: $('bk-opps'), msg: $('bk-msg'), title: $('bk-title'), banner: $('bk-banner'), lobby: $('bk-lobby'), dialog: $('bk-dialog'), dialogBody: $('bk-dialog-body'), best: $('bk-best') };
             const choice = (id, fn) => { $(id).onclick = e => { const b = e.target.closest('button'); if (b) { fn(b); this.renderSetup(); } }; };
             choice('bk-level', b => { this.level = +b.dataset.lv; });
             choice('bk-n', b => { this.n = +b.dataset.n; });
@@ -495,13 +499,14 @@
             choice('bk-watchn', b => { this.watchCount = +b.dataset.n; });
             $('bk-btn-40').onclick = () => this.start('40l');
             $('bk-btn-endless').onclick = () => this.start('endless');
+            $('bk-btn-ultra').onclick = () => this.start('ultra');
             $('bk-btn-cpu').onclick = () => this.start('cpu');
             $('bk-btn-watch').onclick = () => this.start('watch');
             $('bk-btn-close').onclick = () => this.close();
             $('bk-btn-set').onclick = () => this.openSettings();
             $('bk-btn-set2').onclick = () => this.openSettings();
             $('bk-btn-help').onclick = () => this.dialog('ℹ 遊び方', '落ちてくるブロックを並べて、横1列そろえると消える。2列以上・Tスピン・REN（続けて消す）で、相手に「おじゃまライン」を送れる。上までつまったら負け。\n\nキーは ⚙ 設定 で変えられる（はじめは ←→ 移動・↓ ゆっくり・スペース 一気に落とす・↑/X 右回転・Z 左回転・A 180°・C/Shift ホールド）。スマホは画面のボタン。', [['OK', () => {}]]);
-            $('bk-btn-exit').onclick = () => { if (this.mode && !this.over && this.mode !== '40l' && this.mode !== 'endless') this.dialog('やめますか？', '', [['🚪 やめる', () => this.toSetup()], ['続ける', () => {}]]); else this.toSetup(); };
+            $('bk-btn-exit').onclick = () => { if (this.mode && !this.over && !this.solo()) this.dialog('やめますか？', '', [['🚪 やめる', () => this.toSetup()], ['続ける', () => {}]]); else this.toSetup(); };
             $('bk-btn-retry').onclick = () => { if (this.mode && this.mode !== 'online') this.start(this.mode); };
             window.addEventListener('keydown', e => this.key(e, true));
             window.addEventListener('keyup', e => this.key(e, false));
@@ -546,6 +551,8 @@
             this.el.best.textContent = best ? `🏆 ${fmt(best)}` : '';
             const be = endlessBest();
             this.el.bestE.textContent = be.score ? `🏆 ${be.score.toLocaleString()}` : '死ぬまで続く';
+            const bu = ultraBest();
+            this.el.bestU.textContent = bu.score ? `🏆 ${bu.score.toLocaleString()}` : '2分のスコアアタック';
         },
         stop() { cancelAnimationFrame(this.raf); this.raf = 0; clearInterval(this.netTimer); this.keys = {}; },
 
@@ -565,10 +572,11 @@
             };
             body.appendChild(slider('⏳ 動き出すまで（DAS）', 'das', 0, 300, 1, 'ms'));
             body.appendChild(slider('⏩ 横に動く間かく（ARR）', 'arr', 0, 300, 1, 'ms', v => v === 0 ? '一瞬' : v + 'ms'));
-            body.appendChild(mk('div', 'bk-set-sub', 'DAS と ARR を同じにすると、押しっぱなしでもずっと同じ速さで動きます（はじめは 140ms）'));
-            body.appendChild(slider('▼ ゆっくり落とす速さ', 'sdf', 5, 41, 1, '', v => v >= 41 ? '一瞬' : '×' + v));
+            body.appendChild(slider('⏸ 回転のあと待つ（DCD）', 'dcd', 0, 200, 1, 'ms'));
+            body.appendChild(slider('▼ ゆっくり落とす速さ（SDF）', 'sdf', 2, 41, 1, '', v => v >= 41 ? '一瞬' : '×' + v));
+            body.appendChild(mk('div', 'bk-set-sub', 'tetr.io と同じ動き方: 左右を両方押すと、あとから押した方へ動く。ARR を 0 にすると、ためたあと一瞬で端まで（はじめは DAS 167ms・ARR 33ms・DCD 0ms・SDF ×6）'));
             const toggles = mk('div', 'bk-set-toggles');
-            [['ghost', '👻 ゴースト'], ['grid', '#️⃣ マス目の線'], ['shake', '📳 ゆれ']].forEach(([k, l]) => {
+            [['ghost', '👻 ゴースト'], ['grid', '#️⃣ マス目の線'], ['shake', '📳 ゆれ'], ['fps', '📈 FPS表示']].forEach(([k, l]) => {
                 const b = mk('button', S[k] ? 'on' : '', l); b.onclick = () => { S[k] = !S[k]; b.classList.toggle('on', S[k]); this.saveSet(); }; toggles.appendChild(b);
             });
             body.appendChild(toggles);
@@ -616,7 +624,7 @@
             const seed = (opts && opts.seed) || Math.floor(Math.random() * 2 ** 31);
             this.locals = [];
             const myName = (document.getElementById('player-name') || {}).value || 'あなた';
-            if (mode === '40l') this.locals.push({ seat: 0, g: new Game(seed, {}), cpu: false, name: myName });
+            if (mode === '40l' || mode === 'ultra') this.locals.push({ seat: 0, g: new Game(seed, {}), cpu: false, name: myName });
             else if (mode === 'endless') { this.locals.push({ seat: 0, g: new Game(seed, { levelUp: true }), cpu: false, name: myName }); this.garbT = 14; }
             else if (mode === 'cpu') {
                 this.locals.push({ seat: 0, g: new Game(seed, {}), cpu: false, name: myName });
@@ -630,10 +638,10 @@
             this.me = this.locals.find(l => !l.cpu) || null;
             this.view = this.me || this.locals[0];
             this.el.setup.hidden = true; this.el.game.hidden = false; this.el.dialog.hidden = true;
-            this.el.title.textContent = { endless: '♾ エンドレス', '40l': '⏱ 40ライン', cpu: `🤖 CPUバトル（${CPU_JP[this.level]}）`, watch: `👀 CPU観戦（${CPU_JP[this.level]}）`, online: '🌐 オンライン' }[mode];
+            this.el.title.textContent = { endless: '♾ エンドレス', '40l': '⏱ 40ライン', ultra: '⚡ ウルトラ（2分のスコアアタック）', cpu: `🤖 CPUバトル（${CPU_JP[this.level]}）`, watch: `👀 CPU観戦（${CPU_JP[this.level]}）`, online: '🌐 オンライン' }[mode];
             this.el.root.querySelector('#bk-btn-retry').hidden = mode === 'online';
             this.layout();
-            this.countdown = 2.4; this.elapsed = 0;
+            this.countdown = 2.4; this.elapsed = 0; this.dir = null; this._ucnt = 0;
             this.say(mode === 'watch' ? '👀 CPUどうしのバトル。最後まで残るのは？' : '');
             this.last = performance.now();
             const loop = now => { this.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.update(dt); this.draw(); };
@@ -660,7 +668,9 @@
             const widthCells = W + this.side * 2 + (opps === 1 ? W * oppRatio + 1.5 : opps > 1 && !narrow ? (W * oppRatio + 1) * Math.min(opps, 2) : 0);
             this.cell = Math.max(12, Math.floor(Math.min(availH / (VIS + TOP_ROWS), (Math.min(vw, 1200) - 24) / widthCells)));
             const c = this.el.main, cs = this.cell;
-            c.width = Math.round((W + this.side * 2) * cs); c.height = (VIS + TOP_ROWS) * cs + 4;
+            // 🖥 高解像度の画面では、こまかく描く（ぼやけない）
+            const dpr = this.dpr = Math.min(2, window.devicePixelRatio || 1), cw = Math.round((W + this.side * 2) * cs), ch = (VIS + TOP_ROWS) * cs + 4;
+            c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); c.style.width = cw + 'px'; c.style.height = ch + 'px';
             this.el.opps.innerHTML = '';
             this.oppCanvas = {};
             others.forEach(o => {
@@ -687,31 +697,42 @@
             // ⏩ 先行入力（2026-12-01）: カウントダウンの間に押したものは覚えておいて、GO のときに使う（一気に落とすは使わない）。左右は押しっぱなしで DAS がたまる
             if (g && this.countdown > 0 && !this.over && !g.dead && this.set.buffer !== false) {
                 this.buf = (this.buf || []).filter(x => x !== k);
-                if (down && k !== 'hard') { this.buf.push(k); if (k === 'left' || k === 'right') { this.keys.left = this.keys.right = null; this.keys[k] = { t: 0, rep: 0 }; } else if (k === 'soft') this.keys.soft = { t: 0 }; }
-                else if (!down) this.keys[k] = null;
+                if (down && k !== 'hard') { this.buf.push(k); if (k === 'left' || k === 'right') { this.keys[k] = { t: 0, rep: 0 }; this.dir = k; } else if (k === 'soft') this.keys.soft = { t: 0 }; }
+                else if (!down) { this.keys[k] = null; if (k === this.dir) { const o = k === 'left' ? 'right' : 'left'; this.dir = this.keys[o] ? o : null; } }
                 return;
             }
-            if (!g || this.countdown > 0 || this.over || g.dead) { this.keys[k] = null; return; }
-            if (!down) { this.keys[k] = null; return; }
-            if (k === 'left' || k === 'right') { this.keys.left = this.keys.right = null; this.keys[k] = { t: 0, rep: 0 }; if (g.move(k === 'left' ? -1 : 1)) snd('bk', 'move', { gap: 25 }); return; }
+            if (!g || this.countdown > 0 || this.over || g.dead) { this.keys[k] = null; if (k === this.dir) this.dir = null; return; }
+            if (!down) {
+                this.keys[k] = null;
+                // 左右を両方押していて、あとの方をはなしたら、まだ押している方へ（そこから DAS をためなおす）
+                if (k === this.dir) { const o = k === 'left' ? 'right' : 'left'; this.dir = null; if (this.keys[o]) { this.dir = o; this.keys[o].t = 0; this.keys[o].rep = 0; if (g.move(o === 'left' ? -1 : 1)) snd('bk', 'move', { gap: 25 }); } }
+                return;
+            }
+            if (k === 'left' || k === 'right') { this.keys[k] = { t: 0, rep: 0 }; this.dir = k; if (g.move(k === 'left' ? -1 : 1)) snd('bk', 'move', { gap: 25 }); return; }
             if (k === 'soft') { this.keys.soft = { t: 0 }; if (this.set.sdf >= 41) while (g.softDrop(true)); snd('bk', 'soft', { gap: 40 }); return; }
-            if (k === 'hard') { g.hardDrop(); return; }
+            if (k === 'hard') { g.hardDrop(); this.cut(); return; }
             let ok = false;
             if (k === 'cw') ok = g.rotate(1);
             else if (k === 'ccw') ok = g.rotate(-1);
             else if (k === '180') ok = g.rotate(2);
-            else if (k === 'hold') { const was = g.canHold; g.doHold(); if (was) snd('bk', 'hold', { gap: 0 }); return; }
+            else if (k === 'hold') { const was = g.canHold; g.doHold(); if (was) { snd('bk', 'hold', { gap: 0 }); this.cut(); } return; }
+            if (ok) this.cut();
             if (ok) snd('bk', g.cur.t === 'T' && g.tspinCheck() ? 'rotspin' : 'rotate', { gap: 20 });
         },
+        // ⏸ DCD: 回転・ホールド・一気に落としたあと、ためてある横移動を少し待つ
+        cut() { const h = this.dir && this.keys[this.dir], d = this.set.dcd || 0; if (h && d > 0 && h.t >= this.set.das) h.rep = Math.min(h.rep, -d); },
         handleHeld(dt) {
             const g = this.me && this.me.g; if (!g) return;
-            const S = this.set;
-            for (const k of ['left', 'right']) {
-                const h = this.keys[k]; if (!h) continue;
-                h.t += dt * 1000;
+            const S = this.set, k = this.dir, h = k && this.keys[k];
+            if (h) {
+                const was = h.t, step = k === 'left' ? -1 : 1; h.t += dt * 1000;
                 if (h.t >= S.das) {
-                    if (S.arr === 0) { let m = false; while (g.move(k === 'left' ? -1 : 1)) m = true; if (m) snd('bk', 'move', { gap: 60 }); }
-                    else { h.rep += dt * 1000; while (h.rep >= S.arr) { h.rep -= S.arr; if (!g.move(k === 'left' ? -1 : 1)) break; snd('bk', 'move', { gap: 45 }); } }
+                    // たまった瞬間に1マス（ARR 0 なら端まで）、そのあとは ARR ごと
+                    h.rep += was < S.das ? (h.t - S.das) + (S.arr || 0) : dt * 1000;
+                    if (h.rep >= 0) {
+                        if (!S.arr) { let m = false; while (g.move(step)) m = true; if (m) snd('bk', 'move', { gap: 60 }); h.rep = 0; }
+                        else while (h.rep >= S.arr) { h.rep -= S.arr; if (!g.move(step)) { h.rep = Math.min(h.rep, S.arr); break; } snd('bk', 'move', { gap: 45 }); }
+                    }
                 }
             }
             if (this.keys.soft && S.sdf >= 41) while (g.softDrop(true));
@@ -726,9 +747,9 @@
                     snd('ui', 'go');
                     // ⏩ 先行入力: ホールド → 回転 → 左右 の順に
                     const b = this.buf || []; this.buf = [];
-                    const held = { left: this.keys.left, right: this.keys.right, soft: this.keys.soft };
+                    const held = { left: this.keys.left, right: this.keys.right, soft: this.keys.soft }, last = this.dir;
                     ['hold', 'cw', 'ccw', '180'].forEach(k => { if (b.includes(k)) this.press(k, true); });
-                    ['left', 'right'].forEach(k => { if (held[k]) { const t = held[k].t; this.press(k, true); if (this.keys[k]) this.keys[k].t = t; } });
+                    (last === 'left' ? ['right', 'left'] : ['left', 'right']).forEach(k => { if (held[k]) { const t = held[k].t; this.press(k, true); if (this.keys[k]) this.keys[k].t = t; } });
                     if (held.soft) this.press('soft', true);
                 }
                 return;
@@ -736,7 +757,8 @@
             if (this.over) return;
             this.elapsed += dt;
             this.handleHeld(dt);
-            let gv = this.mode === '40l' ? 1 + this.elapsed / 60 : 1 + this.elapsed / 30;
+            let gv = this.mode === '40l' ? 1 + this.elapsed / 60 : this.mode === 'ultra' ? 1.2 : 1 + this.elapsed / 30;
+            if (this.mode === 'ultra') { const left = ULTRA - this.elapsed; if (left <= 10 && left > 0 && Math.ceil(left) !== this._ucnt) { this._ucnt = Math.ceil(left); snd('ui', 'count'); } }
             if (this.mode === 'endless' && this.me) {
                 const lv = this.me.g.level, sec = Math.pow(Math.max(0.05, 0.8 - (lv - 1) * 0.007), lv - 1);
                 gv = Math.min(60, Math.max(1 / sec, 1 + this.elapsed / 40));
@@ -785,7 +807,7 @@
             const cs = this.cell, ox = cs * (this.side || 5), oy = 2 + TOP_ROWS * cs, pitch = 1 + 0.06 * Math.min(12, Math.max(0, c.combo || 0));
             // ✨ スキンのつぶ（消した段に）
             const skId = this.view === this.me && window.Skins ? Skins.on('block') : null;
-            if (skId) { const cv = this.el.main, r = cv.getBoundingClientRect(), k = r.width / cv.width; (c.rows || []).forEach(rw => { if (rw.y >= 0) for (let i = 0; i < W; i += 3) Skins.fx('block', skId, { x: r.left + (ox + (i + 1) * cs) * k, y: r.top + (oy + (rw.y + 0.5) * cs) * k }, c.n >= 4 || c.tspin ? 0.9 : 0.6); }); }
+            if (skId) { const cv = this.el.main, r = cv.getBoundingClientRect(), k = r.width / (cv.width / (this.dpr || 1)); (c.rows || []).forEach(rw => { if (rw.y >= 0) for (let i = 0; i < W; i += 3) Skins.fx('block', skId, { x: r.left + (ox + (i + 1) * cs) * k, y: r.top + (oy + (rw.y + 0.5) * cs) * k }, c.n >= 4 || c.tspin ? 0.9 : 0.6); }); }
             snd('bk', c.pc ? 'pc' : c.tspin ? 'tspin' : 'clear' + Math.min(4, c.n), { gap: 0, pitch });
             if (c.b2b) setTimeout(() => snd('bk', 'b2b', { gap: 0 }), 120);
             (c.rows || []).forEach(r => {
@@ -800,7 +822,7 @@
         // ✨ 一気に落としたところに、スキンのつぶ（小さく）
         hardFx(h, l) {
             const skId = l === this.me && window.Skins ? Skins.on('block') : null; if (!skId) return;
-            const cv = this.el.main, r = cv.getBoundingClientRect(), k = r.width / cv.width, cs = this.cell, ox = cs * (this.side || 5), oy = 2 + TOP_ROWS * cs;
+            const cv = this.el.main, r = cv.getBoundingClientRect(), k = r.width / (cv.width / (this.dpr || 1)), cs = this.cell, ox = cs * (this.side || 5), oy = 2 + TOP_ROWS * cs;
             const cl = CELLS[h.t][h.r], bx = h.x + cl.reduce((a, c) => a + c[0], 0) / 4 + 0.5, by = h.to + Math.max(...cl.map(c => c[1])) + 1 - (H - VIS);
             Skins.fx('block', skId, { x: r.left + (ox + bx * cs) * k, y: r.top + (oy + by * cs) * k }, 0.5);
         },
@@ -833,6 +855,16 @@
                     if (window.Meta) Meta.emit('block', 'result', { mode: 'endless', score: g.score, lines: g.lines, time: this.elapsed });
                     this.result(nb ? '🏆 自己ベスト！' : '💥 ゲームオーバー', `⭐ スコア ${g.score.toLocaleString()}\nレベル ${g.level}・${g.lines}ライン・⏱ ${fmt(this.elapsed)}${nb ? '' : `\n🏆 ベスト ${(b.score || 0).toLocaleString()}`}`);
                 }
+            } else if (this.mode === 'ultra') {
+                const g = this.me.g;
+                if (this.elapsed >= ULTRA && !g.dead) {
+                    this.over = true; this.elapsed = ULTRA;
+                    const b = ultraBest(), nb = g.score > (b.score || 0);
+                    if (nb) try { localStorage.setItem('inamu_block_ultra', JSON.stringify({ score: g.score, lines: g.lines, pieces: g.pieces })); } catch (e) {}
+                    snd('ui', 'win');
+                    if (window.Meta) Meta.emit('block', 'result', { mode: 'ultra', done: true, score: g.score, lines: g.lines });
+                    this.result(nb ? '🏆 自己ベスト！' : '⏱ タイムアップ！', `⭐ スコア ${g.score.toLocaleString()}\n${g.lines}ライン・${g.pieces}個・${(g.pieces / ULTRA).toFixed(2)}個/秒${nb ? '' : `\n🏆 ベスト ${(b.score || 0).toLocaleString()}`}`);
+                } else if (g.dead) { this.over = true; snd('ui', 'lose'); this.result('💥 ゲームオーバー', `⭐ ${g.score.toLocaleString()}・${g.lines}ライン（2分たつ前につまると、記録になりません）`); }
             } else if (this.mode === '40l') {
                 const g = this.me.g;
                 if (g.lines >= 40) {
@@ -871,7 +903,7 @@
             again.onclick = () => { this.el.dialog.hidden = true; if (this.mode === 'online') this.toSetup(); else this.start(this.mode); };
             const back = document.createElement('button'); back.textContent = '🚪 やめる'; back.onclick = () => this.toSetup();
             row.append(again, back); body.append(h, p, row);
-            setTimeout(() => { this.el.dialog.hidden = false; }, 500);
+            setTimeout(() => { if (this.over && !this.el.game.hidden) this.el.dialog.hidden = false; }, 500); // メニューにもどったあとは出さない
         },
         say(t) { this.el.msg.textContent = t || ''; },
         dialog(title, text, buttons) {
@@ -888,17 +920,22 @@
             const c = this.el.main, x = c.getContext('2d'), cs = this.cell, v = this.view, g = v.g, S = this.set;
             const mainSkin = v === this.me && !v.cpu ? MY : null;
             useSkin(mainSkin);
+            const dpr = this.dpr || 1;
             x.setTransform(1, 0, 0, 1, 0, 0);
             x.clearRect(0, 0, c.width, c.height);
-            if (this.shakeT > 0) { this.shakeT -= 1 / 60; x.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6); }
-            if (this.bumpT > 0) { this.bumpT -= 1 / 60; x.translate(0, 3); }
+            x.setTransform(dpr, 0, 0, dpr, 0, 0);
             const now = performance.now(), fdt = Math.min(0.05, (now - (this._fl || now)) / 1000); this._fl = now;
+            if (fdt > 0) this.fpsAvg = this.fpsAvg ? this.fpsAvg * 0.95 + (1 / fdt) * 0.05 : 1 / fdt;
+            if (this.shakeT > 0) { this.shakeT -= fdt || 1 / 60; x.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6); }
+            if (this.bumpT > 0) { this.bumpT -= fdt || 1 / 60; x.translate(0, 3); }
             const sd = this.side || 5, ox = cs * sd, oy = 2 + TOP_ROWS * cs; // 盤の上の2段は、出てくるブロックを見せる
             x.fillStyle = boardFill(x); x.fillRect(ox, oy, W * cs, VIS * cs);
             if (S.grid) {
                 x.strokeStyle = 'rgba(255,255,255,0.05)'; x.lineWidth = 1;
-                for (let i = 1; i < W; i++) { x.beginPath(); x.moveTo(ox + i * cs + 0.5, oy); x.lineTo(ox + i * cs + 0.5, oy + VIS * cs); x.stroke(); }
-                for (let j = 1; j < VIS; j++) { x.beginPath(); x.moveTo(ox, oy + j * cs + 0.5); x.lineTo(ox + W * cs, oy + j * cs + 0.5); x.stroke(); }
+                x.beginPath(); // 線はまとめて1回で描く
+                for (let i = 1; i < W; i++) { x.moveTo(ox + i * cs + 0.5, oy); x.lineTo(ox + i * cs + 0.5, oy + VIS * cs); }
+                for (let j = 1; j < VIS; j++) { x.moveTo(ox, oy + j * cs + 0.5); x.lineTo(ox + W * cs, oy + j * cs + 0.5); }
+                x.stroke();
             }
             for (let y = -TOP_ROWS; y < VIS; y++) for (let i = 0; i < W; i++) { const val = g.board[H - VIS + y][i]; if (val) { if (y < 0) x.globalAlpha = 0.6; block(x, ox + i * cs, oy + y * cs, cs, COLORS[val]); x.globalAlpha = 1; } }
             if (!g.dead) { // カウントダウンの間も、最初のブロックを見せる（上から暗くする）
@@ -944,12 +981,13 @@
             x.fillStyle = '#9fb0d0'; x.fillText('NEXT', ox + W * cs + cs * sd / 2, cs * 0.9);
             g.queue.slice(0, 5).forEach((t, i) => mini(x, t, ox + W * cs + cs * sd / 2, cs * (2.2 + i * 2.6), cs * (sd < 5 ? (i ? 0.5 : 0.6) : (i ? 0.6 : 0.75)), 1));
             x.textAlign = 'left'; x.fillStyle = '#cfd8ea'; x.font = `${Math.round(cs * (sd < 5 ? 0.46 : 0.55))}px sans-serif`;
-            const st = this.mode === '40l' ? [`📏 ${g.lines}/40`, `⏱ ${fmt(this.elapsed)}`, `⚡ ${(g.pieces / Math.max(1, this.elapsed)).toFixed(2)}`] : this.mode === 'endless' ? [`📶 Lv ${g.level}`, `📏 ${g.lines}`, `⏱ ${fmt(this.elapsed)}`] : [`📏 ${g.lines}`, `💥 ${g.sent}`, `⏱ ${fmt(this.elapsed)}`];
+            const st = this.mode === 'ultra' ? [`⏳ 残り ${fmt(Math.max(0, ULTRA - this.elapsed))}`, `📏 ${g.lines}`, `⚡ ${(g.pieces / Math.max(1, this.elapsed)).toFixed(2)}`] : this.mode === '40l' ? [`📏 ${g.lines}/40`, `⏱ ${fmt(this.elapsed)}`, `⚡ ${(g.pieces / Math.max(1, this.elapsed)).toFixed(2)}`] : this.mode === 'endless' ? [`📶 Lv ${g.level}`, `📏 ${g.lines}`, `⏱ ${fmt(this.elapsed)}`] : [`📏 ${g.lines}`, `💥 ${g.sent}`, `⏱ ${fmt(this.elapsed)}`];
             x.fillStyle = '#9fb0d0'; x.font = `bold ${Math.round(cs * 0.45)}px sans-serif`; x.fillText('SCORE', cs * 0.2, oy + VIS * cs - cs * 5.6);
             x.fillStyle = '#ffd166'; x.font = `bold ${Math.round(cs * (sd < 5 ? 0.62 : 0.8))}px sans-serif`; x.fillText(g.score.toLocaleString(), cs * 0.2, oy + VIS * cs - cs * 4.6);
             x.fillStyle = '#cfd8ea'; x.font = `${Math.round(cs * (sd < 5 ? 0.46 : 0.55))}px sans-serif`;
             st.forEach((s, i) => x.fillText(s, cs * 0.2, oy + VIS * cs - cs * (3.2 - i * 1.1)));
             if (this.mode === 'watch') { x.fillStyle = '#ffd700'; x.fillText(`👀 ${v.name}`, cs * 0.2, cs * 5.5); }
+            if (S.fps && this.fpsAvg) { x.fillStyle = '#7fe08e'; x.font = `bold ${Math.round(cs * 0.45)}px monospace`; x.textAlign = 'left'; x.fillText(`${Math.round(this.fpsAvg)} FPS`, cs * 0.2, oy + VIS * cs - cs * 0.3); }
             if (this.countdown > 0) { x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(ox, oy, W * cs, VIS * cs); x.fillStyle = '#ffd700'; x.font = `bold ${cs * 3}px sans-serif`; x.textAlign = 'center'; x.fillText(String(Math.ceil(this.countdown - 0.4) || 'GO'), ox + W * cs / 2, oy + VIS * cs / 2); }
             if (g.dead) { x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(ox, oy, W * cs, VIS * cs); x.fillStyle = '#ff6b81'; x.font = `bold ${cs * 1.6}px sans-serif`; x.textAlign = 'center'; x.fillText('KO', ox + W * cs / 2, oy + VIS * cs / 2); }
             // 火花・大きな文字・攻撃の数
@@ -1010,11 +1048,24 @@
             }
         }
     };
+    const ULTRA = 120; // ⚡ ウルトラ: 2分
+    function ultraBest() { try { return JSON.parse(localStorage.getItem('inamu_block_ultra') || '{}'); } catch (e) { return {}; } }
     function endlessBest() { try { return JSON.parse(localStorage.getItem('inamu_block_endless') || '{}'); } catch (e) { return {}; } }
     function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; }
+    const SPR = new Map();
     function block(x, px, py, cs, color) {
         if (STYLE === 'img') { const im = SHEET && window.Skins && Skins.image(SHEET), i = SHEET_IDX[color]; if (im && i !== undefined) { const c = im.naturalHeight; x.drawImage(im, i * c, 0, c, c, px, py, cs, cs); return; } }
-        else if (STYLE !== 'def') { skinBlock(x, px + 1, py + 1, cs - 2, color); return; }
+        const key = STYLE + color + cs;
+        let sp = SPR.get(key);
+        if (!sp) {
+            if (SPR.size > 500) SPR.clear();
+            const d = Math.min(2, window.devicePixelRatio || 1); sp = document.createElement('canvas'); sp.width = sp.height = Math.max(1, Math.ceil(cs * d));
+            const sx = sp.getContext('2d'); sx.scale(d, d); rawBlock(sx, 0, 0, cs, color); SPR.set(key, sp);
+        }
+        x.drawImage(sp, px, py, cs, cs);
+    }
+    function rawBlock(x, px, py, cs, color) {
+        if (STYLE !== 'def' && STYLE !== 'img') { skinBlock(x, px + 1, py + 1, cs - 2, color); return; }
         x.fillStyle = color; x.fillRect(px + 1, py + 1, cs - 2, cs - 2);
         x.fillStyle = 'rgba(255,255,255,0.28)'; x.fillRect(px + 1, py + 1, cs - 2, Math.max(2, cs * 0.18));
         x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(px + 1, py + cs - 1 - Math.max(2, cs * 0.14), cs - 2, Math.max(2, cs * 0.14));
@@ -1057,6 +1108,8 @@
     }
     function drawMini(cv, b, ko, pending) {
         if (!cv) return;
+        const k = b + '|' + ko + '|' + pending + '|' + STYLE + COLORS.T + COLORS.I + BGSRC + SHEET;
+        if (cv._k === k) return; cv._k = k;
         const x = cv.getContext('2d'), cs = +cv.dataset.cell;
         x.fillStyle = boardFill(x); x.fillRect(0, 0, cv.width, cv.height);
         for (let i = 0; i < Math.min(b.length, W * VIS); i++) { const v = b[i]; if (v && v !== '.') block(x, 2 + (i % W) * cs, 2 + Math.floor(i / W) * cs, cs, COLORS[v] || COLORS.G); }

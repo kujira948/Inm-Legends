@@ -289,7 +289,7 @@ module.exports = async function browserTest() {
         {
             const r = await A(`(() => {
                 const B = BlockGame, S = B.set;
-                const das = S.das === S.arr && S.das >= 100 && S.sdf === 30;
+                const das = S.das === 167 && S.arr === 33 && S.sdf === 6 && S.dcd === 0;
                 B.start('endless'); B.countdown = 0; const g = B.me.g;
                 const s0 = g.score; g.hardDrop(); const drop = g.score - s0;
                 for (let y = 0; y < 4; y++) for (let x = 0; x < 10; x++) g.board[g.board.length - 1 - y][x] = x === 0 ? 0 : 'G';
@@ -297,12 +297,31 @@ module.exports = async function browserTest() {
                 B.elapsed = 100; B.garbT = 0; B.update(0.016);
                 return { das, drop, quad, pend: g.pendingTotal(), lines: g.lines };
             })()`);
-            ok(r.das, 'ブロック: 横移動はずっと同じ速さ（DAS = ARR）・ソフトドロップ少し速く');
+            ok(r.das, 'ブロック: 横移動のはじめの値は tetr.io と同じ（DAS 167・ARR 33・SDF ×6・DCD 0）');
             ok(r.drop > 0 && r.quad >= 800 && r.lines === 4, `ブロック: スコア（ハードドロップ +${r.drop}・クアッド +${r.quad}）`);
             ok(r.pend >= 1, 'ブロック: エンドレスでは下からおじゃまがせり上がる');
             await A(`BlockGame.me.g.dead = true; BlockGame.checkEnd(); 1`); await sleep(700);
             ok(await A(`!!JSON.parse(localStorage.getItem('inamu_block_endless') || '{}').score && document.getElementById('bk-dialog-body').textContent.includes('スコア')`), 'ブロック: エンドレスの結果とベストスコア');
             await A(`BlockGame.toSetup(); 1`);
+        }
+        {
+            const r = await A(`(() => {
+                const B = BlockGame, S = B.set, keep = { das: S.das, arr: S.arr }, out = {};
+                B.start('40l'); B.countdown = 0; const g = B.me.g, step = n => { for (let i = 0; i < n; i++) B.update(1 / 60); };
+                g.gravity = 0; const x0 = g.cur.x;
+                S.das = 100; S.arr = 0;
+                B.press('left', true); out.one = g.cur.x === x0 - 1; step(8); out.wall = g.cur.x <= 0 && !g.fits(g.cur.t, g.cur.r, g.cur.x - 1, g.cur.y);
+                const xw = g.cur.x; B.press('right', true); out.right = B.dir === 'right' && g.cur.x === xw + 1;
+                step(8); const xr = g.cur.x; out.rightWall = !g.fits(g.cur.t, g.cur.r, g.cur.x + 1, g.cur.y);
+                B.press('right', false); out.back = B.dir === 'left' && g.cur.x === xr - 1;
+                B.press('left', false);
+                S.das = keep.das; S.arr = keep.arr;
+                B.start('ultra'); B.countdown = 0; B.me.g.score = 1234; B.elapsed = 119.99; B.update(0.05);
+                out.ultra = B.over && B.mode === 'ultra' && !!localStorage.getItem('inamu_block_ultra');
+                B.toSetup(); out.best = /🏆/.test(B.el.bestU.textContent);
+                return out;
+            })()`);
+            ok(r.one && r.wall && r.right && r.rightWall && r.back && r.ultra && r.best, 'ブロック: tetr.io と同じ横移動（あとから押した方へ・はなすと残った方へ・ARR 0 は一瞬で端）・⚡ ウルトラ（2分で終わり、ベストが残る） ' + JSON.stringify(r));
         }
         await A(`BlockGame.close(); TowerDefense.open(); document.getElementById('td-btn-start').click(); 1`);
         await A(`(() => { const T = TowerDefense, st = T.st; st.pick = 'TRI_FIRE'; const r = T.el.canvas.getBoundingClientRect(); T.clickCanvas({ clientX: r.left + 4.5 * r.width / 16, clientY: r.top + 2.5 * r.height / 9 }); st.pick = null; T.nextWave(true); T.speed = 3; })(); 1`); await sleep(2500);

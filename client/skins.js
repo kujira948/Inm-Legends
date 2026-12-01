@@ -215,7 +215,7 @@
             const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
             // ずっと出すもの
             this.amb = this.amb.filter(a => {
-                const r = a.rect(); if (r === null) return false; if (!r) return true; // null: やめる・false: いまは休む
+                const r = a.rect(); if (r === null) return false; a.live = !!r; if (!r) return true; // null: やめる・false: いまは休む
                 a.acc += dt * a.rate;
                 if (a.th.s === 'spark' && a.back) { a.fw -= dt; if (a.fw <= 0) { a.fw = 1.2 + Math.random() * 2.2; const x = r.left + r.width * (0.1 + Math.random() * 0.8), y = r.top + r.height * (0.1 + Math.random() * 0.4); for (let i = 0; i < a.th.n; i++) this.parts.push(this.make(a.th, x, y, 1.2, true, false)); } return true; }
                 while (a.acc >= 1) {
@@ -229,10 +229,11 @@
             for (const p of this.parts) { p.vx += p.ax * dt; p.vy += p.ay * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.life -= dt; if (p.s === 'petal' || p.s === 'snow' || p.s === 'bubble') p.x += Math.sin(now / 500 + p.ph) * 18 * dt; }
             this.parts = this.parts.filter(p => p.life > 0 && p.y < innerHeight + 40 && p.y > -60);
             for (const back of [false, true]) {
-                const has = this.parts.some(p => !!p.back === back) || this.amb.some(a => !!a.back === back);
-                const id = back ? 'skin-amb' : 'skin-fx'; if (!has && !this.layers[id]) continue;
+                // 軽量化（2026-12-02）: 何も描かないとき（ゲームの画面で休んでいるとき）は、全画面を毎回消さない
+                const has = this.parts.some(p => !!p.back === back) || this.amb.some(a => !!a.back === back && a.live);
+                const id = back ? 'skin-amb' : 'skin-fx'; if (!has && (!this.layers[id] || !this.layers[id].dirty)) continue;
                 const L = this.layer(back), x = L.x;
-                x.setTransform(L.d, 0, 0, L.d, 0, 0); x.clearRect(0, 0, innerWidth, innerHeight);
+                x.setTransform(L.d, 0, 0, L.d, 0, 0); x.clearRect(0, 0, innerWidth, innerHeight); L.dirty = has;
                 if (back && this.scene && SCENES[this.scene.id] && this.scene.on()) { this.scene.dt = dt; try { SCENES[this.scene.id](x, innerWidth, innerHeight, now / 1000, this.scene); } catch (e) {} }
                 for (const p of this.parts) if (!!p.back === back) this.draw(x, p, now);
             }

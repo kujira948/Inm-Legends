@@ -2913,3 +2913,6 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, 0.7) !important; b
 .daily-all { width: 100%; margin: 4px 0; padding: 9px; border-radius: 10px; border: 2px solid #ffd700; background: linear-gradient(#e0a020, #b07000); color: #fff; font-weight: bold; cursor: pointer; box-sizing: border-box; animation: dailyGlow 1.2s ease-in-out infinite alternate; }
 @keyframes dailyGlow { from { box-shadow: 0 0 0 rgba(255, 215, 0, 0); } to { box-shadow: 0 0 14px rgba(255, 215, 0, 0.7); } }
 .sk-btn.sk-try { background: #1d3a4a; border-color: #4fb3d8; font-size: 0.72rem; }
+/* 軽量化: ゲームの画面を開いている間は、ホームの奥の背景を止めて、かくす（2026-12-02） */
+body:has(.mg-root:not([hidden])) #skin-bg { animation-play-state: paused; visibility: hidden; }
+body:has(.mg-root:not([hidden])) #skin-amb { visibility: hidden; }

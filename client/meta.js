@@ -333,6 +333,7 @@
                 if (d.mode === '40l' && d.done) { inc(G, 'l40done'); mn(G, 'l40best', d.time); }
                 if (d.mode === 'cpu' && d.win) { inc(G, 'cpuWins'); mx(G, 'cpuBest', d.level || 0); if (d.cpus >= 3) inc(G, 'multiCpuWin'); }
                 if (d.mode === 'online' && d.win) inc(G, 'onlineWins');
+                if (d.mode === 'ultra' && d.done) { inc(G, 'ultra'); mx(G, 'ultraBest', d.score || 0); }
                 if (d.mode === 'endless') { inc(G, 'endless'); mx(G, 'endlessBest', d.score || 0); mx(G, 'endlessLines', d.lines || 0); }
             }
         },
@@ -585,7 +586,7 @@
             try { const st = window.Progress ? Progress.stats() : {}; add('inamu', n(st.wins) * 3 + n(st.bossBest) * 10); } catch (e) {}
             ['shogi', 'chess', 'reversi'].forEach(g => add(g, n(G(g).wins) * 3));
             add('mahjong', n(G('mahjong').tops) * 10 + n(G('mahjong').agari));
-            add('block', n(G('block').lines) / 10 + n(G('block').l40done) * 5 + (n(G('block').cpuWins) + n(G('block').onlineWins)) * 3 + Math.min(200, n(G('block').endlessBest) / 1000));
+            add('block', n(G('block').lines) / 10 + n(G('block').l40done) * 5 + (n(G('block').cpuWins) + n(G('block').onlineWins)) * 3 + Math.min(200, n(G('block').endlessBest) / 1000) + Math.min(100, n(G('block').ultraBest) / 2000));
             add('rhythm', n(G('rhythm').clears) * 3);
             try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; add('king', st * 5 + n(G('king').waves) / 10); } catch (e) {}
             add('farm', 30 * log2(G('farm').rebirths) + 60 * log2(G('farm').tenchi) + 100 * log2(G('farm').sousei) + 150 * log2(G('farm').cosmos));

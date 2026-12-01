@@ -123,7 +123,7 @@
                 ['🌐 部屋で対戦', 'btn-red', () => { if (window.BlockGame) { BlockGame.open(); scrollLobby('#bk-lobby'); } }],
                 ['⚙ 設定', 'btn-blue', () => window.BlockGame && BlockGame.open()]],
             howto: '← → 移動、↓ ゆっくり、スペース 一気に落とす、↑/X 右回転、Z 左回転、A 180°、C/Shift ホールド（スマホは画面のボタン）。横1列そろえると消える。2列以上・Tスピン・RENで相手におじゃまラインを送れる。',
-            records: () => { const b = +(localStorage.getItem('inamu_block_40l') || 0); const r = Records.get('block'); const e = read('inamu_block_endless', {}); return [['40ライン 自己ベスト', b ? fmtTime(b) : '－'], ['♾ エンドレス 最高スコア', e.score ? `${e.score.toLocaleString()}（Lv${e.level}・${e.lines}ライン）` : '－'], ['対戦', `${r.played}回`], ['勝ち', `${r.wins}回`]]; }
+            records: () => { const b = +(localStorage.getItem('inamu_block_40l') || 0); const r = Records.get('block'); const e = read('inamu_block_endless', {}), u = read('inamu_block_ultra', {}); return [['40ライン 自己ベスト', b ? fmtTime(b) : '－'], ['⚡ ウルトラ 最高スコア', u.score ? `${u.score.toLocaleString()}（${u.lines}ライン）` : '－'], ['♾ エンドレス 最高スコア', e.score ? `${e.score.toLocaleString()}（Lv${e.level}・${e.lines}ライン）` : '－'], ['対戦', `${r.played}回`], ['勝ち', `${r.wins}回`]]; }
         },
         rhythm: {
             icon: '🎵', name: 'リズム', sub: 'オリジナル曲に合わせてノーツをたたく音ゲー', color: '#c08bff',
