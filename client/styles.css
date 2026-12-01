@@ -1611,7 +1611,8 @@ body { height: 100vh; height: 100dvh; }
 #if-golden { position: fixed; z-index: 1340; cursor: pointer; animation: ifglow 0.8s ease-in-out infinite alternate; }
 #if-golden img { width: 64px; height: 64px; image-rendering: pixelated; }
 @keyframes ifglow { from { filter: drop-shadow(0 0 4px #ffd700); } to { filter: drop-shadow(0 0 16px #ffd700); } }
-.if-toast { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); background: rgba(60, 40, 0, 0.95); border: 2px solid #ffd700; color: #fff3c4; font-weight: bold; font-size: 1.3rem; padding: 12px 22px; border-radius: 14px; z-index: 1345; animation: toastIn 0.3s ease-out; }
+.if-toast { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); background: rgba(60, 40, 0, 0.95); border: 2px solid #ffd700; color: #fff3c4; font-weight: bold; font-size: 1.3rem; padding: 12px 22px; border-radius: 14px; z-index: 1345; animation: ifToastIn 0.3s ease-out; }
+@keyframes ifToastIn { from { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(0.95); } to { opacity: 1; transform: translateX(-50%); } } /* まん中のまま出す（toastIn だと横にずれてから、まん中にとぶ） */
 
 /* 🎵 いなむーリズム */
 #rh-root { background: #0b0618; }
@@ -2139,7 +2140,7 @@ button.bk-mode { cursor: pointer; }
 #acct-overlay[hidden] { display: none; }
 #acct-overlay p { font-size: 0.9rem; color: #c8d2ee; }
 .acct-big { font-size: 3rem; margin-bottom: 4px; animation: tdbob 2s ease-in-out infinite; }
-.acct-notice { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 3100; width: min(92vw, 460px); display: flex; gap: 10px; align-items: center; background: #1d2b45; border: 2px solid #7fd3ff; border-radius: 12px; padding: 12px 14px; color: #fff; font-weight: bold; font-size: 0.9rem; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); animation: toastIn 0.3s ease-out; }
+.acct-notice { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 3100; width: min(92vw, 460px); display: flex; gap: 10px; align-items: center; background: #1d2b45; border: 2px solid #7fd3ff; border-radius: 12px; padding: 12px 14px; color: #fff; font-weight: bold; font-size: 0.9rem; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); animation: ifToastIn 0.3s ease-out; }
 .acct-notice div { flex: 1; text-align: left; }
 .acct-notice button { background: #3d7bd9; color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-weight: bold; }
 @media (max-width: 1000px) { #menu.home-layout { padding-top: 54px; } }
