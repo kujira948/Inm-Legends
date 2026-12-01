@@ -34,7 +34,8 @@
     // ---------- アイコン ----------
     const D = {
         star: star('#ffcc33', '#ffe680'),
-        stars: `<g transform="translate(.5 2.6) scale(.86)">${star('#ffb21e', '#ffe680')}</g><path d="M19.5 1.5l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z" fill="#fff6bf"/><path d="M21 15l.6 1.3 1.3.6-1.3.6L21 18.8l-.6-1.3-1.3-.6 1.3-.6z" fill="#fff6bf" stroke-width="1"/>`,
+        // 🌟 スター: 星をまん中に（2026-12-02: 前は左下にずれていて、右のきらきらが字のよごれに見えた）。きらきらは右上に小さく1つ
+        stars: `<g transform="translate(1.2 1.6) scale(.9)">${star('#ffb21e', '#ffe680')}</g><path d="M20.3 1.2l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" fill="#fff6bf" stroke-width=".8"/>`,
         sparkle: `<path d="M10 2l2.1 6 5.9 2.1-5.9 2.1L10 18.2l-2.1-6L2 10.1 7.9 8z" fill="#ffd94a"/><path d="M18.2 13l1 2.8 2.8 1-2.8 1-1 2.9-1-2.9-2.8-1 2.8-1z" fill="#fff2a8"/><path d="M19 2.5l.7 1.6 1.6.7-1.6.7L19 7.1l-.7-1.6-1.6-.7 1.6-.7z" fill="#fff2a8" stroke-width="1"/>`,
         trophy: `${thick('M7.2 5H4.4v1.6A3.6 3.6 0 0 0 8 10.2M16.8 5h2.8v1.6A3.6 3.6 0 0 1 16 10.2', '#ffc531', 1.5)}<path d="M7 3h10v5.2a5 5 0 0 1-10 0z" fill="#ffc531"/><path d="M9.6 5v3.4" stroke="#fff3b0" stroke-width="1.4"/><rect x="10.8" y="13" width="2.4" height="4" fill="#e0a100"/><rect x="6.5" y="17" width="11" height="4.3" rx="1" fill="#8a5a2b"/><rect x="9.5" y="18.4" width="5" height="1.5" rx=".5" fill="#ffc531" stroke="none"/>`,
         medal: medal('#ffc531'),

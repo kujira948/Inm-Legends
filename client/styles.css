@@ -2932,3 +2932,4 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, 0.7) !important; b
 /* 軽量化: ゲームの画面を開いている間は、ホームの奥の背景を止めて、かくす（2026-12-02） */
 body:has(.mg-root:not([hidden])) #skin-bg { animation-play-state: paused; visibility: hidden; }
 body:has(.mg-root:not([hidden])) #skin-amb { visibility: hidden; }
+.dm-li.one b { grid-row: 1 / 3; align-self: center; } /* 下の小さい字がないときは、名前をまん中に（アイコンとそろえる） */

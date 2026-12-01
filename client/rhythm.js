@@ -24,9 +24,9 @@
     // レーンの色（6レーンのときは、4色をくり返す）
     const laneCol = l => LANE_COL[LANES === 6 ? [0, 1, 2, 3, 1, 0][l] : l];
     const SONGS = [
-        { id: 'march', name: '田植えマーチ', bpm: 112, len: 64, seed: 11 },
-        { id: 'cola', name: 'コーラのあわ', bpm: 140, len: 70, seed: 23 },
-        { id: 'secret', name: 'シークレット・ラッシュ', bpm: 172, len: 76, seed: 37 },
+        { id: 'march', name: '🌾 田植えマーチ', bpm: 112, len: 64, seed: 11 },
+        { id: 'cola', name: '🥤 コーラのあわ', bpm: 140, len: 70, seed: 23 },
+        { id: 'secret', name: '✨ シークレット・ラッシュ', bpm: 172, len: 76, seed: 37 },
         { id: 'matsuri', name: '🏮 稲むら祭り', bpm: 96, len: 78, seed: 53 },
         { id: 'neon', name: '⚡ ネオン・チャージ', bpm: 190, len: 68, seed: 71 },
         { id: 'lofi', name: '☕ 雨あがりのカフェ', bpm: 82, len: 80, seed: 89 },

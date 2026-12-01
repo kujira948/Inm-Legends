@@ -151,7 +151,7 @@
             if (listMode) {
                 E.title.textContent = '💬 チャット'; E.note.textContent = 'だれと話す？（個人チャットは1日たつと消えます）';
                 E.list.innerHTML = '';
-                const row = (ic, name, sub, n, fn, cls) => { const b = mk0('button', 'dm-li' + (cls ? ' ' + cls : '')); b.append(mk0('span', 'dm-li-ic', ic), mk0('b', '', name)); if (sub) b.appendChild(mk0('span', 'dm-li-sub', sub)); if (n) b.appendChild(mk0('i', 'dm-li-n', String(n))); b.onclick = fn; E.list.appendChild(b); };
+                const row = (ic, name, sub, n, fn, cls) => { const b = mk0('button', 'dm-li' + (cls ? ' ' + cls : '') + (sub ? '' : ' one')); b.append(mk0('span', 'dm-li-ic', ic), mk0('b', '', name)); if (sub) b.appendChild(mk0('span', 'dm-li-sub', sub)); if (n) b.appendChild(mk0('i', 'dm-li-n', String(n))); b.onclick = fn; E.list.appendChild(b); };
                 const last = L => L.length ? `${L[L.length - 1].name ? L[L.length - 1].name + ': ' : ''}${L[L.length - 1].text}` : '';
                 row('🌐', '全体チャット', last(this.global), 0, () => this.open('global'), 'dm-li-global');
                 if (this.inRoom()) row('🏠', '部屋のチャット', last(this.room) || '部屋に入っている人だけ', this.roomUnread, () => this.open('room'), 'dm-li-room');

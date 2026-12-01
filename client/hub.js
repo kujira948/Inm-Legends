@@ -55,8 +55,8 @@
                 const rows = [['試合', `${S.games || 0}回`], ['勝ち', `${S.wins || 0}回`], ['ほかの人に勝った', `${S.onlineWins || 0}回`], ['イベント戦の勝ち', `${S.eventWins || 0}回`], ['ボスラッシュ', `${S.bossBest || 0}人抜き`], ['最高の連勝', `${S.bestStreak || 0}連勝`]];
                 const LV = ['', '易しい', '普通', '難しい', '超難', '鬼', '修羅', '羅刹', '魔王', '破壊神', '無限'];
                 const f = G.cpuFast || {};
-                for (let lv = 1; lv <= 10; lv++) if (f[lv]) rows.push([`⏱ CPU「${LV[lv]}」に最速`, fmtTime(f[lv]).replace(/\.\d+$/, '')]);
-                if (!Object.keys(f).length) rows.push(['⏱ CPUに最速で勝った時間', 'まだ']);
+                for (let lv = 1; lv <= 10; lv++) if (f[lv]) rows.push([`CPU「${LV[lv]}」に最速`, fmtTime(f[lv]).replace(/\.\d+$/, '')]);
+                if (!Object.keys(f).length) rows.push(['CPUに最速で勝った時間', 'まだ']);
                 return rows;
             }
         },
@@ -123,7 +123,7 @@
                 ['🌐 部屋で対戦', 'btn-red', () => { if (window.BlockGame) { BlockGame.open(); scrollLobby('#bk-lobby'); } }],
                 ['⚙ 設定', 'btn-blue', () => window.BlockGame && BlockGame.open()]],
             howto: '← → 移動、↓ ゆっくり、スペース 一気に落とす、↑/X 右回転、Z 左回転、A 180°、C/Shift ホールド（スマホは画面のボタン）。横1列そろえると消える。2列以上・Tスピン・RENで相手におじゃまラインを送れる。',
-            records: () => { const b = +(localStorage.getItem('inamu_block_40l') || 0); const r = Records.get('block'); const e = read('inamu_block_endless', {}), u = read('inamu_block_ultra', {}); return [['40ライン 自己ベスト', b ? fmtTime(b) : '－'], ['⚡ ウルトラ 最高スコア', u.score ? `${u.score.toLocaleString()}（${u.lines}ライン）` : '－'], ['♾ エンドレス 最高スコア', e.score ? `${e.score.toLocaleString()}（Lv${e.level}・${e.lines}ライン）` : '－'], ['対戦', `${r.played}回`], ['勝ち', `${r.wins}回`]]; }
+            records: () => { const b = +(localStorage.getItem('inamu_block_40l') || 0); const r = Records.get('block'); const e = read('inamu_block_endless', {}), u = read('inamu_block_ultra', {}); return [['40ライン 自己ベスト', b ? fmtTime(b) : '－'], ['ウルトラ 最高スコア', u.score ? `${u.score.toLocaleString()}（${u.lines}ライン）` : '－'], ['エンドレス 最高スコア', e.score ? `${e.score.toLocaleString()}（Lv${e.level}・${e.lines}ライン）` : '－'], ['対戦', `${r.played}回`], ['勝ち', `${r.wins}回`]]; }
         },
         rhythm: {
             icon: '🎵', name: 'リズム', sub: 'オリジナル曲に合わせてノーツをたたく音ゲー', color: '#c08bff',

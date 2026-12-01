@@ -375,7 +375,7 @@
             const s = this.meta(), m = s.maps || {};
             let cleared = 0, stars = 0, best = 0;
             MAPS.forEach((mp, i) => { const r = m[i] || {}; if (r.stars) { cleared++; stars += r.stars; } best = Math.max(best, r.best || 0); });
-            return [['クリアしたマップ', `${cleared} / ${MAPS.length}`], ['★の合計', `${stars} / ${MAPS.length * 3}`], ['最高ウェーブ', best ? `${best}` : '－'], ['図形の大王', `${s.bosses || 0}体たおした`], ['実績', `${Object.keys(s.ach || {}).length} / ${ACH.length}`], ['👑 コイン', `${(s.coins || 0).toLocaleString()}`], ['📖 ユニット', `${unitKeys().filter(k => (s.units || {})[k]).length} / ${unitKeys().length}`]];
+            return [['クリアしたマップ', `${cleared} / ${MAPS.length}`], ['★の合計', `${stars} / ${MAPS.length * 3}`], ['最高ウェーブ', best ? `${best}` : '－'], ['図形の大王', `${s.bosses || 0}体たおした`], ['実績', `${Object.keys(s.ach || {}).length} / ${ACH.length}`], ['コイン', `${(s.coins || 0).toLocaleString()}`], ['ユニット', `${unitKeys().filter(k => (s.units || {})[k]).length} / ${unitKeys().length}`]];
         },
         init() {
             const root = document.createElement('div');

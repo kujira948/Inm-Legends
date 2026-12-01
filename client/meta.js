@@ -366,9 +366,9 @@
     // on(ゲーム, 出来事, データ, 今日の記録) → 増やす数
     const isResult = (g, t) => t === 'result';
     const MISSIONS = [
-        { id: 'play3', text: 'どれかのゲームで3回遊ぶ（試合・曲・ステージ）', target: 3, reward: 10, on: (g, t) => isResult(g, t) ? 1 : 0 },
-        { id: 'games3', text: '3種類のゲームを遊ぶ', target: 3, reward: 20, sum: D => Object.keys(D.games || {}).length },
-        { id: 'time15', text: '合わせて15分遊ぶ', target: 15, reward: 15, sum: D => Math.floor((D.sec || 0) / 60) },
+        { id: 'play3', text: '🎮 どれかのゲームで3回遊ぶ（試合・曲・ステージ）', target: 3, reward: 10, on: (g, t) => isResult(g, t) ? 1 : 0 },
+        { id: 'games3', text: '🎲 3種類のゲームを遊ぶ', target: 3, reward: 20, sum: D => Object.keys(D.games || {}).length },
+        { id: 'time15', text: '⏳ 合わせて15分遊ぶ', target: 15, reward: 15, sum: D => Math.floor((D.sec || 0) / 60) },
         { id: 'inamu_win', text: '🥤 いなむーレジェンズで1回勝つ', target: 1, reward: 15, on: (g, t, d) => g === 'inamu' && t === 'result' && d.win ? 1 : 0 },
         { id: 'inamu_merge', text: '🥤 いなむーで合成を10回する', target: 10, reward: 10, on: (g, t, d) => g === 'inamu' && t === 'result' ? d.merges || 0 : 0 },
         { id: 'board_cpu', text: '☗♟ 将棋かチェスでCPUに勝つ', target: 1, reward: 20, on: (g, t, d) => (g === 'shogi' || g === 'chess') && t === 'result' && d.win && d.mode === 'cpu' ? 1 : 0 },
@@ -390,9 +390,9 @@
     const DAILY_N = 10, DAILY_BONUS = 100, DAILY_BONUS_COINS = 300;
     // 📆 ウィークリーミッション（2026-11-29）: 毎週月曜0時（日本時間）に新しい7個。デイリーより大きなめあてと、大きなごほうび
     const WEEKLY = [
-        { id: 'w_play20', text: 'どれかのゲームで20回遊ぶ（試合・曲・ステージ）', target: 20, reward: 50, on: (g, t) => isResult(g, t) ? 1 : 0 },
-        { id: 'w_games6', text: '6種類のゲームを遊ぶ', target: 6, reward: 60, sum: D => Object.keys(D.games || {}).length },
-        { id: 'w_time120', text: '合わせて120分遊ぶ', target: 120, reward: 60, sum: D => Math.floor((D.sec || 0) / 60) },
+        { id: 'w_play20', text: '🎮 どれかのゲームで20回遊ぶ（試合・曲・ステージ）', target: 20, reward: 50, on: (g, t) => isResult(g, t) ? 1 : 0 },
+        { id: 'w_games6', text: '🎲 6種類のゲームを遊ぶ', target: 6, reward: 60, sum: D => Object.keys(D.games || {}).length },
+        { id: 'w_time120', text: '⏳ 合わせて120分遊ぶ', target: 120, reward: 60, sum: D => Math.floor((D.sec || 0) / 60) },
         { id: 'w_inamu_win', text: '🥤 いなむーレジェンズで5回勝つ', target: 5, reward: 50, on: (g, t, d) => g === 'inamu' && t === 'result' && d.win ? 1 : 0 },
         { id: 'w_board_cpu', text: '☗♟ 将棋かチェスでCPUに3回勝つ', target: 3, reward: 60, on: (g, t, d) => (g === 'shogi' || g === 'chess') && t === 'result' && d.win && d.mode === 'cpu' ? 1 : 0 },
         { id: 'w_mj_agari', text: '🀄 麻雀で10回和了る', target: 10, reward: 50, on: (g, t, d) => g === 'mahjong' && t === 'hand' && d.win ? 1 : 0 },
