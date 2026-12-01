@@ -216,7 +216,7 @@ module.exports = async function browserTest() {
                 const ev = (t, o) => li.dispatchEvent(new PointerEvent(t, Object.assign({ pointerType: 'touch', bubbles: true }, o || {})));
                 ev('pointerdown'); ev('pointerup'); li.click(); await new Promise(r => setTimeout(r, 500));
                 const pop = document.getElementById('hub-popup');
-                const out = { show: !pop.classList.contains('hidden') && pop.dataset.kind === 'profile' && !!pop.querySelector('.prof-name') && pop.querySelectorAll('.prof-game').length === 9 && !!pop.querySelector('.prof-dm'), dm: !DM.isOpen() };
+                const out = { show: !pop.classList.contains('hidden') && pop.dataset.kind === 'profile' && !!pop.querySelector('.prof-name') && pop.querySelectorAll('.prof-game').length === 10 && !!pop.querySelector('.prof-dm'), dm: !DM.isOpen() };
                 pop.classList.add('hidden');
                 ev('pointerdown'); await new Promise(r => setTimeout(r, 650)); ev('pointerup'); li.click();
                 out.longOpen = DM.isOpen() && !!DM.cur; DM.close();
@@ -322,6 +322,26 @@ module.exports = async function browserTest() {
                 return out;
             })()`);
             ok(r.one && r.wall && r.right && r.rightWall && r.back && r.ultra && r.best, 'ブロック: tetr.io と同じ横移動（あとから押した方へ・はなすと残った方へ・ARR 0 は一瞬で端）・⚡ ウルトラ（2分で終わり、ベストが残る） ' + JSON.stringify(r));
+        }
+        {   // 🏕 いなむ～: 集める・建てる・雇う・売る・研究・夜のモンスター・朝・保存・コアがこわれると終わり
+            const r = await A(`(() => { try {
+                const C = Colony; C.open(true); C.el.dialog.hidden = true; const st = C.st, c = st.core, out = {};
+                out.start = st.ppl.length === 2 && st.day === 1 && st.coin === 80 && !!document.querySelector('#cl-root:not([hidden]) #cl-cv');
+                out.bed = C.place('bed', c.x - 2, c.y + 3) === '' && C.place('wall', c.x + 4, c.y) === '' && C.place('lab', c.x + 50, c.y) !== '';
+                const w0 = st.res.wood + st.res.food + st.res.stone; C.step(45); out.gather = st.res.wood + st.res.food + st.res.stone > w0 - 8 && st.stats.gathered > 0 && st.blds.filter(b => b.done).length === 2;
+                const h0 = C.hireCost(); out.hire = C.hire() && st.ppl.length === 3 && C.hireCost() > h0;
+                st.res.wood = 100; const co = st.coin; out.sell = C.sell('wood', 10) === 20 && st.coin === co + 20;
+                st.res.wood = 200; st.res.stone = 100; C.place('lab', c.x + 3, c.y - 4); st.blds.forEach(b => { b.done = true; b.prog = 99; b.hp = b.maxHp; }); C.rebuildOcc();
+                out.res = C.startResearch('stone') && st.research.cur === 'stone'; st.ppl[2].role = 'research'; st.ppl[1].role = 'research'; C.step(40); out.resDone = !!st.research.done.stone;
+                C.step(Colony.DATA.DAY - st.t + 20); out.night = C.isNight() && st.mons.length > 0;
+                const night = Colony.DATA.DAY + Colony.DATA.NIGHT; C.step(night - st.t + 1); out.dawn = st.day === 2 && st.mons.length === 0 && (Meta.G('colony').bestDays || 0) >= 1 && (Meta.G('colony').nights || 0) >= 1;
+                C.save(); const d = st.day; C.st = null; out.load = C.load() && C.st.day === d && C.st.ppl.length === 3;
+                C.st.core.hp = 0; C.update(0.1); out.over = C.st.over && !Colony.hasSave() && Colony.best().days >= 1 && !C.el.dialog.hidden;
+                C.el.dialog.hidden = true; C.close();
+                out.hub = !!document.querySelector('.hub-item[data-id="colony"]') && Meta.list('colony').length >= 20;
+                return JSON.stringify(out);
+            } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 集める・建てる・雇う・売る・研究・夜のモンスター・朝・保存・コアがこわれると終わり ' + r);
         }
         {   // 📖 ガイド: ホームの「📖 ガイド」で始まり、押して進む・次へで進む・最後まで行くと記録される
             const r = await A(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); BlockGame.close();

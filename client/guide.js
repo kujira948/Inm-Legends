@@ -9,7 +9,7 @@
     const popup = () => document.getElementById('hub-popup');
     const popupOpen = kind => { const m = popup(); return !!(m && !m.classList.contains('hidden') && (!kind || m.dataset.kind === kind || (kind === 'daily' && m.querySelector('.daily-box')))); };
     const closePopup = () => { const m = popup(); if (m) m.classList.add('hidden'); };
-    const GAMES_OPEN = ['BoardGames', 'Mahjong', 'Reversi', 'BlockGame', 'TowerDefense', 'IdleFarm', 'RhythmGame'];
+    const GAMES_OPEN = ['BoardGames', 'Mahjong', 'Reversi', 'BlockGame', 'TowerDefense', 'IdleFarm', 'RhythmGame', 'Colony'];
 
     const Guide = {
         // ホームにもどしてから始める（ゲームの画面・ポップアップ・チャットをとじる）
@@ -24,7 +24,7 @@
             this.home();
             const steps = [
                 { text: 'ようこそ！ ここは、いろいろなゲームで遊べる「いなむーレジェンズ」。このガイドで、全部の場所を案内するよ。', next: true },
-                { text: '🎮 ゲームは9つ。いなむー系（いなむーレジェンズ・キング・農園）、テーブルゲーム（将棋・チェス・麻雀・リバーシ）、ほかのゲーム（ブロック・リズム）。ここで選ぶよ。', target: '.hub-list, .hub-bar-btn', next: true },
+                { text: '🎮 ゲームは10こ。いなむー系（いなむーレジェンズ・キング・農園・いなむ～）、テーブルゲーム（将棋・チェス・麻雀・リバーシ）、ほかのゲーム（ブロック・リズム）。ここで選ぶよ。', target: '.hub-list, .hub-bar-btn', next: true },
                 { text: 'ためしに「🟦 ブロック」を選んでみよう！（スマホは「🎮 ゲームを選ぶ」を押してから）', target: '.hub-item[data-id="block"], .hub-bar-btn', check: () => window.Hub && Hub.current === 'block' },
                 { text: 'まん中が、そのゲームのホームになった。「▶ 遊ぶ」で始める。下はそのゲームの記録。キング・農園・いなむーレジェンズには 🎓 チュートリアルもあるよ。', target: '.hub-btns', next: true, enter: () => { try { Hub.closeDrawer(); } catch (e) {} } },
                 { text: '🌟 スター: 遊ぶ・ミッション・実績でもらえる。右上に今の数が出ているよ。', target: '#top-right .tr-stars', next: true },

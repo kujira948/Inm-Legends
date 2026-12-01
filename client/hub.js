@@ -43,7 +43,7 @@
     const scrollLobby = sel => setTimeout(() => { const e = document.querySelector(sel); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100);
 
     const GENRES = [
-        { name: '🥤 いなむー', items: ['inamu', 'king', 'farm'] },
+        { name: '🥤 いなむー', items: ['inamu', 'king', 'farm', 'colony'] },
         { name: '🎲 テーブルゲーム', items: ['shogi', 'chess', 'mahjong', 'reversi'] },
         { name: '🎮 ほかのゲーム', items: ['block', 'rhythm'] }
     ];
@@ -114,6 +114,13 @@
                 ['🎓 チュートリアル', 'btn-teal', () => window.Coach && Coach.farm()]],
             howto: '田んぼをタップしてお米をとり、お米で働き手を雇うと自動で増えていく。強化で働き手が2倍に。閉じていても増える。たくさんとったら転生して種もみをもらい、種もみで強くなる。',
             records: () => window.IdleFarm && IdleFarm.homeRecords ? IdleFarm.homeRecords() : []
+        },
+        colony: {
+            icon: '🏕', name: 'いなむ～', sub: '人を雇って、集めて、建てて、夜のモンスターからコアを守るサンドボックス', color: '#ffb347',
+            buttons: [['▶ 遊ぶ（つづきから）', 'btn-gold', () => window.Colony && Colony.open()],
+                ['🆕 はじめから', 'btn-red', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('今のマップは消えます。はじめからにしますか？')) return; Colony.open(true); }]],
+            howto: '💎コアを守るゲーム。お金で人を雇い、木・食べもの・石・鉄を集めてもらう。集めたものは売ってお金に。木と石で壁・家・寝床・畑・研究所・製造所・罠を建てて、夜に来るモンスターからコアを守ろう。人には食べものと寝床がいる。',
+            records: () => window.Colony && Colony.homeRecords ? Colony.homeRecords() : []
         },
         block: {
             icon: '🟦', name: 'ブロック', sub: 'ブロックを並べて消す、落ちものパズル', color: '#5fd8ff',

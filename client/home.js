@@ -172,7 +172,7 @@
             body.appendChild(d.error ? mk('div', '', 'home-empty', d.error) : this.profileNode(d.p));
         },
         profileNode(p) {
-            const G = [['inamu', '🥤', 'いなむーレジェンズ'], ['king', '🏰', 'キングディフェンス'], ['farm', '🌾', 'いなむー農園'], ['shogi', '☗', '将棋'], ['chess', '♟', 'チェス'], ['mahjong', '🀄', '麻雀'], ['reversi', '⚫', 'リバーシ'], ['block', '🟦', 'ブロック'], ['rhythm', '🎵', 'リズム']];
+            const G = [['inamu', '🥤', 'いなむーレジェンズ'], ['king', '🏰', 'キングディフェンス'], ['farm', '🌾', 'いなむー農園'], ['colony', '🏕', 'いなむ～'], ['shogi', '☗', '将棋'], ['chess', '♟', 'チェス'], ['mahjong', '🀄', '麻雀'], ['reversi', '⚫', 'リバーシ'], ['block', '🟦', 'ブロック'], ['rhythm', '🎵', 'リズム']];
             const box = mk('div', '', 'prof-box'), pr = p.prof || {};
             const ago = ms => { if (!ms) return '不明'; const mm = Math.floor((Date.now() - ms) / 60000); return mm < 1 ? 'さっき' : mm < 60 ? `${mm}分前` : mm < 1440 ? `${Math.floor(mm / 60)}時間前` : `${Math.floor(mm / 1440)}日前`; };
             const hm = min => min >= 60 ? `${Math.floor(min / 60)}時間${min % 60 ? (min % 60) + '分' : ''}` : `${min}分`;

@@ -24,9 +24,9 @@
     const starOf = a => (/^farm:/.test(a.key) ? FARM_STARS : TIER_STARS)[a.tier];
     const TIER_SCORE = [0, 10, 30, 80, 200];
     const SCORE_VER = 2; // 点の計算を変えたら上げる（サーバーは前の版の点を0にもどす）
-    const GENRE_GAMES = { inamu: ['inamu', 'king', 'farm'], table: ['shogi', 'chess', 'mahjong', 'reversi'], other: ['block', 'rhythm'] };
-    const GAME_NAMES = { inamu: '🥤 いなむーレジェンズ', king: '🏰 キングディフェンス', farm: '🌾 いなむー農園', shogi: '☗ 将棋', chess: '♟ チェス', mahjong: '🀄 麻雀', reversi: '⚫ リバーシ', block: '🟦 ブロック', rhythm: '🎵 リズム' };
-    const GAME_ORDER = ['inamu', 'king', 'farm', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'];
+    const GENRE_GAMES = { inamu: ['inamu', 'king', 'farm', 'colony'], table: ['shogi', 'chess', 'mahjong', 'reversi'], other: ['block', 'rhythm'] };
+    const GAME_NAMES = { inamu: '🥤 いなむーレジェンズ', king: '🏰 キングディフェンス', farm: '🌾 いなむー農園', colony: '🏕 いなむ～', shogi: '☗ 将棋', chess: '♟ チェス', mahjong: '🀄 麻雀', reversi: '⚫ リバーシ', block: '🟦 ブロック', rhythm: '🎵 リズム' };
+    const GAME_ORDER = ['inamu', 'king', 'farm', 'colony', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'];
     const jstDate = (t) => new Date((t || Date.now()) + 9 * 3600 * 1000);
     const today = () => jstDate().toISOString().slice(0, 10);
     // 週（月曜はじまり・日本時間）
@@ -87,6 +87,35 @@
     ];
     const SONG5 = ['march', 'cola', 'secret', 'matsuri', 'neon'];
     const ACH_NEW = {
+        // 🏕 いなむ～（2026-12-02）: bestDays は1つのマップで守りきった夜の多さ。ほかは1つのマップでの数（いちばん多いとき）
+        colony: [
+            ['night1', 'はじめての夜', '夜を1回守りきる', 1, G => G.bestDays >= 1],
+            ['night3', '3日目の朝', '1つのマップで夜を3回守る', 1, G => G.bestDays >= 3],
+            ['night5', '5回の夜', '1つのマップで夜を5回守る', 2, G => G.bestDays >= 5],
+            ['night10', '10回の夜', '1つのマップで夜を10回守る', 2, G => G.bestDays >= 10],
+            ['night15', '15回の夜', '1つのマップで夜を15回守る', 3, G => G.bestDays >= 15],
+            ['night20', '20回の夜', '1つのマップで夜を20回守る', 3, G => G.bestDays >= 20],
+            ['night30', '30回の夜', '1つのマップで夜を30回守る', 4, G => G.bestDays >= 30],
+            ['night50', '50回の夜', '1つのマップで夜を50回守る', 4, G => G.bestDays >= 50],
+            ['nights20', '夜の番人', '合わせて20回の夜を守る', 2, G => G.nights >= 20],
+            ['nights100', '夜の王', '合わせて100回の夜を守る', 3, G => G.nights >= 100],
+            ['ppl5', '5人の村', '5人になる', 1, G => G.maxPpl >= 5],
+            ['ppl10', '10人の村', '10人になる', 2, G => G.maxPpl >= 10],
+            ['ppl20', '20人の町', '20人になる', 3, G => G.maxPpl >= 20],
+            ['ppl30', '30人の都', '30人になる', 4, G => G.maxPpl >= 30],
+            ['built20', '大工さん', '1つのマップで20こ建てる', 1, G => G.built >= 20],
+            ['built100', '建築家', '1つのマップで100こ建てる', 2, G => G.built >= 100],
+            ['built300', '城のような村', '1つのマップで300こ建てる', 3, G => G.built >= 300],
+            ['kill50', 'モンスター退治', '1つのマップで50体たおす', 1, G => G.kills >= 50],
+            ['kill300', '守りの達人', '1つのマップで300体たおす', 2, G => G.kills >= 300],
+            ['kill1000', '最強の村', '1つのマップで1000体たおす', 3, G => G.kills >= 1000],
+            ['boss1', 'まおうをたおした', 'まおうをたおす', 3, G => G.boss >= 1],
+            ['boss5', 'まおうハンター', '1つのマップで まおうを5回たおす', 4, G => G.boss >= 5],
+            ['res3', '研究者', '研究を3つする', 2, G => G.research >= 3],
+            ['resAll', '大発明家', '研究を全部する', 3, G => G.research >= 8],
+            ['craft5', '武器職人', '武器を5こ作る', 2, G => G.crafted >= 5],
+            ['sold1000', '商売上手', '1つのマップで💰1000ぶん売る', 2, G => G.sold >= 1000]
+        ],
         shogi: boardAch('将棋', '名人'),
         chess: boardAch('チェス', 'グランドマスター'),
         mahjong: [
@@ -319,6 +348,10 @@
                 } else { G.streak = 0; if (!d.draw) inc(G, 'losses'); }
             }
         },
+        colony: {
+            result(G, d) { if (d.night) { inc(G, 'nights'); mx(G, 'bestDays', d.days || 0); mx(G, 'maxPpl', d.ppl || 0); } if (d.over) { inc(G, 'games'); mx(G, 'bestDays', d.days || 0); } },
+            stat(G, d) { ['ppl', 'built', 'kills', 'research', 'crafted', 'sold', 'boss'].forEach(k => mx(G, k === 'ppl' ? 'maxPpl' : k, d[k] || 0)); }
+        },
         block: {
             clear(G, c) {
                 inc(G, 'lines', c.n || 0);
@@ -549,7 +582,7 @@
                 const a = Presence.current();
                 if (a === 'cpu' || a === 'boss' || a === 'practice' || (a === 'home' && typeof gameState !== 'undefined' && gameState.isPlaying)) return 'inamu';
                 const m = /^(chess|shogi|mahjong)/.exec(a); if (m) return m[1];
-                return { reversi: 'reversi', block: 'block', td: 'king', idle: 'farm', rhythm: 'rhythm' }[a] || (/^td/.test(a) ? 'king' : /^idle/.test(a) ? 'farm' : null);
+                return { reversi: 'reversi', block: 'block', td: 'king', idle: 'farm', rhythm: 'rhythm', colony: 'colony' }[a] || (/^td/.test(a) ? 'king' : /^idle/.test(a) ? 'farm' : null);
             } catch (e) { return null; }
         },
         tickPlay() {
@@ -589,6 +622,7 @@
             add('block', n(G('block').lines) / 10 + n(G('block').l40done) * 5 + (n(G('block').cpuWins) + n(G('block').onlineWins)) * 3 + Math.min(200, n(G('block').endlessBest) / 1000) + Math.min(100, n(G('block').ultraBest) / 2000));
             add('rhythm', n(G('rhythm').clears) * 3);
             try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; add('king', st * 5 + n(G('king').waves) / 10); } catch (e) {}
+            add('colony', n(G('colony').bestDays) * 6 + n(G('colony').nights) + n(G('colony').maxPpl) * 2 + n(G('colony').kills) / 50);
             add('farm', 30 * log2(G('farm').rebirths) + 60 * log2(G('farm').tenchi) + 100 * log2(G('farm').sousei) + 150 * log2(G('farm').cosmos));
             const parts = {}; let total = 0;
             for (const g of GAME_ORDER) { const v = Math.round(30 * Math.sqrt(raw[g] || 0)); parts[g] = v; total += v; }

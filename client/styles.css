@@ -2935,3 +2935,64 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, 0.7) !important; b
 body:has(.mg-root:not([hidden])) #skin-bg { animation-play-state: paused; visibility: hidden; }
 body:has(.mg-root:not([hidden])) #skin-amb { visibility: hidden; }
 .dm-li.one b { grid-row: 1 / 3; align-self: center; } /* 下の小さい字がないときは、名前をまん中に（アイコンとそろえる） */
+
+/* ===== 🏕 いなむ～（colony.js・2026-12-02） ===== */
+.cl-root { display: flex; flex-direction: column; overflow: hidden !important; background: #0d1420; padding: 0; }
+.cl-root[hidden] { display: none; }
+#cl-top { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #152036; border-bottom: 1px solid #2b3a5c; flex-wrap: wrap; }
+.cl-clock { display: flex; flex-direction: column; gap: 3px; min-width: 150px; }
+.cl-clock b { font-size: 0.85rem; color: #ffd94a; white-space: nowrap; }
+#cl-tbar { display: block; height: 5px; border-radius: 3px; background: #2b3a5c; overflow: hidden; }
+#cl-tbar > i { display: block; height: 100%; background: linear-gradient(90deg, #ffd94a, #ff9f43); }
+#cl-tbar.night > i { background: linear-gradient(90deg, #6c8cff, #b48cff); }
+#cl-res { flex: 1; font-size: 0.88rem; color: #fff; font-weight: bold; white-space: normal; line-height: 1.5; }
+.cl-topbtns { display: flex; gap: 6px; }
+.cl-topbtns button { background: #22304f; border: 1px solid #3a4a78; color: #fff; border-radius: 10px; padding: 5px 10px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+#cl-view { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+#cl-cv { display: block; touch-action: none; cursor: grab; }
+#cl-msg { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: 92%; background: rgba(10, 14, 30, 0.88); border: 1px solid #ffd94a; color: #fff3c4; font-weight: bold; font-size: 0.85rem; padding: 6px 12px; border-radius: 10px; pointer-events: none; opacity: 0; text-align: center; }
+#cl-msg.show { animation: clMsg 3.2s ease-out forwards; }
+@keyframes clMsg { 0% { opacity: 0; transform: translate(-50%, -6px); } 8% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; } 100% { opacity: 0; } }
+#cl-toolbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: rgba(20, 30, 50, 0.92); border: 2px solid #ffd94a; border-radius: 12px; padding: 6px 10px; color: #fff; font-size: 0.82rem; max-width: 94%; }
+#cl-toolbar[hidden] { display: none; }
+#cl-toolbar button { background: #8a2a3a; border: none; color: #fff; border-radius: 8px; padding: 5px 10px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+#cl-panel { max-height: 42vh; overflow-y: auto; background: #141d30; border-top: 2px solid #3a4a78; padding: 8px 10px; color: #fff; }
+#cl-panel[hidden] { display: none; }
+.cl-ph { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.cl-ph b { color: #ffd94a; font-size: 0.92rem; }
+.cl-px { background: none; border: none; color: #aab; font-size: 1.1rem; cursor: pointer; }
+.cl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.cl-card { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 6px; text-align: left; background: #1d2745; border: 1px solid #3a4a78; border-radius: 10px; padding: 6px 8px; color: #fff; cursor: pointer; }
+.cl-card .cl-ic { grid-row: 1 / 4; font-size: 1.5rem; align-self: center; }
+.cl-card b { font-size: 0.85rem; }
+.cl-card small { font-size: 0.68rem; color: #9fb0d0; }
+.cl-card i { font-style: normal; font-size: 0.75rem; color: #ffd94a; }
+.cl-card.on { border-color: #ffd94a; box-shadow: 0 0 10px rgba(255, 217, 74, 0.5); }
+.cl-card.poor { opacity: 0.55; }
+.cl-card.lock { opacity: 0.4; }
+.cl-card.got { border-color: #5fbf6a; background: #1d3a2a; }
+.cl-hire { width: 100%; margin: 4px 0; padding: 8px; border-radius: 10px; border: 2px solid #ffd94a; background: #3a3010; color: #fff; font-weight: bold; cursor: pointer; }
+.cl-hire.poor { opacity: 0.55; }
+.cl-note { font-size: 0.74rem; color: #9fb0d0; margin: 4px 0; }
+.cl-sub { font-size: 0.8rem; color: #ffd94a; margin: 8px 0 2px; }
+.cl-log { font-size: 0.74rem; color: #cfd8ea; border-bottom: 1px dashed #2b3a5c; padding: 2px 0; }
+.cl-row { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid #22304f; flex-wrap: wrap; }
+.cl-row b { flex: 1; font-size: 0.85rem; }
+.cl-row small { font-size: 0.72rem; color: #9fb0d0; }
+.cl-row button { background: #2a5a3a; border: 1px solid #5fbf6a; color: #fff; border-radius: 8px; padding: 4px 10px; font-weight: bold; cursor: pointer; }
+.cl-row button:disabled { opacity: 0.4; cursor: default; }
+.cl-prog b { font-size: 0.82rem; }
+.cl-prog > i { display: block; height: 8px; background: #22304f; border-radius: 4px; overflow: hidden; margin: 4px 0; }
+.cl-prog > i > i { display: block; height: 100%; background: #5fd8ff; }
+.cl-person { background: #1a2440; border: 1px solid #2f3a5a; border-radius: 10px; padding: 6px 8px; margin: 4px 0; }
+.cl-pt { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cl-pt b { cursor: pointer; color: #ffe9a0; }
+.cl-pt small { font-size: 0.72rem; color: #9fb0d0; }
+.cl-roles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.cl-roles button { background: #22304f; border: 1px solid #3a4a78; color: #dfe6f3; border-radius: 999px; padding: 2px 8px; font-size: 0.72rem; cursor: pointer; }
+.cl-roles button.on { background: var(--rc); color: #10151f; border-color: #fff; font-weight: bold; }
+#cl-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 6px 78px calc(env(safe-area-inset-bottom, 0px) + 6px) 8px; background: #152036; border-top: 1px solid #2b3a5c; }
+#cl-bar button { display: flex; flex-direction: column; align-items: center; gap: 1px; background: #22304f; border: 1px solid #3a4a78; color: #fff; border-radius: 10px; padding: 5px 2px; font-size: 1.1rem; cursor: pointer; }
+#cl-bar button span { font-size: 0.68rem; font-weight: bold; }
+#cl-bar button.on { border-color: #ffd94a; background: #3a3a20; }
+@media (max-width: 520px) { #cl-res { font-size: 0.75rem; order: 3; flex-basis: 100%; } .cl-clock { min-width: 0; flex: 1; } .cl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
