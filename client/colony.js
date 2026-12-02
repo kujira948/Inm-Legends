@@ -1,129 +1,233 @@
 // =====================================================================
-// 🏕 いなむ～（2026-12-02）: 広いマップで、自分のコアを守るサンドボックス
-//   - 上から見たマップ（56×56マス）。木・しげみ・岩・鉄の岩・水がある（乱数の種で毎回ちがう）
-//   - 💰お金で人を雇う（雇うほど高くなる）。人には 🍎食べもの（朝と夕方に1こ）と 🛏寝床がいる
-//   - 人の仕事（役わり）: おまかせ・採取（木・しげみ・畑）・採掘（岩・鉄）・建築・製造（製造所で武器）・研究（研究所）・防衛（夜に戦う）
-//   - とったものは 💰 で売れる → もっと人を雇う。木と石で 壁・扉・寝床・家・畑・倉庫・研究所・製造所・罠・かがり火、研究すると 弓の塔・大砲
-//   - 夜になると、マップのはしから 👾 モンスターがコアをねらって来る（壁はこわして進む・コウモリは飛んでくる）。コアのHPが0で終わり
-//   - 記録: 何日目の夜まで守ったか（ベスト）。続きは自動で保存（inamu_colony）
-//   座標: マス（x, y）。人・モンスターは小数のマス座標。絵は 1マス = TS px（カメラで拡大）
+// 🏕 いなむ～（2026-12-02 その2: 作り直し）: 広いマップで、自分のコアを守るサンドボックス
+//   - マップ 96×96マス（1マス 16px）。木・しげみ・岩・石炭・鉄・金・魔石の岩・水。とりきると 切り株・がれき が残り、何日かでもどる
+//   - 💎コア（1マス）にはアイテムを100こまで、🧰収納箱は50こ、もっと大きい入れものもある。となりのマスに立てないと出し入れできない
+//   - 人はアイテムを持って運ぶ: 建てる・作る・研究するときも、しまってあるところから取り出して、その場所へ運んで使う
+//   - 採取・採掘: 1回たたくと「力」ぶんアイテムがとれる（木は10・岩は10…。木の道具は力1）。道具が強いほど早い・かたい岩は強いつるはしがいる
+//   - 人を押すと: 役わり・指示（📍移動・⛏これをとる・📦運ぶ・🛏寝る）・装備（武器・斧・つるはし・鞄・防具・靴）・持ちもの
+//   - 寝るのは指示したときだけ（夜・寝床で）。寝るとHPが回復する。寝ている間は無防備（家の中なら安全）
+//   - 💰 アイテムを売ったお金で人を雇う（雇うほど高い）。夜は👾が来る。コアがこわれたら終わり
+//   座標: マス（x, y）。人・モンスターは小数のマス座標。保存は inamu_colony（ver 2。前の形のデータは使わない）
 // =====================================================================
 (function () {
     'use strict';
-    const N = 56, TS = 24;
-    const DAY = 100, NIGHT = 55; // 昼・夜の長さ（秒・速さ ×1）
+    const N = 96, TS = 16, VER = 2;
+    const DAY = 110, NIGHT = 70;
     const SAVE_KEY = 'inamu_colony', BEST_KEY = 'inamu_colony_best';
     const T_GRASS = 0, T_DIRT = 1, T_WATER = 2, T_SAND = 3;
-    const O_NONE = 0, O_TREE = 1, O_BUSH = 2, O_ROCK = 3, O_ORE = 4, O_BUSH0 = 5; // O_BUSH0: 実のないしげみ（また実る）
-    const RES = { wood: { ic: '🪵', name: '木', price: 2 }, stone: { ic: '🪨', name: '石', price: 3 }, iron: { ic: '🔩', name: '鉄', price: 8 }, food: { ic: '🍎', name: '食べもの', price: 2 } };
-    const NODE = { [O_TREE]: { res: 'wood', n: 6, time: 2.5, uses: 1, job: 'gather', name: '🌲 木' }, [O_BUSH]: { res: 'food', n: 4, time: 2, uses: 1, job: 'gather', name: '🍎 実のなるしげみ' }, [O_ROCK]: { res: 'stone', n: 4, time: 3.5, uses: 3, job: 'mine', name: '🪨 岩' }, [O_ORE]: { res: 'iron', n: 3, time: 4, uses: 3, job: 'mine', name: '🔩 鉄の岩' } };
-    // 建物（cost: 置くときに使う・work: 建てるのにかかる仕事・block: 敵が通れない（こわして進む）・door: 人は通れる）
+    // マスの上のもの（5〜7 は残骸＝歩ける）
+    const O_TREE = 1, O_BUSH = 2, O_ROCK = 3, O_IRON = 4, O_BUSH0 = 5, O_STUMP = 6, O_RUBBLE = 7, O_COAL = 8, O_GOLD = 9, O_CRYS = 10;
+    const NODE = {
+        [O_TREE]: { name: '木', ic: '🌲', res: 'wood', hp: 10, tool: 'axe', tier: 0, rem: O_STUMP, days: 2 },
+        [O_BUSH]: { name: 'しげみ', ic: '🌿', res: 'fiber', hp: 5, tool: 'axe', tier: 0, rem: O_BUSH0, days: 1 },
+        [O_ROCK]: { name: '岩', ic: '🪨', res: 'stone', hp: 10, tool: 'pick', tier: 0, rem: O_RUBBLE, days: 3 },
+        [O_COAL]: { name: '石炭の岩', ic: '⚫', res: 'coal', hp: 10, tool: 'pick', tier: 0, rem: O_RUBBLE, days: 3 },
+        [O_IRON]: { name: '鉄の岩', ic: '🟤', res: 'ironore', hp: 12, tool: 'pick', tier: 2, rem: O_RUBBLE, days: 4 },
+        [O_GOLD]: { name: '金の岩', ic: '🔶', res: 'goldore', hp: 14, tool: 'pick', tier: 3, rem: O_RUBBLE, days: 5 },
+        [O_CRYS]: { name: '魔石の岩', ic: '💎', res: 'crystal', hp: 16, tool: 'pick', tier: 4, rem: O_RUBBLE, days: 6 }
+    };
+    const REMNANT = { [O_STUMP]: '切り株', [O_RUBBLE]: 'がれき', [O_BUSH0]: 'かれたしげみ' };
+    const solidObj = o => o > 0 && o !== O_BUSH0 && o !== O_STUMP && o !== O_RUBBLE;
+    // ---------------- アイテム（p: 売る値段・slot: 装備の場所・t: 強さの順） ----------------
+    const I = {
+        wood: { n: '木材', ic: '🪵', p: 2 }, stone: { n: '石', ic: '🪨', p: 2 }, fiber: { n: '繊維', ic: '🧵', p: 2 }, coal: { n: '石炭', ic: '⚫', p: 3 },
+        ironore: { n: '鉄鉱石', ic: '🟤', p: 4 }, goldore: { n: '金鉱石', ic: '🔶', p: 8 }, crystal: { n: '魔石', ic: '💎', p: 20 },
+        plank: { n: '板', ic: '🟧', p: 5 }, brick: { n: 'レンガ', ic: '🧱', p: 5 }, cloth: { n: '布', ic: '🧶', p: 7 }, iron: { n: '鉄', ic: '🔩', p: 12 }, gold: { n: '金', ic: '🪙', p: 25 }, steel: { n: '鋼', ic: '🔷', p: 30 },
+        gel: { n: 'スライムゼリー', ic: '🫧', p: 4 }, fang: { n: '牙', ic: '🦷', p: 6 },
+        // 武器（atk: 攻撃・rng: とどく）
+        wsword: { n: '木の剣', ic: '🗡', slot: 'weapon', atk: 3, p: 3, t: 1 }, ssword: { n: '石の剣', ic: '🗡', slot: 'weapon', atk: 5, p: 8, t: 2 }, isword: { n: '鉄の剣', ic: '🗡', slot: 'weapon', atk: 9, p: 30, t: 3 }, stsword: { n: '鋼の剣', ic: '🗡', slot: 'weapon', atk: 14, p: 80, t: 4 }, csword: { n: '魔石の剣', ic: '🗡', slot: 'weapon', atk: 22, p: 200, t: 5 },
+        bow: { n: '弓', ic: '🏹', slot: 'weapon', atk: 4, rng: 4, p: 10, t: 2 }, ibow: { n: '鉄の弓', ic: '🏹', slot: 'weapon', atk: 8, rng: 4.5, p: 40, t: 3 }, cbow: { n: '魔石の弓', ic: '🏹', slot: 'weapon', atk: 15, rng: 5.5, p: 200, t: 5 },
+        // 道具（pow: 1回でとれる数・tier: ほれる岩のかたさ）
+        waxe: { n: '木の斧', ic: '🪓', slot: 'axe', pow: 1, p: 3, t: 1 }, saxe: { n: '石の斧', ic: '🪓', slot: 'axe', pow: 2, p: 8, t: 2 }, iaxe: { n: '鉄の斧', ic: '🪓', slot: 'axe', pow: 3, p: 30, t: 3 }, staxe: { n: '鋼の斧', ic: '🪓', slot: 'axe', pow: 5, p: 80, t: 4 }, caxe: { n: '魔石の斧', ic: '🪓', slot: 'axe', pow: 8, p: 200, t: 5 },
+        wpick: { n: '木のつるはし', ic: '⛏', slot: 'pick', pow: 1, tier: 1, p: 3, t: 1 }, spick: { n: '石のつるはし', ic: '⛏', slot: 'pick', pow: 2, tier: 2, p: 8, t: 2 }, ipick: { n: '鉄のつるはし', ic: '⛏', slot: 'pick', pow: 3, tier: 3, p: 30, t: 3 }, stpick: { n: '鋼のつるはし', ic: '⛏', slot: 'pick', pow: 5, tier: 4, p: 80, t: 4 }, cpick: { n: '魔石のつるはし', ic: '⛏', slot: 'pick', pow: 8, tier: 5, p: 200, t: 5 },
+        // 鞄（持てる数がふえる）・防具（HP）・靴（速さ）
+        bagS: { n: '小さい鞄', ic: '🎒', slot: 'bag', bag: 5, p: 10, t: 1 }, bagM: { n: '普通の鞄', ic: '🎒', slot: 'bag', bag: 12, p: 30, t: 2 }, bagL: { n: '大きい鞄', ic: '🎒', slot: 'bag', bag: 25, p: 80, t: 3 },
+        shirt: { n: '布の服', ic: '👕', slot: 'armor', hp: 20, p: 20, t: 1 }, iarmor: { n: '鉄のよろい', ic: '🛡', slot: 'armor', hp: 50, p: 60, t: 3 }, starmor: { n: '鋼のよろい', ic: '🛡', slot: 'armor', hp: 90, p: 150, t: 4 }, carmor: { n: '魔石のよろい', ic: '🛡', slot: 'armor', hp: 150, p: 300, t: 5 },
+        boots: { n: '靴', ic: '👢', slot: 'boots', spd: 0.2, p: 15, t: 1 }, wboots: { n: '風の靴', ic: '👢', slot: 'boots', spd: 0.45, p: 150, t: 5 }
+    };
+    const SLOTS = [['weapon', '武器'], ['axe', '斧'], ['pick', 'つるはし'], ['bag', '鞄'], ['armor', '防具'], ['boots', '靴']];
+    const BASE_CAP = 6, BASE_HP = 50;
+    // ---------------- 建物（cat: 分類・floor: だれでも上を歩ける・door: 人だけ通れる・ほかは通れない） ----------------
+    //   up: グレードアップ先・need: 研究・cap: しまえる数・beds: 寝床の数・prod: 作る場所
     const B = {
-        wall: { name: '木の壁', ic: '🧱', cost: { wood: 2 }, hp: 80, work: 2, block: true, paint: true, desc: '敵を止める' },
-        swall: { name: '石の壁', ic: '🧱', cost: { stone: 3 }, hp: 240, work: 3, block: true, paint: true, need: 'stone', desc: 'とてもかたい壁' },
-        door: { name: '扉', ic: '🚪', cost: { wood: 4 }, hp: 80, work: 3, block: true, door: true, desc: '人だけ通れる' },
-        bed: { name: '寝床', ic: '🛏', cost: { wood: 6 }, hp: 40, work: 3, beds: 1, desc: '1人が夜ねむる' },
-        house: { name: '家', ic: '🏠', cost: { wood: 24, stone: 8 }, hp: 220, work: 12, w: 2, h: 2, beds: 3, block: true, door: true, light: 2.2, desc: '3人がねむれる・中は安全' },
-        farm: { name: '畑', ic: '🌱', cost: { wood: 3 }, hp: 30, work: 2, paint: true, desc: '食べものが育つ' },
-        store: { name: '倉庫', ic: '📦', cost: { wood: 12 }, hp: 90, work: 5, desc: 'とったものを、ここにもしまえる' },
-        torch: { name: 'かがり火', ic: '🔥', cost: { wood: 4 }, hp: 30, work: 2, light: 4, desc: '夜をてらす' },
-        lab: { name: '研究所', ic: '🧪', cost: { wood: 30, stone: 15 }, hp: 160, work: 16, w: 2, h: 2, block: true, door: true, light: 2, desc: '研究の人が研究する' },
-        shop: { name: '製造所', ic: '🔧', cost: { wood: 25, stone: 20 }, hp: 160, work: 16, w: 2, h: 2, block: true, door: true, light: 2, desc: '製造の人が武器を作る' },
-        trap: { name: 'トゲの罠', ic: '💥', cost: { wood: 3, iron: 1 }, hp: 60, work: 3, trap: true, paint: true, desc: 'ふんだ敵にダメージ' },
-        tower: { name: '弓の塔', ic: '🏹', cost: { wood: 12, stone: 6, iron: 2 }, hp: 140, work: 10, block: true, range: 5, dmg: 9, cd: 0.9, need: 'tower', light: 1.6, desc: '近くの敵を自動でうつ' },
-        cannon: { name: '大砲', ic: '💥', cost: { stone: 20, iron: 12 }, hp: 220, work: 14, block: true, range: 6.5, dmg: 30, cd: 2.4, splash: 1.4, need: 'cannon', light: 1.6, desc: 'まとめてふきとばす' }
+        core: { name: 'コア', ic: '💎', cost: {}, hp: 400, work: 1, cap: 100, light: 7, desc: 'ここがこわされると終わり' },
+        wall: { cat: 'def', name: '木の壁', ic: '🧱', cost: { wood: 2 }, hp: 80, work: 2, paint: true, up: 'swall', desc: '敵を止める' },
+        swall: { cat: 'def', name: '石の壁', ic: '🧱', cost: { stone: 3 }, hp: 220, work: 3, paint: true, up: 'bwall', desc: 'かたい壁' },
+        bwall: { cat: 'def', name: 'レンガの壁', ic: '🧱', cost: { brick: 3 }, hp: 420, work: 3, paint: true, up: 'iwall', need: 'brick', desc: 'とてもかたい壁' },
+        iwall: { cat: 'def', name: '鉄の壁', ic: '🧱', cost: { iron: 2, brick: 1 }, hp: 750, work: 4, paint: true, up: 'stwall', need: 'ironb', desc: '鉄でできた壁' },
+        stwall: { cat: 'def', name: '鋼の壁', ic: '🧱', cost: { steel: 2 }, hp: 1300, work: 5, paint: true, need: 'steel', desc: 'いちばんかたい壁' },
+        door: { cat: 'def', name: '木の扉', ic: '🚪', cost: { wood: 4 }, hp: 90, work: 3, door: true, up: 'idoor', desc: '人だけ通れる' },
+        idoor: { cat: 'def', name: '鉄の扉', ic: '🚪', cost: { iron: 3, plank: 2 }, hp: 550, work: 4, door: true, need: 'ironb', desc: 'かたい扉' },
+        trap: { cat: 'def', name: 'トゲの罠', ic: '💥', cost: { wood: 2, stone: 2 }, hp: 60, work: 3, floor: true, trap: 15, paint: true, up: 'itrap', desc: 'ふんだ敵にダメージ' },
+        itrap: { cat: 'def', name: '鉄のトゲの罠', ic: '💥', cost: { iron: 2, stone: 2 }, hp: 160, work: 3, floor: true, trap: 35, paint: true, need: 'ironb', desc: '強い罠' },
+        tower: { cat: 'def', name: '弓の塔', ic: '🏹', cost: { wood: 10, stone: 6 }, hp: 150, work: 8, range: 5, dmg: 8, cd: 0.9, light: 1.6, up: 'itower', need: 'tower', desc: '近くの敵を自動でうつ' },
+        itower: { cat: 'def', name: '鉄の弓の塔', ic: '🏹', cost: { iron: 6, plank: 4 }, hp: 320, work: 10, range: 5.5, dmg: 16, cd: 0.8, light: 1.8, up: 'ctower', need: 'itower', desc: 'もっと強くうつ' },
+        ctower: { cat: 'def', name: '魔石の塔', ic: '💎', cost: { crystal: 4, steel: 3 }, hp: 600, work: 12, range: 6.5, dmg: 32, cd: 0.7, light: 2.5, need: 'magic', desc: '光の矢でうつ' },
+        cannon: { cat: 'def', name: '大砲', ic: '💥', cost: { iron: 8, brick: 8 }, hp: 380, work: 12, range: 6.5, dmg: 30, cd: 2.4, splash: 1.4, light: 1.6, need: 'cannon', desc: 'まとめてふきとばす' },
+        bed: { cat: 'life', name: '寝床', ic: '🛏', cost: { wood: 4, fiber: 2 }, hp: 40, work: 3, floor: true, beds: 1, up: 'bunk', desc: '1人が夜ねむれる' },
+        bunk: { cat: 'life', name: '2段ベッド', ic: '🛏', cost: { plank: 4, cloth: 2 }, hp: 80, work: 4, floor: true, beds: 2, need: 'bunk', desc: '2人がねむれる' },
+        house: { cat: 'life', name: '家', ic: '🏠', cost: { wood: 20, stone: 10 }, hp: 260, work: 12, w: 2, h: 2, door: true, beds: 4, light: 2, up: 'shouse', desc: '4人がねむれる・中は安全' },
+        shouse: { cat: 'life', name: '石の家', ic: '🏠', cost: { brick: 20, plank: 10 }, hp: 700, work: 16, w: 2, h: 2, door: true, beds: 6, light: 2.4, need: 'brick', desc: '6人・とてもかたい' },
+        torch: { cat: 'life', name: 'かがり火', ic: '🔥', cost: { wood: 2, coal: 1 }, hp: 30, work: 2, floor: true, light: 4, up: 'lamp', desc: '夜をてらす' },
+        lamp: { cat: 'life', name: '街灯', ic: '💡', cost: { iron: 2, crystal: 1 }, hp: 120, work: 3, floor: true, light: 7.5, need: 'magic', desc: '広くてらす' },
+        spring: { cat: 'life', name: '癒しの泉', ic: '⛲', cost: { crystal: 3, stone: 10 }, hp: 200, work: 8, floor: true, heal: 3, light: 2, need: 'magic', desc: 'まわり3マスの人のHPが回復' },
+        box: { cat: 'store', name: '収納箱', ic: '🧰', cost: { wood: 6 }, hp: 80, work: 3, cap: 50, up: 'ibox', desc: 'アイテムを50こ' },
+        ibox: { cat: 'store', name: '鉄の収納箱', ic: '🧰', cost: { iron: 3, plank: 4 }, hp: 260, work: 4, cap: 110, need: 'ironb', desc: 'アイテムを110こ' },
+        ware: { cat: 'store', name: '倉庫', ic: '📦', cost: { plank: 20, brick: 10 }, hp: 500, work: 14, w: 2, h: 2, cap: 320, need: 'ware', desc: 'アイテムを320こ' },
+        market: { cat: 'store', name: '市場', ic: '🏪', cost: { plank: 10, brick: 6 }, hp: 300, work: 12, w: 2, h: 2, sell: 1.5, need: 'ware', desc: '売る値段が1.5倍' },
+        bench: { cat: 'prod', name: '作業台', ic: '🔨', cost: { wood: 8 }, hp: 100, work: 4, prod: true, desc: '石の道具・弓・小さい鞄' },
+        saw: { cat: 'prod', name: '製材所', ic: '🪚', cost: { wood: 12, stone: 4 }, hp: 140, work: 6, prod: true, need: 'saw', desc: '木材 → 板' },
+        kiln: { cat: 'prod', name: 'かまど', ic: '🏺', cost: { stone: 14 }, hp: 160, work: 6, prod: true, light: 1.5, need: 'kiln', desc: 'レンガ・木炭' },
+        loom: { cat: 'prod', name: '機織り機', ic: '🧶', cost: { wood: 10, fiber: 6 }, hp: 100, work: 6, prod: true, need: 'loom', desc: '布・服・鞄・靴' },
+        furn: { cat: 'prod', name: '溶鉱炉', ic: '🔥', cost: { stone: 20, brick: 8 }, hp: 300, work: 12, w: 2, h: 2, prod: true, light: 2, need: 'furnace', desc: '鉄・金・鋼' },
+        anvil: { cat: 'prod', name: '鍛冶場', ic: '⚒', cost: { stone: 10, iron: 6 }, hp: 300, work: 12, w: 2, h: 2, prod: true, need: 'anvil', desc: '鉄と鋼の道具・武器・よろい' },
+        magic: { cat: 'prod', name: '魔法の工房', ic: '💎', cost: { gold: 4, crystal: 4, brick: 10 }, hp: 400, work: 16, w: 2, h: 2, prod: true, light: 2.5, need: 'magic', desc: '魔石の道具・武器・よろい・靴' },
+        lab: { cat: 'prod', name: '研究所', ic: '🧪', cost: { wood: 16, stone: 8 }, hp: 200, work: 12, w: 2, h: 2, light: 2, desc: '研究の人が研究する' }
     };
-    const BUILD_ORDER = ['wall', 'swall', 'door', 'bed', 'house', 'farm', 'store', 'torch', 'lab', 'shop', 'trap', 'tower', 'cannon'];
+    const CATS = [['def', '🛡 守り'], ['life', '🛏 くらし'], ['store', '🧰 しまう'], ['prod', '🔨 作る']];
+    // ---------------- レシピ（at: 作る場所・in: 材料・out: できるもの・work: かかる仕事） ----------------
+    const RC = [
+        { id: 'saxe', at: 'bench', in: { wood: 2, stone: 3 }, out: { saxe: 1 }, work: 5 },
+        { id: 'spick', at: 'bench', in: { wood: 2, stone: 3 }, out: { spick: 1 }, work: 5 },
+        { id: 'ssword', at: 'bench', in: { wood: 2, stone: 4 }, out: { ssword: 1 }, work: 5 },
+        { id: 'bow', at: 'bench', in: { wood: 4, fiber: 4 }, out: { bow: 1 }, work: 6 },
+        { id: 'bagS', at: 'bench', in: { fiber: 8 }, out: { bagS: 1 }, work: 5 },
+        { id: 'wsword', at: 'bench', in: { wood: 3 }, out: { wsword: 1 }, work: 3 },
+        { id: 'waxe', at: 'bench', in: { wood: 3 }, out: { waxe: 1 }, work: 3 },
+        { id: 'wpick', at: 'bench', in: { wood: 3 }, out: { wpick: 1 }, work: 3 },
+        { id: 'plank', at: 'saw', in: { wood: 2 }, out: { plank: 1 }, work: 2 },
+        { id: 'brick', at: 'kiln', in: { stone: 2, coal: 1 }, out: { brick: 2 }, work: 4 },
+        { id: 'charcoal', at: 'kiln', in: { wood: 3 }, out: { coal: 1 }, work: 3 },
+        { id: 'cloth', at: 'loom', in: { fiber: 3 }, out: { cloth: 1 }, work: 3 },
+        { id: 'shirt', at: 'loom', in: { cloth: 4 }, out: { shirt: 1 }, work: 5 },
+        { id: 'boots', at: 'loom', in: { cloth: 3, fiber: 2 }, out: { boots: 1 }, work: 5 },
+        { id: 'bagM', at: 'loom', in: { cloth: 4, fiber: 2 }, out: { bagM: 1 }, work: 6 },
+        { id: 'bagL', at: 'loom', in: { cloth: 8, gold: 1 }, out: { bagL: 1 }, work: 8, need: 'bagL' },
+        { id: 'iron', at: 'furn', in: { ironore: 2, coal: 1 }, out: { iron: 1 }, work: 4 },
+        { id: 'gold', at: 'furn', in: { goldore: 2, coal: 1 }, out: { gold: 1 }, work: 5 },
+        { id: 'steel', at: 'furn', in: { iron: 2, coal: 2 }, out: { steel: 1 }, work: 7, need: 'steel' },
+        { id: 'iaxe', at: 'anvil', in: { plank: 2, iron: 3 }, out: { iaxe: 1 }, work: 7 },
+        { id: 'ipick', at: 'anvil', in: { plank: 2, iron: 3 }, out: { ipick: 1 }, work: 7 },
+        { id: 'isword', at: 'anvil', in: { plank: 1, iron: 4 }, out: { isword: 1 }, work: 7 },
+        { id: 'ibow', at: 'anvil', in: { plank: 3, iron: 2, fiber: 3 }, out: { ibow: 1 }, work: 7 },
+        { id: 'iarmor', at: 'anvil', in: { iron: 8, cloth: 2 }, out: { iarmor: 1 }, work: 9 },
+        { id: 'staxe', at: 'anvil', in: { plank: 2, steel: 3 }, out: { staxe: 1 }, work: 9, need: 'steel' },
+        { id: 'stpick', at: 'anvil', in: { plank: 2, steel: 3 }, out: { stpick: 1 }, work: 9, need: 'steel' },
+        { id: 'stsword', at: 'anvil', in: { plank: 1, steel: 4 }, out: { stsword: 1 }, work: 9, need: 'steel' },
+        { id: 'starmor', at: 'anvil', in: { steel: 8, cloth: 2 }, out: { starmor: 1 }, work: 11, need: 'steel' },
+        { id: 'cpick', at: 'magic', in: { crystal: 3, steel: 2 }, out: { cpick: 1 }, work: 10 },
+        { id: 'caxe', at: 'magic', in: { crystal: 3, steel: 2 }, out: { caxe: 1 }, work: 10 },
+        { id: 'csword', at: 'magic', in: { crystal: 3, gold: 2, steel: 2 }, out: { csword: 1 }, work: 12 },
+        { id: 'cbow', at: 'magic', in: { crystal: 3, gold: 2, plank: 2 }, out: { cbow: 1 }, work: 12 },
+        { id: 'carmor', at: 'magic', in: { crystal: 5, gold: 3, steel: 4 }, out: { carmor: 1 }, work: 14 },
+        { id: 'wboots', at: 'magic', in: { crystal: 2, cloth: 3 }, out: { wboots: 1 }, work: 10 }
+    ];
+    // ---------------- 研究（cost を研究所に運んでから、研究の人が pts ぶん研究） ----------------
     const R = [
-        { id: 'tools', name: '鉄の道具', ic: '⛏', pts: 40, cost: { iron: 4 }, desc: '採取・採掘が1.5倍の速さ' },
-        { id: 'stone', name: '石の壁', ic: '🧱', pts: 30, cost: { stone: 6 }, desc: '石の壁が作れる' },
-        { id: 'tower', name: '弓の塔', ic: '🏹', pts: 50, cost: { wood: 10 }, desc: '弓の塔が作れる' },
-        { id: 'farm2', name: 'よく育つ畑', ic: '🌱', pts: 40, cost: { food: 10 }, desc: '畑の実りが2倍' },
-        { id: 'trap2', name: 'するどい罠', ic: '💥', pts: 45, cost: { iron: 4 }, desc: '罠のダメージ2倍' },
-        { id: 'armor', name: 'よろい', ic: '🛡', pts: 60, cost: { iron: 8 }, desc: '人のHP +60%' },
-        { id: 'cannon', name: '大砲', ic: '💥', pts: 90, cost: { iron: 10, stone: 10 }, need: 'tower', desc: '大砲が作れる' },
-        { id: 'core', name: 'コアの守り', ic: '💎', pts: 80, cost: { stone: 30 }, desc: 'コアのHP +300・コアのうつ力が強くなる' }
+        { id: 'saw', name: '製材', ic: '🪚', pts: 25, cost: { wood: 10 }, desc: '製材所（板）' },
+        { id: 'kiln', name: 'かまど', ic: '🏺', pts: 25, cost: { stone: 12 }, desc: 'かまど（レンガ・木炭）' },
+        { id: 'loom', name: '機織り', ic: '🧶', pts: 30, cost: { fiber: 10 }, desc: '機織り機（布・服・鞄・靴）' },
+        { id: 'tools', name: '作業のコツ', ic: '🪓', pts: 35, cost: { wood: 8, stone: 8 }, desc: '採取・採掘・建てる・作るのが 1.3倍の速さ' },
+        { id: 'tower', name: '弓の塔', ic: '🏹', pts: 40, cost: { plank: 6, stone: 6 }, need: 'saw', desc: '弓の塔' },
+        { id: 'furnace', name: '製鉄', ic: '🔥', pts: 45, cost: { stone: 15, coal: 6 }, need: 'kiln', desc: '溶鉱炉（鉄・金）' },
+        { id: 'brick', name: 'レンガの建物', ic: '🧱', pts: 40, cost: { brick: 8 }, need: 'kiln', desc: 'レンガの壁・石の家' },
+        { id: 'bunk', name: '2段ベッド', ic: '🛏', pts: 35, cost: { plank: 6, cloth: 3 }, need: 'loom', desc: '2段ベッド' },
+        { id: 'march', name: '早足', ic: '👢', pts: 40, cost: { cloth: 6 }, need: 'loom', desc: '人が歩くのが 1.15倍の速さ' },
+        { id: 'anvil', name: '鍛冶', ic: '⚒', pts: 50, cost: { iron: 6 }, need: 'furnace', desc: '鍛冶場（鉄の道具・武器・よろい）' },
+        { id: 'ironb', name: '鉄の建物', ic: '🔩', pts: 60, cost: { iron: 8 }, need: 'furnace', desc: '鉄の壁・扉・罠・収納箱' },
+        { id: 'ware', name: '倉庫と市場', ic: '📦', pts: 50, cost: { plank: 12, brick: 8 }, need: 'brick', desc: '倉庫（320こ）・市場（売値1.5倍）' },
+        { id: 'bagL', name: '大きい鞄', ic: '🎒', pts: 45, cost: { cloth: 8 }, need: 'loom', desc: '大きい鞄' },
+        { id: 'itower', name: '鉄の弓の塔', ic: '🏹', pts: 70, cost: { iron: 8, plank: 6 }, need: 'anvil', desc: '鉄の弓の塔' },
+        { id: 'cannon', name: '大砲', ic: '💥', pts: 80, cost: { iron: 10, brick: 10 }, need: 'ironb', desc: '大砲' },
+        { id: 'core', name: 'コアの守り', ic: '💎', pts: 70, cost: { brick: 10, iron: 6 }, need: 'ironb', desc: 'コアのHP +300・コアの攻撃が強くなる' },
+        { id: 'steel', name: '鋼', ic: '🔷', pts: 100, cost: { iron: 12, coal: 12 }, need: 'anvil', desc: '鋼・鋼の道具と壁' },
+        { id: 'magic', name: '魔法', ic: '💎', pts: 120, cost: { crystal: 4, gold: 4 }, need: 'steel', desc: '魔法の工房・魔石の塔・街灯・癒しの泉' }
     ];
-    const C = [
-        { id: 'sword', name: '剣', ic: '🗡', cost: { wood: 2, iron: 3 }, work: 8, desc: '防衛の人が持つと、近くの敵に強い' },
-        { id: 'bow', name: '弓', ic: '🏹', cost: { wood: 5, iron: 1 }, work: 8, desc: '防衛の人が持つと、遠くからうてる' }
-    ];
-    const ROLES = [['auto', 'おまかせ', '🔁'], ['gather', '採取', '🌲'], ['mine', '採掘', '⛏'], ['build', '建築', '🔨'], ['craft', '製造', '🔧'], ['research', '研究', '🧪'], ['guard', '防衛', '⚔']];
-    const ROLE_COL = { auto: '#d6dbe6', gather: '#6abe45', mine: '#9aa3b2', build: '#e0a100', craft: '#ff8a3d', research: '#5fd8ff', guard: '#ff5a6e' };
+    const ROLES = [['auto', 'おまかせ', '🔁'], ['gather', '採取', '🌲'], ['mine', '採掘', '⛏'], ['build', '建築', '🔨'], ['haul', '運搬', '📦'], ['craft', '製造', '🔧'], ['research', '研究', '🧪'], ['guard', '防衛', '⚔']];
+    const ROLE_COL = { auto: '#d6dbe6', gather: '#6abe45', mine: '#9aa3b2', build: '#e0a100', haul: '#c8893c', craft: '#ff8a3d', research: '#5fd8ff', guard: '#ff5a6e' };
     const MON = {
-        slime: { name: 'スライム', hp: 30, spd: 0.9, dmg: 3, col: '#6fd36f', r: 0.32, from: 1, coin: 1 },
-        wolf: { name: 'オオカミ', hp: 24, spd: 1.9, dmg: 3, col: '#b8c0cc', r: 0.3, from: 2, coin: 1 },
-        golem: { name: 'ゴーレム', hp: 150, spd: 0.55, dmg: 12, col: '#a07850', r: 0.44, from: 4, breaker: 2.5, coin: 4 },
-        bat: { name: 'コウモリ', hp: 16, spd: 2.1, dmg: 2, col: '#8e5bd6', r: 0.26, from: 5, fly: true, coin: 1 },
-        boss: { name: 'まおう', hp: 700, spd: 0.65, dmg: 24, col: '#d63a5a', r: 0.62, boss: true, breaker: 3, coin: 60 }
+        slime: { name: 'スライム', hp: 30, spd: 1.3, dmg: 3, col: '#6fd36f', r: 0.34, from: 1, coin: 1, drop: { gel: 1 } },
+        wolf: { name: 'オオカミ', hp: 26, spd: 2.6, dmg: 3, col: '#b8c0cc', r: 0.32, from: 2, coin: 1, drop: { fang: 1 } },
+        golem: { name: 'ゴーレム', hp: 160, spd: 0.9, dmg: 12, col: '#a07850', r: 0.46, from: 4, breaker: 2.5, coin: 4, drop: { stone: 4 } },
+        bat: { name: 'コウモリ', hp: 18, spd: 2.8, dmg: 2, col: '#8e5bd6', r: 0.28, from: 5, fly: true, coin: 1 },
+        troll: { name: 'トロル', hp: 420, spd: 0.8, dmg: 20, col: '#5f8a5a', r: 0.55, from: 9, breaker: 3, coin: 10, drop: { fang: 3 } },
+        boss: { name: 'まおう', hp: 800, spd: 0.9, dmg: 26, col: '#d63a5a', r: 0.7, boss: true, breaker: 3, coin: 60, drop: { crystal: 2, gold: 2 } }
     };
-    const NAMES = ['コメ太', 'イネ子', 'もみじ', 'あわ吉', 'ソーダ', 'ラムネ', 'こむぎ', 'ぬか助', 'はるか', 'ひえ丸', 'きびこ', 'たけし', 'みのり', 'あおば', 'つくし', 'わら太', 'すずな', 'なずな', 'ごろう', 'さくら', 'かえで', 'ゆず', 'まめ', 'くるみ'];
+    const NAMES = ['コメ太', 'イネ子', 'もみじ', 'あわ吉', 'ソーダ', 'ラムネ', 'こむぎ', 'ぬか助', 'はるか', 'ひえ丸', 'きびこ', 'たけし', 'みのり', 'あおば', 'つくし', 'わら太', 'すずな', 'なずな', 'ごろう', 'さくら', 'かえで', 'ゆず', 'まめ', 'くるみ', 'しじみ', 'たまき', 'ふうか', 'りく'];
     const KIND = 'colony';
     const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('ui', k, Object.assign({ gap: 60 }, o || {})); } catch (e) {} };
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-    const fmtCost = c => Object.keys(c).map(k => `${RES[k].ic}${c[k]}`).join(' ');
+    const fmtCost = c => Object.keys(c).map(k => `${I[k].ic}${c[k]}`).join(' ') || '－';
     const idx = (x, y) => y * N + x;
     const inb = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
+    const sum = o => { let n = 0; for (const k in o) n += o[k]; return n; };
+    const addTo = (o, k, n) => { o[k] = (o[k] || 0) + n; if (o[k] <= 0) delete o[k]; };
     function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
-    // なめらかなノイズ（マップ作り）
     function noiseMap(seed, scale) {
         const r = rng(seed), G = Math.ceil(N / scale) + 2, g = [];
         for (let i = 0; i < G * G; i++) g.push(r());
         const sm = t => t * t * (3 - 2 * t);
         return (x, y) => { const fx = x / scale, fy = y / scale, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = sm(fx - x0), ty = sm(fy - y0); const v = (a, b) => g[b * G + a]; return (v(x0, y0) * (1 - tx) + v(x0 + 1, y0) * tx) * (1 - ty) + (v(x0, y0 + 1) * (1 - tx) + v(x0 + 1, y0 + 1) * tx) * ty; };
     }
-    // ふたつに分ける木（ヒープ）: A* とモンスターの道で使う
     class Heap { constructor() { this.a = []; } push(k, v) { const a = this.a; a.push([k, v]); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } } pop() { const a = this.a, top = a[0], last = a.pop(); if (a.length) { a[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return top; } get size() { return this.a.length; } }
     const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    const STARTER = { weapon: 'wsword', axe: 'waxe', pick: 'wpick', bag: null, armor: null, boots: null };
 
     // =====================================================================
     const CL = {
-        el: {}, st: null, raf: 0, cam: { x: N / 2, y: N / 2, z: 1.4 }, tool: null, tab: null, sel: null, speed: 1,
+        el: {}, st: null, raf: 0, cam: { x: N / 2, y: N / 2, z: 2.2 }, tool: null, toolArg: null, tab: null, sel: null, speed: 1, bcat: 'def',
         isOpen() { return !!(this.el.root && !this.el.root.hidden); },
         activityKey() { return 'colony'; },
         best() { try { return JSON.parse(localStorage.getItem(BEST_KEY) || '{}'); } catch (e) { return {}; } },
-        hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } },
+        hasSave() { try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return !!(o && o.v === VER); } catch (e) { return false; } },
+        done(id) { return !!(this.st && this.st.research.done[id]); },
 
         // ---------------- 🗺 新しいマップ ----------------
         newGame(seed) {
             seed = seed || Math.floor(Math.random() * 2 ** 31);
-            const r = rng(seed), n1 = noiseMap(seed + 1, 9), n2 = noiseMap(seed + 7, 6), n3 = noiseMap(seed + 13, 5), n4 = noiseMap(seed + 21, 4);
+            const r = rng(seed), nW = noiseMap(seed + 1, 13), nF = noiseMap(seed + 7, 8), nR = noiseMap(seed + 13, 7), nD = noiseMap(seed + 21, 5), nO = noiseMap(seed + 31, 6);
             const ter = new Uint8Array(N * N), obj = new Uint8Array(N * N), amt = new Uint8Array(N * N);
-            const c = N / 2;
+            const c = Math.floor(N / 2);
+            const put = (i, o) => { obj[i] = o; amt[i] = NODE[o].hp; };
             for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-                const i = idx(x, y), d = Math.hypot(x - c + 0.5, y - c + 0.5);
-                const w = n1(x, y);
-                if (w > 0.74 && d > 9) ter[i] = T_WATER; else if (w > 0.68 && d > 8) ter[i] = T_SAND; else ter[i] = n4(x, y) > 0.72 ? T_DIRT : T_GRASS;
-                if (ter[i] === T_WATER || d < 5.5) continue;
-                const f = n2(x, y), m = n3(x, y), q = r();
-                if (f > 0.58 && q < 0.55 + (f - 0.58) * 2) { obj[i] = O_TREE; amt[i] = 1; }
-                else if (m > 0.66 && q < 0.5) { obj[i] = q < 0.12 ? O_ORE : O_ROCK; amt[i] = 3; }
-                else if (q < 0.035) { obj[i] = O_BUSH; amt[i] = 1; }
-                else if (q < 0.05 && d > 7) { obj[i] = O_TREE; amt[i] = 1; }
+                const i = idx(x, y), d = Math.hypot(x - c, y - c), w = nW(x, y);
+                if (w > 0.73 && d > 12) ter[i] = T_WATER; else if (w > 0.67 && d > 10) ter[i] = T_SAND; else ter[i] = nD(x, y) > 0.72 ? T_DIRT : T_GRASS;
+                if (ter[i] === T_WATER || d < 6) continue;
+                const f = nF(x, y), m = nR(x, y), o = nO(x, y), q = r();
+                if (f > 0.58 && q < 0.5 + (f - 0.58) * 2) put(i, O_TREE);
+                else if (m > 0.64 && q < 0.55) {
+                    const far = d / (N / 2); // 遠いほど、めずらしい岩
+                    put(i, o > 0.8 && far > 0.6 && q < 0.08 ? O_CRYS : o > 0.74 && far > 0.45 && q < 0.15 ? O_GOLD : o > 0.6 && q < 0.25 ? O_IRON : o < 0.3 && q < 0.25 ? O_COAL : O_ROCK);
+                }
+                else if (q < 0.04) put(i, O_BUSH);
+                else if (q < 0.055 && d > 9) put(i, O_TREE);
             }
-            // コアのまわりに、かならず少しずつある（はじめが楽になるように）
-            const near = (o, n, d0, d1) => { let k = 0; for (let t = 0; t < 400 && k < n; t++) { const a = r() * Math.PI * 2, dd = d0 + r() * (d1 - d0), x = Math.round(c + Math.cos(a) * dd), y = Math.round(c + Math.sin(a) * dd), i = idx(x, y); if (inb(x, y) && ter[i] !== T_WATER && !obj[i]) { obj[i] = o; amt[i] = o === O_ROCK || o === O_ORE ? 3 : 1; k++; } } };
-            near(O_TREE, 10, 6, 10); near(O_BUSH, 6, 6, 10); near(O_ROCK, 5, 7, 12); near(O_ORE, 2, 9, 14);
+            // コアのまわりに、かならず少しずつある
+            const near = (o, n, d0, d1) => { let k = 0; for (let t = 0; t < 600 && k < n; t++) { const a = r() * Math.PI * 2, dd = d0 + r() * (d1 - d0), x = Math.round(c + Math.cos(a) * dd), y = Math.round(c + Math.sin(a) * dd), i = idx(x, y); if (inb(x, y) && ter[i] !== T_WATER && !obj[i]) { put(i, o); k++; } } };
+            near(O_TREE, 14, 6, 11); near(O_BUSH, 8, 6, 11); near(O_ROCK, 7, 7, 13); near(O_COAL, 3, 8, 14); near(O_IRON, 3, 10, 16);
             const st = {
-                v: 1, seed, ter, obj, amt, regrow: {}, day: 1, t: 0, res: { wood: 40, stone: 0, iron: 0, food: 30 }, coin: 80,
-                core: { x: c - 1, y: c - 1, hp: 400, maxHp: 400, cd: 0 }, blds: [], nextId: 1, ppl: [], mons: [], shots: [], fx: [], hires: 0,
-                research: { done: {}, cur: null, prog: 0 }, crafts: [], weapons: { sword: 0, bow: 0 },
+                v: VER, seed, ter, obj, amt, regrow: {}, day: 1, t: 0, coin: 60, blds: [], nextId: 1, ppl: [], mons: [], piles: [], shots: [], fx: [], hires: 0,
+                research: { done: {}, cur: null, got: {}, prog: 0 },
                 stats: { kills: 0, built: 0, gathered: 0, sold: 0, hired: 0, crafted: 0, bossKills: 0 }, over: false, spawnQ: []
             };
             this.st = st;
-            this.addPerson(c - 2.5, c + 1.5); this.addPerson(c + 1.5, c + 1.5);
-            this.cam = { x: c, y: c, z: 1.5 };
+            st.blds.push({ id: st.nextId++, type: 'core', x: c, y: c, hp: 400, maxHp: 400, done: true, prog: 1, got: {}, inv: { wood: 30, stone: 20, fiber: 10 }, cd: 0 });
             this.afterLoad();
+            this.addPerson(c - 1.5, c + 1.5); this.addPerson(c + 2.5, c + 1.5);
+            this.cam = { x: c + 0.5, y: c + 0.5, z: 2.2 };
+            this.logs = [];
             this.save();
         },
+        core() { return this.st.blds.find(b => b.type === 'core'); },
         addPerson(x, y) {
             const st = this.st, used = new Set(st.ppl.map(p => p.name));
             const name = NAMES.find(n => !used.has(n)) || ('ひと' + (st.ppl.length + 1));
-            const p = { id: st.nextId++, name, x, y, role: 'auto', hp: 60, maxHp: 60, hungry: 0, tired: false, bed: 0, carry: null, job: null, path: null, weapon: null, down: false, cd: 0, col: ['#ffd6a8', '#f2c08a', '#e6a874', '#ffe0c4'][st.ppl.length % 4] };
-            if (st.research.done.armor) { p.maxHp = 96; p.hp = 96; }
+            const p = { id: st.nextId++, name, x, y, role: 'auto', hp: BASE_HP, inv: {}, eq: Object.assign({}, STARTER), cmd: null, job: null, path: null, cd: 0, down: false, sleeping: false, col: ['#ffd6a8', '#f2c08a', '#e6a874', '#ffe0c4'][st.ppl.length % 4] };
             st.ppl.push(p); this.assignBeds();
             return p;
         },
+        maxHp(p) { return BASE_HP + ((I[p.eq.armor] || {}).hp || 0); },
+        capP(p) { return BASE_CAP + ((I[p.eq.bag] || {}).bag || 0); },
         // ---------------- 💾 保存 ----------------
         save() {
             const st = this.st; if (!st || st.over) return;
@@ -132,223 +236,255 @@
         },
         load() {
             let o = null; try { o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { o = null; }
-            if (!o || !o.ter || o.ter.length !== N * N) return false;
+            if (!o || o.v !== VER || !o.ter || o.ter.length !== N * N) return false;
             o.ter = Uint8Array.from(o.ter); o.obj = Uint8Array.from(o.obj); o.amt = Uint8Array.from(o.amt);
-            o.shots = []; o.fx = []; o.spawnQ = o.spawnQ || []; o.regrow = o.regrow || {};
-            this.st = o; this.afterLoad();
-            const c = o.core; this.cam = { x: c.x + 1, y: c.y + 1, z: 1.5 };
+            o.shots = []; o.fx = []; o.spawnQ = o.spawnQ || []; o.regrow = o.regrow || {}; o.piles = o.piles || [];
+            this.st = o; this.afterLoad(); this.logs = [];
+            const c = this.core(); this.cam = { x: c.x + 0.5, y: c.y + 0.5, z: 2.2 };
             return true;
         },
-        afterLoad() { this.occDirty = true; this.flowDirty = true; this.mapDirty = true; this.rebuildOcc(); },
+        afterLoad() { this.mapDirty = true; this.rebuildOcc(); },
 
         // ---------------- 🧱 マスの中身 ----------------
         rebuildOcc() {
             const st = this.st, occ = this.occ = new Int32Array(N * N);
             for (const b of st.blds) { const D = B[b.type]; for (let dy = 0; dy < (D.h || 1); dy++) for (let dx = 0; dx < (D.w || 1); dx++) occ[idx(b.x + dx, b.y + dy)] = b.id; }
-            const c = st.core; for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) occ[idx(c.x + dx, c.y + dy)] = -1;
             this.bmap = new Map(st.blds.map(b => [b.id, b]));
-            this.occDirty = false; this.flowDirty = true;
+            this.flowDirty = true; this.accCache = new Map();
         },
-        bAt(x, y) { if (!inb(x, y)) return null; const id = this.occ[idx(x, y)]; return id > 0 ? this.bmap.get(id) : null; },
-        isCore(x, y) { const c = this.st.core; return x >= c.x && x < c.x + 2 && y >= c.y && y < c.y + 2; },
-        // 人が歩けるか
+        bAt(x, y) { if (!inb(x, y)) return null; const id = this.occ[idx(x, y)]; return id ? this.bmap.get(id) : null; },
+        dims(b) { const D = B[b.type]; return [D.w || 1, D.h || 1]; },
+        // 人が歩けるか（できている「床でも扉でもない」建物は通れない）
         walk(x, y) {
             if (!inb(x, y)) return false;
             const i = idx(x, y), st = this.st;
-            if (st.ter[i] === T_WATER) return false;
-            const o = st.obj[i]; if (o && o !== O_BUSH0) return false;
-            const id = this.occ[i]; if (id === -1) return false;
-            if (id > 0) { const b = this.bmap.get(id), D = B[b.type]; if (D.block && !D.door && b.done) return false; }
+            if (st.ter[i] === T_WATER || solidObj(st.obj[i])) return false;
+            const id = this.occ[i]; if (id) { const b = this.bmap.get(id), D = B[b.type]; if (b.done && !D.floor && !D.door) return false; }
             return true;
         },
-        // ---------------- 🚶 A*（人の道） ----------------
-        //   goal(x, y): そこに着いたらよい。ゴールの近くを先にさがす（hx, hy）
+        // 敵が通れない（こわして進む）
+        blockM(b) { return b.done && !B[b.type].floor; },
+        // となりの歩けるマス（ここに立って、出し入れ・建てる・作る）
+        access(b) {
+            if (this.accCache.has(b.id)) return this.accCache.get(b.id);
+            const [w, h] = this.dims(b), out = new Set();
+            for (let y = b.y - 1; y <= b.y + h; y++) for (let x = b.x - 1; x <= b.x + w; x++) { if (x >= b.x && x < b.x + w && y >= b.y && y < b.y + h) continue; if (this.walk(x, y)) out.add(idx(x, y)); }
+            this.accCache.set(b.id, out); return out;
+        },
+        nodeAccess(i) { const x = i % N, y = (i - x) / N, out = new Set(); for (const [dx, dy] of DIRS) if (this.walk(x + dx, y + dy)) out.add(idx(x + dx, y + dy)); return out; },
+        // ---------------- 🚶 A*（人の道）: goal(x, y) のどれかに着く ----------------
         path(sx, sy, goal, hx, hy, maxN) {
             sx = Math.floor(sx); sy = Math.floor(sy);
             if (!inb(sx, sy)) return null;
             if (goal(sx, sy)) return [];
             const g = new Float32Array(N * N).fill(1e9), from = new Int32Array(N * N).fill(-1), h = new Heap();
             const s0 = idx(sx, sy); g[s0] = 0; h.push(Math.hypot(sx - hx, sy - hy), s0);
-            let n = 0; maxN = maxN || 2600;
+            let n = 0; maxN = maxN || 7000;
             while (h.size && n++ < maxN) {
                 const [, i] = h.pop(), x = i % N, y = (i - x) / N;
-                if (goal(x, y) && i !== s0) { const out = []; let k = i; while (k !== s0) { out.push([k % N, Math.floor(k / N)]); k = from[k]; } return out.reverse(); }
+                if (i !== s0 && goal(x, y)) { const out = []; let k = i; while (k !== s0) { out.push([k % N, Math.floor(k / N)]); k = from[k]; } return out.reverse(); }
                 for (const [dx, dy] of DIRS) {
-                    const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue;
-                    if (!this.walk(nx, ny)) continue; // 着く場所も、歩けるところだけ
+                    const nx = x + dx, ny = y + dy; if (!this.walk(nx, ny)) continue;
                     if (dx && dy && (!this.walk(x + dx, y) || !this.walk(x, y + dy))) continue;
                     const j = idx(nx, ny), ng = g[i] + (dx && dy ? 1.414 : 1);
-                    if (ng < g[j]) { g[j] = ng; from[j] = i; h.push(ng + Math.hypot(nx - hx, ny - hy), j); }
+                    if (ng < g[j]) { g[j] = ng; from[j] = i; h.push(ng + Math.hypot(nx - hx, ny - hy) * 1.05, j); }
                 }
             }
             return null;
         },
-        // ---------------- 👾 モンスターの道（コアまでのきょり。壁はこわして進むので、通れるけれど遠い） ----------------
+        // ---------------- 👾 モンスターの道（コアまでのきょり。壁は通れるけれど遠い） ----------------
         flow() {
-            const st = this.st, d = this.fdist = new Float32Array(N * N).fill(1e9), h = new Heap(), c = st.core;
-            for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const i = idx(c.x + dx, c.y + dy); d[i] = 0; h.push(0, i); }
+            const st = this.st, d = this.fdist = new Float32Array(N * N).fill(1e9), h = new Heap(), c = this.core();
+            if (!c) return;
+            const s = idx(c.x, c.y); d[s] = 0; h.push(0, s);
+            const hard = j => { if (st.ter[j] === T_WATER || solidObj(st.obj[j])) return true; const id = this.occ[j]; if (id) return this.blockM(this.bmap.get(id)); return false; };
             while (h.size) {
                 const [k, i] = h.pop(); if (k > d[i]) continue;
                 const x = i % N, y = (i - x) / N;
                 for (const [dx, dy] of DIRS) {
                     const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue;
-                    const j = idx(nx, ny); if (st.ter[j] === T_WATER) continue;
-                    const o = st.obj[j]; if (o && o !== O_BUSH0) continue;
-                    if (dx && dy) { const a = idx(x + dx, y), b2 = idx(x, y + dy); if (this.hard(a) || this.hard(b2)) continue; }
+                    const j = idx(nx, ny); if (st.ter[j] === T_WATER || solidObj(st.obj[j])) continue;
+                    if (dx && dy && (hard(idx(x + dx, y)) || hard(idx(x, y + dy)))) continue;
                     let cost = dx && dy ? 1.414 : 1;
-                    const id = this.occ[j]; if (id > 0) { const b = this.bmap.get(id); if (B[b.type].block && b.done) cost += 4 + b.hp / 25; }
+                    const id = this.occ[j]; if (id && id !== c.id) { const b = this.bmap.get(id); if (this.blockM(b)) cost += 4 + b.hp / 40; }
                     if (d[i] + cost < d[j]) { d[j] = d[i] + cost; h.push(d[j], j); }
                 }
             }
             this.flowDirty = false;
         },
-        hard(i) { const st = this.st; if (st.ter[i] === T_WATER) return true; const o = st.obj[i]; if (o && o !== O_BUSH0) return true; const id = this.occ[i]; if (id > 0) { const b = this.bmap.get(id); return B[b.type].block && b.done; } return false; },
+
+        // ---------------- 📦 しまう場所 ----------------
+        stores() { return this.st.blds.filter(b => b.done && B[b.type].cap); },
+        used(b) { return sum(b.inv || {}); },
+        free(b) { return B[b.type].cap - this.used(b); },
+        total() { const o = {}; for (const b of this.stores()) for (const k in b.inv) addTo(o, k, b.inv[k]); return o; },
+        totalCap() { let a = 0, u = 0; for (const b of this.stores()) { a += B[b.type].cap; u += this.used(b); } return [u, a]; },
+        // 運ぶ途中の数（建てる場所へ「入ってくる」・しまう場所から「出ていく」）
+        inbound(to, item) { let n = 0; for (const p of this.st.ppl) { const j = p.job; if (j && j.to === to && j.item === item && (j.k === 'fetch' || j.k === 'deliver')) n += j.n; } return n; },
+        outbound(from, item) { let n = 0; for (const p of this.st.ppl) { const j = p.job; if (j && j.k === 'fetch' && j.from === from && j.item === item) n += j.n; else if (j && j.k === 'equip' && j.from === from && j.item === item) n += 1; } return n; },
+        avail(b, item) { return ((b.inv || {})[item] || 0) - this.outbound(b.id, item); },
+        // 材料のいる場所（建てる・グレードアップ・作る・研究）
+        sites() {
+            const st = this.st, out = [];
+            for (const b of st.blds) {
+                if (!b.done) { out.push({ b, need: B[b.type].cost, got: b.got }); continue; }
+                if (b.up) { out.push({ b, need: B[b.up.to].cost, got: b.up.got }); continue; }
+                if (b.batch) out.push({ b, need: RC.find(r => r.id === b.batch.r).in, got: b.batch.got, craft: true });
+            }
+            const lab = this.lab(); if (lab && st.research.cur && !lab.up) out.push({ b: lab, need: R.find(r => r.id === st.research.cur).cost, got: st.research.got, research: true });
+            return out;
+        },
+        missing(s, item) { return (s.need[item] || 0) - ((s.got || {})[item] || 0) - this.inbound(s.b.id, item); },
+        ready(s) { for (const k in s.need) if (((s.got || {})[k] || 0) < s.need[k]) return false; return true; },
+        lab() { return this.st.blds.find(b => b.type === 'lab' && b.done); },
+        // いちばん近くて、となりに立てるしまう場所
+        nearStore(p, test) {
+            let best = null;
+            for (const b of this.stores()) { if (!test(b)) continue; if (!this.access(b).size) continue; const d = Math.hypot(b.x - p.x, b.y - p.y); if (!best || d < best.d) best = { b, d }; }
+            return best && best.b;
+        },
 
         // ---------------- 🔨 建てる ----------------
         canPlace(type, x, y) {
             const D = B[type], st = this.st;
-            if (D.need && !st.research.done[D.need]) return '研究がいる';
+            if (D.need && !this.done(D.need)) return '🧪 研究がいる';
             for (let dy = 0; dy < (D.h || 1); dy++) for (let dx = 0; dx < (D.w || 1); dx++) {
-                const X = x + dx, Y = y + dy, i = idx(X, Y);
-                if (!inb(X, Y) || st.ter[i] === T_WATER || st.obj[i] || this.occ[i]) return 'ここには置けない';
+                const X = x + dx, Y = y + dy; if (!inb(X, Y)) return 'ここには置けない';
+                const i = idx(X, Y);
+                if (st.ter[i] === T_WATER || solidObj(st.obj[i]) || this.occ[i]) return 'ここには置けない';
                 if (st.mons.some(m => Math.floor(m.x) === X && Math.floor(m.y) === Y)) return 'モンスターがいる';
             }
-            for (const k in D.cost) if ((st.res[k] || 0) < D.cost[k]) return `${RES[k].name}が足りない`;
             return '';
         },
         place(type, x, y) {
             const why = this.canPlace(type, x, y); if (why) return why;
             const D = B[type], st = this.st;
-            for (const k in D.cost) st.res[k] -= D.cost[k];
-            const b = { id: st.nextId++, type, x, y, hp: Math.round(D.hp * 0.3), maxHp: D.hp, prog: 0, done: false, cd: 0, grow: 0 };
+            for (let dy = 0; dy < (D.h || 1); dy++) for (let dx = 0; dx < (D.w || 1); dx++) { const i = idx(x + dx, y + dy); if (st.obj[i]) { st.obj[i] = 0; delete st.regrow[i]; this.tileDirty(i); } } // 残骸はどける
+            const b = { id: st.nextId++, type, x, y, hp: Math.round(D.hp * 0.3), maxHp: D.hp, prog: 0, done: false, cd: 0, got: {} };
+            if (D.cap) b.inv = {}; if (D.prod) { b.q = []; b.out = {}; }
             st.blds.push(b); this.rebuildOcc(); snd('click', { gap: 30 });
             return '';
         },
+        startUpgrade(b) {
+            const D = B[b.type]; if (!b.done || !D.up || b.up) return '';
+            const T = B[D.up]; if (T.need && !this.done(T.need)) return `🧪 研究「${(R.find(r => r.id === T.need) || {}).name}」がいる`;
+            b.up = { to: D.up, got: {}, prog: 0 }; snd('click', { gap: 30 }); return '';
+        },
+        // こわす: 入っていたもの・運んであった材料・半分の材料を、その場におく
         remove(b) {
-            const st = this.st, D = B[b.type], k = b.done ? 0.5 : 1;
-            for (const r in D.cost) st.res[r] += Math.floor(D.cost[r] * k);
+            if (b.type === 'core') return;
+            const st = this.st, D = B[b.type], drop = {};
+            for (const k in b.got || {}) addTo(drop, k, b.got[k]);
+            if (b.done) for (const k in D.cost) addTo(drop, k, Math.floor(D.cost[k] / 2));
+            for (const k in b.inv || {}) addTo(drop, k, b.inv[k]);
+            for (const k in b.out || {}) addTo(drop, k, b.out[k]);
+            if (b.up) for (const k in b.up.got) addTo(drop, k, b.up.got[k]);
+            if (b.batch) for (const k in b.batch.got) addTo(drop, k, b.batch.got[k]);
+            if (b.type === 'lab' && st.research.cur && this.lab() === b) { for (const k in st.research.got) addTo(drop, k, st.research.got[k]); st.research.got = {}; }
             st.blds = st.blds.filter(x => x !== b);
-            st.ppl.forEach(p => { if (p.bed === b.id) p.bed = 0; if (p.job && p.job.b === b.id) p.job = null; });
+            if (sum(drop)) this.pile(b.x + 0.5, b.y + 0.5, drop);
+            st.ppl.forEach(p => { if (p.bed === b.id) { p.bed = 0; p.sleeping = false; } if (p.job && (p.job.to === b.id || p.job.from === b.id || p.job.b === b.id)) { p.job = null; p.path = null; } });
             this.rebuildOcc(); this.assignBeds();
+        },
+        pile(x, y, items) {
+            const st = this.st, near = st.piles.find(q => Math.hypot(q.x - x, q.y - y) < 0.8);
+            if (near) { for (const k in items) addTo(near.inv, k, items[k]); return; }
+            st.piles.push({ id: st.nextId++, x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5, inv: Object.assign({}, items) });
         },
         bedSlots() { const out = []; for (const b of this.st.blds) { const n = b.done ? (B[b.type].beds || 0) : 0; for (let i = 0; i < n; i++) out.push(b.id); } return out; },
         assignBeds() {
-            const st = this.st, slots = this.bedSlots(), used = {};
-            st.ppl.forEach(p => { if (p.bed && slots.includes(p.bed)) { used[p.bed] = (used[p.bed] || 0) + 1; if (used[p.bed] > slots.filter(s => s === p.bed).length) { used[p.bed]--; p.bed = 0; } } else p.bed = 0; });
-            st.ppl.forEach(p => { if (p.bed) return; const id = slots.find(s => (used[s] || 0) < slots.filter(q => q === s).length); if (id) { p.bed = id; used[id] = (used[id] || 0) + 1; } });
+            const st = this.st, cnt = {}; this.bedSlots().forEach(s => { cnt[s] = (cnt[s] || 0) + 1; });
+            const used = {};
+            st.ppl.forEach(p => { if (p.bed && cnt[p.bed] && (used[p.bed] || 0) < cnt[p.bed]) used[p.bed] = (used[p.bed] || 0) + 1; else p.bed = 0; });
+            st.ppl.forEach(p => { if (p.bed) return; const id = Object.keys(cnt).map(Number).find(s => (used[s] || 0) < cnt[s]); if (id) { p.bed = id; used[id] = (used[id] || 0) + 1; } });
         },
         hireCost() { return Math.round(40 * Math.pow(1.4, this.st.hires)); },
         hire() {
             const st = this.st, c = this.hireCost(); if (st.coin < c) { snd('error'); return false; }
             st.coin -= c; st.hires++; st.stats.hired++;
-            const p = this.addPerson(st.core.x + 1 + (Math.random() - 0.5) * 2, st.core.y + 2.6);
-            this.log(`👤 ${p.name} を雇った！（🛏寝床と 🍎食べものを用意しよう）`); snd('win', { gap: 0 });
+            const k = this.core(), p = this.addPerson(k.x + 0.5 + (Math.random() - 0.5) * 2, k.y + 1.5);
+            this.log(`👤 ${p.name} を雇った！（🗡木の剣・🪓木の斧・⛏木のつるはし を持っている）`); snd('win', { gap: 0 });
             this.emitStat(); return true;
         },
+        // 💰 売る（しまってあるところから。コアから先に）・市場があると1.5倍
+        sellPrice(k) { return Math.round(I[k].p * (this.st.blds.some(b => b.type === 'market' && b.done) ? 1.5 : 1)); },
         sell(k, n) {
-            const st = this.st; n = Math.min(n, Math.floor(st.res[k] || 0)); if (n <= 0) return 0;
-            st.res[k] -= n; const c = n * RES[k].price; st.coin += c; st.stats.sold += c; snd('click', { gap: 20 });
-            return c;
+            const st = this.st; let left = n, got = 0;
+            for (const b of this.stores().sort((a, c) => (c.type === 'core') - (a.type === 'core'))) { const t = Math.min(left, Math.max(0, this.avail(b, k))); if (t <= 0) continue; addTo(b.inv, k, -t); left -= t; got += t; if (!left) break; }
+            if (!got) return 0;
+            const c = got * this.sellPrice(k); st.coin += c; st.stats.sold += c; snd('click', { gap: 20 }); return c;
         },
         startResearch(id) {
             const st = this.st, r = R.find(x => x.id === id); if (!r || st.research.done[id] || st.research.cur) return false;
-            if (r.need && !st.research.done[r.need]) return false;
-            for (const k in r.cost) if ((st.res[k] || 0) < r.cost[k]) { snd('error'); return false; }
-            for (const k in r.cost) st.res[k] -= r.cost[k];
-            st.research.cur = id; st.research.prog = 0; snd('click'); return true;
+            if (r.need && !this.done(r.need)) return false;
+            st.research.cur = id; st.research.got = {}; st.research.prog = 0; snd('click'); return true;
         },
-        orderCraft(id) {
-            const st = this.st, c = C.find(x => x.id === id); if (!c) return false;
-            for (const k in c.cost) if ((st.res[k] || 0) < c.cost[k]) { snd('error'); return false; }
-            for (const k in c.cost) st.res[k] -= c.cost[k];
-            st.crafts.push({ id, prog: 0 }); snd('click'); return true;
+        queueCraft(b, rid, n) {
+            const r = RC.find(x => x.id === rid); if (!r || !b || r.at !== b.type || (r.need && !this.done(r.need))) return false;
+            const q = b.q.find(x => x.r === rid); if (q) q.n += n; else b.q.push({ r: rid, n });
+            snd('click', { gap: 20 }); return true;
         },
 
         // ---------------- ⏱ 進める ----------------
         isNight() { return this.st.t >= DAY; },
         update(dt) {
             const st = this.st; if (!st || st.over) return;
-            if (this.occDirty) this.rebuildOcc();
             if (this.flowDirty || !this.fdist) { this._fT = (this._fT || 0) - dt; if (this._fT <= 0 || !this.fdist) { this.flow(); this._fT = 0.3; } }
             const before = st.t; st.t += dt;
             if (before < DAY && st.t >= DAY) this.dusk();
             if (st.t >= DAY + NIGHT) { st.t -= DAY + NIGHT; this.dawn(); }
-            // モンスターが出てくる
             if (st.spawnQ.length && this.isNight()) { while (st.spawnQ.length && st.spawnQ[0].at <= st.t) this.spawn(st.spawnQ.shift()); }
-            // 畑・しげみ
-            const fm = st.research.done.farm2 ? 2 : 1;
-            for (const b of st.blds) if (b.type === 'farm' && b.done && b.grow < 1) b.grow = Math.min(1, b.grow + dt / 70);
-            this._fm = fm;
+            // 製造: 次に作るものを決める（できたものが8こたまったら止まる）
+            for (const b of st.blds) if (B[b.type].prod && b.done && !b.up && !b.batch && b.q && b.q.length && sum(b.out) < 8) { const q = b.q[0], r = RC.find(x => x.id === q.r); if (r && (!r.need || this.done(r.need))) b.batch = { r: q.r, got: {}, prog: 0 }; else b.q.shift(); }
             for (const p of st.ppl) this.person(p, dt);
             for (const m of st.mons) this.monster(m, dt);
             st.mons = st.mons.filter(m => m.hp > 0 || (this.kill(m), false));
             this.defense(dt);
-            for (const s of st.shots) { s.t += dt; }
-            st.shots = st.shots.filter(s => s.t < s.dur);
-            for (const f of st.fx) f.t += dt;
-            st.fx = st.fx.filter(f => f.t < f.dur);
-            if (st.core.hp <= 0) { this.gameOver(); return; }
-            // 💎 昼のあいだ、コアは少しずつなおる
-            if (!this.isNight() && st.core.hp < st.core.maxHp) st.core.hp = Math.min(st.core.maxHp, st.core.hp + dt * 1.5);
+            for (const s of st.shots) s.t += dt; st.shots = st.shots.filter(s => s.t < s.dur);
+            for (const f of st.fx) f.t += dt; st.fx = st.fx.filter(f => f.t < f.dur);
+            const c = this.core();
+            if (!c || c.hp <= 0) { this.gameOver(); return; }
+            if (!this.isNight() && c.hp < c.maxHp) c.hp = Math.min(c.maxHp, c.hp + dt * 1.5); // 💎 昼はコアが少しずつなおる
         },
         dusk() {
-            const st = this.st;
-            this.meal('夕方');
-            // 夜のモンスター
-            const day = st.day, list = [], budget = 2 + day * 2 + Math.floor(Math.pow(day, 1.45)), r = rng(st.seed + day * 977);
-            let left = budget;
+            const st = this.st, day = st.day, list = [], r = rng(st.seed + day * 977);
+            let left = 2 + day * 2 + Math.floor(Math.pow(day, 1.5));
             if (day % 5 === 0) { list.push('boss'); left -= 12; }
             const kinds = Object.keys(MON).filter(k => !MON[k].boss && MON[k].from <= day);
-            while (left > 0) { const k = kinds[Math.floor(r() * kinds.length)], c = k === 'golem' ? 4 : k === 'slime' ? 1 : 1.5; list.push(k); left -= c; }
-            const sides = 1 + Math.min(3, Math.floor(day / 3));
-            const sideList = [0, 1, 2, 3].sort(() => r() - 0.5).slice(0, sides);
-            st.spawnQ = list.map((k, i) => ({ k, at: DAY + 2 + (i / list.length) * NIGHT * 0.6, side: sideList[i % sides], r: r() }));
-            this.log(`🌙 ${day}日目の夜。👾 モンスターが ${list.length}体 来る！${day % 5 === 0 ? '（👑 まおうもいる！）' : ''}`);
+            while (left > 0) { const k = kinds[Math.floor(r() * kinds.length)], c = k === 'troll' ? 8 : k === 'golem' ? 4 : k === 'slime' ? 1 : 1.5; list.push(k); left -= c; }
+            const dirs = 1 + Math.min(3, Math.floor(day / 3)), base = r() * Math.PI * 2;
+            st.spawnQ = list.map((k, i) => ({ k, at: DAY + 2 + (i / list.length) * NIGHT * 0.55, a: base + (i % dirs) * Math.PI * 2 / dirs + (r() - 0.5) * 0.7, r: r() }));
+            this.log(`🌙 ${day}日目の夜。👾 モンスターが ${list.length}体 来る！${day % 5 === 0 ? '（👑 まおうもいる！）' : ''}　🛏 寝かせたい人には「寝る」の指示を`);
             snd('count', { gap: 0 });
         },
         dawn() {
             const st = this.st;
             st.day++;
-            // 残ったモンスターは朝日で消える
-            st.mons.forEach(m => { st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.6 }); }); st.mons = []; st.spawnQ = [];
-            st.ppl.forEach(p => { p.sleeping = false; p.working = false; if (p.down) { p.down = false; p.hp = Math.round(p.maxHp * 0.4); } const b = p.bed && this.bmap.get(p.bed); p.tired = !(b && b.done) && p.role !== 'guard'; if (b && b.done) p.hp = p.maxHp; p.job = null; p.path = null; });
-            this.meal('朝');
-            // しげみがまた実る・木が少し生える
-            for (const k of Object.keys(st.regrow)) { if (--st.regrow[k] <= 0) { const i = +k; if (st.obj[i] === O_BUSH0) { st.obj[i] = O_BUSH; this.tileDirty(i); } delete st.regrow[k]; } }
-            const r = rng(st.seed + st.day * 131);
-            for (let k = 0, t = 0; k < 4 && t < 200; t++) { const x = Math.floor(r() * N), y = Math.floor(r() * N), i = idx(x, y); if (st.ter[i] !== T_WATER && !st.obj[i] && !this.occ[i] && Math.hypot(x - N / 2, y - N / 2) > 8) { st.obj[i] = O_TREE; st.amt[i] = 1; this.tileDirty(i); k++; } }
-            this.flowDirty = true;
+            st.mons.forEach(m => st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.6 })); st.mons = []; st.spawnQ = [];
+            st.ppl.forEach(p => { if (p.down) { p.down = false; p.hp = Math.round(this.maxHp(p) * 0.3); } p.sleeping = false; if (p.cmd && p.cmd.k === 'sleep') { p.cmd = null; p.job = null; p.path = null; } if (p.job && (p.job.k === 'fight' || p.job.k === 'patrol')) p.job = null; });
+            // 残骸がもとにもどる
+            for (const k of Object.keys(st.regrow)) { const g = st.regrow[k]; if (--g.d <= 0) { const i = +k; if (!this.occ[i] && st.obj[i] === NODE[g.o].rem) { st.obj[i] = g.o; st.amt[i] = NODE[g.o].hp; this.tileDirty(i); this.accCache = new Map(); this.flowDirty = true; } delete st.regrow[k]; } }
             this.log(`☀ ${st.day}日目の朝。${st.day - 1}日目の夜を守りきった！`);
             snd('win', { gap: 0 });
             const b = this.best(); if (st.day - 1 > (b.days || 0)) try { localStorage.setItem(BEST_KEY, JSON.stringify({ days: st.day - 1, ppl: st.ppl.length, at: Date.now() })); } catch (e) {}
             try { if (window.Meta) Meta.emit(KIND, 'result', { night: true, days: st.day - 1, ppl: st.ppl.length }); } catch (e) {}
-            this.emitStat();
-            this.save();
-        },
-        meal(when) {
-            const st = this.st; let fed = 0, hungry = [];
-            for (const p of st.ppl) { if (st.res.food >= 1) { st.res.food -= 1; p.hungry = 0; fed++; } else { p.hungry++; hungry.push(p); } }
-            const leave = hungry.filter(p => p.hungry >= 4);
-            if (leave.length) { st.ppl = st.ppl.filter(p => !leave.includes(p)); this.log(`😢 おなかがすいて ${leave.map(p => p.name).join('・')} が出ていった…`); this.assignBeds(); }
-            else if (hungry.length) this.log(`⚠ ${when}ごはんが足りない！ ${hungry.length}人がおなかをすかせている（🍎をとろう）`);
+            this.emitStat(); this.save();
         },
         spawn(q) {
-            const st = this.st, D = MON[q.k], mult = 1 + 0.12 * (st.day - 1);
-            let x, y; const t = 1 + q.r * (N - 2);
-            if (q.side === 0) { x = t; y = 0.5; } else if (q.side === 1) { x = N - 0.5; y = t; } else if (q.side === 2) { x = t; y = N - 0.5; } else { x = 0.5; y = t; }
-            // 水の上なら、近くの陸に
-            for (let k = 0; k < 30 && st.ter[idx(Math.floor(x), Math.floor(y))] === T_WATER; k++) { x = Math.min(N - 0.5, Math.max(0.5, x + (N / 2 - x) * 0.05)); y = Math.min(N - 0.5, Math.max(0.5, y + (N / 2 - y) * 0.05)); }
+            const st = this.st, D = MON[q.k], mult = 1 + 0.12 * (st.day - 1), c = this.core();
+            let x = 0, y = 0;
+            for (let t = 0; t < 40; t++) { const rr = 30 + q.r * 10 - t * 0.5, a = q.a + t * 0.13; x = Math.min(N - 1, Math.max(0, c.x + 0.5 + Math.cos(a) * rr)); y = Math.min(N - 1, Math.max(0, c.y + 0.5 + Math.sin(a) * rr)); const i = idx(Math.floor(x), Math.floor(y)); if (st.ter[i] !== T_WATER && !solidObj(st.obj[i]) && !this.occ[i]) break; }
             st.mons.push({ id: st.nextId++, k: q.k, x, y, hp: Math.round(D.hp * mult), maxHp: Math.round(D.hp * mult), cd: 0, anim: Math.random() * 6 });
         },
         kill(m) {
             const st = this.st, D = MON[m.k]; st.stats.kills++; st.coin += D.coin; if (D.boss) { st.stats.bossKills++; this.log('👑 まおうをたおした！ 💰+' + D.coin); }
+            if (D.drop) this.pile(m.x, m.y, D.drop);
             st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.5 }, { k: 'txt', x: m.x, y: m.y - 0.3, text: '💰+' + D.coin, t: 0, dur: 0.9 });
         },
         gameOver() {
             const st = this.st; if (st.over) return;
             st.over = true; snd('lose', { gap: 0 });
-            const days = st.day - 1 + (this.isNight() ? 0 : 0), b = this.best();
-            const nb = days > (b.days || 0);
+            const days = st.day - 1, b = this.best(), nb = days > (b.days || 0);
             if (nb) try { localStorage.setItem(BEST_KEY, JSON.stringify({ days, ppl: st.ppl.length, at: Date.now() })); } catch (e) {}
             try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
             try { if (window.Meta) Meta.emit(KIND, 'result', { over: true, days, ppl: st.ppl.length, kills: st.stats.kills }); } catch (e) {}
@@ -356,207 +492,319 @@
         },
         emitStat() { try { const st = this.st; if (window.Meta) Meta.emit(KIND, 'stat', { ppl: st.ppl.length, built: st.stats.built, kills: st.stats.kills, research: Object.keys(st.research.done).length, crafted: st.stats.crafted, sold: st.stats.sold, boss: st.stats.bossKills }); } catch (e) {} },
 
-        // ---------------- 👤 人 ----------------
-        drop(p) { // 近くの倉庫かコア
-            const st = this.st; let best = { x: st.core.x + 1, y: st.core.y + 1, d: Math.hypot(p.x - st.core.x - 1, p.y - st.core.y - 1), core: true };
-            for (const b of st.blds) if (b.type === 'store' && b.done) { const d = Math.hypot(p.x - b.x - 0.5, p.y - b.y - 0.5); if (d < best.d) best = { x: b.x + 0.5, y: b.y + 0.5, d, b }; }
-            return best;
-        },
-        speedOf(p) { return 3 * (p.hungry >= 2 ? 0.6 : 1) * (p.tired ? 0.85 : 1); },
-        workMul(p) { return (p.hungry >= 2 ? 0.6 : 1) * (p.tired ? 0.75 : 1); },
+        // ---------------- 👤 人の仕事 ----------------
+        speedOf(p) { return 3.2 * (1 + ((I[p.eq.boots] || {}).spd || 0)) * (this.done('march') ? 1.15 : 1); },
+        workMul() { return this.done('tools') ? 1.3 : 1; },
+        carried(p) { return sum(p.inv); },
+        room(p) { return this.capP(p) - this.carried(p); },
         reserved(key, p) { return this.st.ppl.some(q => q !== p && q.job && q.job.key === key); },
-        // 仕事をさがす
+        // 仕事をさがす（指示 → 夜の防衛 → 持ちものをしまう → 役わりの仕事）
         findJob(p) {
-            const st = this.st, night = this.isNight();
-            if (night && p.role === 'guard') return this.guardJob(p);
-            if (night) { const b = p.bed && this.bmap.get(p.bed); if (b && b.done) return { k: 'sleep', b: b.id, x: b.x + (B[b.type].w || 1) / 2, y: b.y + (B[b.type].h || 1) / 2 }; return { k: 'huddle' }; }
-            if (p.carry) return { k: 'drop' };
-            const order = { auto: ['build', 'farm', 'need', 'mine'], gather: ['farm', 'gather'], mine: ['mine'], build: ['build', 'repair', 'need'], craft: ['craft', 'need'], research: ['research', 'need'], guard: ['repair', 'build', 'need'] }[p.role] || ['need'];
+            const st = this.st, c = p.cmd;
+            if (c) {
+                if (c.k === 'move' || c.k === 'hold') return { k: 'move', x: c.x, y: c.y };
+                if (c.k === 'sleep') { const b = p.bed && this.bmap.get(p.bed); if (!this.isNight() || !b || !b.done) { p.cmd = null; this.flash(`${p.name}: ${!this.isNight() ? '寝られるのは夜だけ' : '🛏 寝床がない'}`); return null; } return { k: 'sleep', b: b.id }; }
+                if (c.k === 'gather') { if (!NODE[st.obj[c.i]]) { p.cmd = null; return this.carried(p) ? { k: 'store' } : null; } if (this.room(p) <= 0) return { k: 'store' }; return { k: 'node', i: c.i, key: 'n' + c.i }; }
+                if (c.k === 'haul') {
+                    if (c.n <= 0) { p.cmd = null; return null; }
+                    const to = this.bmap.get(c.to); if (!to || !to.done) { p.cmd = null; return null; }
+                    if ((p.inv[c.item] || 0) > 0) return { k: 'deliver', item: c.item, n: Math.min(p.inv[c.item], c.n), to: to.id, store: true };
+                    const from = this.nearStore(p, b => b !== to && this.avail(b, c.item) > 0);
+                    if (!from) { this.flash(`${p.name}: ${I[c.item].n}は、もう運べるところにない`); p.cmd = null; return null; }
+                    const n = Math.min(c.n, this.avail(from, c.item), this.room(p), this.free(to)); if (n <= 0) { p.cmd = null; return null; }
+                    return { k: 'fetch', item: c.item, n, from: from.id, to: to.id, store: true };
+                }
+            }
+            if (this.isNight() && p.role === 'guard') return this.guardJob(p);
+            if (this.carried(p) > 0) return { k: 'store' }; // 持っているものは、まずしまう
+            const order = { auto: ['equip', 'deliver', 'build', 'craft', 'pickup', 'take', 'need'], gather: ['equip', 'gather'], mine: ['equip', 'mine'], build: ['equip', 'deliverB', 'build', 'repair', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] }[p.role] || ['need'];
             for (const k of order) { const j = this.jobOf(k, p); if (j) return j; }
-            if (p.role !== 'auto') for (const k of ['need', 'mine']) { const j = this.jobOf(k, p); if (j) return j; }
+            if (p.role !== 'auto' && p.role !== 'gather' && p.role !== 'mine') { const j = this.jobOf('need', p); if (j) return j; }
             return null;
         },
         jobOf(k, p) {
             const st = this.st;
+            if (k === 'equip') { // しまってある、もっと強い装備をつける
+                for (const [slot] of SLOTS) {
+                    const cur = I[p.eq[slot]], curT = cur ? cur.t : 0;
+                    let best = null;
+                    for (const b of this.stores()) for (const it in b.inv) { const D = I[it]; if (D.slot !== slot || D.t <= curT || this.avail(b, it) <= 0) continue; if (slot === 'weapon' && cur && !!D.rng !== !!cur.rng && p.role !== 'guard') continue; if (!best || D.t > I[best.it].t) best = { b, it }; }
+                    if (best && this.access(best.b).size) return { k: 'equip', item: best.it, from: best.b.id };
+                }
+                return null;
+            }
+            if (k.startsWith('deliver')) {
+                const want = k === 'deliverB' ? s => !s.craft && !s.research : k === 'deliverC' ? s => s.craft : k === 'deliverR' ? s => s.research : () => true;
+                let best = null;
+                for (const s of this.sites()) {
+                    if (!want(s) || !this.access(s.b).size) continue;
+                    if (this.isNight() && !s.b.done) continue; // 夜は新しく建てない
+                    for (const item in s.need) {
+                        if (this.missing(s, item) <= 0) continue;
+                        const from = this.nearStore(p, b => b !== s.b && this.avail(b, item) > 0); if (!from) continue;
+                        const n = Math.min(this.missing(s, item), this.avail(from, item), this.room(p)); if (n <= 0) continue;
+                        const d = Math.hypot(from.x - p.x, from.y - p.y) + Math.hypot(s.b.x - from.x, s.b.y - from.y);
+                        if (!best || d < best.d) best = { d, j: { k: 'fetch', item, n, from: from.id, to: s.b.id } };
+                    }
+                }
+                return best ? best.j : null;
+            }
             if (k === 'build' || k === 'repair') {
                 let best = null;
                 for (const b of st.blds) {
-                    if (k === 'build' ? b.done : (!b.done || b.hp >= b.maxHp * 0.95)) continue;
+                    const s = !b.done ? { need: B[b.type].cost, got: b.got } : b.up ? { need: B[b.up.to].cost, got: b.up.got } : null;
+                    if (k === 'build' ? !(s && this.ready(s)) : (!b.done || b.up || b.hp >= b.maxHp * 0.9)) continue;
+                    if (k === 'build' && this.isNight() && !b.done) continue;
                     const key = 'b' + b.id; if (st.ppl.filter(q => q !== p && q.job && q.job.key === key).length >= 2) continue;
-                    if (this.isNight() && k === 'build') continue;
+                    if (!this.access(b).size) continue;
                     const d = Math.hypot(b.x - p.x, b.y - p.y); if (!best || d < best.d) best = { b, d, key };
                 }
-                return best ? { k: k, b: best.b.id, key: best.key } : null;
+                return best ? { k, b: best.b.id, key: best.key } : null;
             }
-            if (k === 'farm') {
-                let best = null; for (const b of st.blds) { if (b.type !== 'farm' || !b.done || b.grow < 1) continue; const key = 'f' + b.id; if (this.reserved(key, p)) continue; const d = Math.hypot(b.x - p.x, b.y - p.y); if (!best || d < best.d) best = { b, d, key }; }
-                return best ? { k: 'farm', b: best.b.id, key: best.key } : null;
+            if (k === 'craft') {
+                for (const b of st.blds) { if (!b.batch || !this.ready({ need: RC.find(r => r.id === b.batch.r).in, got: b.batch.got })) continue; const key = 'c' + b.id; if (this.reserved(key, p) || !this.access(b).size) continue; return { k: 'craft', b: b.id, key }; }
+                return null;
             }
-            if (k === 'craft') { const sh = st.blds.find(b => b.type === 'shop' && b.done); if (!sh || !st.crafts.length) return null; return { k: 'craft', b: sh.id, key: 'c' + p.id }; }
-            if (k === 'research') { const lb = st.blds.find(b => b.type === 'lab' && b.done); if (!lb || !st.research.cur) return null; return { k: 'research', b: lb.id, key: 'r' + p.id }; }
-            // 採取・採掘: 足りないものを先に
+            if (k === 'research') { const lab = this.lab(), cur = st.research.cur && R.find(r => r.id === st.research.cur); if (!lab || !cur || !this.ready({ need: cur.cost, got: st.research.got }) || !this.access(lab).size) return null; return { k: 'research', b: lab.id }; }
+            if (k === 'take') { // 作ったものを取り出してしまう
+                for (const b of st.blds) { if (!b.out || !sum(b.out)) continue; const key = 'o' + b.id; if (this.reserved(key, p) || !this.access(b).size) continue; if (!this.nearStore(p, s => this.free(s) > 0)) continue; return { k: 'take', b: b.id, key }; }
+                return null;
+            }
+            if (k === 'pickup') {
+                if (this.isNight() && st.mons.length) return null;
+                let best = null; for (const q of st.piles) { const key = 'p' + q.id; if (this.reserved(key, p)) continue; const d = Math.hypot(q.x - p.x, q.y - p.y); if (!best || d < best.d) best = { q, d, key }; }
+                if (best && this.nearStore(p, s => this.free(s) > 0)) return { k: 'pickup', id: best.q.id, key: best.key };
+                return null;
+            }
+            // 採取・採掘（しまう場所がいっぱいなら、しない）
+            if (!this.nearStore(p, s => this.free(s) > 0)) { this.fullWarn(); return null; }
+            const T = this.total(), lo = (it, n) => (T[it] || 0) < n;
             let want;
-            if (k === 'mine') want = st.res.iron * 3 < st.res.stone ? [O_ORE, O_ROCK] : [O_ROCK, O_ORE];
-            else if (k === 'gather') want = st.res.food < st.ppl.length * 3 + 6 ? [O_BUSH, O_TREE] : [O_TREE, O_BUSH];
-            else { // need（おまかせ）
-                const foodLow = st.res.food < st.ppl.length * 3 + 6, woodLow = st.res.wood < 25;
-                want = foodLow ? [O_BUSH, O_TREE] : woodLow ? [O_TREE, O_BUSH] : (p.id % 2 ? [O_TREE, O_BUSH] : [O_ROCK, O_TREE, O_ORE]);
-            }
+            if (k === 'gather') want = lo('fiber', 10) && p.id % 2 ? [O_BUSH, O_TREE] : [O_TREE, O_BUSH];
+            else if (k === 'mine') { const tier = (I[p.eq.pick] || {}).tier || 0; want = [lo('coal', 8) ? O_COAL : null, tier >= 4 ? O_CRYS : null, tier >= 3 && lo('goldore', 10) ? O_GOLD : null, tier >= 2 && lo('ironore', 16) ? O_IRON : null, O_ROCK, O_COAL, tier >= 2 ? O_IRON : null].filter(Boolean); }
+            else want = lo('wood', 30) ? [O_TREE, O_ROCK] : lo('stone', 25) ? [O_ROCK, O_TREE] : lo('fiber', 12) ? [O_BUSH, O_TREE] : (p.id % 3 === 0 ? [O_ROCK, O_COAL, O_TREE] : p.id % 3 === 1 ? [O_TREE, O_BUSH] : [O_COAL, O_ROCK, O_TREE]);
             for (const o of want) { const j = this.nearestNode(p, o); if (j) return j; }
             return null;
         },
+        fullWarn() { if (!this._fullT || Date.now() - this._fullT > 15000) { this._fullT = Date.now(); this.log('⚠ しまう場所がいっぱい！ 🧰収納箱を建てるか、📦で売ろう'); } },
+        canHit(p, o) { const D = NODE[o]; if (!D) return false; if (D.tool === 'pick') return ((I[p.eq.pick] || {}).tier || 0) >= D.tier; return true; },
         nearestNode(p, o) {
+            if (!this.canHit(p, o)) return null;
             const st = this.st, px = Math.floor(p.x), py = Math.floor(p.y); let best = null;
-            for (let r = 1; r < N && !best; r++) {
+            for (let r = 1; r < 46 && !best; r++) {
                 for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) {
                     if (Math.max(Math.abs(x - px), Math.abs(y - py)) !== r || !inb(x, y)) continue;
                     const i = idx(x, y); if (st.obj[i] !== o) continue;
                     const key = 'n' + i; if (this.reserved(key, p) || (this.bad && this.bad[key] > Date.now())) continue;
-                    const d = Math.hypot(x - p.x, y - p.y); if (!best || d < best.d) best = { i, x, y, d, key };
+                    const d = Math.hypot(x - p.x, y - p.y); if (!best || d < best.d) best = { i, d, key };
                 }
-                if (r > 30) break;
             }
             return best ? { k: 'node', i: best.i, key: best.key } : null;
         },
         guardJob(p) {
-            const st = this.st, c = st.core; let best = null;
-            for (const m of st.mons) { const d = Math.hypot(m.x - p.x, m.y - p.y), dc = Math.hypot(m.x - c.x - 1, m.y - c.y - 1); if (dc > 16) continue; if (!best || d < best.d) best = { m, d }; }
-            if (best) return { k: 'fight', m: best.m.id };
-            return { k: 'patrol' };
+            const st = this.st, c = this.core(); let best = null;
+            for (const m of st.mons) { const d = Math.hypot(m.x - p.x, m.y - p.y), dc = Math.hypot(m.x - c.x, m.y - c.y); if (dc > 18) continue; if (!best || d < best.d) best = { m, d }; }
+            return best ? { k: 'fight', m: best.m.id } : { k: 'patrol' };
         },
-        // 目的の場所へ歩く道を作る（着いたら true）
-        goTo(p, goal, hx, hy) {
+        // 道を作る（着いたら true）
+        goTo(p, set, hx, hy) {
             if (p.path && p.path.length) return false;
-            if (goal(Math.floor(p.x), Math.floor(p.y))) return true;
-            const pa = this.path(p.x, p.y, goal, hx, hy);
-            if (!pa) { if (p.job && p.job.key) { this.bad = this.bad || {}; this.bad[p.job.key] = Date.now() + 8000; } p.job = null; return false; }
+            const g = typeof set === 'function' ? set : (x, y) => set.has(idx(x, y));
+            if (g(Math.floor(p.x), Math.floor(p.y))) return true;
+            const pa = this.path(p.x, p.y, g, hx, hy);
+            if (!pa) { if (p.job && p.job.key) { this.bad = this.bad || {}; this.bad[p.job.key] = Date.now() + 8000; } if (p.cmd && p.cmd.k !== 'hold') { this.flash(`${p.name}: そこへは行けない`); p.cmd = null; } p.job = null; p.think = 1; return false; }
             p.path = pa; return pa.length === 0;
         },
-        adj(bx, by, w, h) { return (x, y) => x >= bx - 1 && x <= bx + w && y >= by - 1 && y <= by + h && !(x >= bx && x < bx + w && y >= by && y < by + h); },
+        at(p, set) { return set.has(idx(Math.floor(p.x), Math.floor(p.y))); },
         person(p, dt) {
             const st = this.st;
             if (p.down) return;
             p.cd = Math.max(0, p.cd - dt);
+            const mh = this.maxHp(p); if (p.hp > mh) p.hp = mh;
+            // 癒しの泉
+            if (p.hp < mh) for (const b of st.blds) { const H = B[b.type].heal; if (H && b.done && Math.hypot(b.x + 0.5 - p.x, b.y + 0.5 - p.y) <= 3) { p.hp = Math.min(mh, p.hp + H * dt); break; } }
+            // 寝ている: HPが回復（夜のあいだ）
+            if (p.sleeping) { p.hp = Math.min(mh, p.hp + mh / 18 * dt); if (!this.isNight()) { p.sleeping = false; p.cmd = null; p.job = null; } return; }
+            // 近くにモンスター: 武器があれば戦う
+            if (!p.job || p.job.k !== 'fight') { const m = st.mons.find(q => Math.hypot(q.x - p.x, q.y - p.y) < 1.3); if (m && p.eq.weapon && !(p.cmd && p.cmd.k === 'sleep')) { p.job = { k: 'fight', m: m.id, back: true }; p.path = null; } }
             // 歩く
             if (p.path && p.path.length) {
                 const [tx, ty] = p.path[0], gx = tx + 0.5, gy = ty + 0.5, dx = gx - p.x, dy = gy - p.y, d = Math.hypot(dx, dy), sp = this.speedOf(p) * dt;
-                if (!this.walk(tx, ty) && !(p.path.length === 1)) { p.path = null; return; }
+                if (!this.walk(tx, ty)) { p.path = null; return; }
                 if (d <= sp) { p.x = gx; p.y = gy; p.path.shift(); } else { p.x += dx / d * sp; p.y += dy / d * sp; }
-                p.face = dx < 0 ? -1 : 1; p.walkT = (p.walkT || 0) + dt;
+                p.face = dx < 0 ? -1 : 1; p.walkT = (p.walkT || 0) + dt; p.working = false;
                 return;
             }
-            if (!p.job) { p.think = (p.think || 0) - dt; if (p.think > 0) return; p.think = 0.4 + Math.random() * 0.3; p.job = this.findJob(p); p.workT = 0; p.working = false; p.sleeping = false; if (!p.job) return; }
+            if (!p.job) { p.think = (p.think || 0) - dt; if (p.think > 0) return; p.think = 0.35 + Math.random() * 0.3; p.job = this.findJob(p); p.workT = 0; p.working = false; if (!p.job) return; }
             const j = p.job;
-            if (j.k === 'drop') {
-                const d = this.drop(p), g = d.core ? this.adj(st.core.x, st.core.y, 2, 2) : this.adj(d.b.x, d.b.y, 1, 1);
-                const here = d.core ? g(Math.floor(p.x), Math.floor(p.y)) : (Math.floor(p.x) === d.b.x && Math.floor(p.y) === d.b.y) || g(Math.floor(p.x), Math.floor(p.y));
-                if (!here) { if (!this.goTo(p, d.core ? g : (x, y) => (x === d.b.x && y === d.b.y) || g(x, y), d.x, d.y)) return; }
-                if (p.carry) { st.res[p.carry.r] += p.carry.n; st.stats.gathered += p.carry.n; st.fx.push({ k: 'txt', x: p.x, y: p.y - 0.6, text: `${RES[p.carry.r].ic}+${p.carry.n}`, t: 0, dur: 0.9 }); p.carry = null; }
-                p.job = null; return;
-            }
-            if (j.k === 'node') {
-                const i = j.i, x = i % N, y = (i - x) / N, o = st.obj[i];
-                if (!NODE[o]) { p.job = null; return; }
-                if (!this.adj(x, y, 1, 1)(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, this.adj(x, y, 1, 1), x, y)) return; }
-                const D = NODE[o]; p.workT += dt * this.workMul(p) * (st.research.done.tools ? 1.5 : 1); p.face = x + 0.5 < p.x ? -1 : 1; p.working = true;
-                if (p.workT >= D.time) {
-                    p.carry = { r: D.res, n: D.n }; p.working = false;
-                    if (o === O_BUSH) { st.obj[i] = O_BUSH0; st.regrow[i] = 2; }
-                    else if (--st.amt[i] <= 0) { st.obj[i] = O_NONE; this.flowDirty = true; }
-                    this.tileDirty(i); p.job = { k: 'drop' };
+            const done = () => { p.job = null; p.working = false; };
+            switch (j.k) {
+                case 'move': {
+                    const g = (x, y) => x === j.x && y === j.y;
+                    if (!g(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, g, j.x, j.y)) return; }
+                    if (p.cmd && p.cmd.k === 'move') p.cmd = { k: 'hold', x: j.x, y: j.y };
+                    return;
                 }
-                return;
-            }
-            if (j.k === 'farm') {
-                const b = this.bmap.get(j.b); if (!b || b.grow < 1) { p.job = null; return; }
-                if (!(Math.floor(p.x) === b.x && Math.floor(p.y) === b.y) && !this.adj(b.x, b.y, 1, 1)(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, (x, y) => (x === b.x && y === b.y) || this.adj(b.x, b.y, 1, 1)(x, y), b.x, b.y)) return; }
-                p.workT += dt * this.workMul(p); p.working = true;
-                if (p.workT >= 2) { b.grow = 0; p.carry = { r: 'food', n: 4 * (this._fm || 1) }; p.working = false; p.job = { k: 'drop' }; }
-                return;
-            }
-            if (j.k === 'build' || j.k === 'repair') {
-                const b = this.bmap.get(j.b); if (!b || (j.k === 'build' && b.done) || (j.k === 'repair' && b.hp >= b.maxHp)) { p.job = null; p.working = false; return; }
-                const D = B[b.type], w = D.w || 1, h = D.h || 1, g = this.adj(b.x, b.y, w, h);
-                const onIt = Math.floor(p.x) >= b.x && Math.floor(p.x) < b.x + w && Math.floor(p.y) >= b.y && Math.floor(p.y) < b.y + h && !D.block;
-                if (!g(Math.floor(p.x), Math.floor(p.y)) && !onIt) { if (!this.goTo(p, g, b.x, b.y)) return; }
-                p.working = true; p.face = b.x + w / 2 < p.x ? -1 : 1;
-                if (j.k === 'build') {
-                    b.prog += dt * this.workMul(p); b.hp = Math.min(b.maxHp, Math.round(D.hp * (0.3 + 0.7 * b.prog / D.work)));
-                    if (b.prog >= D.work) { b.done = true; b.hp = b.maxHp; st.stats.built++; p.job = null; p.working = false; this.rebuildOcc(); this.assignBeds(); snd('click', { gap: 40 }); this.emitStat(); }
-                } else { b.hp = Math.min(b.maxHp, b.hp + dt * 12 * this.workMul(p)); if (b.hp >= b.maxHp) { p.job = null; p.working = false; } }
-                return;
-            }
-            if (j.k === 'craft' || j.k === 'research') {
-                const b = this.bmap.get(j.b); if (!b || !b.done) { p.job = null; return; }
-                const g = this.adj(b.x, b.y, 2, 2);
-                if (!g(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, g, b.x + 1, b.y + 1)) return; }
-                p.working = true;
-                if (j.k === 'craft') {
-                    const c = st.crafts[0]; if (!c) { p.job = null; p.working = false; return; }
-                    c.prog += dt * this.workMul(p); const D = C.find(x => x.id === c.id);
-                    if (c.prog >= D.work) { st.crafts.shift(); st.weapons[c.id]++; st.stats.crafted++; this.log(`${D.ic} ${D.name}ができた（防衛の人が持つ）`); this.equip(); this.emitStat(); p.job = null; p.working = false; }
-                } else {
-                    const r = R.find(x => x.id === st.research.cur); if (!r) { p.job = null; p.working = false; return; }
-                    st.research.prog += dt * this.workMul(p);
-                    if (st.research.prog >= r.pts) {
-                        st.research.done[r.id] = true; st.research.cur = null; st.research.prog = 0; this.log(`🧪 研究「${r.name}」ができた！ ${r.desc}`); snd('achieve', { gap: 0 });
-                        if (r.id === 'armor') st.ppl.forEach(q => { q.maxHp = 96; q.hp = Math.max(q.hp, 60); });
-                        if (r.id === 'core') { st.core.maxHp += 300; st.core.hp += 300; }
-                        this.emitStat(); p.job = null; p.working = false;
+                case 'store': {
+                    if (!this.carried(p)) return done();
+                    const b = this.nearStore(p, s => this.free(s) > 0);
+                    if (!b) { this.fullWarn(); p.think = 3; return done(); }
+                    const set = this.access(b); if (!this.at(p, set)) { if (!this.goTo(p, set, b.x, b.y)) return; }
+                    let moved = 0; for (const k of Object.keys(p.inv)) { const n = Math.min(p.inv[k], this.free(b)); if (n <= 0) break; addTo(b.inv, k, n); addTo(p.inv, k, -n); moved += n; }
+                    if (moved) st.fx.push({ k: 'txt', x: p.x, y: p.y - 0.6, text: `📦+${moved}`, t: 0, dur: 0.8 });
+                    if (!this.carried(p)) return done();
+                    return; // まだ残っている → 次の箱へ
+                }
+                case 'node': {
+                    const i = j.i, x = i % N, y = (i - x) / N, o = st.obj[i], D = NODE[o];
+                    if (!D || !this.canHit(p, o)) return done();
+                    const set = this.nodeAccess(i); if (!this.at(p, set)) { if (!this.goTo(p, set, x, y)) return; }
+                    if (this.room(p) <= 0) { p.job = { k: 'store' }; return; }
+                    p.working = true; p.face = x + 0.5 < p.x ? -1 : 1;
+                    const tool = I[p.eq[D.tool]], pow = (tool && tool.pow) || 1, iv = (tool ? 0.9 : 1.6) / this.workMul();
+                    p.workT += dt;
+                    if (p.workT >= iv) {
+                        p.workT -= iv;
+                        const n = Math.min(pow, st.amt[i], this.room(p));
+                        st.amt[i] -= n; addTo(p.inv, D.res, n); st.stats.gathered += n;
+                        st.fx.push({ k: 'txt', x: x + 0.5, y: y, text: `${I[D.res].ic}+${n}`, t: 0, dur: 0.7 });
+                        if (st.amt[i] <= 0) {
+                            st.obj[i] = D.rem; st.regrow[i] = { o, d: D.days }; this.tileDirty(i); this.accCache = new Map(); this.flowDirty = true; p.working = false;
+                            const cmdG = p.cmd && p.cmd.k === 'gather'; if (cmdG) p.cmd = null;
+                            p.job = cmdG || this.carried(p) >= this.capP(p) * 0.5 ? { k: 'store' } : null;
+                        }
+                        else if (this.room(p) <= 0) p.job = { k: 'store' };
                     }
-                }
-                return;
-            }
-            if (j.k === 'sleep') {
-                const b = this.bmap.get(j.b); if (!b) { p.job = null; return; }
-                const w = B[b.type].w || 1, h = B[b.type].h || 1, on = (x, y) => x >= b.x && x < b.x + w && y >= b.y && y < b.y + h;
-                if (!on(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, on, b.x, b.y)) return; }
-                p.sleeping = true; if (!this.isNight()) { p.sleeping = false; p.job = null; }
-                return;
-            }
-            if (j.k === 'huddle') { // 寝床がない: コアのそばで休む
-                const g = this.adj(st.core.x - 1, st.core.y - 1, 4, 4);
-                if (!g(Math.floor(p.x), Math.floor(p.y)) && !this.adj(st.core.x, st.core.y, 2, 2)(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, (x, y) => g(x, y) || this.adj(st.core.x, st.core.y, 2, 2)(x, y), st.core.x + 1, st.core.y + 1)) return; }
-                p.sleeping = true; if (!this.isNight()) { p.sleeping = false; p.job = null; }
-                return;
-            }
-            if (j.k === 'fight' || j.k === 'patrol') {
-                if (!this.isNight()) { p.job = null; return; }
-                const m = j.m && st.mons.find(q => q.id === j.m);
-                if (!m || m.hp <= 0) {
-                    const nj = this.guardJob(p); p.job = nj;
-                    if (nj.k === 'patrol') { const c = st.core, ring = (x, y) => Math.max(Math.abs(x + 0.5 - c.x - 1), Math.abs(y + 0.5 - c.y - 1)) <= 3.5 && !this.isCore(x, y); if (!ring(Math.floor(p.x), Math.floor(p.y)) && (!p.path || !p.path.length)) p.path = this.path(p.x, p.y, ring, c.x + 1, c.y + 1, 1500) || null; } // 見回り: コアのまわりへ
                     return;
                 }
-                const reach = p.weapon === 'bow' ? 4 : 0.9, d = Math.hypot(m.x - p.x, m.y - p.y);
-                if (d > reach) {
-                    p.re = (p.re || 0) - dt;
-                    if (!p.path || !p.path.length || p.re <= 0) { p.re = 0.6; const tx = Math.floor(m.x), ty = Math.floor(m.y); const pa = this.path(p.x, p.y, (x, y) => Math.hypot(x + 0.5 - m.x, y + 0.5 - m.y) <= Math.max(1, reach), tx, ty, 900); p.path = pa; if (!pa) p.job = null; }
+                case 'fetch': case 'equip': {
+                    const from = this.bmap.get(j.from); if (!from || !from.inv) return done();
+                    const set = this.access(from); if (!this.at(p, set)) { if (!this.goTo(p, set, from.x, from.y)) return; }
+                    if (j.k === 'equip') {
+                        if (!(from.inv[j.item] > 0)) return done();
+                        const slot = I[j.item].slot, old = p.eq[slot];
+                        addTo(from.inv, j.item, -1); p.eq[slot] = j.item;
+                        if (old) { if (this.free(from) > 0) addTo(from.inv, old, 1); else addTo(p.inv, old, 1); }
+                        st.fx.push({ k: 'txt', x: p.x, y: p.y - 0.6, text: `${I[j.item].ic} ${I[j.item].n}`, t: 0, dur: 1.1 });
+                        return done();
+                    }
+                    const n = Math.min(j.n, from.inv[j.item] || 0, this.room(p));
+                    if (n <= 0) return done();
+                    addTo(from.inv, j.item, -n); addTo(p.inv, j.item, n);
+                    p.job = { k: 'deliver', item: j.item, n, to: j.to, store: j.store };
                     return;
                 }
-                p.path = null; p.face = m.x < p.x ? -1 : 1;
-                if (p.cd <= 0) {
-                    const dmg = p.weapon === 'sword' ? 11 : p.weapon === 'bow' ? 7 : 4; p.cd = p.weapon === 'bow' ? 1 : 0.8; m.hp -= dmg; p.hit = 0.15;
-                    if (p.weapon === 'bow') st.shots.push({ x0: p.x, y0: p.y, x1: m.x, y1: m.y, t: 0, dur: 0.18, col: '#ffe08a' });
+                case 'deliver': {
+                    const to = this.bmap.get(j.to); if (!to) return done();
+                    const set = this.access(to); if (!this.at(p, set)) { if (!this.goTo(p, set, to.x, to.y)) return; }
+                    const have = Math.min(p.inv[j.item] || 0, j.n);
+                    if (j.store) { const n = Math.min(have, this.free(to)); if (n > 0) { addTo(to.inv, j.item, n); addTo(p.inv, j.item, -n); if (p.cmd && p.cmd.k === 'haul') p.cmd.n -= n; } return done(); }
+                    const s = this.sites().find(q => q.b === to); if (!s) return done();
+                    const want = Math.min(have, (s.need[j.item] || 0) - (s.got[j.item] || 0));
+                    if (want > 0) { addTo(s.got, j.item, want); addTo(p.inv, j.item, -want); }
+                    return done();
                 }
-                return;
+                case 'build': case 'repair': {
+                    const b = this.bmap.get(j.b); if (!b) return done();
+                    const set = this.access(b); if (!this.at(p, set)) { if (!this.goTo(p, set, b.x, b.y)) return; }
+                    p.working = true; p.face = b.x + 0.5 < p.x ? -1 : 1;
+                    const w = dt * this.workMul();
+                    if (j.k === 'repair') { b.hp = Math.min(b.maxHp, b.hp + w * 14); if (b.hp >= b.maxHp) done(); return; }
+                    if (!b.done) {
+                        const D = B[b.type]; if (!this.ready({ need: D.cost, got: b.got })) return done();
+                        b.prog += w; b.hp = Math.min(b.maxHp, Math.round(D.hp * (0.3 + 0.7 * b.prog / D.work)));
+                        if (b.prog >= D.work) { b.done = true; b.hp = b.maxHp; b.got = {}; st.stats.built++; this.rebuildOcc(); this.assignBeds(); snd('click', { gap: 40 }); this.emitStat(); done(); }
+                    } else if (b.up) {
+                        const T = B[b.up.to]; if (!this.ready({ need: T.cost, got: b.up.got })) return done();
+                        b.up.prog += w;
+                        if (b.up.prog >= T.work) { b.type = b.up.to; b.maxHp = T.hp; b.hp = T.hp; delete b.up; if (T.cap && !b.inv) b.inv = {}; st.stats.built++; this.rebuildOcc(); this.assignBeds(); this.log(`⬆ ${T.name}にグレードアップ！`); snd('click', { gap: 40 }); this.emitStat(); done(); }
+                    } else done();
+                    return;
+                }
+                case 'craft': {
+                    const b = this.bmap.get(j.b); if (!b || !b.batch) return done();
+                    const r = RC.find(x => x.id === b.batch.r); if (!this.ready({ need: r.in, got: b.batch.got })) return done();
+                    const set = this.access(b); if (!this.at(p, set)) { if (!this.goTo(p, set, b.x, b.y)) return; }
+                    p.working = true; b.batch.prog += dt * this.workMul();
+                    if (b.batch.prog >= r.work) {
+                        for (const k in r.out) addTo(b.out, k, r.out[k]);
+                        st.stats.crafted++; b.batch = null; const q = b.q[0]; if (q && q.r === r.id && --q.n <= 0) b.q.shift();
+                        this.emitStat(); done();
+                    }
+                    return;
+                }
+                case 'research': {
+                    const b = this.bmap.get(j.b), cur = st.research.cur && R.find(r => r.id === st.research.cur); if (!b || !cur) return done();
+                    const set = this.access(b); if (!this.at(p, set)) { if (!this.goTo(p, set, b.x, b.y)) return; }
+                    p.working = true; st.research.prog += dt * this.workMul();
+                    if (st.research.prog >= cur.pts) {
+                        st.research.done[cur.id] = true; st.research.cur = null; st.research.prog = 0; st.research.got = {};
+                        this.log(`🧪 研究「${cur.name}」ができた！ ${cur.desc}`); snd('achieve', { gap: 0 });
+                        if (cur.id === 'core') { const c = this.core(); c.maxHp += 300; c.hp += 300; }
+                        this.emitStat(); done();
+                    }
+                    return;
+                }
+                case 'take': {
+                    const b = this.bmap.get(j.b); if (!b || !b.out || !sum(b.out)) return done();
+                    const set = this.access(b); if (!this.at(p, set)) { if (!this.goTo(p, set, b.x, b.y)) return; }
+                    for (const k of Object.keys(b.out)) { const n = Math.min(b.out[k], this.room(p)); if (n <= 0) break; addTo(b.out, k, -n); addTo(p.inv, k, n); }
+                    p.job = { k: 'store' }; return;
+                }
+                case 'pickup': {
+                    const q = st.piles.find(x => x.id === j.id); if (!q) return done();
+                    const g = (x, y) => Math.abs(x + 0.5 - q.x) <= 1 && Math.abs(y + 0.5 - q.y) <= 1 && this.walk(x, y);
+                    if (!g(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, g, Math.floor(q.x), Math.floor(q.y))) return; }
+                    for (const k of Object.keys(q.inv)) { const n = Math.min(q.inv[k], this.room(p)); if (n <= 0) break; addTo(q.inv, k, -n); addTo(p.inv, k, n); }
+                    if (!sum(q.inv)) st.piles = st.piles.filter(x => x !== q);
+                    p.job = { k: 'store' }; return;
+                }
+                case 'sleep': {
+                    const b = this.bmap.get(j.b); if (!b || !this.isNight()) { p.cmd = null; return done(); }
+                    const [w, h] = this.dims(b), on = (x, y) => x >= b.x && x < b.x + w && y >= b.y && y < b.y + h;
+                    if (!on(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, on, b.x, b.y)) return; }
+                    p.sleeping = true; p.working = false;
+                    return;
+                }
+                case 'fight': case 'patrol': {
+                    if (!j.back && !this.isNight()) return done();
+                    const m = j.m && st.mons.find(q => q.id === j.m);
+                    if (!m || m.hp <= 0) {
+                        if (j.back || p.role !== 'guard') return done();
+                        const nj = this.guardJob(p); p.job = nj;
+                        if (nj.k === 'patrol') { const c = this.core(), ring = (x, y) => Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) <= 3 && this.walk(x, y); if (!ring(Math.floor(p.x), Math.floor(p.y)) && (!p.path || !p.path.length)) p.path = this.path(p.x, p.y, ring, c.x, c.y, 3000) || null; }
+                        return;
+                    }
+                    const W = I[p.eq.weapon] || {}, reach = W.rng || 1, d = Math.hypot(m.x - p.x, m.y - p.y);
+                    if (d > reach) {
+                        if (j.back && d > 3) return done();
+                        p.re = (p.re || 0) - dt;
+                        if (!p.path || !p.path.length || p.re <= 0) { p.re = 0.6; const pa = this.path(p.x, p.y, (x, y) => Math.hypot(x + 0.5 - m.x, y + 0.5 - m.y) <= Math.max(1, reach), Math.floor(m.x), Math.floor(m.y), 1500); p.path = pa; if (!pa) done(); }
+                        return;
+                    }
+                    p.path = null; p.face = m.x < p.x ? -1 : 1;
+                    if (p.cd <= 0) { m.hp -= W.atk || 2; m.hitT = 0.2; p.cd = W.rng ? 1 : 0.8; if (W.rng) st.shots.push({ x0: p.x, y0: p.y, x1: m.x, y1: m.y, t: 0, dur: 0.18, col: '#ffe08a' }); }
+                    return;
+                }
             }
-            p.job = null;
+            done();
         },
-        equip() { // 武器を防衛の人から順に
-            const st = this.st, order = st.ppl.filter(p => !p.weapon).sort((a, b) => (b.role === 'guard') - (a.role === 'guard'));
-            for (const p of order) { if (p.role !== 'guard') continue; if (st.weapons.bow > 0 && (st.weapons.sword <= 0 || p.id % 2)) { st.weapons.bow--; p.weapon = 'bow'; } else if (st.weapons.sword > 0) { st.weapons.sword--; p.weapon = 'sword'; } }
-        },
+        // 指示を出す（null で役わりの仕事にもどる）
+        order(p, cmd) { p.cmd = cmd; p.job = null; p.path = null; p.sleeping = false; p.working = false; p.think = 0; },
 
         // ---------------- 👾 モンスター ----------------
         monster(m, dt) {
-            const st = this.st, D = MON[m.k], c = st.core;
+            const st = this.st, D = MON[m.k], c = this.core();
             m.cd = Math.max(0, m.cd - dt); m.anim += dt * 4; m.hitT = Math.max(0, (m.hitT || 0) - dt);
-            const cx = c.x + 1, cy = c.y + 1, dc = Math.hypot(m.x - cx, m.y - cy);
-            // 近くの人をなぐる
-            const near = st.ppl.find(p => !p.down && !p.sleepSafe && Math.hypot(p.x - m.x, p.y - m.y) < 0.7);
-            if (near && m.cd <= 0) { near.hp -= D.dmg; m.cd = 1; near.hurt = 0.2; if (near.hp <= 0) { near.down = true; near.job = null; near.path = null; this.log(`💫 ${near.name} がたおれた（朝になると起きる）`); } return; }
-            if (dc < 1.6) { if (m.cd <= 0) { c.hp -= D.dmg; m.cd = 1; this.coreHit = 0.25; } return; }
+            const cx = c.x + 0.5, cy = c.y + 0.5, dc = Math.hypot(m.x - cx, m.y - cy);
+            // 近くの人をなぐる（家の中で寝ている人は安全・外で寝ている人は無防備で 1.5倍）
+            const near = st.ppl.find(p => !p.down && !this.safe(p) && Math.hypot(p.x - m.x, p.y - m.y) < 0.75);
+            if (near && m.cd <= 0) {
+                near.hp -= D.dmg * (near.sleeping ? 1.5 : 1); m.cd = 1; near.hurt = 0.2;
+                if (near.hp <= 0) { near.down = true; near.sleeping = false; near.job = null; near.path = null; if (sum(near.inv)) { this.pile(near.x, near.y, near.inv); near.inv = {}; } this.log(`💫 ${near.name} がたおれた（朝になると起きる）`); }
+                return;
+            }
+            if (dc < 1.25) { if (m.cd <= 0) { c.hp -= D.dmg; m.cd = 1; this.coreHit = 0.25; } return; }
             let tx, ty;
             if (D.fly || !this.fdist) { tx = cx; ty = cy; }
             else {
@@ -566,25 +814,25 @@
                 if (bi < 0) { tx = cx; ty = cy; }
                 else {
                     const bx = bi % N, by = (bi - bx) / N, b = this.bAt(bx, by);
-                    if (b && B[b.type].block && b.done) { // 壁をこわす
-                        if (m.cd <= 0) { b.hp -= D.dmg * (D.breaker || 1); m.cd = 1; b.hitT = 0.2; if (b.hp <= 0) this.destroy(b); }
-                        return;
-                    }
+                    if (b && b.type !== 'core' && this.blockM(b)) { if (m.cd <= 0) { b.hp -= D.dmg * (D.breaker || 1); m.cd = 1; b.hitT = 0.2; if (b.hp <= 0) this.destroy(b); } return; }
                     tx = bx + 0.5; ty = by + 0.5;
                 }
             }
             const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy) || 1, sp = D.spd * dt;
             m.x += dx / d * Math.min(sp, d); m.y += dy / d * Math.min(sp, d); m.face = dx < 0 ? -1 : 1;
-            // 罠
             const b = this.bAt(Math.floor(m.x), Math.floor(m.y));
-            if (b && b.type === 'trap' && b.done && !D.fly && (b.cd || 0) <= 0) { m.hp -= 20 * (st.research.done.trap2 ? 2 : 1); m.hitT = 0.2; b.cd = 0.8; b.hp -= 6; st.fx.push({ k: 'spark', x: m.x, y: m.y, t: 0, dur: 0.3 }); if (b.hp <= 0) this.destroy(b); }
+            if (b && B[b.type].trap && b.done && !D.fly && (b.cd || 0) <= 0) { m.hp -= B[b.type].trap; m.hitT = 0.2; b.cd = 0.8; b.hp -= 5; st.fx.push({ k: 'spark', x: m.x, y: m.y, t: 0, dur: 0.3 }); if (b.hp <= 0) this.destroy(b); }
         },
+        safe(p) { if (!p.sleeping) return false; const b = p.bed && this.bmap.get(p.bed); return !!(b && B[b.type].door && b.done); },
         destroy(b) {
-            const st = this.st; st.blds = st.blds.filter(x => x !== b);
+            const st = this.st, D = B[b.type];
+            const drop = {}; for (const k in b.inv || {}) addTo(drop, k, b.inv[k]); for (const k in b.out || {}) addTo(drop, k, b.out[k]);
+            st.blds = st.blds.filter(x => x !== b);
+            if (sum(drop)) this.pile(b.x + 0.5, b.y + 0.5, drop);
             st.fx.push({ k: 'puff', x: b.x + 0.5, y: b.y + 0.5, t: 0, dur: 0.6 });
-            st.ppl.forEach(p => { if (p.bed === b.id) p.bed = 0; });
+            st.ppl.forEach(p => { if (p.bed === b.id) { p.bed = 0; p.sleeping = false; } if (p.job && (p.job.to === b.id || p.job.from === b.id || p.job.b === b.id)) { p.job = null; p.path = null; } });
             this.rebuildOcc(); this.assignBeds();
-            this.log(`💥 ${B[b.type].name}がこわされた！`);
+            this.log(`💥 ${D.name}がこわされた！`);
         },
         defense(dt) {
             const st = this.st;
@@ -592,165 +840,164 @@
                 if (b.cd > 0) b.cd -= dt;
                 b.hitT = Math.max(0, (b.hitT || 0) - dt);
                 const D = B[b.type]; if (!D.range || !b.done || b.cd > 0) continue;
-                const cx = b.x + 0.5, cy = b.y + 0.5; let best = null;
+                const [w, h] = this.dims(b), cx = b.x + w / 2, cy = b.y + h / 2; let best = null;
                 for (const m of st.mons) { const d = Math.hypot(m.x - cx, m.y - cy); if (d <= D.range && (!best || d < best.d)) best = { m, d }; }
                 if (!best) continue;
                 b.cd = D.cd; const m = best.m;
                 if (D.splash) { for (const q of st.mons) if (Math.hypot(q.x - m.x, q.y - m.y) <= D.splash) { q.hp -= D.dmg; q.hitT = 0.2; } st.fx.push({ k: 'boom', x: m.x, y: m.y, t: 0, dur: 0.4 }); }
                 else { m.hp -= D.dmg; m.hitT = 0.2; }
-                st.shots.push({ x0: cx, y0: cy - 0.3, x1: m.x, y1: m.y, t: 0, dur: D.splash ? 0.3 : 0.15, col: D.splash ? '#ffb347' : '#fff3c4' });
+                st.shots.push({ x0: cx, y0: cy - 0.3, x1: m.x, y1: m.y, t: 0, dur: D.splash ? 0.3 : 0.15, col: D.splash ? '#ffb347' : b.type === 'ctower' ? '#c49bff' : '#fff3c4' });
             }
-            // コアも撃つ（はじめから少し・研究「コアの守り」で強く）
-            const c = st.core, strong = !!st.research.done.core; c.cd = Math.max(0, (c.cd || 0) - dt);
-            if (c.cd <= 0) { let best = null; for (const m of st.mons) { const d = Math.hypot(m.x - c.x - 1, m.y - c.y - 1); if (d <= 4.5 && (!best || d < best.d)) best = { m, d }; } if (best) { best.m.hp -= strong ? 12 : 5; best.m.hitT = 0.2; c.cd = strong ? 0.7 : 1.2; st.shots.push({ x0: c.x + 1, y0: c.y + 1, x1: best.m.x, y1: best.m.y, t: 0, dur: 0.15, col: '#9fe8ff' }); } }
-            // 家の中でねている人は安全
-            st.ppl.forEach(p => { const b = p.sleeping && p.bed && this.bmap.get(p.bed); p.sleepSafe = !!(b && B[b.type].block && b.done && this.isNight()); });
+            // コアも少しうつ（研究「コアの守り」で強く）
+            const c = this.core(); if (!c) return;
+            const strong = this.done('core'); c.cd = Math.max(0, (c.cd || 0) - dt);
+            if (c.cd <= 0) { let best = null; for (const m of st.mons) { const d = Math.hypot(m.x - c.x - 0.5, m.y - c.y - 0.5); if (d <= 4.5 && (!best || d < best.d)) best = { m, d }; } if (best) { best.m.hp -= strong ? 12 : 5; best.m.hitT = 0.2; c.cd = strong ? 0.7 : 1.2; st.shots.push({ x0: c.x + 0.5, y0: c.y + 0.5, x1: best.m.x, y1: best.m.y, t: 0, dur: 0.15, col: '#9fe8ff' }); } }
         },
 
         // ---------------- 🎨 描く ----------------
         tileDirty(i) { (this.dirtyTiles = this.dirtyTiles || []).push(i); },
         drawTile(x0, i) {
-            const st = this.st, x = i % N, y = (i - x) / N, px = x * TS, py = y * TS, t = st.ter[i], h = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+            const st = this.st, x = i % N, y = (i - x) / N, px = x * TS, py = y * TS, t = st.ter[i], h = ((x * 73856093) ^ (y * 19349663)) >>> 0, k = TS / 24;
             const v = (h % 13) / 13;
             x0.fillStyle = t === T_WATER ? '#2f7fd0' : t === T_SAND ? `hsl(45, 55%, ${68 + v * 4}%)` : t === T_DIRT ? `hsl(30, 35%, ${42 + v * 5}%)` : `hsl(${100 + v * 12}, 45%, ${40 + v * 5}%)`;
             x0.fillRect(px, py, TS, TS);
-            if (t === T_WATER) { x0.strokeStyle = 'rgba(255,255,255,0.35)'; x0.lineWidth = 1.2; x0.beginPath(); x0.moveTo(px + 4, py + 9 + v * 6); x0.quadraticCurveTo(px + 12, py + 5 + v * 6, px + 20, py + 9 + v * 6); x0.stroke(); }
-            else if (t === T_GRASS && h % 5 === 0) { x0.strokeStyle = 'rgba(30,80,20,0.5)'; x0.lineWidth = 1; x0.beginPath(); x0.moveTo(px + 6 + v * 10, py + 18); x0.lineTo(px + 7 + v * 10, py + 13); x0.moveTo(px + 9 + v * 10, py + 18); x0.lineTo(px + 11 + v * 10, py + 14); x0.stroke(); }
-            const o = st.obj[i];
+            if (t === T_WATER && h % 3 === 0) { x0.strokeStyle = 'rgba(255,255,255,0.35)'; x0.lineWidth = 1; x0.beginPath(); x0.moveTo(px + 3, py + 7 + v * 4); x0.quadraticCurveTo(px + 8, py + 4 + v * 4, px + 13, py + 7 + v * 4); x0.stroke(); }
+            const o = st.obj[i], P = (a, b) => [px + a * k, py + b * k];
             if (o === O_TREE) {
-                x0.fillStyle = '#6b4423'; x0.fillRect(px + 10, py + 13, 4, 9);
-                x0.fillStyle = '#1f6b2e'; x0.beginPath(); x0.arc(px + 12, py + 10, 9, 0, Math.PI * 2); x0.fill();
-                x0.fillStyle = '#2f8f3e'; x0.beginPath(); x0.arc(px + 10, py + 8, 5.5, 0, Math.PI * 2); x0.fill();
-                x0.strokeStyle = '#123d1b'; x0.lineWidth = 1.2; x0.beginPath(); x0.arc(px + 12, py + 10, 9, 0, Math.PI * 2); x0.stroke();
+                x0.fillStyle = '#6b4423'; x0.fillRect(px + 10 * k, py + 13 * k, 4 * k, 9 * k);
+                x0.fillStyle = '#1f6b2e'; x0.beginPath(); x0.arc(...P(12, 10), 9 * k, 0, Math.PI * 2); x0.fill();
+                x0.fillStyle = '#2f8f3e'; x0.beginPath(); x0.arc(...P(10, 8), 5.5 * k, 0, Math.PI * 2); x0.fill();
+            } else if (o === O_STUMP) {
+                x0.fillStyle = '#6b4423'; x0.beginPath(); x0.ellipse(...P(12, 15), 5 * k, 3.5 * k, 0, 0, Math.PI * 2); x0.fill(); x0.fillStyle = '#c8955a'; x0.beginPath(); x0.ellipse(...P(12, 14), 4 * k, 2.6 * k, 0, 0, Math.PI * 2); x0.fill();
             } else if (o === O_BUSH || o === O_BUSH0) {
-                x0.fillStyle = '#2e7d32'; x0.beginPath(); x0.arc(px + 8, py + 14, 6, 0, Math.PI * 2); x0.arc(px + 16, py + 14, 6, 0, Math.PI * 2); x0.arc(px + 12, py + 9, 6, 0, Math.PI * 2); x0.fill();
-                if (o === O_BUSH) { x0.fillStyle = '#ff3b4f'; [[8, 12], [15, 15], [12, 8], [17, 10], [9, 17]].forEach(([a, b]) => { x0.beginPath(); x0.arc(px + a, py + b, 1.9, 0, Math.PI * 2); x0.fill(); }); }
-            } else if (o === O_ROCK || o === O_ORE) {
-                x0.fillStyle = '#8d95a3'; x0.beginPath(); x0.moveTo(px + 3, py + 20); x0.lineTo(px + 6, py + 8); x0.lineTo(px + 13, py + 4); x0.lineTo(px + 20, py + 9); x0.lineTo(px + 21, py + 20); x0.closePath(); x0.fill();
-                x0.strokeStyle = '#5b6372'; x0.lineWidth = 1.2; x0.stroke();
-                x0.fillStyle = 'rgba(255,255,255,0.25)'; x0.beginPath(); x0.moveTo(px + 7, py + 9); x0.lineTo(px + 13, py + 5); x0.lineTo(px + 12, py + 11); x0.closePath(); x0.fill();
-                if (o === O_ORE) { x0.fillStyle = '#e8a25a'; [[9, 14], [15, 12], [13, 17], [17, 16]].forEach(([a, b]) => x0.fillRect(px + a - 1.5, py + b - 1.5, 3, 3)); }
+                x0.fillStyle = o === O_BUSH ? '#3f9d43' : '#8a8a4a'; x0.beginPath(); x0.arc(...P(8, 14), 6 * k, 0, Math.PI * 2); x0.arc(...P(16, 14), 6 * k, 0, Math.PI * 2); x0.arc(...P(12, 9), 6 * k, 0, Math.PI * 2); x0.fill();
+                if (o === O_BUSH) { x0.strokeStyle = '#d9f5b0'; x0.lineWidth = 1; x0.beginPath(); x0.moveTo(...P(8, 14)); x0.lineTo(...P(11, 9)); x0.moveTo(...P(14, 15)); x0.lineTo(...P(16, 11)); x0.stroke(); }
+            } else if (o === O_RUBBLE) {
+                x0.fillStyle = '#8d95a3'; [[7, 15, 3], [13, 13, 2.5], [16, 17, 2.2], [10, 18, 2]].forEach(([a, b, r]) => { x0.beginPath(); x0.arc(...P(a, b), r * k, 0, Math.PI * 2); x0.fill(); });
+            } else if (NODE[o]) {
+                x0.fillStyle = o === O_COAL ? '#4a4e58' : o === O_CRYS ? '#6a5a9a' : '#8d95a3'; x0.beginPath(); x0.moveTo(...P(3, 20)); x0.lineTo(...P(6, 8)); x0.lineTo(...P(13, 4)); x0.lineTo(...P(20, 9)); x0.lineTo(...P(21, 20)); x0.closePath(); x0.fill();
+                x0.strokeStyle = 'rgba(0,0,0,0.45)'; x0.lineWidth = 1; x0.stroke();
+                const sp = { [O_IRON]: '#e8a25a', [O_GOLD]: '#ffd94a', [O_COAL]: '#15171c', [O_CRYS]: '#c9a4ff' }[o];
+                if (sp) { x0.fillStyle = sp; [[9, 14], [15, 12], [13, 17], [17, 16]].forEach(([a, b]) => x0.fillRect(px + (a - 1.5) * k, py + (b - 1.5) * k, 3 * k, 3 * k)); }
             }
         },
         renderMap() {
-            const st = this.st;
             if (!this.mapCv) { this.mapCv = document.createElement('canvas'); this.mapCv.width = N * TS; this.mapCv.height = N * TS; }
             const x0 = this.mapCv.getContext('2d');
             if (this.mapDirty) { for (let i = 0; i < N * N; i++) this.drawTile(x0, i); this.mapDirty = false; this.dirtyTiles = []; }
             else if (this.dirtyTiles && this.dirtyTiles.length) { this.dirtyTiles.forEach(i => this.drawTile(x0, i)); this.dirtyTiles = []; }
         },
         layout() {
-            const c = this.el.cv, r = c.parentElement.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
-            const w = Math.max(200, Math.floor(r.width)), h = Math.max(200, Math.floor(r.height));
+            const c = this.el.cv, r = this.el.view.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+            const w = Math.max(200, Math.floor(r.width)), h = Math.max(150, Math.floor(r.height));
+            if (this.W === w && this.H === h && this.dpr === dpr) return;
             c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px';
             this.W = w; this.H = h; this.dpr = dpr;
         },
         toScreen(x, y) { const z = this.cam.z * TS; return [(x - this.cam.x) * z + this.W / 2, (y - this.cam.y) * z + this.H / 2]; },
         toWorld(sx, sy) { const z = this.cam.z * TS; return [(sx - this.W / 2) / z + this.cam.x, (sy - this.H / 2) / z + this.cam.y]; },
         draw() {
-            const st = this.st, c = this.el.cv, x = c.getContext('2d'); if (!st) return;
+            const st = this.st, c = this.el.cv, x = c.getContext('2d'); if (!st || !this.W) return;
             this.renderMap();
             const z = this.cam.z, S = TS * z, now = performance.now() / 1000;
             x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
             x.fillStyle = '#123'; x.fillRect(0, 0, this.W, this.H);
             const [ox, oy] = this.toScreen(0, 0);
-            x.imageSmoothingEnabled = z < 1.2;
-            x.drawImage(this.mapCv, ox, oy, N * S, N * S);
-            x.imageSmoothingEnabled = true;
-            const W2 = this.W, H2 = this.H, vis = (wx, wy, r) => { const [sx, sy] = this.toScreen(wx, wy); return sx > -r * S && sy > -r * S && sx < W2 + r * S && sy < H2 + r * S; };
-            // コア
-            { const cc = st.core, [sx, sy] = this.toScreen(cc.x, cc.y), pul = 0.5 + 0.5 * Math.sin(now * 3);
-                x.fillStyle = '#3b3f5c'; x.fillRect(sx + S * 0.1, sy + S * 0.1, S * 1.8, S * 1.8);
-                const g = x.createRadialGradient(sx + S, sy + S, S * 0.1, sx + S, sy + S, S * 0.9); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, '#7fe3ff'); g.addColorStop(1, 'rgba(60,140,255,0.2)');
-                x.fillStyle = g; x.beginPath(); x.moveTo(sx + S, sy + S * 0.15); x.lineTo(sx + S * 1.7, sy + S); x.lineTo(sx + S, sy + S * 1.85); x.lineTo(sx + S * 0.3, sy + S); x.closePath(); x.fill();
-                x.strokeStyle = `rgba(160,240,255,${0.5 + pul * 0.5})`; x.lineWidth = 2; x.stroke();
-                if (this.coreHit > 0) { x.fillStyle = 'rgba(255,60,60,0.45)'; x.fillRect(sx, sy, S * 2, S * 2); }
-                this.bar(x, sx + S * 0.1, sy - S * 0.22, S * 1.8, cc.hp / cc.maxHp, '#7fe3ff'); }
-            // 建物
+            x.imageSmoothingEnabled = z < 1.6; x.drawImage(this.mapCv, ox, oy, N * S, N * S); x.imageSmoothingEnabled = true;
+            const vis = (wx, wy, r) => { const [sx, sy] = this.toScreen(wx, wy); return sx > -r * S && sy > -r * S && sx < this.W + r * S && sy < this.H + r * S; };
+            // 掘っている途中の木・岩ののこり
+            for (const p of st.ppl) if (p.job && p.job.k === 'node' && p.working) { const i = p.job.i, D = NODE[st.obj[i]]; if (D) { const tx = i % N, ty = (i - tx) / N, [sx, sy] = this.toScreen(tx, ty); this.bar(x, sx + 1, sy - 4, S - 2, st.amt[i] / D.hp, '#ffd94a'); } }
+            for (const q of st.piles) { if (!vis(q.x, q.y, 1)) continue; const [sx, sy] = this.toScreen(q.x, q.y); x.fillStyle = '#c8a46a'; x.beginPath(); x.ellipse(sx, sy + S * 0.1, S * 0.3, S * 0.22, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1; x.stroke(); x.fillStyle = '#8a6a3a'; x.fillRect(sx - S * 0.06, sy - S * 0.2, S * 0.12, S * 0.14); }
             for (const b of st.blds) { if (!vis(b.x, b.y, 3)) continue; this.drawB(x, b, S, now); }
-            // 人
             for (const p of st.ppl) { if (!vis(p.x, p.y, 2)) continue; this.drawP(x, p, S, now); }
-            // モンスター
-            for (const m of st.mons) { if (!vis(m.x, m.y, 2)) continue; this.drawM(x, m, S, now); }
-            // 弾・つぶ
-            for (const s of st.shots) { const k = s.t / s.dur, [ax, ay] = this.toScreen(s.x0, s.y0), [bx, by] = this.toScreen(s.x1, s.y1); x.strokeStyle = s.col; x.lineWidth = Math.max(1.5, S * 0.07); x.globalAlpha = 1 - k * 0.5; x.beginPath(); const hx = ax + (bx - ax) * k, hy = ay + (by - ay) * k; x.moveTo(ax + (bx - ax) * Math.max(0, k - 0.35), ay + (by - ay) * Math.max(0, k - 0.35)); x.lineTo(hx, hy); x.stroke(); x.globalAlpha = 1; }
+            for (const m of st.mons) { if (!vis(m.x, m.y, 2)) continue; this.drawM(x, m, S); }
+            for (const s of st.shots) { const k = s.t / s.dur, [ax, ay] = this.toScreen(s.x0, s.y0), [bx, by] = this.toScreen(s.x1, s.y1); x.strokeStyle = s.col; x.lineWidth = Math.max(1.5, S * 0.08); x.globalAlpha = 1 - k * 0.5; x.beginPath(); x.moveTo(ax + (bx - ax) * Math.max(0, k - 0.35), ay + (by - ay) * Math.max(0, k - 0.35)); x.lineTo(ax + (bx - ax) * k, ay + (by - ay) * k); x.stroke(); x.globalAlpha = 1; }
             for (const f of st.fx) {
                 const k = f.t / f.dur, [sx, sy] = this.toScreen(f.x, f.y);
-                if (f.k === 'txt') { x.globalAlpha = 1 - k; x.font = `bold ${Math.max(11, S * 0.42)}px sans-serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(f.text, sx, sy - k * S * 0.6); x.fillStyle = '#fff3b0'; x.fillText(f.text, sx, sy - k * S * 0.6); x.globalAlpha = 1; }
+                if (f.k === 'txt') { x.globalAlpha = 1 - k; x.font = `bold ${Math.max(10, S * 0.45)}px sans-serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(f.text, sx, sy - k * S * 0.6); x.fillStyle = '#fff3b0'; x.fillText(f.text, sx, sy - k * S * 0.6); x.globalAlpha = 1; }
                 else if (f.k === 'puff') { x.globalAlpha = 1 - k; x.fillStyle = '#e8e2f0'; for (let i = 0; i < 5; i++) { const a = i * 1.26; x.beginPath(); x.arc(sx + Math.cos(a) * S * 0.4 * k, sy + Math.sin(a) * S * 0.4 * k, S * 0.16 * (1 - k * 0.5), 0, Math.PI * 2); x.fill(); } x.globalAlpha = 1; }
                 else if (f.k === 'boom') { x.globalAlpha = 1 - k; x.fillStyle = '#ffb347'; x.beginPath(); x.arc(sx, sy, S * 1.4 * (0.3 + k), 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
                 else if (f.k === 'spark') { x.strokeStyle = `rgba(255,240,180,${1 - k})`; x.lineWidth = 2; for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + Math.cos(a) * S * 0.5 * (0.4 + k), sy + Math.sin(a) * S * 0.5 * (0.4 + k)); x.stroke(); } }
             }
-            // 置く場所の見本
-            if (this.tool && this.hover && this.tool !== 'del') {
+            // 置く場所の見本・指示の場所
+            if (this.tool && this.hover && B[this.tool]) {
                 const D = B[this.tool], [hx, hy] = this.hover, ok = !this.canPlace(this.tool, hx, hy), [sx, sy] = this.toScreen(hx, hy);
                 x.fillStyle = ok ? 'rgba(120,255,140,0.35)' : 'rgba(255,80,80,0.35)'; x.fillRect(sx, sy, S * (D.w || 1), S * (D.h || 1));
                 x.strokeStyle = ok ? '#7bed9f' : '#ff6b81'; x.lineWidth = 2; x.strokeRect(sx, sy, S * (D.w || 1), S * (D.h || 1));
                 if (D.range) { x.strokeStyle = 'rgba(255,255,255,0.4)'; x.setLineDash([5, 4]); x.beginPath(); x.arc(sx + S / 2, sy + S / 2, D.range * S, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
-            }
-            if (this.sel && this.sel.b) { const b = this.bmap.get(this.sel.b); if (b) { const D = B[b.type], [sx, sy] = this.toScreen(b.x, b.y); x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.strokeRect(sx - 1, sy - 1, S * (D.w || 1) + 2, S * (D.h || 1) + 2); if (D.range) { x.strokeStyle = 'rgba(255,215,0,0.5)'; x.setLineDash([5, 4]); x.beginPath(); x.arc(sx + S / 2, sy + S / 2, D.range * S, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); } } }
-            // 夜（明かりのまわりだけ明るい）
+            } else if (this.tool && this.hover) { const [hx, hy] = this.hover, [sx, sy] = this.toScreen(hx, hy); x.strokeStyle = '#ffd94a'; x.lineWidth = 2; x.setLineDash([4, 3]); x.strokeRect(sx + 1, sy + 1, S - 2, S - 2); x.setLineDash([]); }
+            // 選んだ人の行き先・選んだ建物
+            if (this.sel && this.sel.p) { const p = st.ppl.find(q => q.id === this.sel.p); if (p && p.cmd && p.cmd.x !== undefined) { const [sx, sy] = this.toScreen(p.cmd.x + 0.5, p.cmd.y + 0.5); x.font = `${Math.max(12, S * 0.8)}px sans-serif`; x.textAlign = 'center'; x.fillText('📍', sx, sy); } }
+            if (this.sel && this.sel.b) { const b = this.bmap.get(this.sel.b); if (b) { const [w, h] = this.dims(b), [sx, sy] = this.toScreen(b.x, b.y); x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.strokeRect(sx - 1, sy - 1, S * w + 2, S * h + 2); const D = B[b.type]; if (D.range) { x.strokeStyle = 'rgba(255,215,0,0.5)'; x.setLineDash([5, 4]); x.beginPath(); x.arc(sx + S * w / 2, sy + S * h / 2, D.range * S, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); } } }
             this.drawNight(x, S);
         },
-        bar(x, sx, sy, w, f, col) { x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(sx, sy, w, Math.max(3, w * 0.08)); x.fillStyle = col; x.fillRect(sx + 1, sy + 1, Math.max(0, (w - 2) * Math.max(0, Math.min(1, f))), Math.max(1, w * 0.08 - 2)); },
+        bar(x, sx, sy, w, f, col) { const h = Math.max(3, Math.min(6, w * 0.1)); x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(sx, sy, w, h); x.fillStyle = col; x.fillRect(sx + 1, sy + 1, Math.max(0, (w - 2) * Math.max(0, Math.min(1, f))), h - 2); },
         drawB(x, b, S, now) {
-            const D = B[b.type], [sx, sy] = this.toScreen(b.x, b.y), w = (D.w || 1) * S, h = (D.h || 1) * S;
-            x.globalAlpha = b.done ? 1 : 0.5;
-            const t = b.type;
-            if (t === 'wall' || t === 'swall') { x.fillStyle = t === 'wall' ? '#8a5a2b' : '#8d95a3'; x.fillRect(sx + 1, sy + 1, S - 2, S - 2); x.strokeStyle = t === 'wall' ? '#5a3410' : '#5b6372'; x.lineWidth = Math.max(1, S * 0.06); x.strokeRect(sx + 1, sy + 1, S - 2, S - 2); x.beginPath(); if (t === 'wall') { x.moveTo(sx + S * 0.33, sy + 1); x.lineTo(sx + S * 0.33, sy + S - 1); x.moveTo(sx + S * 0.66, sy + 1); x.lineTo(sx + S * 0.66, sy + S - 1); } else { x.moveTo(sx + 1, sy + S / 2); x.lineTo(sx + S - 1, sy + S / 2); x.moveTo(sx + S / 2, sy + 1); x.lineTo(sx + S / 2, sy + S / 2); } x.stroke(); }
-            else if (t === 'door') { x.fillStyle = '#b07d3a'; x.fillRect(sx + S * 0.12, sy + 1, S * 0.76, S - 2); x.strokeStyle = '#5a3410'; x.lineWidth = Math.max(1, S * 0.06); x.strokeRect(sx + S * 0.12, sy + 1, S * 0.76, S - 2); x.fillStyle = '#ffd94a'; x.beginPath(); x.arc(sx + S * 0.7, sy + S * 0.55, S * 0.06, 0, Math.PI * 2); x.fill(); }
-            else if (t === 'bed') { x.fillStyle = '#4a7fd6'; x.fillRect(sx + S * 0.15, sy + S * 0.1, S * 0.7, S * 0.8); x.fillStyle = '#fff'; x.fillRect(sx + S * 0.22, sy + S * 0.14, S * 0.56, S * 0.22); }
-            else if (t === 'house') { x.fillStyle = '#e8d2a8'; x.fillRect(sx + 2, sy + h * 0.35, w - 4, h * 0.63); x.fillStyle = '#c0392b'; x.beginPath(); x.moveTo(sx, sy + h * 0.4); x.lineTo(sx + w / 2, sy + 2); x.lineTo(sx + w, sy + h * 0.4); x.closePath(); x.fill(); x.fillStyle = '#8a5a2b'; x.fillRect(sx + w * 0.42, sy + h * 0.66, w * 0.16, h * 0.32); x.fillStyle = '#ffe9a0'; x.fillRect(sx + w * 0.16, sy + h * 0.52, w * 0.16, h * 0.14); x.fillRect(sx + w * 0.68, sy + h * 0.52, w * 0.16, h * 0.14); }
-            else if (t === 'farm') { x.fillStyle = '#6b4a2b'; x.fillRect(sx + 1, sy + 1, S - 2, S - 2); const ripe = b.grow >= 1; x.fillStyle = ripe ? '#f2c94c' : `rgb(${90 + b.grow * 80},${170 + b.grow * 30},70)`; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { x.beginPath(); x.arc(sx + S * (0.22 + i * 0.28), sy + S * (0.32 + j * 0.38), S * (0.06 + b.grow * 0.06), 0, Math.PI * 2); x.fill(); } }
-            else if (t === 'store') { x.fillStyle = '#c8893c'; x.fillRect(sx + S * 0.1, sy + S * 0.15, S * 0.8, S * 0.7); x.strokeStyle = '#6b4423'; x.lineWidth = Math.max(1, S * 0.06); x.strokeRect(sx + S * 0.1, sy + S * 0.15, S * 0.8, S * 0.7); x.beginPath(); x.moveTo(sx + S * 0.1, sy + S * 0.15); x.lineTo(sx + S * 0.9, sy + S * 0.85); x.moveTo(sx + S * 0.9, sy + S * 0.15); x.lineTo(sx + S * 0.1, sy + S * 0.85); x.stroke(); }
-            else if (t === 'torch') { x.fillStyle = '#6b4423'; x.fillRect(sx + S * 0.44, sy + S * 0.4, S * 0.12, S * 0.5); const fl = 0.8 + 0.2 * Math.sin(now * 12 + b.id); x.fillStyle = '#ffb347'; x.beginPath(); x.ellipse(sx + S / 2, sy + S * 0.32, S * 0.14 * fl, S * 0.22 * fl, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = '#fff3b0'; x.beginPath(); x.ellipse(sx + S / 2, sy + S * 0.36, S * 0.06, S * 0.1, 0, 0, Math.PI * 2); x.fill(); }
-            else if (t === 'lab' || t === 'shop') {
-                x.fillStyle = t === 'lab' ? '#3d6f9e' : '#7a5a3a'; x.fillRect(sx + 2, sy + 2, w - 4, h - 4); x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = Math.max(1, S * 0.06); x.strokeRect(sx + 2, sy + 2, w - 4, h - 4);
-                x.font = `${Math.round(S * 0.9)}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t === 'lab' ? '🧪' : '🔧', sx + w / 2, sy + h / 2); x.textBaseline = 'alphabetic';
-                const busy = this.st.ppl.some(p => p.working && p.job && p.job.b === b.id); if (busy) { x.fillStyle = 'rgba(255,255,255,0.7)'; x.beginPath(); x.arc(sx + w * 0.85, sy + h * 0.15, S * 0.08 + Math.sin(now * 6) * S * 0.03, 0, Math.PI * 2); x.fill(); }
+            const D = B[b.type], [sx, sy] = this.toScreen(b.x, b.y), [W1, H1] = this.dims(b), w = W1 * S, h = H1 * S, t = b.type, lw = Math.max(1, S * 0.07);
+            x.globalAlpha = b.done ? 1 : 0.45;
+            const box = (fill, line) => { x.fillStyle = fill; x.fillRect(sx + 1, sy + 1, w - 2, h - 2); x.strokeStyle = line; x.lineWidth = lw; x.strokeRect(sx + 1, sy + 1, w - 2, h - 2); };
+            const icon = (s) => { x.font = `${Math.round(Math.min(w, h) * 0.6)}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, sx + w / 2, sy + h / 2 + 1); x.textBaseline = 'alphabetic'; };
+            if (t === 'core') { // 💎 背景なし（ダイヤだけ）
+                const pul = 0.5 + 0.5 * Math.sin(now * 3), cx = sx + S / 2, cy = sy + S / 2;
+                const g = x.createRadialGradient(cx, cy, S * 0.05, cx, cy, S * 0.55); g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#7fe3ff'); g.addColorStop(1, 'rgba(60,140,255,0.35)');
+                x.beginPath(); x.moveTo(cx, sy + S * 0.02); x.lineTo(sx + S * 0.88, cy); x.lineTo(cx, sy + S * 0.98); x.lineTo(sx + S * 0.12, cy); x.closePath();
+                x.fillStyle = g; x.fill(); x.strokeStyle = `rgba(160,240,255,${0.5 + pul * 0.5})`; x.lineWidth = Math.max(1.5, S * 0.08); x.stroke();
+                if (this.coreHit > 0) { x.fillStyle = 'rgba(255,60,60,0.5)'; x.fill(); }
+                this.bar(x, sx - S * 0.2, sy - S * 0.3, S * 1.4, b.hp / b.maxHp, '#7fe3ff');
+                const f = this.used(b) / B.core.cap; x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(sx - S * 0.2, sy + S * 1.05, S * 1.4, 3); x.fillStyle = f >= 1 ? '#ff6b81' : '#ffd94a'; x.fillRect(sx - S * 0.2, sy + S * 1.05, S * 1.4 * Math.min(1, f), 3);
+                if (!this.access(b).size) { x.font = `${Math.round(S * 0.6)}px sans-serif`; x.textAlign = 'center'; x.fillText('⚠', sx + S / 2, sy - S * 0.4); }
             }
-            else if (t === 'trap') { x.fillStyle = '#5b4a3a'; x.fillRect(sx + S * 0.15, sy + S * 0.15, S * 0.7, S * 0.7); x.fillStyle = '#d6dbe6'; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx = sx + S * (0.27 + i * 0.23), cy = sy + S * (0.3 + j * 0.23); x.beginPath(); x.moveTo(cx - S * 0.06, cy + S * 0.05); x.lineTo(cx, cy - S * 0.08); x.lineTo(cx + S * 0.06, cy + S * 0.05); x.closePath(); x.fill(); } }
-            else if (t === 'tower' || t === 'cannon') {
-                x.fillStyle = t === 'tower' ? '#8a5a2b' : '#5b6372'; x.beginPath(); x.arc(sx + S / 2, sy + S / 2, S * 0.42, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = Math.max(1, S * 0.06); x.stroke();
-                x.fillStyle = t === 'tower' ? '#e8c07a' : '#2a2f3c'; x.beginPath(); x.arc(sx + S / 2, sy + S / 2, S * 0.2, 0, Math.PI * 2); x.fill();
-            }
+            else if (/wall$/.test(t)) { const col = { wall: ['#8a5a2b', '#5a3410'], swall: ['#8d95a3', '#5b6372'], bwall: ['#c8643c', '#7a3a1e'], iwall: ['#9aa6b8', '#56606f'], stwall: ['#6c8cff', '#2a3a8a'] }[t]; box(col[0], col[1]); x.beginPath(); x.moveTo(sx + 1, sy + S / 2); x.lineTo(sx + S - 1, sy + S / 2); x.moveTo(sx + S / 2, sy + 1); x.lineTo(sx + S / 2, sy + S / 2); x.stroke(); }
+            else if (t === 'door' || t === 'idoor') { x.fillStyle = t === 'door' ? '#b07d3a' : '#8d95a3'; x.fillRect(sx + S * 0.12, sy + 1, S * 0.76, S - 2); x.strokeStyle = '#3a2a1a'; x.lineWidth = lw; x.strokeRect(sx + S * 0.12, sy + 1, S * 0.76, S - 2); x.fillStyle = '#ffd94a'; x.beginPath(); x.arc(sx + S * 0.7, sy + S * 0.55, S * 0.06, 0, Math.PI * 2); x.fill(); }
+            else if (t === 'bed' || t === 'bunk') { x.fillStyle = t === 'bed' ? '#4a7fd6' : '#7a5ad6'; x.fillRect(sx + S * 0.15, sy + S * 0.1, S * 0.7, S * 0.8); x.fillStyle = '#fff'; x.fillRect(sx + S * 0.22, sy + S * 0.14, S * 0.56, S * 0.2); if (t === 'bunk') { x.strokeStyle = '#fff'; x.lineWidth = lw; x.beginPath(); x.moveTo(sx + S * 0.15, sy + S * 0.5); x.lineTo(sx + S * 0.85, sy + S * 0.5); x.stroke(); } }
+            else if (t === 'house' || t === 'shouse') { x.fillStyle = t === 'house' ? '#e8d2a8' : '#c8c0b4'; x.fillRect(sx + 2, sy + h * 0.35, w - 4, h * 0.63); x.fillStyle = t === 'house' ? '#c0392b' : '#5b6372'; x.beginPath(); x.moveTo(sx, sy + h * 0.4); x.lineTo(sx + w / 2, sy + 2); x.lineTo(sx + w, sy + h * 0.4); x.closePath(); x.fill(); x.fillStyle = '#8a5a2b'; x.fillRect(sx + w * 0.42, sy + h * 0.66, w * 0.16, h * 0.32); x.fillStyle = '#ffe9a0'; x.fillRect(sx + w * 0.16, sy + h * 0.52, w * 0.16, h * 0.14); x.fillRect(sx + w * 0.68, sy + h * 0.52, w * 0.16, h * 0.14); }
+            else if (t === 'torch' || t === 'lamp') { x.fillStyle = t === 'torch' ? '#6b4423' : '#5b6372'; x.fillRect(sx + S * 0.44, sy + S * 0.4, S * 0.12, S * 0.5); const fl = 0.8 + 0.2 * Math.sin(now * 12 + b.id); x.fillStyle = t === 'torch' ? '#ffb347' : '#fff3a0'; x.beginPath(); x.ellipse(sx + S / 2, sy + S * 0.32, S * 0.15 * fl, S * 0.2 * fl, 0, 0, Math.PI * 2); x.fill(); }
+            else if (t === 'trap' || t === 'itrap') { x.fillStyle = '#5b4a3a'; x.fillRect(sx + S * 0.15, sy + S * 0.15, S * 0.7, S * 0.7); x.fillStyle = t === 'trap' ? '#d6dbe6' : '#9fe8ff'; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx = sx + S * (0.27 + i * 0.23), cy = sy + S * (0.3 + j * 0.23); x.beginPath(); x.moveTo(cx - S * 0.06, cy + S * 0.05); x.lineTo(cx, cy - S * 0.08); x.lineTo(cx + S * 0.06, cy + S * 0.05); x.closePath(); x.fill(); } }
+            else if (t === 'tower' || t === 'itower' || t === 'ctower' || t === 'cannon') { const col = { tower: ['#8a5a2b', '#e8c07a'], itower: ['#8d95a3', '#e6ecf3'], ctower: ['#6a5a9a', '#c9a4ff'], cannon: ['#5b6372', '#2a2f3c'] }[t]; x.fillStyle = col[0]; x.beginPath(); x.arc(sx + S / 2, sy + S / 2, S * 0.44, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = lw; x.stroke(); x.fillStyle = col[1]; x.beginPath(); x.arc(sx + S / 2, sy + S / 2, S * 0.2, 0, Math.PI * 2); x.fill(); }
+            else if (t === 'box' || t === 'ibox' || t === 'ware') { box(t === 'box' ? '#c8893c' : t === 'ibox' ? '#8d95a3' : '#a0703a', '#4a2c17'); x.fillStyle = '#ffd94a'; x.fillRect(sx + w * 0.42, sy + h * 0.38, w * 0.16, h * 0.2); if (b.done) { const f = this.used(b) / B[t].cap; x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(sx + 2, sy + h - 4, w - 4, 3); x.fillStyle = f >= 1 ? '#ff6b81' : '#7bed9f'; x.fillRect(sx + 2, sy + h - 4, (w - 4) * Math.min(1, f), 3); if (!this.access(b).size) { x.font = `${Math.round(S * 0.6)}px sans-serif`; x.textAlign = 'center'; x.fillText('⚠', sx + w / 2, sy - 2); } } }
+            else if (t === 'spring') { x.fillStyle = '#9aa3b2'; x.beginPath(); x.ellipse(sx + S / 2, sy + S * 0.6, S * 0.42, S * 0.3, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = `rgba(95,216,255,${0.7 + 0.3 * Math.sin(now * 3)})`; x.beginPath(); x.ellipse(sx + S / 2, sy + S * 0.58, S * 0.3, S * 0.18, 0, 0, Math.PI * 2); x.fill(); }
+            else { box({ market: '#e8a0a0', bench: '#a86b32', saw: '#b08a5a', kiln: '#a0603a', loom: '#c08ac0', furn: '#7a5a5a', anvil: '#5b6372', magic: '#6a5a9a', lab: '#3d6f9e' }[t] || '#777', 'rgba(0,0,0,0.5)'); icon(D.ic); const busy = this.st.ppl.some(p => p.working && p.job && p.job.b === b.id && (p.job.k === 'craft' || p.job.k === 'research')); if (busy) { x.fillStyle = 'rgba(255,255,255,0.8)'; x.beginPath(); x.arc(sx + w * 0.85, sy + h * 0.15, S * 0.08 + Math.sin(now * 6) * S * 0.03, 0, Math.PI * 2); x.fill(); } if (b.out && sum(b.out)) { x.font = `bold ${Math.max(9, S * 0.4)}px sans-serif`; x.textAlign = 'right'; x.fillStyle = '#fff3b0'; x.fillText('📦' + sum(b.out), sx + w - 1, sy + h - 2); } }
             x.globalAlpha = 1;
-            if (!b.done) { this.bar(x, sx + 2, sy + h - Math.max(3, w * 0.1) - 1, w - 4, b.prog / B[t].work, '#ffd94a'); x.strokeStyle = 'rgba(255,217,74,0.8)'; x.setLineDash([4, 3]); x.lineWidth = 1.5; x.strokeRect(sx + 1, sy + 1, w - 2, h - 2); x.setLineDash([]); }
-            else if (b.hp < b.maxHp) this.bar(x, sx + 2, sy - 3, w - 4, b.hp / b.maxHp, '#7bed9f');
+            const prog = !b.done ? b.prog / D.work : b.up ? b.up.prog / B[b.up.to].work : null;
+            if (prog !== null) { const s = !b.done ? { need: D.cost, got: b.got } : { need: B[b.up.to].cost, got: b.up.got }, rd = this.ready(s); this.bar(x, sx + 1, sy + h - Math.max(3, Math.min(6, w * 0.1)) - 1, w - 2, rd ? prog : 0, '#ffd94a'); x.strokeStyle = b.up ? 'rgba(120,200,255,0.9)' : 'rgba(255,217,74,0.85)'; x.setLineDash([4, 3]); x.lineWidth = 1.5; x.strokeRect(sx + 1, sy + 1, w - 2, h - 2); x.setLineDash([]); if (!rd && S > 18) { x.font = `${Math.round(S * 0.45)}px sans-serif`; x.textAlign = 'center'; x.fillText(b.up ? '⬆' : '📦', sx + w / 2, sy + h / 2 + S * 0.15); } }
+            else if (b.hp < b.maxHp && t !== 'core') this.bar(x, sx + 1, sy - 4, w - 2, b.hp / b.maxHp, '#7bed9f');
             if (b.hitT > 0) { x.fillStyle = 'rgba(255,80,80,0.4)'; x.fillRect(sx, sy, w, h); }
         },
         drawP(x, p, S, now) {
-            const [sx, sy] = this.toScreen(p.x, p.y), r = S * 0.24;
-            if (p.sleeping && p.sleepSafe) return; // 家の中
+            const [sx, sy] = this.toScreen(p.x, p.y), r = S * 0.26;
+            if (this.safe(p)) return; // 家の中
             x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.ellipse(sx, sy + r * 1.1, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); x.fill();
-            if (p.down || p.sleeping) { x.fillStyle = ROLE_COL[p.role]; x.beginPath(); x.ellipse(sx, sy + r * 0.4, r * 1.2, r * 0.55, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = p.col; x.beginPath(); x.arc(sx - r * 0.9, sy + r * 0.2, r * 0.55, 0, Math.PI * 2); x.fill(); x.font = `bold ${Math.max(9, r * 1.1)}px sans-serif`; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText(p.down ? '💫' : 'z', sx + r * 0.9, sy - r * 0.6 - Math.sin(now * 2) * r * 0.3); return; }
-            const bob = p.path && p.path.length ? Math.abs(Math.sin((p.walkT || 0) * 10)) * r * 0.25 : 0, wk = p.working ? Math.sin(now * 10) * r * 0.3 : 0;
-            x.fillStyle = ROLE_COL[p.role]; x.beginPath(); x.ellipse(sx, sy + r * 0.45 - bob, r * 0.75, r * 0.7, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = Math.max(1, S * 0.04); x.stroke();
-            x.fillStyle = p.hurt > 0 ? '#ff8080' : p.col; x.beginPath(); x.arc(sx, sy - r * 0.45 - bob, r * 0.62, 0, Math.PI * 2); x.fill(); x.stroke();
+            if (p.down || p.sleeping) { x.fillStyle = ROLE_COL[p.role]; x.beginPath(); x.ellipse(sx, sy + r * 0.4, r * 1.2, r * 0.55, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = p.col; x.beginPath(); x.arc(sx - r * 0.9, sy + r * 0.2, r * 0.55, 0, Math.PI * 2); x.fill(); x.font = `bold ${Math.max(9, r * 1.2)}px sans-serif`; x.textAlign = 'center'; x.fillText(p.down ? '💫' : '💤', sx + r * 0.9, sy - r * 0.6 - Math.sin(now * 2) * r * 0.3); if (p.sleeping && p.hp < this.maxHp(p)) this.bar(x, sx - r, sy - r * 1.6, r * 2, p.hp / this.maxHp(p), '#7bed9f'); return; }
+            const bob = p.path && p.path.length ? Math.abs(Math.sin((p.walkT || 0) * 10)) * r * 0.25 : 0, wk = p.working ? Math.sin(now * 10) * r * 0.35 : 0;
+            x.fillStyle = ROLE_COL[p.role]; x.beginPath(); x.ellipse(sx, sy + r * 0.45 - bob, r * 0.75, r * 0.7, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = Math.max(1, S * 0.05); x.stroke();
+            if (p.eq.armor) { x.strokeStyle = '#c6d2e3'; x.lineWidth = Math.max(1, S * 0.06); x.beginPath(); x.ellipse(sx, sy + r * 0.45 - bob, r * 0.6, r * 0.55, 0, 0, Math.PI * 2); x.stroke(); }
+            x.fillStyle = p.hurt > 0 ? '#ff8080' : p.col; x.beginPath(); x.arc(sx, sy - r * 0.45 - bob, r * 0.62, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = Math.max(1, S * 0.05); x.stroke();
             x.fillStyle = '#222'; x.beginPath(); x.arc(sx + (p.face || 1) * r * 0.22, sy - r * 0.5 - bob, Math.max(1, r * 0.1), 0, Math.PI * 2); x.fill();
-            if (p.working || p.weapon) { x.strokeStyle = p.weapon === 'sword' ? '#e6ecf3' : p.weapon === 'bow' ? '#b07d3a' : '#9aa3b2'; x.lineWidth = Math.max(1.5, S * 0.06); x.beginPath(); const hx = sx + (p.face || 1) * r * 0.85, hy = sy - r * 0.1 - bob; x.moveTo(hx, hy); x.lineTo(hx + (p.face || 1) * r * 0.5, hy - r * 0.6 + wk); x.stroke(); }
-            if (p.carry) { x.font = `${Math.max(9, r * 1.2)}px sans-serif`; x.textAlign = 'center'; x.fillText(RES[p.carry.r].ic, sx, sy - r * 1.4 - bob); }
-            if (p.hp < p.maxHp) this.bar(x, sx - r, sy - r * 1.9, r * 2, p.hp / p.maxHp, '#7bed9f');
-            if (p.hungry >= 2) { x.font = `${Math.max(9, r)}px sans-serif`; x.fillText('⚠', sx + r, sy - r * 1.3); }
-            if (S > 34 || (this.sel && this.sel.p === p.id)) { x.font = `bold ${Math.max(9, S * 0.26)}px sans-serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(p.name, sx, sy + r * 2.2); x.fillStyle = '#fff'; x.fillText(p.name, sx, sy + r * 2.2); }
-            if (this.sel && this.sel.p === p.id) { x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.beginPath(); x.arc(sx, sy, r * 1.6, 0, Math.PI * 2); x.stroke(); }
+            // 手に持っているもの（仕事で変わる）
+            const job = p.job && p.job.k, tool = job === 'node' ? (NODE[this.st.obj[p.job.i]] || {}).tool : job === 'fight' ? 'weapon' : (job === 'build' || job === 'repair' || job === 'craft') ? 'hammer' : null;
+            if (tool) { x.strokeStyle = tool === 'weapon' ? '#e6ecf3' : tool === 'hammer' ? '#b07d3a' : '#9aa3b2'; x.lineWidth = Math.max(1.5, S * 0.07); x.beginPath(); const hx = sx + (p.face || 1) * r * 0.85, hy = sy - r * 0.1 - bob; x.moveTo(hx, hy); x.lineTo(hx + (p.face || 1) * r * 0.5, hy - r * 0.6 + wk); x.stroke(); }
+            const n = this.carried(p); if (n) { x.fillStyle = '#c8a46a'; x.beginPath(); x.arc(sx - (p.face || 1) * r * 0.8, sy + r * 0.2 - bob, r * (0.3 + 0.3 * n / this.capP(p)), 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1; x.stroke(); }
+            const mh = this.maxHp(p); if (p.hp < mh) this.bar(x, sx - r, sy - r * 1.9, r * 2, p.hp / mh, '#7bed9f');
+            if (p.cmd && p.cmd.k !== 'sleep') { x.font = `${Math.max(9, r * 1.1)}px sans-serif`; x.textAlign = 'center'; x.fillText(p.cmd.k === 'gather' ? '⛏' : p.cmd.k === 'haul' ? '📦' : '📍', sx + r * 1.2, sy - r * 1.3); }
+            const selp = this.sel && this.sel.p === p.id;
+            if (S > 40 || selp) { x.font = `bold ${Math.max(9, S * 0.3)}px sans-serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(p.name, sx, sy + r * 2.3); x.fillStyle = '#fff'; x.fillText(p.name, sx, sy + r * 2.3); }
+            if (selp) { x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.beginPath(); x.arc(sx, sy, r * 1.7, 0, Math.PI * 2); x.stroke(); }
         },
-        drawM(x, m, S, now) {
+        drawM(x, m, S) {
             const D = MON[m.k], [sx, sy] = this.toScreen(m.x, m.y), r = S * D.r, sq = 1 + Math.sin(m.anim) * 0.08;
             if (!D.fly) { x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(sx, sy + r * 0.8, r * 0.9, r * 0.3, 0, 0, Math.PI * 2); x.fill(); }
             const yy = D.fly ? sy - r * 0.8 + Math.sin(m.anim * 2) * r * 0.2 : sy;
-            if (D.fly) { x.fillStyle = D.col; x.beginPath(); x.ellipse(sx - r * 1.1, yy - r * 0.2, r * 0.9, r * (0.25 + Math.abs(Math.sin(m.anim * 3)) * 0.3), -0.4, 0, Math.PI * 2); x.ellipse(sx + r * 1.1, yy - r * 0.2, r * 0.9, r * (0.25 + Math.abs(Math.sin(m.anim * 3)) * 0.3), 0.4, 0, Math.PI * 2); x.fill(); }
+            if (D.fly) { x.fillStyle = D.col; const wv = 0.25 + Math.abs(Math.sin(m.anim * 3)) * 0.3; x.beginPath(); x.ellipse(sx - r * 1.1, yy - r * 0.2, r * 0.9, r * wv, -0.4, 0, Math.PI * 2); x.ellipse(sx + r * 1.1, yy - r * 0.2, r * 0.9, r * wv, 0.4, 0, Math.PI * 2); x.fill(); }
             x.fillStyle = m.hitT > 0 ? '#ffffff' : D.col; x.beginPath(); x.ellipse(sx, yy, r * sq, r / sq, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = Math.max(1, S * 0.05); x.stroke();
             if (m.k === 'wolf') { x.fillStyle = D.col; x.beginPath(); x.moveTo(sx - r * 0.6, yy - r * 0.6); x.lineTo(sx - r * 0.35, yy - r * 1.25); x.lineTo(sx - r * 0.05, yy - r * 0.75); x.moveTo(sx + r * 0.6, yy - r * 0.6); x.lineTo(sx + r * 0.35, yy - r * 1.25); x.lineTo(sx + r * 0.05, yy - r * 0.75); x.fill(); }
-            if (D.boss) { x.fillStyle = '#ffd700'; x.beginPath(); x.moveTo(sx - r * 0.6, yy - r * 0.8); x.lineTo(sx - r * 0.4, yy - r * 1.4); x.lineTo(sx - r * 0.1, yy - r * 0.95); x.lineTo(sx + r * 0.1, yy - r * 1.5); x.lineTo(sx + r * 0.3, yy - r * 0.95); x.lineTo(sx + r * 0.6, yy - r * 1.4); x.lineTo(sx + r * 0.6, yy - r * 0.8); x.closePath(); x.fill(); }
+            if (D.boss || m.k === 'troll') { x.fillStyle = D.boss ? '#ffd700' : '#c8c0a8'; x.beginPath(); x.moveTo(sx - r * 0.6, yy - r * 0.8); x.lineTo(sx - r * 0.4, yy - r * 1.4); x.lineTo(sx - r * 0.1, yy - r * 0.95); x.lineTo(sx + r * 0.1, yy - r * 1.5); x.lineTo(sx + r * 0.3, yy - r * 0.95); x.lineTo(sx + r * 0.6, yy - r * 1.4); x.lineTo(sx + r * 0.6, yy - r * 0.8); x.closePath(); x.fill(); }
             x.fillStyle = D.boss || m.k === 'golem' ? '#ffdd55' : '#fff'; const ex = (m.face || 1) * r * 0.15;
             x.beginPath(); x.arc(sx - r * 0.32 + ex, yy - r * 0.12, r * 0.2, 0, Math.PI * 2); x.arc(sx + r * 0.32 + ex, yy - r * 0.12, r * 0.2, 0, Math.PI * 2); x.fill();
             x.fillStyle = '#1b1b24'; x.beginPath(); x.arc(sx - r * 0.3 + ex * 1.5, yy - r * 0.1, r * 0.09, 0, Math.PI * 2); x.arc(sx + r * 0.34 + ex * 1.5, yy - r * 0.1, r * 0.09, 0, Math.PI * 2); x.fill();
-            if (m.hp < m.maxHp) this.bar(x, sx - r, yy - r * 1.5, r * 2, m.hp / m.maxHp, '#ff6b81');
+            if (m.hp < m.maxHp) this.bar(x, sx - r, yy - r * 1.6, r * 2, m.hp / m.maxHp, '#ff6b81');
         },
         drawNight(x, S) {
             const st = this.st, t = st.t;
-            // 夕方〜夜〜明け方の暗さ
             let dark = 0; if (t > DAY - 12 && t < DAY) dark = (t - (DAY - 12)) / 12 * 0.72; else if (t >= DAY) dark = 0.72; if (t > DAY + NIGHT - 6) dark = 0.72 * (DAY + NIGHT - t) / 6;
             if (dark <= 0.01) return;
             if (!this.lightCv) this.lightCv = document.createElement('canvas');
@@ -758,9 +1005,8 @@
             const lx = L.getContext('2d'); lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, lw, lh); lx.fillStyle = `rgba(8,12,40,${dark})`; lx.fillRect(0, 0, lw, lh);
             lx.globalCompositeOperation = 'destination-out';
             const light = (wx, wy, rr) => { const [sx, sy] = this.toScreen(wx, wy), R0 = rr * S / q; if (sx / q < -R0 || sy / q < -R0 || sx / q > lw + R0 || sy / q > lh + R0) return; const g = lx.createRadialGradient(sx / q, sy / q, 0, sx / q, sy / q, R0); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.6, 'rgba(0,0,0,0.7)'); g.addColorStop(1, 'rgba(0,0,0,0)'); lx.fillStyle = g; lx.beginPath(); lx.arc(sx / q, sy / q, R0, 0, Math.PI * 2); lx.fill(); };
-            light(st.core.x + 1, st.core.y + 1, 6.5);
-            for (const b of st.blds) { const D = B[b.type]; if (D.light && b.done) light(b.x + (D.w || 1) / 2, b.y + (D.h || 1) / 2, D.light); }
-            for (const p of st.ppl) if (p.role === 'guard' && !p.down) light(p.x, p.y, 1.6);
+            for (const b of st.blds) { const D = B[b.type]; if (D.light && b.done) { const [w, h] = this.dims(b); light(b.x + w / 2, b.y + h / 2, D.light); } }
+            for (const p of st.ppl) if (!p.down && !p.sleeping) light(p.x, p.y, 1.4);
             lx.globalCompositeOperation = 'source-over';
             x.drawImage(L, 0, 0, this.W, this.H);
         },
@@ -771,27 +1017,23 @@
             let down = null, pinch = null;
             const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
             const tileAt = (sx, sy) => { const [wx, wy] = this.toWorld(sx, sy); return [Math.floor(wx), Math.floor(wy)]; };
+            const paint = () => (this.tool && B[this.tool] && B[this.tool].paint) || this.tool === 'up' || this.tool === 'del';
             cv.addEventListener('pointerdown', e => {
                 cv.setPointerCapture(e.pointerId); const [sx, sy] = pos(e); P.set(e.pointerId, [sx, sy]);
-                if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: this.cam.z, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, cam: { ...this.cam } }; down = null; return; }
+                if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; down = null; return; }
                 down = { sx, sy, cam: { ...this.cam }, moved: false, btn: e.button, painted: new Set() };
-                if (this.tool && B[this.tool] && B[this.tool].paint && e.button === 0) { const [tx, ty] = tileAt(sx, sy); this.tryPlace(tx, ty, down.painted); }
+                if (paint() && e.button === 0) { const [tx, ty] = tileAt(sx, sy); this.tryPlace(tx, ty, down.painted); }
             });
             cv.addEventListener('pointermove', e => {
                 const [sx, sy] = pos(e); if (P.has(e.pointerId)) P.set(e.pointerId, [sx, sy]);
                 this.hover = tileAt(sx, sy);
-                if (pinch && P.size >= 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); this.zoomAt(pinch.cx, pinch.cy, pinch.z * d / pinch.d, pinch.cam); const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; this.cam.x -= (mx - pinch.cx) / (this.cam.z * TS); this.cam.y -= (my - pinch.cy) / (this.cam.z * TS); pinch.cx = mx; pinch.cy = my; pinch.cam = { ...this.cam }; pinch.z = this.cam.z; pinch.d = d; return; }
+                if (pinch && P.size >= 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; this.zoomAt(pinch.cx, pinch.cy, this.cam.z * d / pinch.d); this.cam.x -= (mx - pinch.cx) / (this.cam.z * TS); this.cam.y -= (my - pinch.cy) / (this.cam.z * TS); pinch.cx = mx; pinch.cy = my; pinch.d = d; this.clampCam(); return; }
                 if (!down) return;
                 if (Math.hypot(sx - down.sx, sy - down.sy) > 6) down.moved = true;
-                if (this.tool && B[this.tool] && B[this.tool].paint && down.btn === 0) { const [tx, ty] = tileAt(sx, sy); this.tryPlace(tx, ty, down.painted); return; }
+                if (paint() && down.btn === 0) { const [tx, ty] = tileAt(sx, sy); this.tryPlace(tx, ty, down.painted); return; }
                 if (down.moved) { this.cam.x = down.cam.x - (sx - down.sx) / (this.cam.z * TS); this.cam.y = down.cam.y - (sy - down.sy) / (this.cam.z * TS); this.clampCam(); }
             });
-            const up = e => {
-                P.delete(e.pointerId); if (P.size < 2) pinch = null;
-                if (!down) return; const d = down; down = null;
-                if (d.moved || d.painted.size) return;
-                const [sx, sy] = pos(e); this.tap(sx, sy);
-            };
+            const up = e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; if (!down) return; const d = down; down = null; if (d.moved || d.painted.size) return; const [sx, sy] = pos(e); this.tap(sx, sy); };
             cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { P.delete(e.pointerId); down = null; pinch = null; });
             cv.addEventListener('pointerleave', () => { this.hover = null; });
             cv.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = pos(e); this.zoomAt(sx, sy, this.cam.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)); }, { passive: false });
@@ -799,39 +1041,46 @@
             window.addEventListener('keydown', e => {
                 if (!this.isOpen() || !this.el.dialog.hidden) return;
                 if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
-                const k = e.key, step = 3 / this.cam.z;
+                const k = e.key, step = 4 / this.cam.z;
                 if (k === 'ArrowLeft' || k === 'a' || k === 'A') this.cam.x -= step; else if (k === 'ArrowRight' || k === 'd' || k === 'D') this.cam.x += step;
                 else if (k === 'ArrowUp' || k === 'w' || k === 'W') this.cam.y -= step; else if (k === 'ArrowDown' || k === 's' || k === 'S') this.cam.y += step;
                 else if (k === '+' || k === '=') this.zoomAt(this.W / 2, this.H / 2, this.cam.z * 1.15); else if (k === '-') this.zoomAt(this.W / 2, this.H / 2, this.cam.z / 1.15);
-                else if (k === ' ') { this.setSpeed(this.speed ? 0 : 1); } else if (k === 'Escape') { this.setTool(null); this.sel = null; this.renderPanel(); }
+                else if (k === ' ') this.setSpeed(this.speed ? 0 : 1); else if (k === 'Escape') { this.setTool(null); this.sel = null; this.tab = null; this.renderPanel(); }
                 else return;
                 e.preventDefault(); this.clampCam();
             });
         },
-        zoomAt(sx, sy, nz, base) {
-            const cam = base || this.cam, [wx, wy] = (() => { const z = cam.z * TS; return [(sx - this.W / 2) / z + cam.x, (sy - this.H / 2) / z + cam.y]; })();
-            nz = Math.max(0.55, Math.min(3, nz)); this.cam.z = nz; this.cam.x = wx - (sx - this.W / 2) / (nz * TS); this.cam.y = wy - (sy - this.H / 2) / (nz * TS); this.clampCam();
-        },
+        zoomAt(sx, sy, nz) { const [wx, wy] = this.toWorld(sx, sy); nz = Math.max(0.5, Math.min(4, nz)); this.cam.z = nz; this.cam.x = wx - (sx - this.W / 2) / (nz * TS); this.cam.y = wy - (sy - this.H / 2) / (nz * TS); this.clampCam(); },
         clampCam() { this.cam.x = Math.max(0, Math.min(N, this.cam.x)); this.cam.y = Math.max(0, Math.min(N, this.cam.y)); },
         tryPlace(tx, ty, painted) {
             const k = tx + ',' + ty; if (painted && painted.has(k)) return; if (painted) painted.add(k);
-            if (this.tool === 'del') { const b = this.bAt(tx, ty); if (b) { this.remove(b); this.renderTop(); } return; }
+            const many = painted && painted.size > 1;
+            if (this.tool === 'del') { const b = this.bAt(tx, ty); if (b && b.type !== 'core') this.remove(b); return; }
+            if (this.tool === 'up') { const b = this.bAt(tx, ty); if (b) { const why = this.startUpgrade(b); if (why && !many) this.flash(why); else if (!why && !B[b.type].up && !many) this.flash('これ以上グレードアップできない'); } return; }
             const why = this.place(this.tool, tx, ty);
-            if (why && !(painted && painted.size > 1)) this.flash(why);
-            this.renderTop();
+            if (why && !many) this.flash(why);
         },
         tap(sx, sy) {
             const st = this.st, [wx, wy] = this.toWorld(sx, sy), tx = Math.floor(wx), ty = Math.floor(wy);
-            if (this.tool) { this.tryPlace(tx, ty); this.renderPanel(); return; }
-            const p = st.ppl.find(q => Math.hypot(q.x - wx, q.y - wy) < 0.5);
-            if (p) { this.sel = { p: p.id }; this.tab = 'sel'; this.renderPanel(); return; }
+            const T = this.tool;
+            if (T && T.startsWith('cmd-')) {
+                const p = st.ppl.find(q => q.id === this.toolArg.pid); if (!p) { this.setTool(null); return; }
+                if (T === 'cmd-move') { if (!this.walk(tx, ty)) { this.flash('そこには立てない'); return; } this.order(p, { k: 'move', x: tx, y: ty }); this.flash(`📍 ${p.name}: そこへ行く（自動にもどすまで、そこにいる）`); }
+                else if (T === 'cmd-gather') { const o = inb(tx, ty) && st.obj[idx(tx, ty)], D = NODE[o]; if (!D) { this.flash('木・しげみ・岩を押してね'); return; } if (!this.canHit(p, o)) { this.flash(`${D.name}は、もっと強いつるはしがいる`); return; } this.order(p, { k: 'gather', i: idx(tx, ty) }); this.flash(`⛏ ${p.name}: ${D.name}をとる`); }
+                else if (T === 'cmd-haul') { const b = this.bAt(tx, ty); if (!b || !b.inv || !b.done) { this.flash('しまう場所（コア・収納箱）を押してね'); return; } this.order(p, { k: 'haul', item: this.toolArg.item, n: this.toolArg.n, to: b.id }); this.flash(`📦 ${p.name}: ${I[this.toolArg.item].n}を${B[b.type].name}へ運ぶ`); }
+                this.setTool(null); this._pk = ''; this.renderPanel(); return;
+            }
+            if (T) { this.tryPlace(tx, ty); this.renderPanel(); return; }
+            const p = st.ppl.filter(q => Math.hypot(q.x - wx, q.y - wy) < 0.6 && !this.safe(q)).sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+            if (p) { this.sel = { p: p.id }; this.tab = 'sel'; this._haulPick = null; this._eqSlot = null; this.renderPanel(); return; }
             const b = this.bAt(tx, ty);
             if (b) { this.sel = { b: b.id }; this.tab = 'sel'; this.renderPanel(); return; }
-            if (inb(tx, ty) && this.isCore(tx, ty)) { this.sel = { core: true }; this.tab = 'sel'; this.renderPanel(); return; }
-            if (inb(tx, ty) && NODE[st.obj[idx(tx, ty)]]) { const D = NODE[st.obj[idx(tx, ty)]]; this.flash(`${D.name}: ${D.job === 'mine' ? '⛏ 採掘' : '🌲 採取'}の人がとる（${RES[D.res].ic}${D.n}）`); return; }
-            this.sel = null; if (this.tab === 'sel') { this.tab = null; } this.renderPanel();
+            const q = st.piles.find(x => Math.hypot(x.x - wx, x.y - wy) < 0.6);
+            if (q) { this.flash(`👜 おちているもの: ${Object.keys(q.inv).map(k => I[k].ic + q.inv[k]).join(' ')}（運搬・おまかせの人がひろう）`); return; }
+            if (inb(tx, ty)) { const o = st.obj[idx(tx, ty)]; if (NODE[o]) { const D = NODE[o]; this.flash(`${D.ic} ${D.name}: のこり ${st.amt[idx(tx, ty)]} / ${D.hp}（${D.tool === 'pick' ? '⛏ つるはし' + (D.tier ? `（${['', '', '石', '鉄', '鋼'][D.tier]}以上）` : '') : '🪓 斧'}でとる）`); return; } if (REMNANT[o]) { this.flash(`${REMNANT[o]}（何日かでもとにもどる）`); return; } }
+            this.sel = null; if (this.tab === 'sel') this.tab = null; this.renderPanel();
         },
-        flash(t) { const e = this.el.msg; e.textContent = t; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); },
+        flash(t) { const e = this.el.msg; if (!e) return; e.textContent = t; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); },
         log(t) { this.flash(t); (this.logs = this.logs || []).unshift(t); this.logs.length = Math.min(this.logs.length, 30); },
 
         // ---------------- 🖥 画面 ----------------
@@ -839,51 +1088,54 @@
             const root = mk('div', 'mg-root cl-root'); root.id = 'cl-root'; root.hidden = true;
             root.innerHTML = `
                 <div id="cl-top"><div class="cl-clock"><b id="cl-day"></b><i id="cl-tbar"><i></i></i></div><div id="cl-res"></div>
-                    <div class="cl-topbtns"><button id="cl-spd" title="速さ（スペースで止める）"></button><button id="cl-help" title="遊び方">❓</button><button id="cl-exit" title="ホームへ">🚪</button></div></div>
+                    <div class="cl-topbtns"><button id="cl-spd" title="速さ（スペースで止める）"></button><button id="cl-tut" title="チュートリアル">🎓</button><button id="cl-help" title="遊び方">❓</button><button id="cl-exit" title="ホームへ">🚪</button></div></div>
                 <div id="cl-view"><canvas id="cl-cv"></canvas><div id="cl-msg"></div><div id="cl-toolbar" hidden></div></div>
                 <div id="cl-panel" hidden></div>
-                <div id="cl-bar"><button data-t="build">🔨<span>建てる</span></button><button data-t="ppl">👥<span>人</span></button><button data-t="sell">💰<span>売る</span></button><button data-t="lab">🧪<span>研究</span></button><button data-t="shop">🔧<span>製造</span></button><button data-t="info">📊<span>記録</span></button></div>
+                <div id="cl-bar"><button data-t="build">🔨<span>建てる</span></button><button data-t="ppl">👥<span>人</span></button><button data-t="store">📦<span>倉庫・売る</span></button><button data-t="prod">🔧<span>製造</span></button><button data-t="lab">🧪<span>研究</span></button><button data-t="info">📊<span>記録</span></button></div>
                 <div id="cl-dialog" class="mg-dialog" hidden><div class="bg-panel" id="cl-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { root, cv: $('cl-cv'), view: $('cl-view'), day: $('cl-day'), tbar: root.querySelector('#cl-tbar i'), res: $('cl-res'), spd: $('cl-spd'), msg: $('cl-msg'), panel: $('cl-panel'), bar: $('cl-bar'), tb: $('cl-toolbar'), dialog: $('cl-dialog'), dbody: $('cl-dialog-body') };
             $('cl-exit').onclick = () => this.close();
             $('cl-help').onclick = () => this.help();
+            $('cl-tut').onclick = () => this.tutorial();
             $('cl-spd').onclick = () => this.setSpeed(this.speed >= 3 ? 0 : this.speed + 1);
-            this.el.bar.onclick = e => { const b = e.target.closest('button'); if (!b) return; this.tab = this.tab === b.dataset.t ? null : b.dataset.t; this.sel = null; if (this.tab !== 'build') this.setTool(null); this.renderPanel(); snd('click', { gap: 0 }); };
+            this.el.bar.onclick = e => { const b = e.target.closest('button'); if (!b) return; this.tab = this.tab === b.dataset.t ? null : b.dataset.t; this.sel = null; if (this.tab !== 'build') this.setTool(null); this.renderPanel(); this.renderTop(); snd('click', { gap: 0 }); };
             this.bindInput();
             window.addEventListener('resize', () => { if (this.isOpen()) this.layout(); });
-            // 下の欄を開け閉めしたときも、マップの大きさを合わせる
             try { new ResizeObserver(() => { if (this.isOpen()) this.layout(); }).observe(this.el.view); } catch (e) {}
         },
         open(fresh) {
             if (!this.el.root) this.init();
             if (window.closeOtherGames) closeOtherGames(this);
             this.el.root.hidden = false;
-            if (fresh || !this.load()) { this.newGame(); if (!fresh || fresh === 'first') this.help(true); }
-            this.speed = 1; this.tool = null; this.tab = null; this.sel = null;
+            if (fresh || !this.load()) {
+                let old = false; try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); old = !!(o && o.v !== VER); } catch (e) {}
+                this.newGame(); if (!fresh) this.help(true, old);
+            }
+            this.speed = 1; this.tool = null; this.tab = null; this.sel = null; this.W = 0;
             this.layout(); this.renderAll();
             cancelAnimationFrame(this.raf); this.last = performance.now(); this._saveT = 0;
             const loop = now => {
                 this.raf = requestAnimationFrame(loop); const rdt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
                 if (this.st && !this.st.over && this.speed > 0 && this.el.dialog.hidden) { for (let i = 0; i < this.speed; i++) this.update(rdt); }
                 this.coreHit = Math.max(0, (this.coreHit || 0) - rdt);
-                this.st && this.st.ppl.forEach(p => { p.hurt = Math.max(0, (p.hurt || 0) - rdt); });
+                if (this.st) this.st.ppl.forEach(p => { p.hurt = Math.max(0, (p.hurt || 0) - rdt); });
                 this.draw();
-                if ((this._uiT = (this._uiT || 0) + rdt) > 0.25) { this._uiT = 0; this.renderTop(); if (this.tab && this.tab !== 'build') this.renderPanel(true); }
+                if ((this._uiT = (this._uiT || 0) + rdt) > 0.3) { this._uiT = 0; this.renderTop(); if (this.tab && this.tab !== 'build') this.renderPanel(true); }
                 if ((this._saveT += rdt) > 15) { this._saveT = 0; this.save(); }
             };
             this.raf = requestAnimationFrame(loop);
         },
-        close() { this.save(); cancelAnimationFrame(this.raf); this.raf = 0; if (this.el.root) this.el.root.hidden = true; if (window.Hub && Hub.current === 'colony') Hub.renderRecords(); },
+        close() { this.save(); cancelAnimationFrame(this.raf); this.raf = 0; if (this.el.root) this.el.root.hidden = true; this.setTool(null); if (window.Coach && Coach.isActive() && Coach.key === 'colony') Coach.stop(false); if (window.Hub && Hub.current === 'colony') Hub.renderRecords(); },
         setSpeed(s) { this.speed = s; this.renderTop(); },
-        setTool(t) {
-            this.tool = t; const tb = this.el.tb;
+        setTool(t, arg) {
+            this.tool = t; this.toolArg = arg || null; const tb = this.el.tb; if (!tb) return;
             if (!t) { tb.hidden = true; return; }
             tb.hidden = false; tb.innerHTML = '';
-            const D = t === 'del' ? { name: 'こわす', ic: '🗑' } : B[t];
-            tb.append(mk('b', '', `${D.ic} ${D.name}${t === 'del' ? '（押した建物をこわす・半分もどる）' : `（${fmtCost(D.cost)}）${D.paint ? '・なぞると続けて置ける' : ''}`}`));
-            const x = mk('button', '', '✋ やめる'); x.onclick = () => { this.setTool(null); this.renderPanel(); }; tb.appendChild(x);
+            const txt = t === 'del' ? '🗑 こわす（押した建物をこわす・材料の半分がその場に出る）' : t === 'up' ? '⬆ グレードアップ（押した建物を強くする・なぞると続けて）' : t === 'cmd-move' ? '📍 行く場所を押してね' : t === 'cmd-gather' ? '⛏ とる木・しげみ・岩を押してね' : t === 'cmd-haul' ? `📦 ${I[arg.item].ic}${I[arg.item].n}を運ぶ先（コア・収納箱）を押してね` : `${B[t].ic} ${B[t].name}（${fmtCost(B[t].cost)}）${B[t].paint ? '・なぞると続けて置ける' : ''}`;
+            tb.append(mk('b', '', txt));
+            const x = mk('button', '', '✋ やめる'); x.onclick = () => { this.setTool(null); this._pk = ''; this.renderPanel(); }; tb.appendChild(x);
         },
         renderAll() { this.renderTop(); this.renderPanel(); },
         renderTop() {
@@ -892,100 +1144,189 @@
             const t = `${night ? '🌙' : '☀'} ${st.day}日目 ${night ? '夜' : '昼'}（${night ? '朝' : '夜'}まで ${Math.ceil(left)}秒）`;
             if (this.el.day._t !== t) { this.el.day._t = t; this.el.day.textContent = t; }
             this.el.tbar.style.width = (night ? (st.t - DAY) / NIGHT : st.t / DAY) * 100 + '%'; this.el.tbar.parentElement.classList.toggle('night', night);
-            const r = `${Object.keys(RES).map(k => `${RES[k].ic}${Math.floor(st.res[k])}`).join(' ')} 💰${st.coin} ❤${Math.max(0, Math.ceil(st.core.hp))}/${st.core.maxHp} 👥${st.ppl.length}`;
+            const T = this.total(), [u, a] = this.totalCap(), c = this.core();
+            const r = `💰${st.coin} ❤${c ? Math.max(0, Math.ceil(c.hp)) : 0}/${c ? c.maxHp : 0} 👥${st.ppl.length} 📦${u}/${a}　${['wood', 'stone', 'fiber', 'coal', 'iron'].map(k => `${I[k].ic}${T[k] || 0}`).join(' ')}`;
             if (this.el.res._t !== r) { this.el.res._t = r; this.el.res.textContent = r; }
             const sp = this.speed ? `⏩ ×${this.speed}` : '⏸ 止まっている'; if (this.el.spd._t !== sp) { this.el.spd._t = sp; this.el.spd.textContent = sp; }
             this.el.bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === this.tab));
         },
+        // 下の欄（中身が変わったときだけ作り直す）
         renderPanel(soft) {
             const P = this.el.panel, st = this.st, tab = this.tab;
             if (!tab || !st) { P.hidden = true; P.innerHTML = ''; this._pk = ''; return; }
-            // 中身が変わったときだけ作り直す（毎回作ると押しにくい）
-            const key = tab + JSON.stringify(this.sel) + (tab === 'ppl' || tab === 'sel' ? st.ppl.map(p => p.id + p.role + p.weapon + p.hungry + p.bed + (p.down ? 1 : 0) + Math.ceil(p.hp / 10)).join() + st.coin : '') + (tab === 'sell' ? JSON.stringify(st.res) + st.coin : '') + (tab === 'lab' || tab === 'shop' ? JSON.stringify(st.research) + JSON.stringify(st.crafts) + JSON.stringify(st.res) + JSON.stringify(st.weapons) : '') + (tab === 'build' ? JSON.stringify(st.res) + Object.keys(st.research.done).join() : '') + (tab === 'info' ? st.day + ':' + (this.logs || []).length : '') + (tab === 'sel' && this.sel && this.sel.b ? JSON.stringify(this.bmap.get(this.sel.b) || {}) : '');
+            const pp = this.sel && this.sel.p && st.ppl.find(q => q.id === this.sel.p), sb = this.sel && this.sel.b && this.bmap.get(this.sel.b);
+            const key = tab + this.bcat + JSON.stringify([this.sel, this.tool, this._haulPick, this._eqSlot]) + (tab === 'ppl' ? st.ppl.map(p => p.id + p.role + Math.ceil(p.hp / 10) + p.bed + (p.cmd ? p.cmd.k : '') + (p.down ? 1 : 0) + this.carried(p) + (p.job ? p.job.k : '')).join() + st.coin + this.isNight() : '')
+                + (pp ? JSON.stringify([pp.role, pp.eq, pp.inv, pp.cmd && pp.cmd.k, Math.ceil(pp.hp), pp.sleeping, pp.down, pp.job && pp.job.k, pp.bed]) + JSON.stringify(this.total()) + this.isNight() : '')
+                + (sb ? JSON.stringify([sb.type, sb.done, Math.ceil(sb.hp / 5), sb.got, sb.up && [sb.up.to, sb.up.got, Math.floor(sb.up.prog)], sb.inv, sb.q, sb.out, sb.batch && [sb.batch.r, sb.batch.got], Math.floor(sb.prog), this.access(sb).size]) : '')
+                + (tab === 'store' ? JSON.stringify(this.total()) + st.coin + this.stores().map(b => this.used(b) + ':' + this.access(b).size).join() : '') + (tab === 'prod' ? JSON.stringify(st.blds.filter(b => b.q).map(b => [b.q, b.batch && [b.batch.r, b.batch.got, Math.floor(b.batch.prog)], b.out, b.done])) + JSON.stringify(st.research.done) + JSON.stringify(this.total()) : '')
+                + (tab === 'lab' ? JSON.stringify([st.research.cur, st.research.got, Math.floor(st.research.prog), !!this.lab(), st.research.done]) + JSON.stringify(this.total()) : '') + (tab === 'build' ? Object.keys(st.research.done).join() + JSON.stringify(this.total()) : '') + (tab === 'info' ? st.day + ':' + (this.logs || []).length : '');
             if (soft && key === this._pk) return; this._pk = key;
+            const scroll = P.scrollTop;
             P.hidden = false; P.innerHTML = '';
-            const head = (t) => { const h = mk('div', 'cl-ph'); h.append(mk('b', '', t)); const x = mk('button', 'cl-px', '✕'); x.onclick = () => { this.tab = null; this.sel = null; this.setTool(null); this.renderPanel(); this.renderTop(); }; h.appendChild(x); P.appendChild(h); };
-            const can = c => Object.keys(c).every(k => (st.res[k] || 0) >= c[k]);
+            const head = (t) => { const h = mk('div', 'cl-ph'); h.append(mk('b', '', t)); const x = mk('button', 'cl-px', '✕'); x.onclick = () => { this.tab = null; this.sel = null; this.setTool(null); this._haulPick = null; this._eqSlot = null; this.renderPanel(); this.renderTop(); }; h.appendChild(x); P.appendChild(h); };
+            const T = this.total(), has = c => Object.keys(c).every(k => (T[k] || 0) >= c[k]);
             if (tab === 'build') {
-                head('🔨 建てる（えらんでから、マップを押す）');
+                head('🔨 建てる（えらんで、マップを押す。材料は人が運ぶ）');
+                const cats = mk('div', 'cl-cats'); CATS.forEach(([k, n]) => { const b = mk('button', this.bcat === k ? 'on' : '', n); b.onclick = () => { this.bcat = k; this.renderPanel(); }; cats.appendChild(b); });
+                const up = mk('button', 'cl-tool' + (this.tool === 'up' ? ' on' : ''), '⬆ グレードアップ'); up.onclick = () => { this.setTool(this.tool === 'up' ? null : 'up'); this.renderPanel(); };
+                const del = mk('button', 'cl-tool' + (this.tool === 'del' ? ' on' : ''), '🗑 こわす'); del.onclick = () => { this.setTool(this.tool === 'del' ? null : 'del'); this.renderPanel(); };
+                cats.append(up, del); P.appendChild(cats);
                 const g = mk('div', 'cl-grid');
-                BUILD_ORDER.forEach(t => {
-                    const D = B[t], lock = D.need && !st.research.done[D.need];
-                    const b = mk('button', 'cl-card' + (this.tool === t ? ' on' : '') + (lock ? ' lock' : !can(D.cost) ? ' poor' : ''));
-                    b.append(mk('span', 'cl-ic', D.ic), mk('b', '', D.name), mk('small', '', lock ? `🔒 研究「${(R.find(r => r.id === D.need) || {}).name}」` : D.desc), mk('i', '', fmtCost(D.cost)));
-                    b.onclick = () => { if (lock) { this.flash('🧪 研究所で研究すると作れる'); return; } this.setTool(this.tool === t ? null : t); this.renderPanel(); };
-                    g.appendChild(b);
-                });
-                const del = mk('button', 'cl-card' + (this.tool === 'del' ? ' on' : '')); del.append(mk('span', 'cl-ic', '🗑'), mk('b', '', 'こわす'), mk('small', '', '建物をこわす（半分もどる）')); del.onclick = () => { this.setTool(this.tool === 'del' ? null : 'del'); this.renderPanel(); };
-                g.appendChild(del); P.appendChild(g);
-            } else if (tab === 'ppl') {
-                head(`👥 人（${st.ppl.length}人・🛏寝床 ${this.bedSlots().length}）`);
-                const c = this.hireCost(), hb = mk('button', 'cl-hire' + (st.coin < c ? ' poor' : ''), `👤 人を雇う（💰${c}）`); hb.onclick = () => { this.hire(); this.renderAll(); }; P.appendChild(hb);
-                P.appendChild(mk('div', 'cl-note', '雇うほど高くなる。1人に 🍎朝と夕方に1こ・🛏寝床が1つ いる。役わりを押すと変わる'));
-                st.ppl.forEach(p => P.appendChild(this.personRow(p)));
-            } else if (tab === 'sell') {
-                head(`💰 売る（今 💰${st.coin}）`);
-                Object.keys(RES).forEach(k => {
-                    const r = mk('div', 'cl-row'); r.append(mk('b', '', `${RES[k].ic} ${RES[k].name} ${Math.floor(st.res[k])}`), mk('small', '', `1こ 💰${RES[k].price}`));
-                    [[10, '10こ'], [Math.floor(st.res[k] / 2), '半分'], [Math.floor(st.res[k]), '全部']].forEach(([n, l]) => { const b = mk('button', '', `${l}`); b.disabled = n <= 0; b.onclick = () => { const c = this.sell(k, n); this.flash(`💰 +${c}`); this.renderAll(); }; r.appendChild(b); });
-                    P.appendChild(r);
-                });
-                P.appendChild(mk('div', 'cl-note', '⚠ 🍎食べものは、みんなのごはん。売りすぎに注意'));
-            } else if (tab === 'lab') {
-                const lab = st.blds.find(b => b.type === 'lab' && b.done);
-                head('🧪 研究' + (lab ? '' : '（まず 研究所 を建てよう）'));
-                const cur = st.research.cur && R.find(r => r.id === st.research.cur);
-                if (cur) { const w = mk('div', 'cl-prog'); w.append(mk('b', '', `${cur.ic} ${cur.name} を研究中（${Math.floor(st.research.prog)} / ${cur.pts}）`)); const bar = mk('i'); bar.appendChild(mk('i')); bar.firstChild.style.width = (st.research.prog / cur.pts * 100) + '%'; w.appendChild(bar); P.appendChild(w); if (!st.ppl.some(p => p.role === 'research')) P.appendChild(mk('div', 'cl-note', '⚠ 「🧪 研究」の役わりの人がいないと進まない（👥 人 で変える）')); }
-                const g = mk('div', 'cl-grid');
-                R.forEach(r => {
-                    const done = st.research.done[r.id], lock = r.need && !st.research.done[r.need];
-                    const b = mk('button', 'cl-card' + (done ? ' got' : lock || !lab || cur ? ' lock' : !can(r.cost) ? ' poor' : ''));
-                    b.append(mk('span', 'cl-ic', r.ic), mk('b', '', r.name), mk('small', '', r.desc), mk('i', '', done ? '✅ できた' : `${fmtCost(r.cost)}・🧪${r.pts}`));
-                    b.onclick = () => { if (done || lock || !lab || cur) return; if (this.startResearch(r.id)) this.renderAll(); };
+                Object.keys(B).filter(t => B[t].cat === this.bcat).forEach(t => {
+                    const D = B[t], lock = D.need && !this.done(D.need);
+                    const b = mk('button', 'cl-card' + (this.tool === t ? ' on' : '') + (lock ? ' lock' : !has(D.cost) ? ' poor' : ''));
+                    b.dataset.b = t;
+                    b.append(mk('span', 'cl-ic', D.ic), mk('b', '', D.name), mk('small', '', lock ? `🔒 研究「${(R.find(r => r.id === D.need) || {}).name}」` : D.desc + (D.up ? ` → ⬆${B[D.up].name}` : '')), mk('i', '', fmtCost(D.cost)));
+                    b.onclick = () => { if (lock) { this.flash('🧪 研究するとつくれる'); return; } this.setTool(this.tool === t ? null : t); this.renderPanel(); };
                     g.appendChild(b);
                 });
                 P.appendChild(g);
-            } else if (tab === 'shop') {
-                const sh = st.blds.find(b => b.type === 'shop' && b.done);
-                head('🔧 製造（武器）' + (sh ? '' : '（まず 製造所 を建てよう）'));
-                P.appendChild(mk('div', 'cl-note', `持っている武器: 🗡${st.weapons.sword} 🏹${st.weapons.bow}・作る順番 ${st.crafts.length}こ。できた武器は「⚔ 防衛」の人が持つ`));
-                if (st.crafts.length && !st.ppl.some(p => p.role === 'craft')) P.appendChild(mk('div', 'cl-note', '⚠ 「🔧 製造」の役わりの人がいないと進まない'));
+                P.appendChild(mk('div', 'cl-note', '材料が足りなくても置ける（材料がそろうと、人が運んで建てる）。'));
+            } else if (tab === 'ppl') {
+                head(`👥 人（${st.ppl.length}人・🛏寝床 ${this.bedSlots().length}）`);
+                const c = this.hireCost(), hb = mk('button', 'cl-hire' + (st.coin < c ? ' poor' : ''), `👤 人を雇う（💰${c}）`); hb.onclick = () => { this.hire(); this.renderAll(); }; P.appendChild(hb);
+                if (this.isNight()) { const sl = mk('button', 'cl-hire', '🛏 寝床のある人を、みんな寝かせる（防衛の人はのぞく）'); sl.onclick = () => { let n = 0; st.ppl.forEach(p => { if (p.bed && !p.down && p.role !== 'guard') { this.order(p, { k: 'sleep' }); n++; } }); this.flash(`🛏 ${n}人が寝に行く`); this.renderPanel(); }; P.appendChild(sl); }
+                P.appendChild(mk('div', 'cl-note', '雇うほど高くなる。名前を押すと、指示・装備・持ちものが見られる'));
+                st.ppl.forEach(p => P.appendChild(this.personRow(p)));
+            } else if (tab === 'store') {
+                const [u, a] = this.totalCap(), mkt = st.blds.some(b => b.type === 'market' && b.done);
+                head(`📦 倉庫・売る（${u} / ${a}こ・💰${st.coin}${mkt ? '・🏪 市場で1.5倍' : ''}）`);
+                const sl = mk('div', 'cl-stores'); this.stores().forEach(b => { const ok = this.access(b).size; const e = mk('button', 'cl-chip' + (ok ? '' : ' bad'), `${B[b.type].ic}${B[b.type].name} ${this.used(b)}/${B[b.type].cap}${ok ? '' : ' ⚠となりに立てない'}`); e.onclick = () => { this.sel = { b: b.id }; this.tab = 'sel'; this.cam.x = b.x + 0.5; this.cam.y = b.y + 0.5; this.renderPanel(); }; sl.appendChild(e); }); P.appendChild(sl);
+                Object.keys(T).sort((a, b) => Object.keys(I).indexOf(a) - Object.keys(I).indexOf(b)).forEach(k => {
+                    const r = mk('div', 'cl-row'); r.append(mk('b', '', `${I[k].ic} ${I[k].n} ${T[k]}`), mk('small', '', `1こ 💰${this.sellPrice(k)}`));
+                    [[1, '1こ'], [10, '10こ'], [T[k], '全部']].forEach(([n, l]) => { const b = mk('button', '', l); b.disabled = n <= 0 || (l === '10こ' && T[k] < 10); b.onclick = () => { const c = this.sell(k, n); if (c) this.flash(`💰 +${c}`); this.renderAll(); }; r.appendChild(b); });
+                    P.appendChild(r);
+                });
+                if (!Object.keys(T).length) P.appendChild(mk('div', 'cl-note', 'まだ何もない'));
+            } else if (tab === 'prod') {
+                head('🔧 製造（作る場所ごと。材料は人が運び、製造・おまかせの人が作る）');
+                if (!st.ppl.some(p => p.role === 'craft' || p.role === 'auto')) P.appendChild(mk('div', 'cl-note', '⚠ 「🔧 製造」か「おまかせ」の人がいないと進まない（👥 人 で変える）'));
+                let any = false;
+                Object.keys(B).filter(t => B[t].prod).forEach(t => {
+                    const bs = st.blds.filter(b => b.type === t && b.done); if (!bs.length) return; any = true;
+                    const b = bs[0], box = mk('div', 'cl-prodbox');
+                    const q = b.q.map(x => `${I[Object.keys(RC.find(r => r.id === x.r).out)[0]].ic}×${x.n}`).join(' ');
+                    box.appendChild(mk('div', 'cl-sub', `${B[t].ic} ${B[t].name}${q ? `　つくる順番: ${q}` : ''}${sum(b.out) ? `　できたもの 📦${sum(b.out)}` : ''}`));
+                    if (b.batch) { const r = RC.find(x => x.id === b.batch.r), ok = this.ready({ need: r.in, got: b.batch.got }); box.appendChild(mk('div', 'cl-note', ok ? `🔨 つくっている（${Math.floor(b.batch.prog / r.work * 100)}%）` : `📦 材料を運んでいる: ${Object.keys(r.in).map(k => `${I[k].ic}${b.batch.got[k] || 0}/${r.in[k]}`).join(' ')}`)); }
+                    if (b.q.length) { const cl = mk('button', 'cl-chip bad', '✕ 順番を全部消す'); cl.onclick = () => { b.q = []; if (b.batch) { const drop = Object.assign({}, b.batch.got); b.batch = null; if (sum(drop)) this.pile(b.x + 0.5, b.y + 0.5, drop); } this.renderPanel(); }; box.appendChild(cl); }
+                    const g = mk('div', 'cl-grid');
+                    RC.filter(r => r.at === t).forEach(r => {
+                        const outK = Object.keys(r.out)[0], D = I[outK], lock = r.need && !this.done(r.need);
+                        const c = mk('div', 'cl-card cl-rc' + (lock ? ' lock' : !has(r.in) ? ' poor' : '')); c.dataset.rc = r.id;
+                        c.append(mk('span', 'cl-ic', D.ic), mk('b', '', `${D.n}${r.out[outK] > 1 ? ' ×' + r.out[outK] : ''}`), mk('small', '', lock ? `🔒 研究「${(R.find(x => x.id === r.need) || {}).name}」` : this.itemDesc(outK)), mk('i', '', fmtCost(r.in)));
+                        if (!lock) { const bb = mk('div', 'cl-qbtns'); [1, 5].forEach(n => { const x = mk('button', '', `+${n}`); x.onclick = e => { e.stopPropagation(); this.queueCraft(b, r.id, n); this.renderPanel(); }; bb.appendChild(x); }); c.appendChild(bb); }
+                        g.appendChild(c);
+                    });
+                    box.appendChild(g); P.appendChild(box);
+                });
+                if (!any) P.appendChild(mk('div', 'cl-note', 'まず 🔨建てる → 🔨作る から「作業台」を建てよう。研究すると、ほかの作る場所も建てられる'));
+            } else if (tab === 'lab') {
+                const lab = this.lab();
+                head('🧪 研究' + (lab ? '' : '（まず 🔨建てる → 🔨作る から 研究所 を建てよう）'));
+                const cur = st.research.cur && R.find(r => r.id === st.research.cur);
+                if (cur) { const ok = this.ready({ need: cur.cost, got: st.research.got }), w = mk('div', 'cl-prog'); w.append(mk('b', '', ok ? `${cur.ic} ${cur.name} を研究中（${Math.floor(st.research.prog)} / ${cur.pts}）` : `${cur.ic} ${cur.name}: 材料を研究所へ運んでいる ${Object.keys(cur.cost).map(k => `${I[k].ic}${st.research.got[k] || 0}/${cur.cost[k]}`).join(' ')}`)); const bar = mk('i'); bar.appendChild(mk('i')); bar.firstChild.style.width = (ok ? st.research.prog / cur.pts * 100 : 0) + '%'; w.appendChild(bar); P.appendChild(w); if (!st.ppl.some(p => p.role === 'research')) P.appendChild(mk('div', 'cl-note', '⚠ 「🧪 研究」の役わりの人がいないと進まない（👥 人 で変える）')); }
                 const g = mk('div', 'cl-grid');
-                C.forEach(c => { const b = mk('button', 'cl-card' + (!sh ? ' lock' : !can(c.cost) ? ' poor' : '')); b.append(mk('span', 'cl-ic', c.ic), mk('b', '', c.name), mk('small', '', c.desc), mk('i', '', fmtCost(c.cost))); b.onclick = () => { if (!sh) return; if (this.orderCraft(c.id)) this.renderAll(); }; g.appendChild(b); });
+                R.forEach(r => {
+                    const dn = st.research.done[r.id], lock = r.need && !this.done(r.need);
+                    const b = mk('button', 'cl-card' + (dn ? ' got' : lock || !lab || cur ? ' lock' : !has(r.cost) ? ' poor' : ''));
+                    b.append(mk('span', 'cl-ic', r.ic), mk('b', '', r.name), mk('small', '', lock ? `🔒 先に「${R.find(x => x.id === r.need).name}」` : r.desc), mk('i', '', dn ? '✅ できた' : `${fmtCost(r.cost)}・🧪${r.pts}`));
+                    b.onclick = () => { if (dn || lock || !lab || cur) return; if (this.startResearch(r.id)) this.renderAll(); };
+                    g.appendChild(b);
+                });
                 P.appendChild(g);
             } else if (tab === 'info') {
                 const b = this.best();
                 head('📊 記録');
-                [[`☀ いま`, `${st.day}日目`], ['🏆 ベスト', `${b.days || 0}回の夜を守った`], ['👾 たおした', `${st.stats.kills}体`], ['🔨 建てた', `${st.stats.built}こ`], ['💰 売った', `${st.stats.sold}`]].forEach(([a, v]) => { const r = mk('div', 'cl-row'); r.append(mk('b', '', a), mk('span', '', v)); P.appendChild(r); });
+                [['☀ いま', `${st.day}日目`], ['🏆 ベスト', `${b.days || 0}回の夜を守った`], ['👾 たおした', `${st.stats.kills}体`], ['🔨 建てた', `${st.stats.built}こ`], ['🔧 作った', `${st.stats.crafted}こ`], ['💰 売った', `${st.stats.sold}`]].forEach(([a, v]) => { const r = mk('div', 'cl-row'); r.append(mk('b', '', a), mk('span', '', v)); P.appendChild(r); });
                 const nb = mk('button', 'cl-hire', '🆕 はじめからやり直す'); nb.onclick = () => this.dialog('はじめからやり直す？', '今のマップは消えます。', [['🆕 やり直す', () => { this.newGame(); this.renderAll(); }], ['やめる', () => {}]]); P.appendChild(nb);
                 P.appendChild(mk('div', 'cl-sub', '📜 できごと'));
-                (this.logs || []).slice(0, 12).forEach(t => P.appendChild(mk('div', 'cl-log', t)));
+                (this.logs || []).slice(0, 14).forEach(t => P.appendChild(mk('div', 'cl-log', t)));
             } else if (tab === 'sel') {
-                const s = this.sel || {};
-                if (s.p) { const p = st.ppl.find(q => q.id === s.p); if (!p) { this.tab = null; return this.renderPanel(); } head(`👤 ${p.name}`); P.appendChild(this.personRow(p, true)); }
-                else if (s.core) { head('💎 コア'); P.appendChild(mk('div', 'cl-note', `HP ${Math.ceil(st.core.hp)} / ${st.core.maxHp}。ここが こわされると終わり。とってきたものは、ここ（か倉庫）にしまう。近くの敵を少しうつ${st.research.done.core ? '（強化ずみ）' : ''}。`)); }
-                else if (s.b) {
-                    const b = this.bmap.get(s.b); if (!b) { this.tab = null; return this.renderPanel(); }
-                    const D = B[b.type]; head(`${D.ic} ${D.name}`);
-                    P.appendChild(mk('div', 'cl-note', `${D.desc}・HP ${Math.ceil(b.hp)} / ${b.maxHp}${b.done ? '' : `・🔨 建てている（${Math.floor(b.prog / D.work * 100)}%）`}${b.type === 'farm' ? `・実り ${Math.floor(b.grow * 100)}%` : ''}${D.beds ? `・🛏 ${st.ppl.filter(p => p.bed === b.id).map(p => p.name).join('・') || 'だれもいない'}` : ''}`));
-                    const del = mk('button', 'cl-hire', b.done ? '🗑 こわす（半分もどる）' : '✕ やめる（全部もどる）'); del.onclick = () => { this.remove(b); this.sel = null; this.tab = null; this.renderAll(); }; P.appendChild(del);
-                    if (b.type === 'lab') { const x = mk('button', 'cl-hire', '🧪 研究を見る'); x.onclick = () => { this.tab = 'lab'; this.sel = null; this.renderAll(); }; P.appendChild(x); }
-                    if (b.type === 'shop') { const x = mk('button', 'cl-hire', '🔧 製造を見る'); x.onclick = () => { this.tab = 'shop'; this.sel = null; this.renderAll(); }; P.appendChild(x); }
-                }
+                if (pp) this.personPanel(P, pp, head);
+                else if (sb) this.buildingPanel(P, sb, head);
+                else { this.tab = null; this.sel = null; return this.renderPanel(); }
             }
+            if (soft) P.scrollTop = scroll;
         },
-        personRow(p, big) {
-            const st = this.st, r = mk('div', 'cl-person' + (big ? ' big' : ''));
-            const jobJP = { node: '採っている', drop: 'はこんでいる', build: '建てている', repair: 'なおしている', farm: '畑で収穫', craft: '武器を作っている', research: '研究している', sleep: 'ねている', huddle: 'コアのそばで休む', fight: '戦っている', patrol: '見回り' };
-            const status = p.down ? '💫 たおれている' : p.job ? (jobJP[p.job.k] || '') : 'ひま';
-            const top = mk('div', 'cl-pt');
-            const nm = mk('b', '', p.name); nm.onclick = () => { this.sel = { p: p.id }; this.cam.x = p.x; this.cam.y = p.y; this.tab = 'sel'; this.renderPanel(); };
-            top.append(nm, mk('small', '', `❤${Math.ceil(p.hp)}/${p.maxHp} ${p.bed ? '🛏' : '⚠寝床なし'} ${p.hungry ? `⚠おなかすいた×${p.hungry}` : '🍎'} ${p.weapon === 'sword' ? '🗡' : p.weapon === 'bow' ? '🏹' : ''}・${status}`));
-            r.appendChild(top);
+        itemDesc(k) { const D = I[k]; if (!D.slot) return `売ると💰${D.p}`; return D.atk ? `攻撃 ${D.atk}${D.rng ? '・とおくから' : ''}` : D.pow ? `力 ${D.pow}${D.tier ? `・かたさ${D.tier}まで` : ''}` : D.bag ? `持てる数 +${D.bag}` : D.hp ? `HP +${D.hp}` : D.spd ? `速さ +${Math.round(D.spd * 100)}%` : ''; },
+        statusOf(p) {
+            const jobJP = { node: '⛏ とっている', store: '📦 しまいに行く', fetch: '📦 材料を取りに行く', deliver: '🚚 運んでいる', build: '🔨 建てている', repair: '🔧 なおしている', craft: '🔧 作っている', research: '🧪 研究している', take: '📦 作ったものを取り出す', pickup: '👜 ひろっている', equip: '🎒 装備を取りに行く', sleep: '🛏 寝に行く', fight: '⚔ 戦っている', patrol: '👀 見回り', move: '📍 移動' };
+            return p.down ? '💫 たおれている' : p.sleeping ? '💤 寝ている' : p.cmd && p.cmd.k === 'hold' ? '📍 待っている' : p.job ? (jobJP[p.job.k] || '') : 'ひま';
+        },
+        personRow(p) {
+            const r = mk('div', 'cl-person');
+            const top = mk('div', 'cl-pt'); const nm = mk('b', '', p.name); const go = () => { this.sel = { p: p.id }; this.cam.x = p.x; this.cam.y = p.y; this.tab = 'sel'; this._haulPick = null; this._eqSlot = null; this.renderPanel(); }; nm.onclick = go;
+            top.append(nm, mk('small', '', `❤${Math.ceil(p.hp)}/${this.maxHp(p)} ${p.bed ? '🛏' : '⚠寝床なし'} 👜${this.carried(p)}/${this.capP(p)}・${this.statusOf(p)}`));
+            const more = mk('button', 'cl-more', '指示・装備 ▶'); more.onclick = go; top.appendChild(more);
+            r.appendChild(top); r.appendChild(this.roleChips(p)); return r;
+        },
+        roleChips(p) {
             const roles = mk('div', 'cl-roles');
-            ROLES.forEach(([k, n, ic]) => { const b = mk('button', p.role === k ? 'on' : '', `${ic}${n}`); b.style.setProperty('--rc', ROLE_COL[k]); b.onclick = () => { p.role = k; p.job = null; p.path = null; p.working = false; if (k === 'guard') this.equip(); else if (p.weapon && k !== 'guard') { st.weapons[p.weapon]++; p.weapon = null; } this.renderPanel(); }; roles.appendChild(b); });
-            r.appendChild(roles);
-            return r;
+            ROLES.forEach(([k, n, ic]) => { const b = mk('button', p.role === k ? 'on' : '', `${ic}${n}`); b.style.setProperty('--rc', ROLE_COL[k]); b.onclick = () => { p.role = k; if (!p.cmd) { p.job = null; p.path = null; } p.working = false; this._pk = ''; this.renderPanel(); }; roles.appendChild(b); });
+            return roles;
+        },
+        personPanel(P, p, head) {
+            const T = this.total();
+            head(`👤 ${p.name}`);
+            P.appendChild(mk('div', 'cl-note', `❤ ${Math.ceil(p.hp)} / ${this.maxHp(p)}・${p.bed ? '🛏 寝床あり' : '⚠ 寝床なし'}・${this.statusOf(p)}${p.cmd ? `（指示: ${{ move: '📍移動', hold: '📍待つ', gather: '⛏とる', haul: '📦運ぶ', sleep: '🛏寝る' }[p.cmd.k]}）` : ''}`));
+            P.appendChild(mk('div', 'cl-sub', '🔁 役わり（指示がないときの仕事）')); P.appendChild(this.roleChips(p));
+            P.appendChild(mk('div', 'cl-sub', '📣 指示'));
+            const cm = mk('div', 'cl-cmds');
+            const cbtn = (t, fn, dis, id) => { const b = mk('button', '', t); b.disabled = !!dis; b.onclick = fn; if (id) b.dataset.cmd = id; cm.appendChild(b); };
+            cbtn('📍 移動', () => { this.setTool('cmd-move', { pid: p.id }); this._pk = ''; this.renderPanel(); }, false, 'move');
+            cbtn('⛏ これをとる', () => { this.setTool('cmd-gather', { pid: p.id }); this._pk = ''; this.renderPanel(); }, false, 'gather');
+            cbtn('📦 運ぶ', () => { this._haulPick = this._haulPick ? null : p.id; this._eqSlot = null; this._pk = ''; this.renderPanel(); }, false, 'haul');
+            cbtn(this.isNight() ? '🛏 寝る' : '🛏 寝る（夜だけ）', () => { this.order(p, { k: 'sleep' }); this._pk = ''; this.renderPanel(); }, !this.isNight() || !p.bed || p.sleeping, 'sleep');
+            cbtn('🔁 自動にもどす', () => { this.order(p, null); this.flash(`${p.name}: 役わりの仕事にもどる`); this._pk = ''; this.renderPanel(); }, !p.cmd, 'auto');
+            P.appendChild(cm);
+            if (this._haulPick === p.id) {
+                const hp = mk('div', 'cl-haul'); hp.appendChild(mk('div', 'cl-note', '運ぶものをえらんで、運ぶ先（コア・収納箱）をマップで押す'));
+                Object.keys(T).forEach(k => { const b = mk('button', 'cl-chip', `${I[k].ic}${I[k].n} ${T[k]}`); b.onclick = () => { this._haulPick = null; this.setTool('cmd-haul', { pid: p.id, item: k, n: Math.min(T[k], this.capP(p) * 3) }); this._pk = ''; this.renderPanel(); }; hp.appendChild(b); });
+                if (!Object.keys(T).length) hp.appendChild(mk('span', 'cl-note', 'しまってあるものがない'));
+                P.appendChild(hp);
+            }
+            P.appendChild(mk('div', 'cl-sub', '🎒 装備（押すと、しまってある装備から選べる・強いものは自分でもつけに行く）'));
+            const eq = mk('div', 'cl-eq');
+            SLOTS.forEach(([slot, nm]) => {
+                const it = p.eq[slot], b = mk('button', 'cl-slot' + (this._eqSlot === slot ? ' on' : ''));
+                b.append(mk('small', '', nm), mk('b', '', it ? `${I[it].ic} ${I[it].n}` : 'なし'), mk('i', '', it ? this.itemDesc(it) : ''));
+                b.onclick = () => { this._eqSlot = this._eqSlot === slot ? null : slot; this._haulPick = null; this._pk = ''; this.renderPanel(); };
+                eq.appendChild(b);
+            });
+            P.appendChild(eq);
+            if (this._eqSlot) {
+                const slot = this._eqSlot, box = mk('div', 'cl-haul'), opts = Object.keys(T).filter(k => I[k].slot === slot);
+                if (!opts.length) box.appendChild(mk('div', 'cl-note', `しまってある${SLOTS.find(s => s[0] === slot)[1]}はない（🔧製造で作れる）`));
+                opts.forEach(k => { const b = mk('button', 'cl-chip', `${I[k].ic}${I[k].n}（${this.itemDesc(k)}）×${T[k]}`); b.onclick = () => { const from = this.nearStore(p, s => this.avail(s, k) > 0); if (!from) { this.flash('取り出せる場所がない'); return; } this.order(p, null); p.job = { k: 'equip', item: k, from: from.id }; this._eqSlot = null; this.flash(`🎒 ${p.name}: ${I[k].n}を取りに行く`); this._pk = ''; this.renderPanel(); }; box.appendChild(b); });
+                if (p.eq[slot]) { const u = mk('button', 'cl-chip bad', 'はずす（持ちものへ）'); u.onclick = () => { if (this.room(p) <= 0) { this.flash('持ちものがいっぱい'); return; } addTo(p.inv, p.eq[slot], 1); p.eq[slot] = null; this._eqSlot = null; this._pk = ''; this.renderPanel(); }; box.appendChild(u); }
+                P.appendChild(box);
+            }
+            P.appendChild(mk('div', 'cl-sub', `👜 持ちもの（${this.carried(p)} / ${this.capP(p)}）`));
+            const inv = mk('div', 'cl-stores'); Object.keys(p.inv).forEach(k => inv.appendChild(mk('span', 'cl-chip', `${I[k].ic}${I[k].n} ×${p.inv[k]}`)));
+            if (!Object.keys(p.inv).length) inv.appendChild(mk('span', 'cl-note', 'なにも持っていない'));
+            else { const s = mk('button', 'cl-chip', '📦 しまいに行かせる'); s.onclick = () => { this.order(p, null); p.job = { k: 'store' }; this._pk = ''; this.renderPanel(); }; inv.appendChild(s); }
+            P.appendChild(inv);
+        },
+        buildingPanel(P, b, head) {
+            const st = this.st, D = B[b.type];
+            head(`${D.ic} ${D.name}`);
+            const lines = [];
+            if (D.desc) lines.push(D.desc);
+            lines.push(`HP ${Math.ceil(b.hp)} / ${b.maxHp}`);
+            if (D.cap) lines.push(`📦 ${this.used(b)} / ${D.cap}こ${this.access(b).size ? '' : '・⚠ となりに立てるマスがないので、出し入れできない'}`);
+            if (D.beds) lines.push(`🛏 ${st.ppl.filter(p => p.bed === b.id).map(p => p.name).join('・') || 'だれもいない'}`);
+            if (D.range) lines.push(`🎯 とどく ${D.range}マス・攻撃 ${D.dmg}`);
+            P.appendChild(mk('div', 'cl-note', lines.join('・')));
+            const site = !b.done ? { need: D.cost, got: b.got } : b.up ? { need: B[b.up.to].cost, got: b.up.got } : null;
+            if (site) { const ok = this.ready(site); P.appendChild(mk('div', 'cl-note', `${b.up ? `⬆ ${B[b.up.to].name}へ` : '🔨 建てている'}: ${ok ? `建築中 ${Math.floor((b.up ? b.up.prog / B[b.up.to].work : b.prog / D.work) * 100)}%` : '材料を運んでいる ' + Object.keys(site.need).map(k => `${I[k].ic}${site.got[k] || 0}/${site.need[k]}`).join(' ')}`)); }
+            if (b.inv && this.used(b)) { const inv = mk('div', 'cl-stores'); Object.keys(b.inv).forEach(k => inv.appendChild(mk('span', 'cl-chip', `${I[k].ic}${I[k].n} ×${b.inv[k]}`))); P.appendChild(inv); }
+            const row = mk('div', 'cl-cmds');
+            if (b.done && D.up && !b.up) { const T = B[D.up], lock = T.need && !this.done(T.need); const u = mk('button', '', `⬆ ${T.name}へ（${fmtCost(T.cost)}）${lock ? '🔒' : ''}`); u.dataset.cmd = 'up'; u.onclick = () => { const why = this.startUpgrade(b); if (why) this.flash(why); this._pk = ''; this.renderPanel(); }; row.appendChild(u); }
+            if (b.up) { const u = mk('button', '', '✕ グレードアップをやめる'); u.onclick = () => { const drop = Object.assign({}, b.up.got); delete b.up; if (sum(drop)) this.pile(b.x + 0.5, b.y + 0.5, drop); this._pk = ''; this.renderPanel(); }; row.appendChild(u); }
+            if (b.type !== 'core') { const del = mk('button', 'bad', b.done ? '🗑 こわす' : '✕ やめる'); del.onclick = () => { this.remove(b); this.sel = null; this.tab = null; this.renderAll(); }; row.appendChild(del); }
+            if (D.prod) { const x = mk('button', '', '🔧 製造を見る'); x.onclick = () => { this.tab = 'prod'; this.sel = null; this.renderAll(); }; row.appendChild(x); }
+            if (b.type === 'lab') { const x = mk('button', '', '🧪 研究を見る'); x.onclick = () => { this.tab = 'lab'; this.sel = null; this.renderAll(); }; row.appendChild(x); }
+            P.appendChild(row);
         },
         dialog(title, text, buttons) {
             const body = this.el.dbody; body.innerHTML = '';
@@ -993,25 +1334,51 @@
             const row = mk('div', 'bg-choice'); buttons.forEach(([t, fn]) => { const b = mk('button', '', t); b.onclick = () => { this.el.dialog.hidden = true; fn(); }; row.appendChild(b); }); body.appendChild(row);
             this.el.dialog.hidden = false;
         },
-        help(first) {
-            this.dialog(first ? '🏕 いなむ～へようこそ！' : '❓ 遊び方', [
+        help(first, old) {
+            this.dialog(first ? '🏕 いなむ～へようこそ！' : '❓ 遊び方', (old ? '⚠ いなむ～が新しくなったので、新しいマップから始めます。\n\n' : '') + [
                 '💎 まん中のコアを、夜にやってくる 👾 モンスターから守ろう。',
-                '👥 人は自動で働く。「👥 人」で役わり（🌲採取・⛏採掘・🔨建築・🔧製造・🧪研究・⚔防衛）を変えられる。',
-                '🔨「建てる」でえらんでマップを押すと、建築の人が建てる。🧱壁・🚪扉・🛏寝床・🏠家・🌱畑・📦倉庫・🔥かがり火・🧪研究所・🔧製造所・💥罠。',
-                '🍎 人は朝と夕方に1こ食べる。🛏寝床がないと次の日つかれる。',
-                '💰「売る」でとったものをお金にして、もっと人を雇おう（雇うほど高くなる）。',
-                '🌙 夜は 防衛 の人が戦う（🔧製造所で 🗡剣・🏹弓 を作ると強い）。🧪研究すると 🏹弓の塔・💥大砲。',
-                '🖐 ドラッグでマップを動かす・ホイール／2本指で拡大。キーは WASD／矢印・スペースで止める。'
-            ].join('\n'), [['はじめる！', () => {}]]);
+                '👥 人は自動で働く。人を押すと 指示（📍移動・⛏これをとる・📦運ぶ・🛏寝る）・装備・持ちもの が見られる。',
+                '📦 アイテムはコア（100こ）と 🧰収納箱（50こ）にしまう。となりのマスに立てないと出し入れできない。',
+                '🔨 建てる・🔧 作る・🧪 研究するときは、人がしまってある材料を運んで使う。',
+                '⛏ 木や岩は、たたくたびに「力」ぶんアイテムがとれる。強い斧・つるはしほど早い。とった後は残骸が残り、何日かでもとにもどる。',
+                '🛏 夜に「寝る」の指示を出すとHPが回復する（寝ている間は無防備・家の中なら安全）。',
+                '💰「倉庫・売る」でアイテムを売って、人を雇おう（雇うほど高い）。',
+                '🖐 ドラッグでマップを動かす・ホイール／2本指で拡大。🎓 でチュートリアル。'
+            ].join('\n'), [['はじめる！', () => {}], ['🎓 チュートリアル', () => this.tutorial(true)]]);
         },
-        // ホームの記録（hub.js）
+        // ---------------- 🎓 チュートリアル（coach.js の吹き出し） ----------------
+        tutorial(skipAsk) {
+            if (!window.Coach) return;
+            const go = () => {
+                if (!this.isOpen()) this.open(true);
+                this.newGame(); this.el.dialog.hidden = true; this.tab = null; this.sel = null; this.setTool(null); this.speed = 1; this.renderAll();
+                const st = () => this.st, has = t => st().blds.some(b => b.type === t), built = t => st().blds.some(b => b.type === t && b.done);
+                Coach.run('colony', 'いなむ～', [
+                    { text: 'ようこそ！ まん中の 💎 がコア。夜に来る 👾 からコアを守ろう。人は自動で働くよ。', next: true },
+                    { text: '人を押してみよう！（マップの上の人を押す）', target: '#cl-cv', check: () => !!(this.sel && this.sel.p) },
+                    { text: '下に 役わり・指示・装備・持ちもの が出た。みんな 🗡木の剣・🪓木の斧・⛏木のつるはし を持っているよ。', target: '#cl-panel', next: true },
+                    { text: '「⛏ これをとる」を押して、近くの 🌲木 を押そう。その木をとりに行くよ', target: '#cl-panel [data-cmd="gather"]', check: () => st().ppl.some(p => p.cmd && p.cmd.k === 'gather') },
+                    { text: '木は「力」ぶんずつとれる（木は10・木の斧は1回で1こ）。とりきると切り株が残り、2日でもどる。とったものはコアにしまう（100こまで）', next: true },
+                    { text: 'しまう場所をふやそう。「🔨 建てる」→「🧰 しまう」→「収納箱」をえらんで、コアの近くを押そう', target: '#cl-bar [data-t="build"]', check: () => has('box') },
+                    { text: '材料（🪵6）は、人がコアから取り出して運んで建てる。できるまで待とう（右上の ⏩ で速くできる）', check: () => built('box'), enter: () => { this.setTool(null); } },
+                    { text: '「🔨 建てる」→「🛏 くらし」→「寝床」も置こう（🪵4 🧵2）', target: '#cl-bar [data-t="build"]', check: () => has('bed') },
+                    { text: '「📦 倉庫・売る」でアイテムを売ってお金にしよう（なにか売ってみて）', target: '#cl-bar [data-t="store"]', check: () => st().stats.sold > 0, enter: () => { this.setTool(null); } },
+                    { text: '「👥 人」で人を雇おう。雇うほど高くなるよ', target: '#cl-bar [data-t="ppl"]', check: () => st().ppl.length >= 3, enter: () => { if (st().coin < this.hireCost()) st().coin = this.hireCost(); } },
+                    { text: '夜はモンスターが来る。人に「🛏 寝る」と指示するとHPが回復する（寝ている間は無防備）。「⚔ 防衛」の人は夜に戦うよ', next: true },
+                    { text: '「🔨 作る」の 作業台 で、石の道具・弓・鞄が作れる。研究所 で研究すると、もっと強いものや建物が作れる。これで準備OK！', next: true }
+                ], () => {});
+            };
+            if (!skipAsk && this.hasSave()) { if (!this.isOpen()) this.open(); this.dialog('🎓 チュートリアル', '新しいマップで始めます（今のマップは消えます）。', [['はじめる', go], ['やめる', () => {}]]); return; }
+            go();
+        },
         homeRecords() {
             const b = this.best(); let cur = null; try { cur = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+            if (cur && cur.v !== VER) cur = null;
             return [['守りきった夜（ベスト）', `${b.days || 0}回`], ['いまのマップ', cur ? `${cur.day}日目・👥${(cur.ppl || []).length}人` : 'なし'], ['たおしたモンスター', cur ? `${cur.stats.kills}体` : '－']];
         },
         // テスト用: まとめて時間を進める（描かない）
         step(sec, dt) { dt = dt || 0.1; for (let t = 0; t < sec; t += dt) this.update(dt); }
     };
-    CL.DATA = { N, B, R, C, MON, RES, DAY, NIGHT };
+    CL.DATA = { N, B, R, RC, I, MON, NODE, DAY, NIGHT };
     window.Colony = CL;
 })();

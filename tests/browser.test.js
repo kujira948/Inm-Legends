@@ -323,25 +323,42 @@ module.exports = async function browserTest() {
             })()`);
             ok(r.one && r.wall && r.right && r.rightWall && r.back && r.ultra && r.best, 'ブロック: tetr.io と同じ横移動（あとから押した方へ・はなすと残った方へ・ARR 0 は一瞬で端）・⚡ ウルトラ（2分で終わり、ベストが残る） ' + JSON.stringify(r));
         }
-        {   // 🏕 いなむ～: 集める・建てる・雇う・売る・研究・夜のモンスター・朝・保存・コアがこわれると終わり
+        {   // 🏕 いなむ～（作り直し）: しまう上限・となりに立てないと出し入れできない・人が運んで建てる/作る/研究・採掘力・残骸・指示・装備・寝るのは指示だけ・グレードアップ
             const r = await A(`(() => { try {
-                const C = Colony; C.open(true); C.el.dialog.hidden = true; const st = C.st, c = st.core, out = {};
-                out.start = st.ppl.length === 2 && st.day === 1 && st.coin === 80 && !!document.querySelector('#cl-root:not([hidden]) #cl-cv');
-                out.bed = C.place('bed', c.x - 2, c.y + 3) === '' && C.place('wall', c.x + 4, c.y) === '' && C.place('lab', c.x + 50, c.y) !== '';
-                const w0 = st.res.wood + st.res.food + st.res.stone; C.step(45); out.gather = st.res.wood + st.res.food + st.res.stone > w0 - 8 && st.stats.gathered > 0 && st.blds.filter(b => b.done).length === 2;
-                const h0 = C.hireCost(); out.hire = C.hire() && st.ppl.length === 3 && C.hireCost() > h0;
-                st.res.wood = 100; const co = st.coin; out.sell = C.sell('wood', 10) === 20 && st.coin === co + 20;
-                st.res.wood = 200; st.res.stone = 100; C.place('lab', c.x + 3, c.y - 4); st.blds.forEach(b => { b.done = true; b.prog = 99; b.hp = b.maxHp; }); C.rebuildOcc();
-                out.res = C.startResearch('stone') && st.research.cur === 'stone'; st.ppl[2].role = 'research'; st.ppl[1].role = 'research'; C.step(40); out.resDone = !!st.research.done.stone;
-                C.step(Colony.DATA.DAY - st.t + 20); out.night = C.isNight() && st.mons.length > 0;
-                const night = Colony.DATA.DAY + Colony.DATA.NIGHT; C.step(night - st.t + 1); out.dawn = st.day === 2 && st.mons.length === 0 && (Meta.G('colony').bestDays || 0) >= 1 && (Meta.G('colony').nights || 0) >= 1;
-                C.save(); const d = st.day; C.st = null; out.load = C.load() && C.st.day === d && C.st.ppl.length === 3;
-                C.st.core.hp = 0; C.update(0.1); out.over = C.st.over && !Colony.hasSave() && Colony.best().days >= 1 && !C.el.dialog.hidden;
+                const C = Colony; C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
+                out.start = st.ppl.length === 2 && C.dims(c).join() === '1,1' && C.used(c) === 60 && B_cap(c) === 100 && st.ppl.every(p => p.eq.weapon === 'wsword' && p.eq.axe === 'waxe' && p.eq.pick === 'wpick');
+                function B_cap(b) { return Colony.DATA.B[b.type].cap; }
+                // 置いただけでは材料は減らない → 人がコアから運んで建てる
+                out.place = C.place('box', c.x + 2, c.y) === '' && C.place('bench', c.x - 2, c.y) === '' && C.used(c) === 60;
+                C.step(40); const box = st.blds.find(b => b.type === 'box'); out.built = box.done && st.blds.find(b => b.type === 'bench').done && B_cap(box) === 50 && C.used(c) < 60 + st.stats.gathered;
+                // 採掘力: 木（10）は1回で1こ・とりきると切り株
+                const p = st.ppl[0], i = C.nearestNode(p, 1).i; const D = Colony.DATA.NODE[1]; out.node = D.hp === 10 && st.amt[i] === 10;
+                C.order(p, { k: 'gather', i }); C.step(25); out.gather = st.obj[i] === 6 && !!st.regrow[i];
+                // となりに立てないと出し入れできない
+                const bx = box.x, by = box.y; for (let y = by - 1; y <= by + 1; y++) for (let x = bx - 1; x <= bx + 1; x++) if (!(x === bx && y === by) && C.walk(x, y)) { C.place('wall', x, y); }
+                st.blds.forEach(b => { if (b.type === 'wall') { b.done = true; b.hp = b.maxHp; } }); C.rebuildOcc(); out.access = C.access(box).size === 0 && !C.nearStore(p, s => s === box);
+                st.blds.filter(b => b.type === 'wall').forEach(b => C.remove(b));
+                // 製造: 材料を運んで作る → 強い装備を自分でつける
+                const bench = st.blds.find(b => b.type === 'bench'); c.inv.wood = 20; c.inv.stone = 20; C.queueCraft(bench, 'spick', 1); C.step(30); out.craft = st.ppl.some(q => q.eq.pick === 'spick');
+                // 研究: 研究所に材料を運ぶ
+                C.place('lab', c.x, c.y + 3); st.blds.find(b => b.type === 'lab').done = true; C.rebuildOcc(); c.inv.wood = 30; st.ppl[1].role = 'research'; C.startResearch('saw'); C.step(45); out.research = !!st.research.done.saw;
+                // グレードアップ
+                C.place('wall', c.x + 4, c.y + 4); const w = st.blds.find(b => b.type === 'wall'); w.done = true; c.inv.stone = 20; C.startUpgrade(w); C.step(20); out.up = w.type === 'swall';
+                // 寝るのは指示だけ（夜・寝床）
+                C.place('bed', c.x - 2, c.y + 2); st.blds.find(b => b.type === 'bed').done = true; C.rebuildOcc(); C.assignBeds();
+                C.step(Colony.DATA.DAY - st.t + 3); out.noSleep = C.isNight() && !st.ppl.some(q => q.sleeping);
+                const sp = st.ppl.find(q => q.bed); sp.hp = 10; C.order(sp, { k: 'sleep' }); C.step(10); out.sleep = sp.sleeping && sp.hp > 10;
+                C.step(Colony.DATA.DAY + Colony.DATA.NIGHT - st.t + 1); out.dawn = st.day === 2 && !sp.sleeping && (Meta.G('colony').bestDays || 0) >= 1;
+                // 雇う・売る・保存
+                st.coin = 100; const h0 = C.hireCost(); out.hire = C.hire() && C.hireCost() > h0 && st.ppl[st.ppl.length - 1].eq.pick === 'wpick';
+                const co = st.coin; c.inv.stone = (c.inv.stone || 0) + 5; out.sell = C.sell('stone', 5) === 10 && st.coin === co + 10;
+                C.save(); const d = st.day; C.st = null; out.load = C.load() && C.st.day === d;
+                C.core().hp = 0; C.update(0.1); out.over = C.st.over && !Colony.hasSave() && !C.el.dialog.hidden;
                 C.el.dialog.hidden = true; C.close();
                 out.hub = !!document.querySelector('.hub-item[data-id="colony"]') && Meta.list('colony').length >= 20;
                 return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 集める・建てる・雇う・売る・研究・夜のモンスター・朝・保存・コアがこわれると終わり ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: コアは1マス・100こまで・となりに立てないと出し入れできない・人が運んで建てる/作る/研究・採掘力と残骸・指示・装備・寝るのは指示だけ・グレードアップ ' + r);
         }
         {   // 📖 ガイド: ホームの「📖 ガイド」で始まり、押して進む・次へで進む・最後まで行くと記録される
             const r = await A(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); BlockGame.close();

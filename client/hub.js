@@ -116,10 +116,11 @@
             records: () => window.IdleFarm && IdleFarm.homeRecords ? IdleFarm.homeRecords() : []
         },
         colony: {
-            icon: '🏕', name: 'いなむ～', sub: '人を雇って、集めて、建てて、夜のモンスターからコアを守るサンドボックス', color: '#ffb347',
-            buttons: [['▶ 遊ぶ（つづきから）', 'btn-gold', () => window.Colony && Colony.open()],
-                ['🆕 はじめから', 'btn-red', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('今のマップは消えます。はじめからにしますか？')) return; Colony.open(true); }]],
-            howto: '💎コアを守るゲーム。お金で人を雇い、木・食べもの・石・鉄を集めてもらう。集めたものは売ってお金に。木と石で壁・家・寝床・畑・研究所・製造所・罠を建てて、夜に来るモンスターからコアを守ろう。人には食べものと寝床がいる。',
+            icon: '🏕', name: 'いなむ～', sub: '人を雇って、集めて、運んで、建てて、夜のモンスターからコアを守るサンドボックス', color: '#ffb347',
+            tut: 'colony', buttons: [['▶ 遊ぶ（つづきから）', 'btn-gold', () => window.Colony && Colony.open()],
+                ['🆕 はじめから', 'btn-red', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('今のマップは消えます。はじめからにしますか？')) return; Colony.open(true); }],
+                ['🎓 チュートリアル', 'btn-teal', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('チュートリアルは新しいマップで始めます（今のマップは消えます）。')) return; Colony.tutorial(true); }]],
+            howto: '💎コアを守るゲーム。💰お金で人を雇い、木・繊維・石・石炭・鉄などを集めてもらう。アイテムはコア（100こ）と収納箱（50こ）にしまい、建てる・作る・研究するときは人が運んで使う。売ってお金にして、もっと人を雇おう。夜はモンスターが来る。人を押すと指示・装備・持ちものが見られる。',
             records: () => window.Colony && Colony.homeRecords ? Colony.homeRecords() : []
         },
         block: {
