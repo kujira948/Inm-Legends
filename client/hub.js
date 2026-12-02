@@ -1,11 +1,11 @@
 // =====================================================================
-// 🏠 ホーム画面をゲームごとに（2026-11-28）
-//   右に「ゲームの一覧」（ジャンル分け）。押すと、ホームの真ん中と左の欄がそのゲームのものに変わる
+// 🏠 ホーム画面を世界ごとに（2026-11-28）
+//   右に「世界の一覧」（ジャンル分け）。押すと、ホームの真ん中と左の欄がその世界のものに変わる
 //   - いなむーレジェンズ: 今までどおり（レート・ランキング・対戦する・デッキ…）
-//   - ほかのゲーム: そのゲームのボタン（CPU・部屋・遊び方…）と、その端末の記録（レートはなし）
-//   - チャット・オンラインの一覧は、どのゲームでも同じ
-//   スマホ（せまい画面）は、上の「🎮 ゲームを選ぶ」で右から一覧が出てくる
-//   Records: テーブルゲームなどの勝ち負けを、その端末に記録する（ホームに出す）
+//   - ほかの世界: その世界のボタン（CPU・部屋・遊び方…）と、その端末の記録（レートはなし）
+//   - チャット・オンラインの一覧は、どの世界でも同じ
+//   スマホ（せまい画面）は、上の「🌍 世界を選ぶ」で右から一覧が出てくる
+//   Records: テーブルの世界などの勝ち負けを、その端末に記録する（ホームに出す）
 // =====================================================================
 (function () {
     'use strict';
@@ -45,8 +45,8 @@
     const GENRES = [
         // 🥤 いなむーレジェンズは重いので遊べなくした（2026-12-02）。GAMES.inamu・記録・コードはデータとして残す（hidden）
         { name: '🏰 いなむー系', items: ['king', 'farm', 'colony'] },
-        { name: '🎲 テーブルゲーム', items: ['shogi', 'chess', 'mahjong', 'reversi'] },
-        { name: '🎮 ほかのゲーム', items: ['block', 'rhythm'] }
+        { name: '🎲 テーブルの世界', items: ['shogi', 'chess', 'mahjong', 'reversi'] },
+        { name: '🌍 ほかの世界', items: ['block', 'rhythm'] }
     ];
     const GAMES = {
         inamu: { hidden: true,
@@ -106,7 +106,7 @@
             records: () => window.TowerDefense && TowerDefense.homeRecords ? TowerDefense.homeRecords() : []
         },
         farm: {
-            icon: '🌾', name: 'いなむー農園', sub: 'お米をためて農園を大きくする、放置・育成ゲーム', color: '#7bed9f',
+            icon: '🌾', name: 'いなむー農園', sub: 'お米をためて農園を大きくする、放置・育成の世界', color: '#7bed9f',
             tut: 'farm', buttons: [['▶ 農園へ行く', 'btn-gold', () => openFarm('workers')],
                 ['🍀 スキルツリー', 'btn-purple', () => openFarm('tree')],
                 ['🌱 種もみ・転生', 'btn-green', () => openFarm('seeds')],
@@ -121,7 +121,7 @@
             tut: 'colony', buttons: [['▶ 遊ぶ（つづきから）', 'btn-gold', () => window.Colony && Colony.open()],
                 ['🆕 はじめから', 'btn-red', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('今のマップは消えます。はじめからにしますか？')) return; Colony.open(true); }],
                 ['🎓 チュートリアル', 'btn-teal', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('チュートリアルは新しいマップで始めます（今のマップは消えます）。')) return; Colony.tutorial(true); }]],
-            howto: '💎コアを守るゲーム。💰お金で人を雇い、木・繊維・石・石炭・鉄などを集めてもらう。アイテムはコア（100こ）と収納箱（50こ）にしまい、建てる・作る・研究するときは人が運んで使う。売ってお金にして、もっと人を雇おう。夜はモンスターが来る。人を押すと指示・装備・持ちものが見られる。',
+            howto: '💎コアを守る世界。💰お金で人を雇い、木・繊維・石・石炭・鉄などを集めてもらう。アイテムはコア（100こ）と収納箱（50こ）にしまい、建てる・作る・研究するときは人が運んで使う。売ってお金にして、もっと人を雇おう。夜はモンスターが来る。人を押すと指示・装備・持ちものが見られる。',
             records: () => window.Colony && Colony.homeRecords ? Colony.homeRecords() : []
         },
         block: {
@@ -158,7 +158,7 @@
             menu.append(this.list, this.home, this.rec);
             // スマホ用の引き出し（#menu の外に置く）
             this.drawer = mk('div', 'hub-drawer', 'hub-drawer');
-            this.drawer.innerHTML = '<div class="hub-drawer-back"></div><div class="hub-drawer-box"><div class="hub-drawer-title">🎮 ゲームを選ぶ<button class="hub-drawer-close" aria-label="閉じる">✕</button></div><div class="hub-list-inner"></div></div>';
+            this.drawer.innerHTML = '<div class="hub-drawer-back"></div><div class="hub-drawer-box"><div class="hub-drawer-title">🌍 世界を選ぶ<button class="hub-drawer-close" aria-label="閉じる">✕</button></div><div class="hub-list-inner"></div></div>';
             document.body.appendChild(this.drawer);
             this.drawer.querySelector('.hub-drawer-back').onclick = () => this.closeDrawer();
             this.drawer.querySelector('.hub-drawer-close').onclick = () => this.closeDrawer();
@@ -221,7 +221,7 @@
             // スマホの上の欄
             this.bar.innerHTML = '';
             const cur = document.createElement('div'); cur.className = 'hub-bar-cur'; cur.textContent = `${G.icon} ${G.name}`;
-            const btn = document.createElement('button'); btn.className = 'hub-bar-btn'; btn.textContent = '🎮 ゲームを選ぶ'; btn.onclick = () => this.openDrawer();
+            const btn = document.createElement('button'); btn.className = 'hub-bar-btn'; btn.textContent = '🌍 世界を選ぶ'; btn.onclick = () => this.openDrawer();
             this.bar.append(cur, btn);
             const inamu = this.current === 'inamu';
             const main = document.querySelector('#menu .home-main'), rate = document.querySelector('#menu .home-rate');
@@ -235,7 +235,7 @@
                 this.renderRecords();
                 return;
             }
-            // そのゲームのホーム（真ん中）
+            // その世界のホーム（真ん中）
             const H = this.home;
             H.innerHTML = '';
             H.style.setProperty('--hub-color', G.color || '#ffd700');
@@ -248,7 +248,7 @@
             if (status && !status.classList.contains('hidden')) { const s = document.createElement('div'); s.className = 'server-status'; s.textContent = status.textContent; H.appendChild(s); }
             // プレイヤー名（いなむーレジェンズの名前と同じ）・📅 デイリー
             const nr = document.createElement('div'); nr.className = 'hub-name-row';
-            const lab = document.createElement('label'); lab.textContent = 'プレイヤー名:';
+            const lab = document.createElement('label'); lab.textContent = '名前:';
             const ni = document.createElement('input'); ni.type = 'text'; ni.maxLength = 10; ni.placeholder = '名前を入力'; ni.className = 'hub-name-input';
             const pn = document.getElementById('player-name'); ni.value = pn ? pn.value : '';
             ni.oninput = () => { if (pn) { pn.value = ni.value; pn.dispatchEvent(new Event('input')); } };
@@ -302,7 +302,7 @@
     new MutationObserver(() => { if (!tidyTimer) tidyTimer = setTimeout(() => { tidyTimer = 0; tidy(); }, 500); }).observe(document.body, { childList: true, subtree: true });
     setTimeout(tidy, 500);
 
-    // ---------------- 🏠 部屋の一覧（全部のゲーム） ----------------
+    // ---------------- 🏠 部屋の一覧（全部の世界） ----------------
     window.GAME_ICONS = { inamu: '🥤', chess: '♟', shogi: '☗', mahjong: '🀄', reversi: '⚫', block: '🟦', king: '🏰' };
     const ROOM_GAMES = [
         { id: 'shogi', name: '将棋', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
@@ -322,7 +322,7 @@
             this.pick = null; this.renderCreate();
             this.remount();
         },
-        // ホームが見えていて、ほかのゲームの部屋に入っていなければ、全部の部屋の一覧を出す
+        // ホームが見えていて、ほかの世界の部屋に入っていなければ、全部の部屋の一覧を出す
         remount() {
             if (!this.panel || !window.Lobby) return;
             const lb = document.getElementById('rooms-lobby');
@@ -342,7 +342,7 @@
             }
             m.classList.remove('hidden');
             this.pick = null; this.renderCreate();
-            // ほかのゲームの画面で部屋に入っているときは、その部屋から出さない
+            // ほかの世界の画面で部屋に入っているときは、その部屋から出さない
             const lb = document.getElementById('rooms-lobby');
             if (window.Lobby && !(Lobby.room && Lobby.box && Lobby.box !== lb)) Lobby.mount(lb, '*', { onCreate: () => { this.pick = this.pick ? null : 'shogi'; this.renderCreate(); } });
         },

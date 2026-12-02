@@ -7,16 +7,20 @@ module.exports = async function browserTest() {
     const br = await launchBrowser(9871);
     const url = 'http://localhost:3872/';
     try {
-        // ✏ 名前がないときは、決めるまで先に進めない
+        // ✏ アカウントがないときは、名前より先にアカウントの画面（ログインしたい人が「新しい人」あつかいにならないように）
         const N0 = await br.open(url, { name: '', keepGate: true });
-        ok(await N0(`!document.getElementById('name-modal').classList.contains('hidden')`), '名前がないと、名前を決める画面が出る');
-        await N0(`document.getElementById('name-modal-ok').click(); 1`);
-        ok(await N0(`!document.getElementById('name-modal').classList.contains('hidden') && document.getElementById('name-modal-note').textContent.length > 0`), '名前が空のままでは進めない');
-        await N0(`document.getElementById('name-modal-input').value = 'Mio'; document.getElementById('name-modal-ok').click(); 1`);
-        ok(await N0(`document.getElementById('name-modal').classList.contains('hidden') && localStorage.getItem('inamu_player_name') === 'Mio'`), '名前を入れると決まって、先に進める');
+        ok(await N0(`document.getElementById('name-modal').classList.contains('hidden')`), 'アカウントがないときは、名前の画面は出さない（先にアカウント）');
         // 🔒 アカウントがないと遊べない: 閉じられないアカウントの画面が出る
         await sleep(800);
         ok(await N0(`(() => { const m = document.getElementById('acct-modal'); if (!m || m.hidden || !m.classList.contains('gate')) return false; Account.closePanel(); m.click(); return !m.hidden && /アカウントを作って遊ぼう/.test(m.textContent) && getComputedStyle(m.querySelector('.acct-x')).display === 'none'; })()`), 'アカウントがないと、閉じられないアカウントの画面が出る（作るかログインするまで遊べない）');
+        // ✏ 新しくアカウントを作ったら、名前を聞く（アカウント名が入っている）・空では進めない
+        const nm = await N0(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 60 && !(socket && socket.readyState === 1); i++) await w(100);
+            Account.send({ type: 'acct_create', name: 'Mio_' + Math.random().toString(36).slice(2, 6), pass: 'testpass1' }); for (let i = 0; i < 60 && !Account.info(); i++) await w(100); await w(200);
+            const m = document.getElementById('name-modal'), inp = document.getElementById('name-modal-input'), out = { open: !m.classList.contains('hidden'), pre: /^Mio_/.test(inp.value) };
+            inp.value = ''; document.getElementById('name-modal-ok').click(); out.empty = !m.classList.contains('hidden') && document.getElementById('name-modal-note').textContent.length > 0;
+            inp.value = 'Mio'; document.getElementById('name-modal-ok').click(); out.done = m.classList.contains('hidden') && localStorage.getItem('inamu_player_name') === 'Mio';
+            return JSON.stringify(out); })()`);
+        ok(!/false/.test(nm), '新しくアカウントを作ったら名前を決める（アカウント名が入っている・空では進めない） ' + nm);
         await br.call('Page.navigate', { url: 'about:blank' }, N0.sessionId); // このページはもう使わない（重くならないように）
         const A = await br.open(url, { name: 'Aoi' });
         ok(await A(`document.title`) === 'いなむーレジェンズ', 'ホーム画面が開く');
@@ -332,7 +336,7 @@ module.exports = async function browserTest() {
                 out.place = C.place('box', c.x + 2, c.y) === '' && C.place('bench', c.x - 2, c.y) === '' && C.used(c) === 60;
                 C.step(40); const box = st.blds.find(b => b.type === 'box'); out.built = box.done && st.blds.find(b => b.type === 'bench').done && B_cap(box) === 50 && C.used(c) < 60 + st.stats.gathered;
                 // 採掘力: 木（10）は1回で1こ・とりきると切り株
-                const p = st.ppl[0], i = C.nearestNode(p, 1).i; const D = Colony.DATA.NODE[1]; out.node = D.hp === 10 && st.amt[i] === 10;
+                const p = st.ppl[0], i = [...st.obj.keys()].filter(k => st.obj[k] === 1 && st.amt[k] === 10 && !st.ppl.some(q => q.job && q.job.i === k)).sort((a, b) => Math.hypot(a % 96 - p.x, Math.floor(a / 96) - p.y) - Math.hypot(b % 96 - p.x, Math.floor(b / 96) - p.y))[0]; const D = Colony.DATA.NODE[1]; out.node = D.hp === 10 && st.amt[i] === 10;
                 C.order(p, { k: 'gather', i }); C.step(25); out.gather = st.obj[i] === 6 && !!st.regrow[i];
                 // となりに立てないと出し入れできない
                 const bx = box.x, by = box.y; for (let y = by - 1; y <= by + 1; y++) for (let x = bx - 1; x <= bx + 1; x++) if (!(x === bx && y === by) && C.walk(x, y)) { C.place('wall', x, y); }
@@ -343,11 +347,11 @@ module.exports = async function browserTest() {
                 // 研究: 研究所に材料を運ぶ
                 C.place('lab', c.x, c.y + 3); st.blds.find(b => b.type === 'lab').done = true; C.rebuildOcc(); c.inv.wood = 30; st.ppl[1].role = 'research'; C.startResearch('saw'); C.step(45); out.research = !!st.research.done.saw;
                 // グレードアップ
-                C.place('wall', c.x + 4, c.y + 4); const w = st.blds.find(b => b.type === 'wall'); w.done = true; C.rebuildOcc(); c.inv.stone = 20; st.ppl[0].role = 'build'; C.order(st.ppl[0], null); C.startUpgrade(w); C.step(40); out.up = w.type === 'swall';
+                C.place('wall', c.x + 4, c.y + 4); const w = st.blds.find(b => b.type === 'wall'); w.done = true; C.rebuildOcc(); c.inv.stone = 20; st.ppl.forEach(q => { q.role = 'build'; C.order(q, null); q.inv = {}; }); C.startUpgrade(w); C.step(40); out.up = w.type === 'swall';
                 // 寝るのは指示だけ（夜・寝床）
-                C.place('bed', c.x - 2, c.y + 2); st.blds.find(b => b.type === 'bed').done = true; C.rebuildOcc(); C.assignBeds();
+                for (let k = 0; k < 60 && !st.blds.some(b => b.type === 'bed'); k++) C.place('bed', c.x - 4 + (k % 9), c.y + 2 + Math.floor(k / 9)); st.blds.find(b => b.type === 'bed').done = true; C.rebuildOcc(); C.assignBeds();
                 st.t = Colony.DATA.DAY - 0.5; const d0 = st.day; C.step(3); out.noSleep = C.isNight() && !st.ppl.some(q => q.sleeping);
-                const sp = st.ppl.find(q => q.bed); sp.hp = 10; C.order(sp, { k: 'sleep' }); C.step(10); out.sleep = sp.sleeping && sp.hp > 10;
+                const sp = st.ppl.find(q => q.bed), bd = C.bmap.get(sp.bed); sp.x = bd.x + 0.5; sp.y = bd.y + 0.5; sp.hp = 10; C.order(sp, { k: 'sleep' }); C.step(5); out.sleep = sp.sleeping && sp.hp > 10;
                 C.step(Colony.DATA.DAY + Colony.DATA.NIGHT - st.t + 1); out.dawn = st.day === d0 + 1 && !sp.sleeping && (Meta.G('colony').bestDays || 0) >= 1;
                 // 雇う・売る・保存
                 st.coin = 100; const h0 = C.hireCost(); out.hire = C.hire() && C.hireCost() > h0 && st.ppl[st.ppl.length - 1].eq.pick === 'wpick';

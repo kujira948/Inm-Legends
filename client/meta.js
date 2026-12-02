@@ -1,13 +1,13 @@
 // =====================================================================
-// 🌟 スター・実績（全部のゲーム）・📅 デイリーミッション・⏱ 遊んだ時間・🏆 ランキングの点
-//   スター: 全部のゲームで使える共通のお金。実績（難しさ ★1〜★4）とデイリーミッションでもらえる
-//           使い道: 🎨 スキン（全部のゲームの見た目・skins.js）
+// 🌟 スター・実績（全部の世界）・📅 デイリーミッション・⏱ 遊んだ時間・🏆 ランキングの点
+//   スター: 全部の世界で使える共通のお金。実績（難しさ ★1〜★4）とデイリーミッションでもらえる
+//           使い道: 🎨 スキン（全部の世界の見た目・skins.js）
 //           農園の実績は 🍀実りの葉（農園のスキルツリーで使う・idle.js）がもらえるので、スターは少なめ（FARM_STARS）
 //   実績: いなむー（progress.js）・キング（td.js）・農園（idle.js）は、それぞれのファイルの実績に難しさをつける
 //         将棋・チェス・麻雀・リバーシ・ブロック・リズムの実績はここ（ACH_NEW）。それぞれ約20個
 //   ゲームからは Meta.emit(ゲーム, 出来事, データ) で知らせる → 記録（inamu_gstats）を数えて、実績とミッションを確かめる
 //   デイリー: 日本時間で毎日10個（日付で決まる）。1つずつ報酬、全部で🌟ボーナス
-//   遊んだ時間: そのゲームを開いていて、1分半以内に操作したときだけ数える
+//   遊んだ時間: その世界を開いていて、1分半以内に操作したときだけ数える
 //   ランキングの点: 遊んだ時間・実績・勝ち・クリアから計算して、サーバーに送る（score_report）
 // =====================================================================
 (function () {
@@ -15,7 +15,7 @@
     const K = { stars: 'inamu_stars', gs: 'inamu_gstats', daily: 'inamu_daily', weekly: 'inamu_weekly', play: 'inamu_playtime', login: 'inamu_daily_bonus', reward: 'inamu_daily_reward' };
     // 🎁 デイリーボーナス（2026-12-01）: 1日1回、はじめて開いたとき。続けて来るほど多い（7日でひとまわり。1日あくと1日目から）
     const LOGIN_BONUS = [30, 40, 50, 60, 80, 100, 250];
-    // 🎮 プレイ報酬（2026-12-01）: ゲームを1回遊び終わるたびに 🌟（勝ち・クリアは多め）。1日 150 まで
+    // 🎮 あそびのごほうび（2026-12-01）: ゲームを1回遊び終わるたびに 🌟（勝ち・クリアは多め）。1日 150 まで
     const PLAY_REWARD = { play: 3, win: 6 }, PLAY_REWARD_MAX = 150;
     const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -399,8 +399,8 @@
     // on(ゲーム, 出来事, データ, 今日の記録) → 増やす数
     const isResult = (g, t) => t === 'result';
     const MISSIONS = [
-        { id: 'play3', text: '🎮 どれかのゲームで3回遊ぶ（試合・曲・ステージ）', target: 3, reward: 10, on: (g, t) => isResult(g, t) ? 1 : 0 },
-        { id: 'games3', text: '🎲 3種類のゲームを遊ぶ', target: 3, reward: 20, sum: D => Object.keys(D.games || {}).length },
+        { id: 'play3', text: '🌍 どれかの世界で3回遊ぶ（試合・曲・ステージ）', target: 3, reward: 10, on: (g, t) => isResult(g, t) ? 1 : 0 },
+        { id: 'games3', text: '🌍 3つの世界で遊ぶ', target: 3, reward: 20, sum: D => Object.keys(D.games || {}).length },
         { id: 'time15', text: '⏳ 合わせて15分遊ぶ', target: 15, reward: 15, sum: D => Math.floor((D.sec || 0) / 60) },
         { id: 'board_cpu', text: '☗♟ 将棋かチェスでCPUに勝つ', target: 1, reward: 20, on: (g, t, d) => (g === 'shogi' || g === 'chess') && t === 'result' && d.win && d.mode === 'cpu' ? 1 : 0 },
         { id: 'mj_agari', text: '🀄 麻雀で3回和了る', target: 3, reward: 20, on: (g, t, d) => g === 'mahjong' && t === 'hand' && d.win ? 1 : 0 },
@@ -421,8 +421,8 @@
     const DAILY_N = 10, DAILY_BONUS = 100, DAILY_BONUS_COINS = 300;
     // 📆 ウィークリーミッション（2026-11-29）: 毎週月曜0時（日本時間）に新しい7個。デイリーより大きなめあてと、大きなごほうび
     const WEEKLY = [
-        { id: 'w_play20', text: '🎮 どれかのゲームで20回遊ぶ（試合・曲・ステージ）', target: 20, reward: 50, on: (g, t) => isResult(g, t) ? 1 : 0 },
-        { id: 'w_games6', text: '🎲 6種類のゲームを遊ぶ', target: 6, reward: 60, sum: D => Object.keys(D.games || {}).length },
+        { id: 'w_play20', text: '🌍 どれかの世界で20回遊ぶ（試合・曲・ステージ）', target: 20, reward: 50, on: (g, t) => isResult(g, t) ? 1 : 0 },
+        { id: 'w_games6', text: '🌍 6つの世界で遊ぶ', target: 6, reward: 60, sum: D => Object.keys(D.games || {}).length },
         { id: 'w_time120', text: '⏳ 合わせて120分遊ぶ', target: 120, reward: 60, sum: D => Math.floor((D.sec || 0) / 60) },
         { id: 'w_board_cpu', text: '☗♟ 将棋かチェスでCPUに3回勝つ', target: 3, reward: 60, on: (g, t, d) => (g === 'shogi' || g === 'chess') && t === 'result' && d.win && d.mode === 'cpu' ? 1 : 0 },
         { id: 'w_mj_agari', text: '🀄 麻雀で10回和了る', target: 10, reward: 50, on: (g, t, d) => g === 'mahjong' && t === 'hand' && d.win ? 1 : 0 },
@@ -461,10 +461,10 @@
         changed() { clearTimeout(this._ct); this._ct = setTimeout(() => { this.renderBar(); try { if (window.Hub && Hub.renderRecords) Hub.renderRecords(); } catch (e) {} }, 50); },
         toast(t) { try { if (window.Progress && Progress.toast) Progress.toast(t, true); } catch (e) {} },
 
-        // ---------------- 実績（全部のゲーム） ----------------
+        // ---------------- 実績（全部の世界） ----------------
         gstats() { return load(K.gs, {}); },
         G(game) { return this.gstats()[game] || {}; },
-        // そのゲームの実績の一覧 [{ key, id, name, desc, tier, got }]
+        // その世界の実績の一覧 [{ key, id, name, desc, tier, got }]
         list(game) {
             if (ACH_NEW[game]) { const G = this.G(game); return ACH_NEW[game].map(([id, name, desc, tier, test]) => { let got = false; try { got = !!test(G); } catch (e) {} return { key: game + ':' + id, id, name, desc, tier, got }; }); }
             const T = TIERS_OLD[game] || {};
@@ -605,9 +605,9 @@
 
         // ---------------- 🏆 ランキングの点 ----------------
         // 🏆 ランキングの点（2026-11-29 作り直し）
-        //   ゲームごとの「もとの点」= 遊んだ時間（1分で1点・操作しているときだけ）＋ 実績（そのゲームの実績を全部とると 2000）＋ 勝ち・クリアなど
-        //   ゲームの点 = 30 × √もとの点。全体 = 9つのゲームの点の合計（√ なので、いろいろなゲームを同じくらい遊ぶのがいちばん点が高い）
-        //   勝ち・クリアなどは、どのゲームも1時間あたり同じくらいになるように。農園の転生などは、たくさんしても点がのびすぎないように log
+        //   世界ごとの「もとの点」= 遊んだ時間（1分で1点・操作しているときだけ）＋ 実績（その世界の実績を全部とると 2000）＋ 勝ち・クリアなど
+        //   ゲームの点 = 30 × √もとの点。全体 = 9つのゲームの点の合計（√ なので、いろいろな世界を同じくらい遊ぶのがいちばん点が高い）
+        //   勝ち・クリアなどは、どの世界も1時間あたり同じくらいになるように。農園の転生などは、たくさんしても点がのびすぎないように log
         score() {
             const raw = {};
             const add = (g, v) => { raw[g] = (raw[g] || 0) + (isFinite(v) ? Math.max(0, v) : 0); };
@@ -631,7 +631,7 @@
         },
         // ジャンルの点（inamu / table / other）
         genreScore(genre, sc) { sc = sc || this.score(); return (GENRE_GAMES[genre] || []).reduce((a, g) => a + (sc.parts[g] || 0), 0); },
-        // 👤 プロフィールに出す記録（実績の数・もらったスター・ゲームごとの遊んだ分・称号）
+        // 👤 プロフィールに出す記録（実績の数・もらったスター・世界ごとの遊んだ分・称号）
         profile() {
             let got = 0, all = 0; const play = {};
             for (const g of GAME_ORDER) { for (const a of this.list(g)) { all++; if (a.got) got++; } play[g] = Math.floor(this.playTime(g) / 60); }
@@ -653,8 +653,8 @@
             if (!w) {
                 w = document.createElement('div'); w.id = 'top-right';
                 const st = document.createElement('button'); st.className = 'tr-stars'; st.title = 'スター（実績・ミッションでもらえる。🎨スキンを買うのに使う）'; st.onclick = () => this.openAch();
-                const sk = document.createElement('button'); sk.className = 'tr-skin'; sk.textContent = '🎨'; sk.title = '🎨 スキン（🌟スターで買う・全部のゲーム）'; sk.onclick = () => window.Skins && Skins.open(window.Hub ? Hub.current : null);
-                const ac = document.createElement('button'); ac.className = 'tr-ach tr-icon'; ac.textContent = '🏅'; ac.title = '🏅 実績（全部のゲーム）'; ac.setAttribute('aria-label', '実績'); ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'king');
+                const sk = document.createElement('button'); sk.className = 'tr-skin'; sk.textContent = '🎨'; sk.title = '🎨 スキン（🌟スターで買う・全部の世界）'; sk.onclick = () => window.Skins && Skins.open(window.Hub ? Hub.current : null);
+                const ac = document.createElement('button'); ac.className = 'tr-ach tr-icon'; ac.textContent = '🏅'; ac.title = '🏅 実績（全部の世界）'; ac.setAttribute('aria-label', '実績'); ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'king');
                 const fb = document.createElement('button'); fb.className = 'tr-fb tr-icon'; fb.textContent = '📮'; fb.title = '📮 意見箱（管理する人に直接とどく）'; fb.setAttribute('aria-label', '意見箱'); fb.onclick = () => window.Feedback && Feedback.open();
                 w.append(st, sk, ac, fb); document.body.appendChild(w);
             }
@@ -704,7 +704,7 @@
             box.appendChild(tabs);
             const ca = this.dailyCount('daily').claimable + this.dailyCount('weekly').claimable;
             if (ca) { const all = mk('button', 'daily-all', `📥 まとめて受け取る（${ca}こ・デイリーとウィークリー）`); all.onclick = () => this.claimAll(); box.appendChild(all); }
-            box.appendChild(mk('div', 'daily-note', `${M.when}に新しい${M.n}個。全部のゲームで進む。1つクリアで🌟、全部受け取ると 🌟${M.bonus}＋👑${M.coins}（キング）`));
+            box.appendChild(mk('div', 'daily-note', `${M.when}に新しい${M.n}個。全部の世界で進む。1つクリアで🌟、全部受け取ると 🌟${M.bonus}＋👑${M.coins}（キング）`));
             D.list.forEach(it => {
                 const def = M.defs.find(m => m.id === it.id); if (!def) return;
                 const row = mk('div', 'daily-row' + (it.claimed ? ' claimed' : it.done ? ' done' : ''));
@@ -723,7 +723,7 @@
         },
         openAch(game) {
             this.achTab = GAME_ORDER.includes(game) ? game : (GAME_ORDER.includes(this.achTab) ? this.achTab : 'king');
-            this.popup('🏅 実績（全部のゲーム）', this.achNode());
+            this.popup('🏅 実績（全部の世界）', this.achNode());
         },
         achNode() {
             const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -744,7 +744,7 @@
             box.appendChild(list);
             return box;
         },
-        // ---------------- 🎁 デイリーボーナス・🎮 プレイ報酬 ----------------
+        // ---------------- 🎁 デイリーボーナス・🎮 あそびのごほうび ----------------
         loginState() { return Object.assign({ last: '', streak: 0, total: 0 }, load(K.login, {})); },
         // 今日まだもらっていなければ、もらう（画面を出す）。もらったら true
         loginBonus(silent) {
@@ -765,7 +765,7 @@
             const cyc = (streak - 1) % LOGIN_BONUS.length;
             LOGIN_BONUS.forEach((v, i) => { const c = mk('div', 'login-day' + (i < cyc ? ' got' : i === cyc ? ' now' : '')); c.append(mk('b', '', `${i + 1}日目`), mk('span', '', `🌟${v}`)); row.appendChild(c); });
             box.appendChild(row);
-            box.appendChild(mk('div', 'daily-note', '毎日来ると、もらえるスターが増えます（7日目は 🌟250）。1日あくと1日目から。ゲームを遊び終わるたびにも 🌟（1日 150 まで）'));
+            box.appendChild(mk('div', 'daily-note', '毎日来ると、もらえるスターが増えます（7日目は 🌟250）。1日あくと1日目から。遊び終わるたびにも 🌟（1日 150 まで）'));
             try { const m = window.Hub && Hub.popup('🎁 デイリーボーナス', '', box); if (m) m.dataset.kind = 'login'; } catch (e) {}
             try { if (window.SoundManager) SoundManager.sfx('ui', 'achieve', { gap: 0, important: true }); } catch (e) {}
         },
@@ -777,7 +777,7 @@
             const n = Math.min(PLAY_REWARD_MAX - r.got, win ? PLAY_REWARD.win : PLAY_REWARD.play);
             r.got += n; save(K.reward, r);
             const w = this.wallet(); w.stars += n; w.earned += n; save(K.stars, w); this.changed();
-            this.toast(`🌟+${n}　プレイ報酬${win ? '（勝ち）' : ''}　今日 ${r.got}/${PLAY_REWARD_MAX}`);
+            this.toast(`🌟+${n}　あそびのごほうび${win ? '（勝ち）' : ''}　今日 ${r.got}/${PLAY_REWARD_MAX}`);
         },
         init() {
             this._pc = 0;

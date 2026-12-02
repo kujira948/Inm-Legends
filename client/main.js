@@ -2145,7 +2145,9 @@ function startBotMatch(opts = {}) {
 function init() {
     const savedName = localStorage.getItem('inamu_player_name');
     if (savedName) document.getElementById('player-name').value = savedName;
-    if (NameGate.needed()) NameGate.open();
+    // ✏ 名前を聞くのは、アカウントがあるときだけ（2026-12-02: 先に名前を聞くと、ログインしたい人も「新しい人」あつかいになっていた）。
+    //   アカウントがないときは、先にアカウントの画面（作る・ログイン）。新しく作ったら account.js が名前を聞く・ログインしたら記録の名前を使う
+    if (NameGate.needed() && !(window.Account && !Account.info())) NameGate.open();
     // ⚪ オフラインの一覧は別の画面（ホームの箱がのびないように）
     const btnOff = document.getElementById('btn-offline');
     if (btnOff) btnOff.onclick = () => {
@@ -2505,11 +2507,11 @@ function setupEventListeners() {
     if (btnChess) btnChess.onclick = () => { if (window.BoardGames) BoardGames.open('chess'); };
     const btnShogi = document.getElementById('btn-shogi');
     if (btnShogi) btnShogi.onclick = () => { if (window.BoardGames) BoardGames.open('shogi'); };
-    // 🎮 ほかのゲーム（リバーシ・落ちものパズル・タワーディフェンス・放置農園・音ゲー）
+    // 🌍 ほかの世界（リバーシ・落ちものパズル・タワーディフェンス・放置農園・音ゲー）
     document.querySelectorAll('.mg-home-btns button').forEach(b => b.addEventListener('click', () => {
         const g = window[b.dataset.game];
         if (modeModal) modeModal.classList.add('hidden');
-        if (g && g.open) g.open(); else alert('このゲームは準備中です。');
+        if (g && g.open) g.open(); else alert('この世界は準備中です。');
     }));
     // 🀄 麻雀
     const btnMahjong = document.getElementById('btn-mahjong');
@@ -2756,7 +2758,7 @@ const Tutorial = {
 function lobbyChatVisible() {
     const lobby = document.getElementById('lobby-chat');
     if (!lobby || lobby.style.display === 'none') return false;
-    if (anyGameOpen()) return false; // 将棋・チェス・麻雀・ほかのゲームの画面がかぶっている
+    if (anyGameOpen()) return false; // 将棋・チェス・麻雀・ほかの世界の画面がかぶっている
     return lobby.offsetParent !== null && !document.hidden; // 親ごと隠れていれば見えていない
 }
 function notifyLobbyChat(m) {
@@ -2791,7 +2793,7 @@ function savePlayerName() {
     if (raw && NameGate.isOpen()) { NameGate.close(); try { sendRegisterPlayerName(); } catch (e) {} }
 }
 
-// チェス・将棋・麻雀・ほかのゲームの画面が開いているか
+// チェス・将棋・麻雀・ほかの世界の画面が開いているか
 function anyGameOpen() {
     return ['BoardGames', 'Mahjong', 'Reversi', 'BlockGame', 'TowerDefense', 'IdleFarm', 'RhythmGame', 'Colony'].some(n => window[n] && window[n].isOpen && window[n].isOpen());
 }
@@ -3199,7 +3201,7 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
     if (listElem) {
         listElem.innerHTML = '';
         if (!players || players.length === 0) {
-            listElem.innerHTML = '<li class="home-empty">オンラインプレイヤーなし</li>';
+            listElem.innerHTML = '<li class="home-empty">オンラインの人はいません</li>';
         } else {
             // 自分を一番上に、そのあとはランキングの点の高い順
             const sorted = players.slice().sort((a, b) =>
@@ -3221,7 +3223,7 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
                 const elo = document.createElement('span');
                 elo.className = 'elo';
                 elo.textContent = `🏆${(p.score || 0).toLocaleString()}`;
-                elo.title = 'ランキングの点（全部のゲーム）';
+                elo.title = 'ランキングの点（全部の世界）';
                 right.append(badge, elo);
                 li.append(name, right);
                 // 💌 個人チャット（自分以外）: マウスはクリック・スマホは長くおす（タップは、何をしているか・スコアを出すだけ）
@@ -3264,7 +3266,7 @@ function updateOfflinePlayersUI(players, now) {
         const name = document.createElement('span'); name.className = 'name' + (p.role ? ' role-' + p.role : ''); name.textContent = p.name;
         const right = document.createElement('span'); right.className = 'pl-info'; // 最後に来た時間・スコアは、カーソルを合わせたときだけ出す
         const seen = document.createElement('span'); seen.className = 'status-badge status-offline'; seen.textContent = relTime(p.lastSeen, now);
-        const elo = document.createElement('span'); elo.className = 'elo'; elo.textContent = `🏆${(p.score || 0).toLocaleString()}`; elo.title = 'ランキングの点（全部のゲーム）';
+        const elo = document.createElement('span'); elo.className = 'elo'; elo.textContent = `🏆${(p.score || 0).toLocaleString()}`; elo.title = 'ランキングの点（全部の世界）';
         right.append(seen, elo); li.append(name, right);
         li.dataset.row = 'off:' + p.name; if (shownPlayerRow === li.dataset.row) li.classList.add('show'); rowPress(li, null, () => window.Home && Home.openProfile({ name: p.name })); li.title = `${p.name} のプロフィール`;
         frag.appendChild(li);
@@ -7337,7 +7339,7 @@ function endGame(winner) {
     const winnerName = (gameState.players[winner] && gameState.players[winner].name)
         ? gameState.players[winner].name
         : (winner === 'left' ? 'P1' : 'P2');
-    statusMsg.innerText = `ゲーム終了！ 勝者: 【${winnerName}】！`;
+    statusMsg.innerText = `試合終了！ 勝者: 【${winnerName}】！`;
     const wasBot = gameState.isBotMatch;
     hideUnitPreview(); // 以前はホームに戻っても詳しい表示が残っていた
     menuOverlay.classList.remove('hidden');

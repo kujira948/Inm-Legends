@@ -7,7 +7,7 @@
 //      増やした楽器は extra / leadExtra で足す（メロディとドラムの音は前と同じなので、リズムの譜面は変わらない）。
 //      鳴らすときは、楽器ごとの道（左右・残響・やまびこ）を通して、最後にまとめて音の大きさをそろえる（mixer）
 //   リズムの譜面は Music.chart(曲, 難しさ) で、曲のメロディ・ドラムの音に合わせて作る
-//   BGM: ほかのゲームやホームで流す（はじめはOFF。設定の「BGM」でON・大きさ）。保存は inamu_bgm
+//   BGM: ほかの世界やホームで流す（はじめはOFF。設定の「BGM」でON・大きさ）。保存は inamu_bgm
 //   sfx.js（SoundManager）の後に読み込む
 // =====================================================================
 (function () {
@@ -774,7 +774,7 @@
         };
     }
 
-    // ---------------- BGM（ほかのゲーム・ホーム） ----------------
+    // ---------------- BGM（ほかの世界・ホーム） ----------------
     const BGM = {
         on: false, vol: 0.5, cur: null, curId: null,
         load() { try { const s = JSON.parse(localStorage.getItem('inamu_bgm') || '{}'); this.on = !!s.on; if (typeof s.vol === 'number') this.vol = s.vol; } catch (e) {} },

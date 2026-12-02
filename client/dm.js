@@ -206,7 +206,7 @@
             const cats = mkE('div', 'fb-cats');
             FB_CATS.forEach(([k, l]) => { const b = mkE('button', 'fb-cat' + (k === this.cat ? ' on' : ''), l); b.onclick = () => { this.cat = k; this.render(); }; cats.appendChild(b); });
             const ta = mkE('textarea', 'fb-text'); ta.maxLength = 500; ta.rows = 5; ta.value = this.draft;
-            ta.placeholder = this.cat === 'bug' ? 'どのゲームで、何をしたら、どうなったか' : this.cat === 'idea' ? 'こうしてほしい・こんなものがほしい' : this.cat === 'review' ? '遊んでみての感想（よかったところ・もっとこうなるとうれしいところ）' : '感想など';
+            ta.placeholder = this.cat === 'bug' ? 'どの世界で、何をしたら、どうなったか' : this.cat === 'idea' ? 'こうしてほしい・こんなものがほしい' : this.cat === 'review' ? '遊んでみての感想（よかったところ・もっとこうなるとうれしいところ）' : '感想など';
             const cnt = mkE('div', 'fb-count', `${ta.value.length} / 500`);
             ta.oninput = () => { this.draft = ta.value; cnt.textContent = `${ta.value.length} / 500`; };
             const send = mkE('button', 'fb-send', this.sending ? '送っています…' : '📮 送る'); send.disabled = this.sending;
@@ -240,7 +240,7 @@
     window.Feedback = Feedback;
 
     // =====================================================================
-    // ✍ レビューのおねがい（2026-12-01）: ときどき、右下に「ゲームのレビューを書いてください！！」を出す
+    // ✍ レビューのおねがい（2026-12-01）: ときどき、右下に「この世界のレビューを書いてください！！」を出す
     //   条件: このページを開いて15分たった・ホームを見ている・前に出してから3日たった（「あとで」は1日・「もう出さない」なら出さない）
     //   「書く」で意見箱（⭐ レビュー）を開く。保存: inamu_review = { next, never }
     // =====================================================================
@@ -258,7 +258,7 @@
             }
             rvSave({ next: Date.now() + 3 * 86400000 });
             const box = mkE('div', ''); box.id = 'review-ask';
-            box.append(mkE('b', '', '✍ ゲームのレビューを書いてください！！'), mkE('p', '', '遊んでみてどうでしたか？ よかったところ・こうしてほしいところを、📮意見箱で教えてください。いただいた声で、もっとおもしろくします！'));
+            box.append(mkE('b', '', '✍ この世界のレビューを書いてください！！'), mkE('p', '', '遊んでみてどうでしたか？ よかったところ・こうしてほしいところを、📮意見箱で教えてください。いただいた声で、もっとおもしろくします！'));
             const row = mkE('div', 'ra-btns');
             const go = mkE('button', 'ra-go', '✍ 書く'); go.onclick = () => { box.remove(); Feedback.cat = 'review'; Feedback.open(); };
             const later = mkE('button', '', 'あとで'); later.onclick = () => { box.remove(); rvSave({ next: Date.now() + 86400000 }); };

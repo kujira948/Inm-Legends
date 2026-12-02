@@ -7,7 +7,7 @@
 //   同じアカウントで2台オンライン: あとの端末で「どちらで遊ぶか」を選ぶ
 //   main.js より先に読み込む（受け取った記録を、ほかのファイルが読む前に入れるため）
 //   🔒 2026-11-29: アカウントがないと遊べない（アカウントの画面を閉じられないように出す。gateCheck）。
-//      ログアウトすると、この端末のゲームの記録（SYNC）も消す（前は残っていて、次のゲストや次に作ったアカウントに受け継がれていた）
+//      ログアウトすると、この端末の記録（SYNC）も消す（前は残っていて、次のゲストや次に作ったアカウントに受け継がれていた）
 // =====================================================================
 (function () {
     'use strict';
@@ -95,7 +95,10 @@
                     break;
                 case 'acct_ok':
                     this.busy = false;
-                    if (d.mode === 'create') { this.setInfo({ name: d.name, syncAt: 0, admin: !!d.admin }); this.state = 'active'; this.lastSnap = null; this.upload(); this.note = ''; this.toast(`✅ アカウント「${d.name}」を作りました`); this.renderPanel(); try { if (window.Guide) Guide.auto(); } catch (e) {} } // 📖 はじめての人にはガイド
+                    if (d.mode === 'create') { this.setInfo({ name: d.name, syncAt: 0, admin: !!d.admin }); this.state = 'active'; this.lastSnap = null; this.upload(); this.note = ''; this.toast(`✅ アカウント「${d.name}」を作りました`); this.renderPanel();
+                        // ✏ 新しく作った人だけ、名前を聞く（アカウント名を入れておく）
+                        try { if (typeof NameGate !== 'undefined' && NameGate.needed()) { const inp = document.getElementById('name-modal-input'); if (inp && !inp.value) inp.value = String(d.name).slice(0, 10); NameGate.open(); } } catch (e) {}
+                        try { if (window.Guide) Guide.auto(); } catch (e) {} } // 📖 はじめての人にはガイド
                     else this.reloadWith({ token: d.token, cloud: d.cloud, name: d.name, msg: `✅ アカウント「${d.name}」に連携しました` });
                     break;
                 case 'acct_error':
@@ -177,7 +180,7 @@
             const info = this.info();
             body.appendChild(mk('h3', '', this.gating && !info ? '👤 アカウントを作って遊ぼう' : '👤 アカウント連携'));
             if (!info) {
-                body.appendChild(mk('p', 'acct-lead', this.gating ? '遊ぶには、アカウントが必要です。はじめての人は「＋ 新しく作る」、前に作った人は「🔑 ログイン」を押してください。アカウント名は、ゲームで出る名前とは別です。' : 'アカウントを作ると、ほかの端末（スマホ・パソコン）でも同じ記録で遊べます。アカウント名は、ゲームで出る名前とは別です。'));
+                body.appendChild(mk('p', 'acct-lead', this.gating ? '遊ぶには、アカウントが必要です。はじめての人は「＋ 新しく作る」、前に作った人は「🔑 ログイン」を押してください。アカウント名は、世界で出る名前とは別です。' : 'アカウントを作ると、ほかの端末（スマホ・パソコン）でも同じ記録で遊べます。アカウント名は、世界で出る名前とは別です。'));
                 const n = mk('input'); n.type = 'text'; n.placeholder = 'アカウント名（2〜16文字）'; n.maxLength = 16; n.autocomplete = 'username'; n.id = 'acct-name';
                 const p = mk('input'); p.type = 'password'; p.placeholder = 'パスワード（4文字以上）'; p.maxLength = 64; p.autocomplete = 'current-password'; p.id = 'acct-pass';
                 if (this._typed) { n.value = this._typed.n; p.value = this._typed.p; }
@@ -216,7 +219,7 @@
                     const out = mk('button', 'acct-cancel', '🚪 ログアウト'); out.onclick = () => { this.confirmOut = true; this.renderPanel(); };
                     row.append(sv, out);
                 } else {
-                    body.appendChild(mk('p', 'acct-warn', '⚠ この端末をアカウントから外します。この端末のゲームの記録は消えます（アカウントの記録はサーバーに残るので、ログインすればもどります）。'));
+                    body.appendChild(mk('p', 'acct-warn', '⚠ この端末をアカウントから外します。この端末の記録は消えます（アカウントの記録はサーバーに残るので、ログインすればもどります）。'));
                     const ok = mk('button', 'acct-cancel', '🚪 ログアウトする');
                     ok.onclick = () => { if (this.state === 'active') this.upload(true); const t = 'u_' + Math.random().toString(36).slice(2, 14) + Date.now().toString(36); setTimeout(() => this.reloadWith({ logout: true, token: t, msg: '🚪 ログアウトしました' }), 400); };
                     const no = mk('button', 'acct-create', 'やめる'); no.onclick = () => { this.confirmOut = false; this.renderPanel(); };

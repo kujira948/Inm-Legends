@@ -516,7 +516,7 @@
                 }
             }
             if (this.isNight() && p.role === 'guard') return this.guardJob(p);
-            if (this.carried(p) > 0) return { k: 'store' }; // 持っているものは、まずしまう
+            if (this.carried(p) > 0 && this.nearStore(p, s => this.free(s) > 0)) return { k: 'store' }; // 持っているものは、まずしまう（しまう場所がいっぱいなら、持ったままほかの仕事）
             const order = { auto: ['equip', 'deliver', 'build', 'craft', 'pickup', 'take', 'need'], gather: ['equip', 'gather'], mine: ['equip', 'mine'], build: ['equip', 'deliverB', 'build', 'repair', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] }[p.role] || ['need'];
             for (const k of order) { const j = this.jobOf(k, p); if (j) return j; }
             if (p.role !== 'auto' && p.role !== 'gather' && p.role !== 'mine') { const j = this.jobOf('need', p); if (j) return j; }
@@ -541,6 +541,7 @@
                     if (this.isNight() && !s.b.done) continue; // 夜は新しく建てない
                     for (const item in s.need) {
                         if (this.missing(s, item) <= 0) continue;
+                        if ((p.inv[item] || 0) > 0) return { k: 'deliver', item, n: Math.min(p.inv[item], this.missing(s, item)), to: s.b.id }; // 持っているなら、そのまま運ぶ
                         const from = this.nearStore(p, b => b !== s.b && this.avail(b, item) > 0); if (!from) continue;
                         const n = Math.min(this.missing(s, item), this.avail(from, item), this.room(p)); if (n <= 0) continue;
                         const d = Math.hypot(from.x - p.x, from.y - p.y) + Math.hypot(s.b.x - from.x, s.b.y - from.y);

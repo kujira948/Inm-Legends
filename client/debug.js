@@ -54,7 +54,7 @@
                     try { localStorage.setItem('inamu_player_name', d.name); const i = document.getElementById('player-name'); if (i) i.value = d.name; } catch (e) {}
                     this.notice(`✏ 開発者が、あなたの名前を「${d.name}」に変えました。`); break;
                 case 'adm_wipe': {
-                    // この端末のゲームの記録を消す（端末の番号・アカウント・名前は残す）
+                    // この端末の記録を消す（端末の番号・アカウント・名前は残す）
                     const keep = ['inamu_user_token', 'inamu_account', 'inamu_player_name'];
                     try { Object.keys(localStorage).filter(k => k.startsWith('inamu_') && !keep.includes(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
                     this.notice('🗑 開発者が、あなたの記録を消しました。読みこみ直します。');
@@ -222,13 +222,13 @@
         },
         king(fn, msg) { const T = window.TowerDefense; if (!T) return; const r = fn(T); if (T.isOpen() && !T.st && T.el.setup && !T.el.setup.hidden) T.renderSetup(); this.say('🏰 ' + (r || msg)); },
         rhythmAuto() {
-            if (this._rh) { clearInterval(this._rh); this._rh = 0; this.say('🎵 オートプレイ OFF'); return; }
+            if (this._rh) { clearInterval(this._rh); this._rh = 0; this.say('🎵 自動で演奏 OFF'); return; }
             this._rh = setInterval(() => {
                 const R = window.RhythmGame, P = R && R.play; if (!P || P.ended) return;
                 const t = R.now();
                 for (const n of P.notes) if (!n.done && !n.holding && Math.abs(n.t - t) < 0.012) R.hit(n.lane, n.type === 'flick');
             }, 4);
-            this.say('🎵 オートプレイ ON（曲を始めると自動で押す）');
+            this.say('🎵 自動で演奏 ON（曲を始めると自動で押す）');
         },
         renderLocal(B) {
             const sec = (title, btns) => {
@@ -266,7 +266,7 @@
                 ['🗑 キングの記録を消す', ask('キングの記録（コイン・ユニット・ステージ）を全部消しますか？', () => { if (window.TowerDefense && TowerDefense.isOpen()) TowerDefense.close(); localStorage.removeItem('inamu_td_save'); this.say('🗑 キングの記録を消しました'); }), true]
             ]);
             sec('🎵 リズム・🥤 いなむー', [
-                ['🎵 オートプレイ ON/OFF', () => this.rhythmAuto()],
+                ['🎵 自動で演奏 ON/OFF', () => this.rhythmAuto()],
                 ['🔓 図鑑のシークレットを全部開放', () => { const disc = JSON.parse(localStorage.getItem('inamu_discovered_chimeras') || '[]'); const all = [...new Set(disc.concat(Object.values(SECRET_CHIMERAS).map(c => c.id)))]; if (typeof CloudSyncManager !== 'undefined') CloudSyncManager.saveDiscoveredChimeras(all); else localStorage.setItem('inamu_discovered_chimeras', JSON.stringify(all)); this.say('🔓 図鑑を全部開放しました'); }]
             ]);
             const ver = (document.querySelector('meta[name="app-version"]') || {}).content || '?';

@@ -417,7 +417,7 @@
             $('td-btn-room').onclick = () => { this.close(); if (window.RoomsUI) RoomsUI.openFor('king'); };
             $('td-btn-close').onclick = () => this.close();
             $('td-btn-help').onclick = () => this.dialog('📖 遊び方', '敵（図形の軍団）は道を通って城をねらってくる。城にたどり着かれると城のHPが減り、0になると負け。\n\n下の一覧からユニットを選び、草の上をタップして置く（かべは道の上）。置いた塔をタップすると、合成（強化）・売却ができる。同じユニットを重ねて置いても合成。\n\n🔥💧🌿✨🌑 属性: 強い相手に×2、弱い相手に×0.4。\n🔥→🌿→💧→🔥　✨⇄🌑\n「次のウェーブ」で敵の属性を見て選ぼう。\n\n王様のスキル: ⚡ 雷（ボタンを押してから場所をタップ）、💚 城の修理、⏸ 時間停止。\n\nマナ: 時間・敵をたおす・ウェーブを守ると増える。ウェーブの終わりに、ためたマナの3%が利子でもらえる。30ウェーブ守ればクリア！\n\n🗺 マップには難しさ（★1〜★5）がある。前のマップをクリアすると、次のマップが開く。\n👑 コイン: ウェーブを守るたびと、クリアでもらえる（難しいマップほど多い）。\n🎰 ガチャでユニットが仲間に。持っているユニットが出たら 🧩かけら。\n📖 図鑑でユニットを強化・デッキ（6体まで）を決める。⬆ 強化で全部の塔や城を強くできる。', [['OK', () => {}]]);
-            $('td-btn-exit').onclick = () => this.net ? this.dialog('部屋の対戦をぬけますか？', this.net.mode === 'vs' ? 'ぬけると負けになります。' : (this.net.host ? 'あなたは部屋を作った人なので、ぬけるとみんなのゲームが終わります。' : ''), [['ぬける', () => { this.leaveNet(); this.toSetup(); }], ['続ける', () => {}]])
+            $('td-btn-exit').onclick = () => this.net ? this.dialog('部屋の対戦をぬけますか？', this.net.mode === 'vs' ? 'ぬけると負けになります。' : (this.net.host ? 'あなたは部屋を作った人なので、ぬけるとみんなの遊びが終わります。' : ''), [['ぬける', () => { this.leaveNet(); this.toSetup(); }], ['続ける', () => {}]])
                 : this.dialog('ステージをやめますか？', this.st ? `👑 ここまでのコイン +${this.st.earned}（もうもらっています）` : '', [['やめる', () => this.toSetup()], ['続ける', () => {}]]);
             $('td-btn-wave').onclick = () => this.nextWave(true);
             $('td-btn-speed').onclick = () => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 3 : 1; $('td-btn-speed').textContent = '×' + this.speed; };
@@ -1455,7 +1455,7 @@
                     const st = this.st, back = [['部屋の一覧へ', () => { this.leaveNet(); this.close(); if (window.RoomsUI) RoomsUI.openFor('king'); }], ['キングへ', () => { this.leaveNet(); this.toSetup(); }]];
                     if (d.coop) {
                         try { if (window.SoundManager) SoundManager.sfx('ui', d.hostLeft ? 'error' : 'lose', { gap: 0 }); } catch (e) {}
-                        this.dialog(d.hostLeft ? '部屋を作った人がぬけました' : '🏰 城が落とされた…', d.hostLeft ? 'ゲームはここで終わりです。' : `みんなで ウェーブ ${d.wave} まで守りました！
+                        this.dialog(d.hostLeft ? '部屋を作った人がぬけました' : '🏰 城が落とされた…', d.hostLeft ? 'ここで終わりです。' : `みんなで ウェーブ ${d.wave} まで守りました！
 たおした敵: ${d.kills}体
 👑 もらったコイン: ${st.earned}`, back);
                     } else {

@@ -853,7 +853,7 @@
                     if (nb) try { localStorage.setItem('inamu_block_endless', JSON.stringify({ score: g.score, lines: g.lines, level: g.level, time: this.elapsed })); } catch (e) {}
                     snd('ui', nb ? 'win' : 'lose');
                     if (window.Meta) Meta.emit('block', 'result', { mode: 'endless', score: g.score, lines: g.lines, time: this.elapsed });
-                    this.result(nb ? '🏆 自己ベスト！' : '💥 ゲームオーバー', `⭐ スコア ${g.score.toLocaleString()}\nレベル ${g.level}・${g.lines}ライン・⏱ ${fmt(this.elapsed)}${nb ? '' : `\n🏆 ベスト ${(b.score || 0).toLocaleString()}`}`);
+                    this.result(nb ? '🏆 自己ベスト！' : '💥 おしまい', `⭐ スコア ${g.score.toLocaleString()}\nレベル ${g.level}・${g.lines}ライン・⏱ ${fmt(this.elapsed)}${nb ? '' : `\n🏆 ベスト ${(b.score || 0).toLocaleString()}`}`);
                 }
             } else if (this.mode === 'ultra') {
                 const g = this.me.g;
@@ -864,7 +864,7 @@
                     snd('ui', 'win');
                     if (window.Meta) Meta.emit('block', 'result', { mode: 'ultra', done: true, score: g.score, lines: g.lines });
                     this.result(nb ? '🏆 自己ベスト！' : '⏱ タイムアップ！', `⭐ スコア ${g.score.toLocaleString()}\n${g.lines}ライン・${g.pieces}個・${(g.pieces / ULTRA).toFixed(2)}個/秒${nb ? '' : `\n🏆 ベスト ${(b.score || 0).toLocaleString()}`}`);
-                } else if (g.dead) { this.over = true; snd('ui', 'lose'); this.result('💥 ゲームオーバー', `⭐ ${g.score.toLocaleString()}・${g.lines}ライン（2分たつ前につまると、記録になりません）`); }
+                } else if (g.dead) { this.over = true; snd('ui', 'lose'); this.result('💥 おしまい', `⭐ ${g.score.toLocaleString()}・${g.lines}ライン（2分たつ前につまると、記録になりません）`); }
             } else if (this.mode === '40l') {
                 const g = this.me.g;
                 if (g.lines >= 40) {
@@ -874,7 +874,7 @@
                     snd('ui', 'win');
                     if (window.Meta) Meta.emit('block', 'result', { mode: '40l', done: true, time: t });
                     this.result('🏁 40ライン！', `⏱ ${fmt(t)}${nb ? '　🏆 自己ベスト！' : `（🏆 ${fmt(best)}）`}\n${g.pieces}個・${(g.pieces / t).toFixed(2)}個/秒・⭐ ${g.score.toLocaleString()}`);
-                } else if (g.dead) { this.over = true; snd('ui', 'lose'); this.result('💥 ゲームオーバー', `${g.lines}ライン`); }
+                } else if (g.dead) { this.over = true; snd('ui', 'lose'); this.result('💥 おしまい', `${g.lines}ライン`); }
             } else if (this.mode === 'cpu') {
                 if (this.me.g.dead || alive.length <= 1) {
                     this.over = true;
