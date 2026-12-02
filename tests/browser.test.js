@@ -343,12 +343,12 @@ module.exports = async function browserTest() {
                 // 研究: 研究所に材料を運ぶ
                 C.place('lab', c.x, c.y + 3); st.blds.find(b => b.type === 'lab').done = true; C.rebuildOcc(); c.inv.wood = 30; st.ppl[1].role = 'research'; C.startResearch('saw'); C.step(45); out.research = !!st.research.done.saw;
                 // グレードアップ
-                C.place('wall', c.x + 4, c.y + 4); const w = st.blds.find(b => b.type === 'wall'); w.done = true; c.inv.stone = 20; C.startUpgrade(w); C.step(20); out.up = w.type === 'swall';
+                C.place('wall', c.x + 4, c.y + 4); const w = st.blds.find(b => b.type === 'wall'); w.done = true; C.rebuildOcc(); c.inv.stone = 20; st.ppl[0].role = 'build'; C.order(st.ppl[0], null); C.startUpgrade(w); C.step(40); out.up = w.type === 'swall';
                 // 寝るのは指示だけ（夜・寝床）
                 C.place('bed', c.x - 2, c.y + 2); st.blds.find(b => b.type === 'bed').done = true; C.rebuildOcc(); C.assignBeds();
-                C.step(Colony.DATA.DAY - st.t + 3); out.noSleep = C.isNight() && !st.ppl.some(q => q.sleeping);
+                st.t = Colony.DATA.DAY - 0.5; const d0 = st.day; C.step(3); out.noSleep = C.isNight() && !st.ppl.some(q => q.sleeping);
                 const sp = st.ppl.find(q => q.bed); sp.hp = 10; C.order(sp, { k: 'sleep' }); C.step(10); out.sleep = sp.sleeping && sp.hp > 10;
-                C.step(Colony.DATA.DAY + Colony.DATA.NIGHT - st.t + 1); out.dawn = st.day === 2 && !sp.sleeping && (Meta.G('colony').bestDays || 0) >= 1;
+                C.step(Colony.DATA.DAY + Colony.DATA.NIGHT - st.t + 1); out.dawn = st.day === d0 + 1 && !sp.sleeping && (Meta.G('colony').bestDays || 0) >= 1;
                 // 雇う・売る・保存
                 st.coin = 100; const h0 = C.hireCost(); out.hire = C.hire() && C.hireCost() > h0 && st.ppl[st.ppl.length - 1].eq.pick === 'wpick';
                 const co = st.coin; c.inv.stone = (c.inv.stone || 0) + 5; out.sell = C.sell('stone', 5) === 10 && st.coin === co + 10;
@@ -392,7 +392,7 @@ module.exports = async function browserTest() {
             const keep = F.s.owned[0]; F.askChallenge('c4'); document.querySelector('#if-dialog-body button').click(); const fresh = F.s.chal === 'c4' && F.s.rice === 0;
             F.s.rice = 1e9; F.buyN = 0; F.buy(0); const cap = F.s.owned[0] === 10; F.s.total = 2e7; F.tick(); const won = !!F.s.chals.c4 && !F.s.chal && F.s.owned[0] === keep; F.el.dialog.hidden = true;
             F.askTenchi(); const ten = F.s.ears === 5 && F.s.seeds === 0 && F.s.res.prod === 1 && F.s.tenchis === 1;
-            F.s.auto.reb = true; F.s.auto.rebN = 1; F.s.total = 1e11; F.tick(); const reb = F.s.rebirths === 7 && F.s.seeds > 0;
+            F.s.auto.reb = true; F.s.lastReb = 1; F.s.auto.rebP = 10; F.s.total = 1e11; F.tick(); const reb = F.s.rebirths === 7 && F.s.seeds > 0;
             return res && fresh && cap && won && ten && reb; })()`), '農園: 研究・チャレンジ（終わると前の農園にもどる）・天地返し・自動で転生');
         {
             const r = await A(`(() => { const F = IdleFarm; let s = F.s; const out = {};
@@ -436,8 +436,18 @@ module.exports = async function browserTest() {
                 const r0 = s.rice; F.startEvent('star'); out.star = s.rice >= r0; s.ev = null;
                 s.seeds = 1000; s.spent = s.spent || 0; s.infS = {}; const m1 = F.allMultRaw(); F.buyInf('S:prod'); out.inf = F.infLv('S', 'prod') === 1 && s.seeds === 950 && Math.abs(F.allMultRaw() / m1 * (1000 + 0) / 1000 - 1.1) < 0.2;
                 s.gems = 5; s.infG = {}; F.buyInf('G:all'); out.infG = F.infLv('G', 'all') === 1 && s.gems === 4;
-                delete s.auto.tenN; s.sperks.s_autoT = true; F.tab = 'auto'; F.renderPanel(true); const b = document.querySelector('[data-tenn="2"]'); if (b) b.click(); out.tenN = F.s.auto.tenN === 10;
+                delete s.auto.tenP; s.sperks.s_autoT = true; F.tab = 'auto'; F.renderPanel(true); const b = document.querySelector('[data-tenn="1"]'); if (b) b.click(); out.tenN = F.s.auto.tenP === 110;
                 s.chal = keepChal; return out; })()`).then(r => r.ev && r.star && r.inf && r.infG && r.tenN), '農園: イベント（大豊作で生産×3・流れ星）・無制限の強化（種もみ・宝石）・自動化の数が null にならない');
+            // 🦄 キメラが同時に・🤖 自動の転生は前回の○%（1回目はしない）・🌟 特別なスキル（研究を2つ同時に・研究の予約）
+            ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keep = JSON.stringify(s), keepT = localStorage.getItem('inamu_idle_tree'); s.chal = null; s.ev = null;
+                F.goldens.forEach(g => g.el.remove()); F.goldens = []; const gr = F.goldenRate; F.goldenRate = () => 6; F.spawnGolden(); out.multi = F.goldens.length === 3 && document.querySelectorAll('.if-goldx').length >= 3; F.catchGolden(F.goldens[1]); out.catch1 = F.goldens.length === 2; F.goldens.forEach(g => g.el.remove()); F.goldens = []; F.goldenRate = gr;
+                out.first = !F.autoOK(50, 0, 'rebP') && !F.autoOK(50, undefined, 'rebP'); s.auto.rebP = 150; out.pct = !F.autoOK(14, 10, 'rebP') && F.autoOK(15, 10, 'rebP');
+                const t = JSON.parse(keepT || '{}'); t.sp_lab2 = 1; t.sp_labq = 1; localStorage.setItem('inamu_idle_tree', JSON.stringify(t)); F._tree = null;
+                s.resCur = null; s.resMore = []; s.res = {}; s.resProg = {}; F.startResearch('prod'); F.startResearch('tap'); F.startResearch('golden'); out.two = F.activeRes().length === 2 && F.resSlots() === 2;
+                s.resCur.end = Date.now() - 1; F.tick(); out.queue = F.activeRes().length === 2 && s.res.prod === 1 && F.activeRes().some(c => c.id === 'prod');
+                out.tree = IdleFarm.DATA.STREE.filter(n => n.sp).length >= 12;
+                if (keepT === null) localStorage.removeItem('inamu_idle_tree'); else localStorage.setItem('inamu_idle_tree', keepT); F._tree = null;
+                F.s = JSON.parse(keep); return JSON.stringify(out); })()`).then(r => !/false/.test(r) && /^\{/.test(r)), '農園: キメラがよく来ると同時に何体も・自動の転生は前回の○%（1回目はしない）・特別なスキル（研究を2つ同時に・研究の予約）');
             // 🪐 新宇宙（4段目）・使わない通貨では強くならない
             ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keep = JSON.stringify(s); F.nextEvent = Infinity; s.ev = null; s.chal = null;
                 const m0 = F.allMult(); s.seeds += 1000; s.ears = (s.ears || 0) + 100; s.gems = (s.gems || 0) + 50; out.noBonus = Math.abs(F.allMult() - m0) < 1e-9;
