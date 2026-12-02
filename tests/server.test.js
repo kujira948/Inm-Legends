@@ -228,7 +228,7 @@ module.exports = async function serverTest() {
             const wk = await (await fetch(base + '/api/score_ranking?kind=week')).json();
             ok(wk.list[0].score === 500, 'ランキング: 今週の点');
             const gi = await (await fetch(base + '/api/score_ranking?kind=g:inamu')).json(), gt = await (await fetch(base + '/api/score_ranking?kind=g:table')).json(), go = await (await fetch(base + '/api/score_ranking?kind=g:block')).json(), gr = await (await fetch(base + '/api/score_ranking?kind=g:rhythm')).json();
-            ok(gi.list[0].name === 'A' && gi.list[0].score === 150 && gt.list[0].score === 300 && go.list[0].name === 'B' && go.list[0].score === 300 && go.list[1].score === 50 && gr.kind === 'g:rhythm' && !gr.list.length, 'ランキング: ジャンル別（いなむー・テーブルゲーム・ブロック・リズム）');
+            ok(gi.list[0].name === 'A' && gi.list[0].score === 50 && gt.list[0].score === 300 && go.list[0].name === 'B' && go.list[0].score === 300 && go.list[1].score === 50 && gr.kind === 'g:rhythm' && !gr.list.length, 'ランキング: ジャンル別（いなむー系・テーブルゲーム・ブロック・リズム。いなむーレジェンズの点は入らない）');
             await sleep(2100);
             A.send(JSON.stringify({ type: 'score_report', total: 999999, ver: 2, parts: {} })); await sleep(250);
             const rk2 = await (await fetch(base + '/api/score_ranking?kind=all')).json();

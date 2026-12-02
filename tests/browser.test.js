@@ -134,8 +134,8 @@ module.exports = async function browserTest() {
         // 🏠 ゲームごとのホーム・💌 個人チャット
         await A(`Hub.select('mahjong'); 1`);
         ok(await A(`!document.getElementById('game-home').classList.contains('hidden') && document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('hub-recbox').textContent.includes('麻雀の記録') && [...document.querySelectorAll('#game-home .hub-btn')].map(b => b.textContent).join('|') === '▶ 遊ぶ|🌐 部屋で対戦|👥 交代で遊ぶ'`), 'ゲームの一覧で選ぶと、そのゲームのホーム（ボタン・記録）に変わる・テーブルゲームは「▶ 遊ぶ」');
-        await A(`Hub.select('inamu'); 1`);
-        ok(await A(`!document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('inamu-records').textContent.includes('CPU') && getComputedStyle(document.querySelector('#menu .home-rate')).display === 'none'`), 'いなむーレジェンズのホーム: レートはなく、CPUに勝った時間などの記録が出る');
+        await A(`Hub.select('inamu'); 1`); // 🥤 いなむーレジェンズは遊べなくした → キングのホームへ
+        ok(await A(`Hub.current === 'king' && document.querySelector('#menu .home-main').classList.contains('hidden') && !document.querySelector('.hub-item[data-id="inamu"]') && !Meta.GAME_ORDER.includes('inamu') && !Meta.dailyState('daily').list.some(it => /inamu/.test(it.id)) && !Meta.dailyState('weekly').list.some(it => /inamu/.test(it.id))`), '🥤 いなむーレジェンズは遊べない（ゲームの一覧・実績・ミッションに出ない・選ぶとキングへ）');
         // 🏠 ホームの欄: ランキング（今週・全体）・お知らせ（アカウントの案内）・部屋の一覧・右の壁のゲームの一覧（開け閉め）・オフライン
         ok(await A(`(async () => {
             const btns = [...document.querySelectorAll('#home-btns .home-big-btn')]; if (btns.length !== 4 || !document.querySelector('#home-btns .hb-guide') || !document.querySelector('#top-right .tr-fb') || document.querySelector('#top-right .tr-ach').textContent.includes('実績')) return false;
@@ -151,7 +151,7 @@ module.exports = async function browserTest() {
         ok(await A(`(() => { const p = n => { const im = document.querySelector('x-ic.ic-' + n + ' img.ic-pic'); return !!im && /^data:image\\/png/.test(im.src); }; return ['shogi', 'pawn', 'mahjong', 'discB'].every(p) && ['shogi', 'pawn', 'mahjong', 'discB'].every(n => /^data:image\\/png/.test(Icons.picture(n) || '')); })()`), 'テーブルゲームのアイコンは、そのゲームの駒の絵（将棋・チェス・麻雀・リバーシ）');
         ok(await A(`(() => { const i = document.querySelector('#online-players-list .pl-info'); return !!i && getComputedStyle(i).opacity === '0' && /🏆/.test(i.textContent); })()`), 'ホーム: オンラインの人は名前だけ（何をしているか・スコアはカーソルを合わせると出る）');
         // 🏠 ゲームのホームはまん中の列（左右の列は同じ幅）
-        ok(await A(`(() => { const b = document.getElementById('home-btns').getBoundingClientRect(), o = document.querySelector('.home-online').getBoundingClientRect(), m = document.querySelector('#menu .home-main').getBoundingClientRect(), c = document.querySelector('.home-chat').getBoundingClientRect(), t = document.getElementById('top-right'); return Math.abs(b.left - o.left) < 2 && o.top > b.bottom - 1 && m.left > b.right && c.left > m.right && !!t && !t.hidden && /🌟/.test(t.textContent) && !document.querySelector('#menu .meta-bar'); })()`), 'ホーム: 左にボタンとオンライン・まん中にゲームのホーム・右に全体チャット・右上にスターと実績');
+        ok(await A(`(() => { const b = document.getElementById('home-btns').getBoundingClientRect(), o = document.querySelector('.home-online').getBoundingClientRect(), m = document.getElementById('game-home').getBoundingClientRect(), c = document.querySelector('.home-chat').getBoundingClientRect(), t = document.getElementById('top-right'); return Math.abs(b.left - o.left) < 2 && o.top > b.bottom - 1 && m.left > b.right && c.left > m.right && !!t && !t.hidden && /🌟/.test(t.textContent) && !document.querySelector('#menu .meta-bar'); })()`), 'ホーム: 左にボタンとオンライン・まん中にゲームのホーム・右に全体チャット・右上にスターと実績');
         // 🖱 カーソルを合わせてもボタンがずれない
         {
             const r0 = await A(`(() => { const r = document.getElementById('hub-wall-toggle').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, left: r.left }; })()`);
@@ -216,7 +216,7 @@ module.exports = async function browserTest() {
                 const ev = (t, o) => li.dispatchEvent(new PointerEvent(t, Object.assign({ pointerType: 'touch', bubbles: true }, o || {})));
                 ev('pointerdown'); ev('pointerup'); li.click(); await new Promise(r => setTimeout(r, 500));
                 const pop = document.getElementById('hub-popup');
-                const out = { show: !pop.classList.contains('hidden') && pop.dataset.kind === 'profile' && !!pop.querySelector('.prof-name') && pop.querySelectorAll('.prof-game').length === 10 && !!pop.querySelector('.prof-dm'), dm: !DM.isOpen() };
+                const out = { show: !pop.classList.contains('hidden') && pop.dataset.kind === 'profile' && !!pop.querySelector('.prof-name') && pop.querySelectorAll('.prof-game').length === 9 && !!pop.querySelector('.prof-dm'), dm: !DM.isOpen() };
                 pop.classList.add('hidden');
                 ev('pointerdown'); await new Promise(r => setTimeout(r, 650)); ev('pointerup'); li.click();
                 out.longOpen = DM.isOpen() && !!DM.cur; DM.close();
@@ -369,7 +369,7 @@ module.exports = async function browserTest() {
                 nx(); nx(); await w(100); out.daily = Coach.i === 5 && !!document.querySelector('#hub-popup .daily-box'); nx(); nx(); await w(100);
                 document.querySelector('#top-right .tr-skin').click(); await w(400); out.skin = Coach.i === 8; document.querySelector('#hub-popup .hub-popup-title button').click(); await w(400);
                 nx(); nx(); nx(); await w(100); document.getElementById('dm-fab').click(); await w(400); out.chat = Coach.i === 13; DM.close(); await w(400);
-                nx(); nx(); nx(); await w(200); out.done = !Coach.isActive() && localStorage.getItem('inamu_tut_guide') === '1' && Hub.current === 'inamu';
+                nx(); nx(); nx(); await w(200); out.done = !Coach.isActive() && localStorage.getItem('inamu_tut_guide') === '1';
                 return JSON.stringify(out); })()`);
             ok(/"on":true,"pick":true,"daily":true,"skin":true,"chat":true,"done":true/.test(r), '📖 ガイド: このサイトの全部を案内（押して進む・次へで進む・終わると記録） ' + r);
         }
@@ -510,7 +510,7 @@ module.exports = async function browserTest() {
                 const s = TowerDefense.meta(); s.coins = 20000; TowerDefense.writeSave(s); TowerDefense.checkAch();
                 const k = Meta.list('king').find(a => a.id === 'coins10k'), f = Meta.list('farm').find(a => a.id === 'x_reb7');
                 return { n, king: !!(k && k.got && k.tier === 2), farm: !!(f && f.tier === 4), mj: Meta.list('mahjong').some(a => a.id === 'haitei' && a.tier === 3) }; })()`);
-            const want = { inamu: 46, king: 32, farm: 151, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
+            const want = { king: 32, farm: 151, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
             ok(Object.keys(want).every(g => ac.n[g] === want[g]) && ac.king && ac.farm && ac.mj, '実績: どのゲームにも20こずつ増えた ' + JSON.stringify(ac.n));
             // 🎻 曲に楽器を足しても、譜面は前と同じ
             ok(await A(`(() => { let s = 0; for (const k of ['march', 'cola', 'secret', 'matsuri', 'neon']) for (let d = 0; d < 4; d++) for (const n of Music.chart(Music.SONGS[k], d).notes) s = (s * 31 + Math.round(n.t * 1000) + n.lane * 7 + n.type.length + (n.end ? Math.round(n.end * 1000) : 0)) % 1000000007; return s; })()`) === 396509533, 'リズム: 曲に楽器を足しても、譜面は前と同じ');

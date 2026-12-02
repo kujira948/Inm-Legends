@@ -17,16 +17,15 @@
             GAMES_OPEN.forEach(n => { try { const G = window[n]; if (G && G.isOpen && G.isOpen()) G.close(); } catch (e) {} });
             closePopup();
             try { if (window.DM && DM.isOpen()) DM.close(); } catch (e) {}
-            try { if (window.Hub && Hub.current !== 'inamu') Hub.select('inamu'); } catch (e) {}
         },
         start() {
             if (!window.Coach) return;
             this.home();
             const steps = [
                 { text: 'ようこそ！ ここは、いろいろなゲームで遊べる「いなむーレジェンズ」。このガイドで、全部の場所を案内するよ。', next: true },
-                { text: '🎮 ゲームは10こ。いなむー系（いなむーレジェンズ・キング・農園・いなむ～）、テーブルゲーム（将棋・チェス・麻雀・リバーシ）、ほかのゲーム（ブロック・リズム）。ここで選ぶよ。', target: '.hub-list, .hub-bar-btn', next: true },
+                { text: '🎮 ゲームは9こ。いなむー系（キング・農園・いなむ～）、テーブルゲーム（将棋・チェス・麻雀・リバーシ）、ほかのゲーム（ブロック・リズム）。ここで選ぶよ。', target: '.hub-list, .hub-bar-btn', next: true },
                 { text: 'ためしに「🟦 ブロック」を選んでみよう！（スマホは「🎮 ゲームを選ぶ」を押してから）', target: '.hub-item[data-id="block"], .hub-bar-btn', check: () => window.Hub && Hub.current === 'block' },
-                { text: 'まん中が、そのゲームのホームになった。「▶ 遊ぶ」で始める。下はそのゲームの記録。キング・農園・いなむーレジェンズには 🎓 チュートリアルもあるよ。', target: '.hub-btns', next: true, enter: () => { try { Hub.closeDrawer(); } catch (e) {} } },
+                { text: 'まん中が、そのゲームのホームになった。「▶ 遊ぶ」で始める。下はそのゲームの記録。キング・農園・いなむ～には 🎓 チュートリアルもあるよ。', target: '.hub-btns', next: true, enter: () => { try { Hub.closeDrawer(); } catch (e) {} } },
                 { text: '🌟 スター: 遊ぶ・ミッション・実績でもらえる。右上に今の数が出ているよ。', target: '#top-right .tr-stars', next: true },
                 { text: '📅 ミッション: 毎日10こ・毎週7こ。クリアするとスター。「📥 まとめて受け取る」で全部いっぺんに受け取れる。', next: true, enter: () => { try { Meta.openDaily('daily'); } catch (e) {} } },
                 { text: '🏅 実績: ゲームごとに目標がたくさん。とるとスターがもらえる。右上のメダルから見られる。', target: '#top-right .tr-ach', next: true, enter: closePopup },
@@ -39,7 +38,7 @@
                 { text: '全体チャット・部屋のチャット（部屋にいるとき）・ひとりと話すチャットを、ここから選ぶ。とじるときは ✕。', target: '#dm-box', check: () => !(window.DM && DM.isOpen()) },
                 { text: '📮 意見箱: 「こうしてほしい」「バグを見つけた」は、ここから送ると、管理する人に直接とどく。', target: '#top-right .tr-fb', next: true },
                 { text: '🎁 毎日のログインボーナスと、遊ぶたびのプレイ報酬でもスターがたまる。毎日来てね！', next: true },
-                { text: 'これでおしまい！ このガイドは、左の「📖 ガイド」でいつでも見られる。さっそく遊んでみよう！', target: '.hb-guide', next: true, enter: () => { try { if (Hub.current !== 'inamu') Hub.select('inamu'); } catch (e) {} } }
+                { text: 'これでおしまい！ このガイドは、左の「📖 ガイド」でいつでも見られる。さっそく遊んでみよう！', target: '.hb-guide', next: true }
             ];
             Coach.run('guide', 'ガイド', steps, () => { closePopup(); }, '📖');
         },

@@ -4471,6 +4471,8 @@ let lastTime = 0;
 const interval = 1000 / CONFIG.FPS;
 
 function gameLoop(timestamp = 0) {
+    // 🥤 いなむーレジェンズは遊べなくした（2026-12-02）: 試合をしていないときは、ほとんど何もしない（0.5秒ごとに見るだけ・軽くする）
+    if (!gameState.isPlaying && !gameState.isMatching) { lastTime = timestamp; setTimeout(() => requestAnimationFrame(gameLoop), 500); return; }
     const deltaTime = timestamp - lastTime;
 
     if (deltaTime >= interval) {

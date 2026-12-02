@@ -43,12 +43,13 @@
     const scrollLobby = sel => setTimeout(() => { const e = document.querySelector(sel); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100);
 
     const GENRES = [
-        { name: '🥤 いなむー', items: ['inamu', 'king', 'farm', 'colony'] },
+        // 🥤 いなむーレジェンズは重いので遊べなくした（2026-12-02）。GAMES.inamu・記録・コードはデータとして残す（hidden）
+        { name: '🏰 いなむー系', items: ['king', 'farm', 'colony'] },
         { name: '🎲 テーブルゲーム', items: ['shogi', 'chess', 'mahjong', 'reversi'] },
         { name: '🎮 ほかのゲーム', items: ['block', 'rhythm'] }
     ];
     const GAMES = {
-        inamu: {
+        inamu: { hidden: true,
             icon: '🥤', name: 'いなむーレジェンズ',
             records: () => {
                 const S = window.Progress ? Progress.stats() : {}, G = window.Meta ? Meta.G('inamu') : {};
@@ -144,7 +145,7 @@
     };
 
     const Hub = {
-        current: 'inamu',
+        current: 'king',
         init() {
             const menu = document.getElementById('menu');
             if (!menu) return;
@@ -162,12 +163,12 @@
             this.drawer.querySelector('.hub-drawer-back').onclick = () => this.closeDrawer();
             this.drawer.querySelector('.hub-drawer-close').onclick = () => this.closeDrawer();
             const saved = (() => { try { return localStorage.getItem('inamu_home_game'); } catch (e) { return null; } })();
-            this.current = GAMES[saved] ? saved : 'inamu';
+            this.current = GAMES[saved] && !GAMES[saved].hidden ? saved : 'king';
             this.render();
             setInterval(() => { if (!document.getElementById('menu').classList.contains('hidden')) { this.renderRecords(); if (window.Meta) Meta.renderBar(); } }, 5000);
         },
         select(id) {
-            if (!GAMES[id]) return;
+            if (!GAMES[id] || GAMES[id].hidden) id = 'king';
             this.current = id;
             try { localStorage.setItem('inamu_home_game', id); } catch (e) {}
             this.closeDrawer();
@@ -304,7 +305,6 @@
     // ---------------- 🏠 部屋の一覧（全部のゲーム） ----------------
     window.GAME_ICONS = { inamu: '🥤', chess: '♟', shogi: '☗', mahjong: '🀄', reversi: '⚫', block: '🟦', king: '🏰' };
     const ROOM_GAMES = [
-        { id: 'inamu', name: 'いなむー', opts: [['rule', [['normal', '⚔ ふつう'], ['event', '🎉 イベント']]]] },
         { id: 'shogi', name: '将棋', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
         { id: 'chess', name: 'チェス', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
         { id: 'mahjong', name: '麻雀', opts: [['n', [[4, '👥4'], [3, '👥3'], [2, '👥2']]], ['length', [['east', '東風'], ['south', '半荘']]]] },

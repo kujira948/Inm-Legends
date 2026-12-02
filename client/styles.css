@@ -3025,3 +3025,6 @@ body:has(.mg-root:not([hidden])) #skin-amb { visibility: hidden; }
 .cl-qbtns { grid-column: 1 / 3; display: flex; gap: 4px; margin-top: 4px; }
 .cl-qbtns button { flex: 1; background: #2a5a3a; border: 1px solid #5fbf6a; color: #fff; border-radius: 8px; padding: 3px 0; font-weight: bold; cursor: pointer; }
 .if-tnode.sp { border-color: #c49bff; background: linear-gradient(160deg, #2a1f4a, #1a1530); box-shadow: 0 0 10px rgba(196, 155, 255, 0.45); } /* 🌟 特別なスキル */
+
+/* 🥤 いなむーレジェンズは遊べなくした（2026-12-02）: そのゲームだけの設定・ボタンはかくす（中身は残す） */
+.inamu-only { display: none !important; }

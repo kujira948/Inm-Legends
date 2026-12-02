@@ -12,6 +12,7 @@
         ['11/30', '🎨 スキンを作り直し（チェスの駒・ブロックのミノ・リズムの背景とノーツ・キングのマップ）。🏠 ホームの背景のスキンも'],
         ['11/30', '🎶 リズムに4曲追加（☕ 雨あがりのカフェ・👾 ピコピコ大冒険・🎸 いなむーロック・🌠 流れ星トランス）'],
         ['11/30', '🖼 スキンを作りこみ: 木目・漆・宝石・星空の駒や石、和柄の牌、リズムの背景'],
+        ['12/2', '🥤 いなむーレジェンズは重いので、遊べなくしました（記録は残っています）。ミッションとランキングからも外しました'],
         ['12/2', '🏕 いなむ～を作り直し: 人が材料を運んで建てる・指示・装備・鞄・グレードアップ・アイテム/研究/建物がたくさん・🎓 チュートリアル'],
         ['12/2', '🌾 農園: キメラが同時に何体も・自動の転生は「前回の○%」・スキルに特別な枝（研究を同時に など）'],
         ['12/2', '🏕 新しいゲーム「いなむ～」！ 人を雇って集めて建てて、夜のモンスターからコアを守ろう'],
@@ -121,7 +122,7 @@
 
         // ---------------- 🏆 ランキング（全体・ジャンル別） ----------------
         //   点は meta.js（Meta.score）。ゲームごとの点（parts）をサーバーが合わせて、ジャンルの順位を出す
-        RANK_KINDS: [['all', '👑 全体'], ['g:inamu', '🥤 いなむー'], ['g:table', '🎲 テーブルゲーム'], ['g:block', '🟦 ブロック'], ['g:rhythm', '🎵 リズム']],
+        RANK_KINDS: [['all', '👑 全体'], ['g:inamu', '🏰 いなむー系'], ['g:table', '🎲 テーブルゲーム'], ['g:block', '🟦 ブロック'], ['g:rhythm', '🎵 リズム']],
         async loadRank(kind) {
             kind = kind || this.rankKind;
             try {
@@ -179,7 +180,7 @@
             body.appendChild(d.error ? mk('div', '', 'home-empty', d.error) : this.profileNode(d.p));
         },
         profileNode(p) {
-            const G = [['inamu', '🥤', 'いなむーレジェンズ'], ['king', '🏰', 'キングディフェンス'], ['farm', '🌾', 'いなむー農園'], ['colony', '🏕', 'いなむ～'], ['shogi', '☗', '将棋'], ['chess', '♟', 'チェス'], ['mahjong', '🀄', '麻雀'], ['reversi', '⚫', 'リバーシ'], ['block', '🟦', 'ブロック'], ['rhythm', '🎵', 'リズム']];
+            const G = [['king', '🏰', 'キングディフェンス'], ['farm', '🌾', 'いなむー農園'], ['colony', '🏕', 'いなむ～'], ['shogi', '☗', '将棋'], ['chess', '♟', 'チェス'], ['mahjong', '🀄', '麻雀'], ['reversi', '⚫', 'リバーシ'], ['block', '🟦', 'ブロック'], ['rhythm', '🎵', 'リズム']];
             const box = mk('div', '', 'prof-box'), pr = p.prof || {};
             const ago = ms => { if (!ms) return '不明'; const mm = Math.floor((Date.now() - ms) / 60000); return mm < 1 ? 'さっき' : mm < 60 ? `${mm}分前` : mm < 1440 ? `${Math.floor(mm / 60)}時間前` : `${Math.floor(mm / 1440)}日前`; };
             const hm = min => min >= 60 ? `${Math.floor(min / 60)}時間${min % 60 ? (min % 60) + '分' : ''}` : `${min}分`;
@@ -196,7 +197,7 @@
             box.appendChild(head);
             // ランキング（全体・ジャンル別）
             const rk = mk('div', '', 'prof-ranks'), R = p.ranks || {};
-            [['all', '👑 全体'], ['g:inamu', '🥤 いなむー'], ['g:table', '🎲 テーブル'], ['g:block', '🟦 ブロック'], ['g:rhythm', '🎵 リズム']].forEach(([k, l]) => {
+            [['all', '👑 全体'], ['g:inamu', '🏰 いなむー系'], ['g:table', '🎲 テーブル'], ['g:block', '🟦 ブロック'], ['g:rhythm', '🎵 リズム']].forEach(([k, l]) => {
                 const r = R[k] || {}, c = mk('div', '', 'prof-rank');
                 c.append(mk('span', '', 'prof-rank-l', l), mk('b', '', '', r.rank ? `${r.rank}位` : '－'), mk('span', '', 'prof-rank-s', r.of ? `${r.of}人中` : ''));
                 rk.appendChild(c);

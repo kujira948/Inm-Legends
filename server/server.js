@@ -122,7 +122,7 @@ function weekId(t = Date.now()) { const d = new Date(t + 9 * 3600 * 1000); const
 //   2026-12-01: 「ほかのゲーム」をブロック・リズムに分けた（点はゲームごとに持っているので、計算は変わらない）
 //   🙈 ランキングに出さない人: 権限のある人（管理者・副管理者・モデレーター）・テストアカウント。管理者が人ごとに「出す・出さない」を決められる（d.rankShow）
 const SCORE_VER = 2;
-const SCORE_GENRES = { inamu: ['inamu', 'king', 'farm', 'colony'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'] };
+const SCORE_GENRES = { inamu: ['king', 'farm', 'colony'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'] }; // 🥤 いなむーレジェンズは遊べなくした（2026-12-02）。前の点は dropInamu で引く
 const RANK_KINDS = ['all'].concat(Object.keys(SCORE_GENRES).map(g => 'g:' + g));
 function rankHidden(t, d) {
     if (!d) return true;
@@ -131,8 +131,11 @@ function rankHidden(t, d) {
     return !!(d.role || d.test || Accounts.isAdminToken(t));
 }
 const SCORE_GAMES = [].concat(...Object.values(SCORE_GENRES));
+// 🥤 いなむーレジェンズの点をランキングから引く（1回だけ。parts.inamu を消すので2回は引かない）
+function dropInamu(sc) { const p = sc && sc.parts && sc.parts.inamu; if (p) { sc.total = Math.max(0, sc.total - p); sc.base = Math.max(0, (sc.base || 0) - p); delete sc.parts.inamu; } }
 function scoreOf(d, kind) {
     const sc = d && d.score; if (!sc || sc.ver !== SCORE_VER) return 0;
+    dropInamu(sc);
     if (kind === 'week') return sc.wk === weekId() ? Math.max(0, sc.total - sc.base) : 0;
     if (typeof kind === 'string' && kind.startsWith('g:')) return (SCORE_GENRES[kind.slice(2)] || []).reduce((a, g) => a + ((sc.parts || {})[g] || 0), 0);
     return sc.total;
@@ -640,7 +643,7 @@ wss.on('connection', (ws) => {
                     if (!isFinite(v) || v < 0) break;
                     const d = getOrCreateUser(ws.userToken);
                     if (!d.score || d.score.ver !== SCORE_VER) d.score = { total: 0, base: 0, wk: weekId(), ver: SCORE_VER, parts: {} }; // 計算が変わったら0から
-                    const sc = d.score;
+                    const sc = d.score; dropInamu(sc);
                     if (sc.wk !== weekId()) { sc.wk = weekId(); sc.base = sc.total; }
                     const next = Math.min(v, sc.total + 5000);
                     let changed = false;

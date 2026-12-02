@@ -24,9 +24,9 @@
     const starOf = a => (/^farm:/.test(a.key) ? FARM_STARS : TIER_STARS)[a.tier];
     const TIER_SCORE = [0, 10, 30, 80, 200];
     const SCORE_VER = 2; // 点の計算を変えたら上げる（サーバーは前の版の点を0にもどす）
-    const GENRE_GAMES = { inamu: ['inamu', 'king', 'farm', 'colony'], table: ['shogi', 'chess', 'mahjong', 'reversi'], other: ['block', 'rhythm'] };
+    const GENRE_GAMES = { inamu: ['king', 'farm', 'colony'], table: ['shogi', 'chess', 'mahjong', 'reversi'], other: ['block', 'rhythm'] }; // 🥤 いなむーレジェンズは遊べなくした（2026-12-02・記録は残す）
     const GAME_NAMES = { inamu: '🥤 いなむーレジェンズ', king: '🏰 キングディフェンス', farm: '🌾 いなむー農園', colony: '🏕 いなむ～', shogi: '☗ 将棋', chess: '♟ チェス', mahjong: '🀄 麻雀', reversi: '⚫ リバーシ', block: '🟦 ブロック', rhythm: '🎵 リズム' };
-    const GAME_ORDER = ['inamu', 'king', 'farm', 'colony', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'];
+    const GAME_ORDER = ['king', 'farm', 'colony', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'];
     const jstDate = (t) => new Date((t || Date.now()) + 9 * 3600 * 1000);
     const today = () => jstDate().toISOString().slice(0, 10);
     // 週（月曜はじまり・日本時間）
@@ -402,8 +402,6 @@
         { id: 'play3', text: '🎮 どれかのゲームで3回遊ぶ（試合・曲・ステージ）', target: 3, reward: 10, on: (g, t) => isResult(g, t) ? 1 : 0 },
         { id: 'games3', text: '🎲 3種類のゲームを遊ぶ', target: 3, reward: 20, sum: D => Object.keys(D.games || {}).length },
         { id: 'time15', text: '⏳ 合わせて15分遊ぶ', target: 15, reward: 15, sum: D => Math.floor((D.sec || 0) / 60) },
-        { id: 'inamu_win', text: '🥤 いなむーレジェンズで1回勝つ', target: 1, reward: 15, on: (g, t, d) => g === 'inamu' && t === 'result' && d.win ? 1 : 0 },
-        { id: 'inamu_merge', text: '🥤 いなむーで合成を10回する', target: 10, reward: 10, on: (g, t, d) => g === 'inamu' && t === 'result' ? d.merges || 0 : 0 },
         { id: 'board_cpu', text: '☗♟ 将棋かチェスでCPUに勝つ', target: 1, reward: 20, on: (g, t, d) => (g === 'shogi' || g === 'chess') && t === 'result' && d.win && d.mode === 'cpu' ? 1 : 0 },
         { id: 'mj_agari', text: '🀄 麻雀で3回和了る', target: 3, reward: 20, on: (g, t, d) => g === 'mahjong' && t === 'hand' && d.win ? 1 : 0 },
         { id: 'mj_game', text: '🀄 麻雀を最後まで1回遊ぶ', target: 1, reward: 15, on: (g, t, d) => g === 'mahjong' && t === 'result' && d.mode !== 'local' ? 1 : 0 },
@@ -426,7 +424,6 @@
         { id: 'w_play20', text: '🎮 どれかのゲームで20回遊ぶ（試合・曲・ステージ）', target: 20, reward: 50, on: (g, t) => isResult(g, t) ? 1 : 0 },
         { id: 'w_games6', text: '🎲 6種類のゲームを遊ぶ', target: 6, reward: 60, sum: D => Object.keys(D.games || {}).length },
         { id: 'w_time120', text: '⏳ 合わせて120分遊ぶ', target: 120, reward: 60, sum: D => Math.floor((D.sec || 0) / 60) },
-        { id: 'w_inamu_win', text: '🥤 いなむーレジェンズで5回勝つ', target: 5, reward: 50, on: (g, t, d) => g === 'inamu' && t === 'result' && d.win ? 1 : 0 },
         { id: 'w_board_cpu', text: '☗♟ 将棋かチェスでCPUに3回勝つ', target: 3, reward: 60, on: (g, t, d) => (g === 'shogi' || g === 'chess') && t === 'result' && d.win && d.mode === 'cpu' ? 1 : 0 },
         { id: 'w_mj_agari', text: '🀄 麻雀で10回和了る', target: 10, reward: 50, on: (g, t, d) => g === 'mahjong' && t === 'hand' && d.win ? 1 : 0 },
         { id: 'w_rv_win', text: '⚫ リバーシで3回勝つ', target: 3, reward: 50, on: (g, t, d) => g === 'reversi' && t === 'result' && d.win ? 1 : 0 },
@@ -511,6 +508,11 @@
                 const pool = M.defs.slice(), list = [];
                 while (list.length < M.n && pool.length) { seed = (seed * 1103515245 + 12345) >>> 0; const p = pool.splice(seed % pool.length, 1)[0]; list.push({ id: p.id, prog: 0, done: false, claimed: false }); }
                 D = { day: per, list, games: {}, sec: 0, bonus: false };
+                save(M.key, D);
+            }
+            if (D.list.some(it => !M.defs.some(m => m.id === it.id))) { // なくなったミッション（いなむーレジェンズ）を入れかえる
+                const have = new Set(D.list.map(it => it.id)), pool = M.defs.filter(m => !have.has(m.id));
+                D.list = D.list.map(it => M.defs.some(m => m.id === it.id) || !pool.length ? it : { id: pool.splice(0, 1)[0].id, prog: 0, done: false, claimed: false });
                 save(M.key, D);
             }
             return D;
@@ -616,7 +618,6 @@
                 if (all) add(g, 2000 * got / all);
             }
             const GS = this.gstats(), G = g => GS[g] || {}, n = v => v || 0, log2 = v => Math.log2(1 + n(v));
-            try { const st = window.Progress ? Progress.stats() : {}; add('inamu', n(st.wins) * 3 + n(st.bossBest) * 10); } catch (e) {}
             ['shogi', 'chess', 'reversi'].forEach(g => add(g, n(G(g).wins) * 3));
             add('mahjong', n(G('mahjong').tops) * 10 + n(G('mahjong').agari));
             add('block', n(G('block').lines) / 10 + n(G('block').l40done) * 5 + (n(G('block').cpuWins) + n(G('block').onlineWins)) * 3 + Math.min(200, n(G('block').endlessBest) / 1000) + Math.min(100, n(G('block').ultraBest) / 2000));
@@ -653,7 +654,7 @@
                 w = document.createElement('div'); w.id = 'top-right';
                 const st = document.createElement('button'); st.className = 'tr-stars'; st.title = 'スター（実績・ミッションでもらえる。🎨スキンを買うのに使う）'; st.onclick = () => this.openAch();
                 const sk = document.createElement('button'); sk.className = 'tr-skin'; sk.textContent = '🎨'; sk.title = '🎨 スキン（🌟スターで買う・全部のゲーム）'; sk.onclick = () => window.Skins && Skins.open(window.Hub ? Hub.current : null);
-                const ac = document.createElement('button'); ac.className = 'tr-ach tr-icon'; ac.textContent = '🏅'; ac.title = '🏅 実績（全部のゲーム）'; ac.setAttribute('aria-label', '実績'); ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'inamu');
+                const ac = document.createElement('button'); ac.className = 'tr-ach tr-icon'; ac.textContent = '🏅'; ac.title = '🏅 実績（全部のゲーム）'; ac.setAttribute('aria-label', '実績'); ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'king');
                 const fb = document.createElement('button'); fb.className = 'tr-fb tr-icon'; fb.textContent = '📮'; fb.title = '📮 意見箱（管理する人に直接とどく）'; fb.setAttribute('aria-label', '意見箱'); fb.onclick = () => window.Feedback && Feedback.open();
                 w.append(st, sk, ac, fb); document.body.appendChild(w);
             }
@@ -668,7 +669,7 @@
             const st = document.createElement('button'); st.className = 'meta-stars'; st.title = 'スター（実績・ミッションでもらえる。🎨スキンを買うのに使う）';
             const dl = document.createElement('button'); dl.className = 'meta-daily';
             const ac = document.createElement('button'); ac.className = 'meta-ach'; ac.textContent = '🏅 実績';
-            st.onclick = () => this.openAch(); dl.onclick = () => this.openDaily(); ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'inamu');
+            st.onclick = () => this.openAch(); dl.onclick = () => this.openDaily(); ac.onclick = () => this.openAch(window.Hub ? Hub.current : 'king');
             b.append(st, dl, ac);
             this.fillBar(b);
             return b;
@@ -721,7 +722,7 @@
             return box;
         },
         openAch(game) {
-            this.achTab = game || this.achTab || 'inamu';
+            this.achTab = GAME_ORDER.includes(game) ? game : (GAME_ORDER.includes(this.achTab) ? this.achTab : 'king');
             this.popup('🏅 実績（全部のゲーム）', this.achNode());
         },
         achNode() {
