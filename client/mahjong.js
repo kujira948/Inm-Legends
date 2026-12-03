@@ -10,6 +10,10 @@
     const WIND = ['東', '南', '西', '北'];
     const snd = (g, k, o) => { try { if (window.SoundManager) SoundManager.sfx(g, k, o || {}); } catch (e) {} };
 
+    // 🔤 牌の右上に英数字（1m・5p・9s・E・中 など）を出す（はじめての人向け・2026-12-03）
+    const LBL_KEY = 'inamu_mj_label';
+    const labelOn = () => { try { return localStorage.getItem(LBL_KEY) === '1'; } catch (e) { return false; } };
+    const labelOf = k => k < 27 ? (k % 9 + 1) + 'mps'[Math.floor(k / 9)] : ['E', 'S', 'W', 'N', 'Wh', 'G', 'R'][k - 27];
     // ---------------- 牌の絵（キャンバスで描いて画像にする） ----------------
     const Art = {
         cache: {},
@@ -17,7 +21,7 @@
         // sk: 🎨 その牌の持ち主のスキン（裏・面・ふちの色）。null なら標準
         url(t, side, sk) {
             const key = t === 'back' ? 'back' : (t >> 2) + (M.isRedTile(t, { red: true }) ? 'r' : '');
-            const k2 = key + (side ? 's' : '') + (sk ? '@' + sk : '');
+            const k2 = key + (side ? 's' : '') + (sk ? '@' + sk : '') + (labelOn() && key !== 'back' ? '#L' : '');
             if (this.cache[k2]) return this.cache[k2];
             this.miss = false;
             const face = this.draw(key, sk);
@@ -121,6 +125,11 @@
                 else text(ch, W / 2, py(0.5), 72, k === 32 ? GREEN : k === 33 ? RED : BLACK);
             }
             if (red) { x.fillStyle = RED; x.beginPath(); x.arc(W - 20, 20, 6, 0, Math.PI * 2); x.fill(); }
+            if (labelOn()) { // 🔤 右上に英数字（白い札に黒い字）
+                const s = labelOf(k), fs = 30; x.font = `bold ${fs}px Arial, sans-serif`; const tw = x.measureText(s).width + 12;
+                x.fillStyle = 'rgba(255,255,255,0.92)'; rr(W - tw - 5, 5, tw, fs + 6, 8); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 2; rr(W - tw - 5, 5, tw, fs + 6, 8); x.stroke();
+                x.fillStyle = red ? RED : '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, W - 5 - tw / 2, 5 + (fs + 6) / 2 + 1);
+            }
             return c;
         },
         img(t, cls, side, sk) {
@@ -164,6 +173,8 @@
                         <div class="bg-choice" id="mj-len"><button data-v="east">東風戦（短い）</button><button data-v="south">半荘戦</button></div></div>
                     <div class="bg-row"><span class="bg-label">CPUの強さ</span>
                         <div class="bg-choice" id="mj-level"><button data-lv="1">とてもよわい</button><button data-lv="2">よわい</button><button data-lv="3">ふつう</button><button data-lv="4">つよい</button><button data-lv="5">さいきょう</button></div></div>
+                    <div class="bg-row"><span class="bg-label">牌の文字</span>
+                        <div class="bg-choice" id="mj-lbl"><button data-v="1">🔤 右上に英数字も出す（1m・5p・E など）</button><button data-v="0">出さない</button></div></div>
                     <div class="bg-rule" id="mj-rule"></div>
                     <div class="bg-modes">
                         <div class="bg-mode">
@@ -187,7 +198,7 @@
                     <div id="mj-top">
                         <div id="mj-title"></div>
                         <div id="mj-round"></div>
-                        <div class="bg-top-btns"><button id="mj-btn-exit" title="やめる">🚪</button></div>
+                        <div class="bg-top-btns"><button id="mj-btn-lbl" title="牌の右上に英数字を出す・出さない">🔤</button><button id="mj-btn-exit" title="やめる">🚪</button></div>
                     </div>
                     <div id="mj-stage">
                         <div id="mj-board">
@@ -216,6 +227,8 @@
             $('mj-n').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.n = +b.dataset.n; this.renderSetup(); } });
             $('mj-len').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.length = b.dataset.v; this.renderSetup(); } });
             $('mj-level').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.level = +b.dataset.lv; this.renderSetup(); } });
+            $('mj-lbl').addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.setLabel(b.dataset.v === '1'); });
+            $('mj-btn-lbl').onclick = () => this.setLabel(!labelOn());
             $('mj-btn-cpu').onclick = () => this.startLocal('cpu');
             $('mj-btn-local').onclick = () => this.startLocal('local');
             $('mj-btn-close').onclick = () => this.close();
@@ -245,8 +258,12 @@
         },
         mountLobby() { if (window.Lobby) Lobby.mount(this.el.lobby, 'mahjong', { settings: () => ({ n: this.n, length: this.length, level: this.level }) }); },
         unmountLobby() { if (window.Lobby && Lobby.box === this.el.lobby) Lobby.unmount(); },
+        // 🔤 牌の英数字を出す・出さない（覚えておく）
+        setLabel(on) { try { localStorage.setItem(LBL_KEY, on ? '1' : '0'); } catch (e) {} snd('ui', 'click'); this.renderSetup(); if (this.isOpen() && this.curView()) try { this.render(); } catch (e) {} },
         renderSetup() {
             const r = this.el.root;
+            r.querySelectorAll('#mj-lbl button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === labelOn()));
+            { const lb = r.querySelector('#mj-btn-lbl'); if (lb) lb.classList.toggle('on', labelOn()); }
             r.querySelectorAll('#mj-n button').forEach(b => b.classList.toggle('on', +b.dataset.n === this.n));
             r.querySelectorAll('#mj-len button').forEach(b => b.classList.toggle('on', b.dataset.v === this.length));
             r.querySelectorAll('#mj-level button').forEach(b => b.classList.toggle('on', +b.dataset.lv === this.level));
