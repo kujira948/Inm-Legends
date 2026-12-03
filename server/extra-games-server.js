@@ -14,6 +14,7 @@
 const WebSocket = require('ws');
 const crypto = require('crypto');
 const R = require('../client/reversi-engine.js');
+const Resume = require('./resume');
 
 const rooms = new Map();
 const send = (ws, o) => { if (ws && ws.readyState === WebSocket.OPEN) { try { ws.send(JSON.stringify(o)); } catch (e) {} } };
@@ -39,17 +40,19 @@ function validateKing(st) {
 
 function start(game, people, settings) {
     people.forEach(p => leave(p));
-    const order = people.slice().sort(() => Math.random() - 0.5);
+    const snap = game === 'reversi' && settings && settings.resume && settings.resume.data ? settings.resume : null; // 💾 前回のつづき
+    const order = snap ? Resume.seatPeople(people, 2, snap) : people.slice().sort(() => Math.random() - 0.5);
     // ブロック: 空いた席はCPU（部屋を作った人＝最初の人間の画面で動かす）
     const n = game === 'block' && settings && settings.n ? Math.max(order.length, settings.n) : order.length;
     const players = order.concat(new Array(n - order.length).fill(null));
     const cpu = players.map(p => !p);
     let c = 0;
     const id = 'xg' + crypto.randomBytes(4).toString('hex');
-    const room = { id, game, players, cpu, host: 0, level: (settings && settings.level) || 3, names: players.map(p => p ? (p.playerName || 'プレイヤー') : `🤖CPU${++c}`), skins: players.map(p => (p && p.skins && p.skins[game]) || null), alive: players.map(() => true), state: game === 'reversi' ? R.create() : null, over: false, king: game === 'king' ? { mode: settings.mode, map: settings.map } : null };
+    const room = { id, game, players, cpu, host: 0, level: (settings && settings.level) || 3, names: players.map(p => p ? (p.playerName || 'プレイヤー') : `🤖CPU${++c}`), skins: players.map(p => (p && p.skins && p.skins[game]) || null), alive: players.map(() => true), state: game === 'reversi' ? (snap ? JSON.parse(snap.data.state) : R.create()) : null, over: false, king: game === 'king' ? { mode: settings.mode, map: settings.map } : null };
     rooms.set(id, room);
     const seed = crypto.randomInt(1, 2 ** 31 - 1);
-    players.forEach((p, seat) => { if (!p) return; p.xgRoom = id; p.xgSeat = seat; send(p, Object.assign({ type: 'xg_start', game, seat, names: room.names, skins: room.skins, seed, cpu, host: room.host, level: room.level }, room.king || {})); });
+    if (snap) Resume.clear(snap.seats.concat(people.map(p => p.userToken)), 'reversi');
+    players.forEach((p, seat) => { if (!p) return; p.xgRoom = id; p.xgSeat = seat; send(p, Object.assign({ type: 'xg_start', game, seat, names: room.names, skins: room.skins, seed, cpu, host: room.host, level: room.level }, room.king || {}, snap ? { state: room.state } : {})); });
 }
 
 function end(room, winner, loser, extra) {
@@ -159,7 +162,14 @@ function leave(ws) {
     room.players[seat] = null;
     if (!room.players.some(p => p && p.xgRoom === room.id)) rooms.delete(room.id);
 }
-function onClose(ws) { leave(ws); }
+function onClose(ws) {
+    // 💾 リバーシの途中で通信が切れたら、そのときの盤を残す（次に部屋を作ると、つづきから始められる）
+    const room = roomOf(ws);
+    if (room && room.game === 'reversi' && !room.over && room.state && room.state.winner === null) {
+        Resume.save('reversi', room.players.map(p => (p && p.userToken) || null), { names: room.names, info: `リバーシ ${(room.state.moves || 0)}手目`, data: { state: JSON.stringify(room.state) } });
+    }
+    leave(ws);
+}
 function activity(ws) {
     const room = roomOf(ws);
     if (!room || room.over) return null;
@@ -167,4 +177,4 @@ function activity(ws) {
 }
 function isInRoom(ws) { const r = roomOf(ws); return !!(r && !r.over); }
 
-module.exports = { handle, onClose, activity, isInRoom, leave, validateReversi, validateBlock, validateKing, startReversi: p => start('reversi', p), startBlock: (p, st) => start('block', p, st), startKing: (p, st) => start('king', p, st), _rooms: rooms };
+module.exports = { handle, onClose, activity, isInRoom, leave, validateReversi, validateBlock, validateKing, startReversi: (p, st) => start('reversi', p, st), startBlock: (p, st) => start('block', p, st), startKing: (p, st) => start('king', p, st), _rooms: rooms };

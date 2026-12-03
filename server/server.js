@@ -922,12 +922,14 @@ Lobby.register('inamu', {
         broadcastOnlinePlayers();
     }
 });
-Lobby.register('chess', { validate: BoardGamesServer.validateChess, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
-Lobby.register('shogi', { validate: BoardGamesServer.validateShogi, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
-Lobby.register('reversi', { validate: ExtraGamesServer.validateReversi, start: m => { ExtraGamesServer.startReversi(m); broadcastOnlinePlayers(); } });
+// 💾 resumeKey: 前回のつづき（server/resume.js）を使える遊び
+require('./resume').init({ get: t => Store.getUser(t), set: (t, d) => Store.setUser(t, d) });
+Lobby.register('chess', { validate: BoardGamesServer.validateChess, resumeKey: BoardGamesServer.resumeKey, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
+Lobby.register('shogi', { validate: BoardGamesServer.validateShogi, resumeKey: BoardGamesServer.resumeKey, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
+Lobby.register('reversi', { validate: ExtraGamesServer.validateReversi, resumeKey: () => 'reversi', start: (m, st) => { ExtraGamesServer.startReversi(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('block', { validate: ExtraGamesServer.validateBlock, start: (m, st) => { ExtraGamesServer.startBlock(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('king', { validate: ExtraGamesServer.validateKing, start: (m, st) => { ExtraGamesServer.startKing(m, st); broadcastOnlinePlayers(); } });
-Lobby.register('mahjong', { validate: MahjongServer.validate, start: (m, st) => { MahjongServer.startRoom(m, st); broadcastOnlinePlayers(); } });
+Lobby.register('mahjong', { validate: MahjongServer.validate, resumeKey: MahjongServer.resumeKey, start: (m, st) => { MahjongServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 
 function removeFromQueues(ws) {
     matchmakingQueues.rated = matchmakingQueues.rated.filter(p => p !== ws);

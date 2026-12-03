@@ -42,6 +42,7 @@
         join(id) { this.note = ''; this.sendMsg({ type: 'lobby_join', id }); },
         leave() { this.sendMsg({ type: 'lobby_leave' }); this.room = null; this.render(); },
         start() { this.sendMsg({ type: 'lobby_start' }); },
+        setResume(on) { this.sendMsg({ type: 'lobby_resume', on: !!on }); }, // 💾 前回のつづきから・新しく
 
         // サーバーからのメッセージ（main.js の handleServerMessage から）
         onServer(d) {
@@ -79,6 +80,20 @@
                     ul.appendChild(el('div', 'lb-member' + (nm ? '' : ' lb-empty'), nm ? `👤 ${nm}${i === 0 ? '（部屋を作った人）' : ''}` : (r.min >= r.max ? '（空き）' : '🤖 空き → 開始するとCPU')));
                 }
                 panel.appendChild(ul);
+                // 💾 前回のつづき（同じ遊び方で、前に途中で切れたものがあるとき・2026-12-03）
+                if (r.resume) {
+                    const rs = el('div', 'lb-resume' + (r.resume.on ? ' on' : ''));
+                    const d = new Date(r.resume.at || Date.now());
+                    rs.appendChild(el('div', 'lb-resume-t', `💾 前回のつづきがあります（${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}・${r.resume.info || ''}）`));
+                    if ((r.resume.names || []).length) rs.appendChild(el('div', 'lb-resume-n', '前回: ' + r.resume.names.join('・')));
+                    if (r.isHost) {
+                        const ch = el('div', 'bg-choice lb-resume-ch');
+                        const a = el('button', r.resume.on ? 'on' : '', '▶ つづきから'); a.onclick = () => this.setResume(true);
+                        const b = el('button', r.resume.on ? '' : 'on', '🆕 新しく始める'); b.onclick = () => this.setResume(false);
+                        ch.append(a, b); rs.appendChild(ch);
+                    } else rs.appendChild(el('div', 'lb-resume-n', r.resume.on ? '開始すると、前回のつづきから始まります' : '新しく始めます'));
+                    panel.appendChild(rs);
+                }
                 const row = el('div', 'lb-btns');
                 if (r.isHost) {
                     const st = el('button', 'lb-start', r.members.length >= r.min ? '▶ 開始' : `あと${r.min - r.members.length}人で開始できます`);

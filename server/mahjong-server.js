@@ -9,6 +9,7 @@
 // =====================================================================
 const WebSocket = require('ws');
 const crypto = require('crypto');
+const Resume = require('./resume');
 const M = require('../client/mahjong-engine.js');
 
 const CPU_JP = ['', 'とてもよわい', 'よわい', 'ふつう', 'つよい', 'さいきょう'];
@@ -34,19 +35,21 @@ function validate(st) {
 function startRoom(people, settings) {
     const { n, length, level } = settings;
     people.forEach(p => leave(p));
-    const order = [...Array(n).keys()].sort(() => rng() - 0.5);
-    const players = new Array(n).fill(null);
-    people.slice(0, n).forEach((p, i) => { players[order[i]] = p; });
+    const snap = settings.resume && settings.resume.data ? settings.resume : null; // 💾 前回のつづき
+    let players = new Array(n).fill(null);
+    if (snap) players = Resume.seatPeople(people, n, snap);
+    else { const order = [...Array(n).keys()].sort(() => rng() - 0.5); people.slice(0, n).forEach((p, i) => { players[order[i]] = p; }); }
     const roomId = 'mj' + crypto.randomBytes(4).toString('hex');
     let c = 0;
     const room = {
-        id: roomId, G: M.newGame({ n, length, red: true }, rng), players, level,
+        id: roomId, G: snap ? Object.assign(JSON.parse(snap.data.G), { rng }) : M.newGame({ n, length, red: true }, rng), players, level, settings: { n, length, level },
         cpu: players.map(p => !p),
         names: players.map(p => p ? (p.playerName || 'プレイヤー') : `CPU${++c}（${CPU_JP[level]}）`),
         skins: players.map(p => (p && p.skins && p.skins.mahjong) || null), // 🎨 席ごとのスキン（牌の色）
         sent: new Array(n).fill(0), ready: new Set(), timer: null, cpuTimer: null, deadlineAt: 0, pendKey: '', created: Date.now()
     };
     rooms.set(roomId, room);
+    if (snap) Resume.clear(snap.seats.concat(people.map(p => p.userToken)), settings.resumeKey);
     players.forEach((p, seat) => {
         if (!p) return;
         p.mjRoom = roomId; p.mjSeat = seat;
@@ -155,6 +158,15 @@ function handle(ws, data) {
     }
     return false;
 }
-function onClose(ws) { leave(ws); }
+// 💾 途中で通信が切れたら、そのときの卓を残す（次に同じ遊び方で部屋を作ると、つづきから始められる）
+function resumeKey(st) { return st && st.n ? `mahjong:${st.n}:${st.length === 'east' ? 'east' : 'south'}` : null; }
+function onClose(ws) {
+    const room = ws.mjRoom ? rooms.get(ws.mjRoom) : null;
+    if (room && room.settings && !room.G.over) {
+        const seats = room.players.map(p => (p && p.userToken) || null), G = Object.assign({}, room.G); delete G.rng;
+        Resume.save(resumeKey(room.settings), seats, { names: room.names.map(s => s.replace(/（CPU）$/, '')), info: `麻雀 ${'東南西北'[room.G.wind] || '東'}${(room.G.dealer || 0) + 1}局`, data: { G: JSON.stringify(G) } });
+    }
+    leave(ws);
+}
 
-module.exports = { handle, onClose, isInMjRoom, startRoom, validate, _rooms: rooms };
+module.exports = { handle, onClose, isInMjRoom, startRoom, validate, resumeKey, _rooms: rooms };

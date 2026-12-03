@@ -602,8 +602,8 @@
                     this.mySeat = d.seat;
                     this.seats = d.names.map((nm, i) => ({ kind: 'online', name: nm, bot: !!(d.cpu && d.cpu[i]), skin: (d.skins && d.skins[i]) || null })); // bot: サーバーが指すCPU・skin: その人のスキン
                     this.tc = E.normalizeTc(d.tc);
-                    this.begin(E.create(d.game, d.n), d.clock ? { left: d.clock.left.slice(), seat: d.clock.seat, turnStart: Date.now() } : null);
-                    this.say(`対局開始！ あなたは ${this.seatLabel(d.seat, d.n)} です。`);
+                    this.begin(d.state ? d.state : E.create(d.game, d.n), d.clock ? { left: d.clock.left.slice(), seat: d.clock.seat, turnStart: Date.now() } : null); // 💾 state があれば前回のつづき
+                    this.say(`${d.state ? '💾 前回のつづきから！' : '対局開始！'} あなたは ${this.seatLabel(d.seat, d.n)} です。`);
                     break;
                 }
                 case 'bg_move':

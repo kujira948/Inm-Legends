@@ -3065,3 +3065,10 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 .bk-erank-sc { font-weight: bold; color: #5fd8ff; }
 .bk-erank-row.top1 { background: rgba(255, 215, 0, 0.14); } .bk-erank-row.top2 { background: rgba(200, 200, 220, 0.12); } .bk-erank-row.top3 { background: rgba(205, 127, 50, 0.14); }
 .bk-erank-me { margin-top: 6px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(95, 216, 255, 0.4); font-size: 0.8rem; }
+
+/* 💾 部屋: 前回のつづき（2026-12-03） */
+.lb-resume { margin: 8px 0; padding: 8px 10px; border-radius: 10px; border: 1px dashed rgba(255, 215, 0, 0.5); background: rgba(255, 215, 0, 0.06); font-size: 0.82rem; }
+.lb-resume.on { border-style: solid; background: rgba(255, 215, 0, 0.12); }
+.lb-resume-t { font-weight: bold; color: #ffe08a; }
+.lb-resume-n { color: #aab4cc; font-size: 0.75rem; margin-top: 2px; }
+.lb-resume-ch { margin-top: 6px; }

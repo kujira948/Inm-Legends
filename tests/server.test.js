@@ -151,6 +151,41 @@ module.exports = async function serverTest() {
             ok((last(black, 'xg_end') || {}).winner === (black === A ? ra.seat : rb.seat), 'リバーシ: 投了で相手の勝ち');
             A.send(JSON.stringify({ type: 'xg_leave' })); B2.send(JSON.stringify({ type: 'xg_leave' })); await sleep(100);
         }
+        // 💾 前回のつづき: 将棋の途中で片方が切れる → 同じ遊び方で部屋を作ると「つづきから」を選べる・同じ席・同じ盤から
+        {
+            const BE = require('../client/boardgames-engine.js');
+            const tD = 'ci_D_' + Date.now(), tE = 'ci_E_' + Date.now();
+            const D = await client('D', tD), Ee = await client('E', tE); await sleep(150);
+            const set = { n: 2, level: 1, tc: { main: 0, mode: 'none', extra: 0 } };
+            D.send(JSON.stringify({ type: 'lobby_create', game: 'shogi', settings: set })); await sleep(150);
+            ok(!(last(D, 'lobby_room').room || {}).resume, 'つづき: はじめは「前回のつづき」はない');
+            Ee.send(JSON.stringify({ type: 'lobby_watch', game: 'shogi' })); await sleep(100);
+            Ee.send(JSON.stringify({ type: 'lobby_join', id: last(Ee, 'lobby_list').rooms[0].id })); await sleep(150);
+            D.send(JSON.stringify({ type: 'lobby_start' })); await sleep(250);
+            const sd = last(D, 'bg_start'), se = last(Ee, 'bg_start');
+            const first = sd.seat === 0 ? D : Ee;
+            const mv = BE.legalMoves(BE.create('shogi', 2))[0];
+            first.send(JSON.stringify({ type: 'bg_move', move: mv })); await sleep(200);
+            Ee.close(); await sleep(300); // 切れる
+            D.send(JSON.stringify({ type: 'bg_leave' })); await sleep(100);
+            D.send(JSON.stringify({ type: 'lobby_create', game: 'shogi', settings: set })); await sleep(150);
+            const room = last(D, 'lobby_room').room;
+            ok(room && room.resume && room.resume.on && /1手目/.test(room.resume.info), 'つづき: 同じ遊び方で部屋を作ると「前回のつづき」が出る ' + JSON.stringify(room && room.resume));
+            D.send(JSON.stringify({ type: 'lobby_resume', on: false })); await sleep(120);
+            const off = !last(D, 'lobby_room').room.resume.on;
+            D.send(JSON.stringify({ type: 'lobby_resume', on: true })); await sleep(120);
+            const E2 = await client('E', tE); await sleep(150);
+            E2.send(JSON.stringify({ type: 'lobby_watch', game: 'shogi' })); await sleep(100);
+            E2.send(JSON.stringify({ type: 'lobby_join', id: last(E2, 'lobby_list').rooms[0].id })); await sleep(150);
+            D.send(JSON.stringify({ type: 'lobby_start' })); await sleep(250);
+            const rd = D.msgs.filter(x => x.type === 'bg_start').pop(), re = last(E2, 'bg_start');
+            ok(off && rd && re && rd.state && rd.state.ply === 1 && rd.seat === sd.seat && re.seat === se.seat, 'つづき: つづきから始めると、同じ席・同じ盤（1手目のあと）から ' + JSON.stringify({ off, ply: rd && rd.state && rd.state.ply, seats: [rd && rd.seat, sd.seat, re && re.seat, se.seat] }));
+            D.send(JSON.stringify({ type: 'bg_leave' })); E2.send(JSON.stringify({ type: 'bg_leave' })); await sleep(100);
+            D.send(JSON.stringify({ type: 'lobby_create', game: 'shogi', settings: set })); await sleep(150);
+            ok(!(last(D, 'lobby_room').room || {}).resume, 'つづき: 使ったつづきは消える');
+            D.send(JSON.stringify({ type: 'lobby_leave' })); await sleep(100);
+            D.close(); E2.close();
+        }
         // 🟦 落ちものパズルの部屋: おじゃまラインが届く・最後に残った人の勝ち
         {
             A.send(JSON.stringify({ type: 'lobby_create', game: 'block', settings: { n: 2 } })); await sleep(150);

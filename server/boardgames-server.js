@@ -6,6 +6,7 @@
 // =====================================================================
 const WebSocket = require('ws');
 const E = require('../client/boardgames-engine.js');
+const Resume = require('./resume');
 
 const GAMES = ['chess', 'shogi'];
 const GAME_JP = { chess: 'チェス', shogi: '将棋' };
@@ -40,20 +41,22 @@ function makeValidator(game) {
 function startRoom(people, settings) {
     const { game, n, tc, level } = settings;
     people.forEach(p => leave(p, '退出'));
-    const order = [...Array(n).keys()].sort(() => Math.random() - 0.5);
-    const players = new Array(n).fill(null);
-    people.slice(0, n).forEach((p, i) => { players[order[i]] = p; });
+    const snap = settings.resume && settings.resume.data && settings.resume.data.game === game ? settings.resume : null; // 💾 前回のつづき
+    let players = new Array(n).fill(null);
+    if (snap) players = Resume.seatPeople(people, n, snap);
+    else { const order = [...Array(n).keys()].sort(() => Math.random() - 0.5); people.slice(0, n).forEach((p, i) => { players[order[i]] = p; }); }
     const cpu = players.map(p => !p);
     const roomId = 'bg' + Math.random().toString(36).slice(2, 9);
     const room = { game, n, players, cpu, level, names: players.map(p => p ? (p.playerName || 'プレイヤー') : `CPU（${CPU_JP[level]}）`),
         skins: players.map(p => (p && p.skins && p.skins[game]) || null), // 🎨 席ごとのスキン（相手の駒も、その人のスキンで描く）
-        state: E.create(game, n), tc, clock: null, timer: null, cpuTimer: null };
-    if (E.clockOn(tc)) room.clock = E.clockCreate(tc, n, Date.now());
+        state: snap ? JSON.parse(snap.data.state) : E.create(game, n), tc, clock: null, timer: null, cpuTimer: null, resumed: !!snap };
+    if (E.clockOn(tc)) { room.clock = E.clockCreate(tc, n, Date.now()); if (snap && Array.isArray(snap.data.left) && snap.data.left.length === n) { room.clock.left = snap.data.left.slice(); room.clock.seat = room.state.turn; } }
+    if (snap) Resume.clear(snap.seats.concat(people.map(p => p.userToken)), settings.resumeKey);
     rooms.set(roomId, room);
     players.forEach((p, seat) => {
         if (!p) return;
         p.bgRoom = roomId; p.bgSeat = seat;
-        send(p, { type: 'bg_start', roomId, game, n, seat, names: room.names, skins: room.skins, cpu, tc, clock: clockMsg(room) });
+        send(p, { type: 'bg_start', roomId, game, n, seat, names: room.names, skins: room.skins, cpu, tc, clock: clockMsg(room), state: snap ? room.state : undefined });
     });
     schedule(roomId);
 }
@@ -182,7 +185,18 @@ function handle(ws, data) {
     return false;
 }
 function onClose(ws) {
+    snapshot(ws);
     leave(ws, '切断');
 }
+// 💾 途中で通信が切れたら、そのときの盤を残す（次に同じ遊び方で部屋を作ると、つづきから始められる）
+function resumeKey(st) { return st && st.game && st.n ? `${st.game}:${st.n}` : null; }
+function snapshot(ws) {
+    const room = ws.bgRoom && rooms.get(ws.bgRoom);
+    if (!room || room.state.winner !== null) return;
+    const seats = room.players.map(p => (p && p.userToken) || null);
+    const left = room.clock ? room.clock.left.slice() : null;
+    if (room.clock && room.clock.turnStart) left[room.clock.seat] = Math.max(0, left[room.clock.seat] - (Date.now() - room.clock.turnStart)); // 今の番の人の使った時間も
+    Resume.save(resumeKey({ game: room.game, n: room.n }), seats, { names: room.names, info: `${GAME_JP[room.game]} ${room.state.ply}手目`, data: { game: room.game, state: JSON.stringify(room.state), left } });
+}
 
-module.exports = { handle, onClose, isInBgRoom, startRoom, validateChess: makeValidator('chess'), validateShogi: makeValidator('shogi'), _rooms: rooms };
+module.exports = { handle, onClose, isInBgRoom, startRoom, resumeKey, validateChess: makeValidator('chess'), validateShogi: makeValidator('shogi'), _rooms: rooms };

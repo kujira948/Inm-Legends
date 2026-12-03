@@ -203,8 +203,8 @@
                     this.el.root.hidden = false;
                     this.mode = 'online'; this.mySeat = d.seat;
                     this.seats = d.names.map((nm, i) => ({ kind: 'online', name: nm, skin: (d.skins && d.skins[i]) || null })); // skin: その人の石のスキン
-                    this.begin(R.create());
-                    this.say(`対局開始！ あなたは ${d.seat === 0 ? '⚫ 黒（先手）' : '⚪ 白（後手）'} です。`);
+                    this.begin(d.state ? d.state : R.create()); // 💾 state があれば前回のつづき
+                    this.say(`${d.state ? '💾 前回のつづきから！' : '対局開始！'} あなたは ${d.seat === 0 ? '⚫ 黒（先手）' : '⚪ 白（後手）'} です。`);
                     break;
                 case 'xg_move':
                     if (this.mode !== 'online' || !this.state || d.game !== 'reversi') return;
