@@ -3085,3 +3085,25 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 /* 💬 チャット: メッセージの下に送った時刻（2026-12-03） */
 .dm-msg-time { display: block; margin-top: 2px; font-size: 0.62rem; color: rgba(255, 255, 255, 0.55); text-align: right; white-space: nowrap; user-select: none; }
 .dm-msg:not(.me) .dm-msg-time { text-align: left; }
+/* 🏕 いなむ～ 見やすさ（2026-12-03）: 知らせの折り返し・下のボタンのアイコン・うすい文字をこく */
+#cl-msg { text-wrap: balance; word-break: auto-phrase; line-height: 1.45; font-size: 0.9rem; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
+#cl-bar button { font-size: 1.45rem; padding: 6px 2px 5px; line-height: 1.1; transition: background 0.15s, border-color 0.15s, transform 0.1s; }
+#cl-bar button:active { transform: scale(0.96); }
+#cl-bar button span { font-size: 0.74rem; color: #e6ecf7; }
+#cl-bar button.on span { color: #ffd94a; }
+#cl-res { letter-spacing: 0.01em; }
+.cl-card small, .cl-note, .cl-row small, .cl-pt small, .cl-slot small { color: #b9c6e0; }
+.cl-card small { font-size: 0.72rem; line-height: 1.35; }
+.cl-card.lock { opacity: 0.5; }
+.cl-card.poor { opacity: 0.7; }
+.cl-card.poor i { color: #ff9aa8; }
+.cl-card:not(.lock):hover { border-color: #6c82c0; }
+.cl-ph b { font-size: 0.98rem; }
+.cl-roles button { font-size: 0.78rem; padding: 3px 9px; }
+#cl-toolbar { font-size: 0.88rem; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
+@media (max-width: 520px) {
+    #cl-msg { top: 48px; max-width: 94%; font-size: 0.82rem; }
+    #cl-res { font-size: 0.7rem; letter-spacing: 0; }
+    #cl-bar button { font-size: 1.3rem; }
+    #cl-bar button span { font-size: 0.66rem; }
+}

@@ -588,6 +588,8 @@
             }
             const levels = this.rolesOf(p);
             if (this.isNight() && levels[0].includes('guard')) return this.guardJob(p);
+            // 🌙 コアのすぐ近く（8マス）に敵が来たら、仕事より先に守る（「戦わない」の人はのぞく）
+            if (this.isNight() && st.mons.length && p.eq.weapon && (p.fight || 'near') !== 'none') { const m = this.coreThreat(p); if (m) return { k: 'fight', m: m.id, def: true }; }
             if (this.carried(p) > 0 && this.nearStore(p, s => this.free(s) > 0)) return { k: 'store' }; // 持っているものは、まずしまう（しまう場所がいっぱいなら、持ったままほかの仕事）
             // 順位の高い役わりから。同じ順位の役わりは、かわりばんこ（20秒ごとに始めを変える）
             for (const lv of levels) {
@@ -596,6 +598,8 @@
                 for (const role of rs) for (const k of (ORDER[role] || [])) { if (k === 'need') continue; const j = this.jobOf(k, p); if (j) return j; }
             }
             if (levels.some(lv => lv.some(r => ORDER[r] && ORDER[r].includes('need')))) { const j = this.jobOf('need', p); if (j) return j; }
+            // 🌙 夜にひまな人は、コアに近づいた敵と戦う（「戦わない」の人はのぞく）
+            if (this.isNight() && st.mons.length && p.eq.weapon && (p.fight || 'near') !== 'none') { const g = this.guardJob(p); if (g.k === 'fight') return Object.assign(g, { def: true }); }
             return null;
         },
         jobOf(k, p) {
@@ -688,6 +692,7 @@
             return best ? { k: 'node', i: best.i, key: best.key } : null;
         },
         nearMon(p, r) { let best = null; for (const m of this.st.mons) { if (m.hp <= 0) continue; const d = Math.hypot(m.x - p.x, m.y - p.y); if (d <= r && (!best || d < best.d)) best = { m, d }; } return best && best.m; },
+        coreThreat(p) { const c = this.core(); if (!c) return null; let best = null; for (const m of this.st.mons) { if (m.hp <= 0 || Math.hypot(m.x - c.x - 0.5, m.y - c.y - 0.5) > 8) continue; const d = Math.hypot(m.x - p.x, m.y - p.y); if (d <= 24 && (!best || d < best.d)) best = { m, d }; } return best && best.m; },
         guardJob(p) {
             const st = this.st, c = this.core(); let best = null;
             for (const m of st.mons) { const d = Math.hypot(m.x - p.x, m.y - p.y), dc = Math.hypot(m.x - c.x, m.y - c.y); if (dc > 18) continue; if (!best || d < best.d) best = { m, d }; }
@@ -702,6 +707,7 @@
             if (!pa) { if (p.job && p.job.key) { this.bad = this.bad || {}; this.bad[p.job.key] = Date.now() + 8000; } if (p.cmd && p.cmd.k !== 'hold') { this.flash(`${p.name}: そこへは行けない`); p.cmd = null; } p.job = null; p.think = 1; return false; }
             p.path = pa; return pa.length === 0;
         },
+        freeNear(x, y) { for (let r = 1; r <= 6; r++) { let best = null; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const nx = x + dx, ny = y + dy; if (inb(nx, ny) && this.walk(nx, ny)) { const d = dx * dx + dy * dy; if (!best || d < best[2]) best = [nx, ny, d]; } } if (best) return best; } return null; },
         at(p, set) { return set.has(idx(Math.floor(p.x), Math.floor(p.y))); },
         swim(p) { const x = Math.floor(p.x), y = Math.floor(p.y); return inb(x, y) && this.st.ter[idx(x, y)] === T_WATER && !this.occ[idx(x, y)]; }, // 🌊 泳いでいる
         person(p, dt) {
@@ -713,6 +719,8 @@
             if (p.hp < mh) for (const b of st.blds) { const H = B[b.type].heal; if (H && b.done && Math.hypot(b.x + 0.5 - p.x, b.y + 0.5 - p.y) <= 3) { p.hp = Math.min(mh, p.hp + H * dt); break; } }
             // 寝ている: HPが回復（夜のあいだ）
             if (p.sleeping) { p.hp = Math.min(mh, p.hp + mh / 18 * dt); if (!this.isNight()) { p.sleeping = false; p.cmd = null; p.job = null; } return; }
+            // 🧱 通れないマスにいる（足もとに建物ができた など）→ 近くの通れるマスへ出る
+            { const tx = Math.floor(p.x), ty = Math.floor(p.y); if (!this.walk(tx, ty)) { const e = this.freeNear(tx, ty); if (e) { p.x = e[0] + 0.5; p.y = e[1] + 0.5; p.path = null; } } }
             // 近くにモンスター: 武器があれば戦う
             const fm = p.fight || 'near';
             if (fm !== 'none' && st.mons.length && (!p.job || p.job.k !== 'fight') && p.eq.weapon && !(p.cmd && p.cmd.k === 'sleep')) {
@@ -1056,7 +1064,6 @@
             for (const q of st.piles) { if (!vis(q.x, q.y, 1)) continue; const [sx, sy] = this.toScreen(q.x, q.y); x.fillStyle = '#c8a46a'; x.beginPath(); x.ellipse(sx, sy + S * 0.1, S * 0.3, S * 0.22, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1; x.stroke(); x.fillStyle = '#8a6a3a'; x.fillRect(sx - S * 0.06, sy - S * 0.2, S * 0.12, S * 0.14); }
             for (const b of st.blds) { if (!vis(b.x, b.y, 3)) continue; this.drawB(x, b, S, now); }
             for (const p of st.ppl) { if (!vis(p.x, p.y, 2)) continue; this.drawP(x, p, S, now); }
-            for (const m of st.mons) { if (!vis(m.x, m.y, 2)) continue; this.drawM(x, m, S); }
             for (const s of st.shots) { const k = s.t / s.dur, [ax, ay] = this.toScreen(s.x0, s.y0), [bx, by] = this.toScreen(s.x1, s.y1); x.strokeStyle = s.col; x.lineWidth = Math.max(1.5, S * 0.08); x.globalAlpha = 1 - k * 0.5; x.beginPath(); x.moveTo(ax + (bx - ax) * Math.max(0, k - 0.35), ay + (by - ay) * Math.max(0, k - 0.35)); x.lineTo(ax + (bx - ax) * k, ay + (by - ay) * k); x.stroke(); x.globalAlpha = 1; }
             for (const f of st.fx) {
                 const k = f.t / f.dur, [sx, sy] = this.toScreen(f.x, f.y);
@@ -1076,7 +1083,32 @@
             if (this.sel && this.sel.p) { const p = st.ppl.find(q => q.id === this.sel.p); if (p && p.cmd && p.cmd.x !== undefined && Math.hypot(p.cmd.x + 0.5 - p.x, p.cmd.y + 0.5 - p.y) > 0.8) { const [sx, sy] = this.toScreen(p.cmd.x + 0.5, p.cmd.y + 0.5); x.font = `${Math.max(12, S * 0.8)}px sans-serif`; x.textAlign = 'center'; x.fillText('📍', sx, sy); } }
             if (this.sel && this.sel.b) { const b = this.bmap.get(this.sel.b); if (b) { const [w, h] = this.dims(b), [sx, sy] = this.toScreen(b.x, b.y); x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.strokeRect(sx - 1, sy - 1, S * w + 2, S * h + 2); const D = B[b.type]; if (D.range) { x.strokeStyle = 'rgba(255,215,0,0.5)'; x.setLineDash([5, 4]); x.beginPath(); x.arc(sx + S * w / 2, sy + S * h / 2, D.range * S, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); } } }
             this.drawNight(x, S);
+            const night = this.isNight();
+            for (const m of st.mons) { if (!vis(m.x, m.y, 2)) continue; if (night || S < 18) { const [sx, sy] = this.toScreen(m.x, m.y), R0 = Math.max(6, S * MON[m.k].r * 1.9), g = x.createRadialGradient(sx, sy, 0, sx, sy, R0); g.addColorStop(0, 'rgba(255,70,90,0.45)'); g.addColorStop(1, 'rgba(255,70,90,0)'); x.fillStyle = g; x.beginPath(); x.arc(sx, sy, R0, 0, Math.PI * 2); x.fill(); } if (S >= 12) this.drawM(x, m, S); }
+            // 🔭 遠くから見ているとき: 人と敵を点で出す
+            if (S < 18) {
+                for (const p of st.ppl) { if (this.safe(p) || !vis(p.x, p.y, 1)) continue; const [sx, sy] = this.toScreen(p.x, p.y); x.fillStyle = p.down ? '#777' : ROLE_COL[p.role] || '#fff'; x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.beginPath(); x.arc(sx, sy, 4, 0, Math.PI * 2); x.fill(); x.stroke(); }
+                for (const m of st.mons) { if (!vis(m.x, m.y, 1)) continue; const [sx, sy] = this.toScreen(m.x, m.y); x.fillStyle = '#ff4d5e'; x.strokeStyle = '#1a0008'; x.lineWidth = 1.5; x.beginPath(); x.arc(sx, sy, MON[m.k].boss ? 7 : 4.5, 0, Math.PI * 2); x.fill(); x.stroke(); }
+            }
+            this.edgeArrows(x, S, now);
             if (this.boxRect) { const [a, b, c2, d] = this.boxRect; x.fillStyle = 'rgba(255,217,74,0.12)'; x.fillRect(Math.min(a, c2), Math.min(b, d), Math.abs(c2 - a), Math.abs(d - b)); x.strokeStyle = '#ffd94a'; x.lineWidth = 1.5; x.setLineDash([6, 4]); x.strokeRect(Math.min(a, c2), Math.min(b, d), Math.abs(c2 - a), Math.abs(d - b)); x.setLineDash([]); }
+        },
+        // 👾 画面の外にいる敵の方向を、画面のはしに矢印で出す（近い敵ほどこく）
+        edgeArrows(x, S, now) {
+            const st = this.st; if (!st.mons.length) return;
+            const M = 22, cx = this.W / 2, cy = this.H / 2, hw = cx - M, hh = cy - M; let n = 0;
+            const list = st.mons.map(m => { const [sx, sy] = this.toScreen(m.x, m.y); return { m, sx, sy }; }).filter(o => o.sx < -4 || o.sy < -4 || o.sx > this.W + 4 || o.sy > this.H + 4);
+            list.sort((a, b) => Math.hypot(a.sx - cx, a.sy - cy) - Math.hypot(b.sx - cx, b.sy - cy));
+            for (const o of list) {
+                if (++n > 24) break;
+                const dx = o.sx - cx, dy = o.sy - cy, k = Math.min(hw / Math.abs(dx || 1e-6), hh / Math.abs(dy || 1e-6)), ax = cx + dx * k, ay = cy + dy * k, ang = Math.atan2(dy, dx);
+                const far = Math.hypot(o.m.x - this.cam.x, o.m.y - this.cam.y), a = Math.max(0.35, Math.min(1, 1.4 - far / 40)), pul = 1 + Math.sin(now * 6) * 0.08, sz = (MON[o.m.k].boss ? 13 : 9) * pul;
+                x.save(); x.translate(ax, ay); x.rotate(ang); x.globalAlpha = a;
+                x.fillStyle = MON[o.m.k].boss ? '#ffd700' : '#ff4d5e'; x.strokeStyle = 'rgba(20,0,8,0.85)'; x.lineWidth = 2;
+                x.beginPath(); x.moveTo(sz, 0); x.lineTo(-sz * 0.7, -sz * 0.75); x.lineTo(-sz * 0.35, 0); x.lineTo(-sz * 0.7, sz * 0.75); x.closePath(); x.stroke(); x.fill();
+                x.restore();
+            }
+            x.globalAlpha = 1;
         },
         bar(x, sx, sy, w, f, col) { const h = Math.max(3, Math.min(6, w * 0.1)); x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(sx, sy, w, h); x.fillStyle = col; x.fillRect(sx + 1, sy + 1, Math.max(0, (w - 2) * Math.max(0, Math.min(1, f))), h - 2); },
         drawB(x, b, S, now) {
@@ -1111,7 +1143,7 @@
             if (b.hitT > 0) { x.fillStyle = 'rgba(255,80,80,0.4)'; x.fillRect(sx, sy, w, h); }
         },
         drawP(x, p, S, now) {
-            const [sx, sy] = this.toScreen(p.x, p.y), r = S * 0.26;
+            const [sx, sy] = this.toScreen(p.x, p.y), r = S * 0.3;
             if (this.safe(p)) return; // 家の中
             const swim = this.swim(p), selp0 = this.sel && (this.sel.p === p.id || (this.sel.ps && this.sel.ps.includes(p.id)));
             if (selp0) { x.fillStyle = 'rgba(255,215,0,0.22)'; x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.beginPath(); x.ellipse(sx, sy + r * 1.1, r * 1.35, r * 0.55, 0, 0, Math.PI * 2); x.fill(); x.stroke(); } // 選んでいる人: 足もとが光る
@@ -1144,7 +1176,7 @@
             const mh = this.maxHp(p); if (p.hp < mh) this.bar(x, sx - r, sy - r * 1.9, r * 2, p.hp / mh, '#7bed9f');
             if (p.cmd && p.cmd.k !== 'sleep') { x.font = `${Math.max(9, r * 1.1)}px sans-serif`; x.textAlign = 'center'; x.fillText(p.cmd.k === 'gather' ? '⛏' : p.cmd.k === 'haul' ? '📦' : '📍', sx + r * 1.2, sy - r * 1.3); }
             const selp = this.sel && (this.sel.p === p.id || (this.sel.ps && this.sel.ps.includes(p.id)));
-            if (S > 40 || selp) { x.font = `bold ${Math.max(9, S * 0.3)}px sans-serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(p.name, sx, sy + r * 2.3); x.fillStyle = '#fff'; x.fillText(p.name, sx, sy + r * 2.3); }
+            if (S >= 30 || selp) { x.font = `bold ${Math.max(10, Math.min(15, S * 0.3))}px sans-serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(p.name, sx, sy + r * 2.3); x.fillStyle = '#fff'; x.fillText(p.name, sx, sy + r * 2.3); }
         },
         drawM(x, m, S) {
             const D = MON[m.k], [sx, sy] = this.toScreen(m.x, m.y), r = S * D.r, sq = 1 + Math.sin(m.anim) * 0.08;
@@ -1161,7 +1193,7 @@
         },
         drawNight(x, S) {
             const st = this.st, t = st.t;
-            let dark = 0; if (t > DAY - 12 && t < DAY) dark = (t - (DAY - 12)) / 12 * 0.72; else if (t >= DAY) dark = 0.72; if (t > DAY + NIGHT - 6) dark = 0.72 * (DAY + NIGHT - t) / 6;
+            const DK = 0.62; let dark = 0; if (t > DAY - 12 && t < DAY) dark = (t - (DAY - 12)) / 12 * DK; else if (t >= DAY) dark = DK; if (t > DAY + NIGHT - 6) dark = DK * (DAY + NIGHT - t) / 6;
             if (dark <= 0.01) return;
             if (!this.lightCv) this.lightCv = document.createElement('canvas');
             const q = 4, L = this.lightCv, lw = Math.ceil(this.W / q), lh = Math.ceil(this.H / q); if (L.width !== lw || L.height !== lh) { L.width = lw; L.height = lh; }
@@ -1343,7 +1375,7 @@
             if (this.el.day._t !== t) { this.el.day._t = t; this.el.day.textContent = t; }
             this.el.tbar.style.width = (night ? (st.t - DAY) / NIGHT : st.t / DAY) * 100 + '%'; this.el.tbar.parentElement.classList.toggle('night', night);
             const T = this.total(), [u, a] = this.totalCap(), c = this.core();
-            const r = `💰${st.coin} ❤${c ? Math.max(0, Math.ceil(c.hp)) : 0}/${c ? c.maxHp : 0} 👥${st.ppl.length} 📦${u}/${a}　${['wood', 'stone', 'fiber', 'coal', 'iron'].map(k => `${I[k].ic}${T[k] || 0}`).join(' ')}`;
+            const r = `💰${st.coin} ❤${c ? Math.max(0, Math.ceil(c.hp)) : 0}/${c ? c.maxHp : 0} 👥${st.ppl.length}${st.mons.length ? ` 👾${st.mons.length}` : ''} 📦${u}/${a}　${['wood', 'stone', 'fiber', 'coal', 'iron'].map(k => `${I[k].ic}${T[k] || 0}`).join(' ')}`;
             if (this.el.res._t !== r) { this.el.res._t = r; this.el.res.textContent = r; }
             const sp = this.speed ? `⏩ ×${this.speed}` : '⏸ 止まっている'; if (this.el.spd._t !== sp) { this.el.spd._t = sp; this.el.spd.textContent = sp; }
             this.el.bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === this.tab));
