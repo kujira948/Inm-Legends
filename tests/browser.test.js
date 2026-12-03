@@ -381,7 +381,7 @@ module.exports = async function browserTest() {
                 // 研究: 研究所に材料を運ぶ
                 C.place('lab', c.x, c.y + 3); st.blds.find(b => b.type === 'lab').done = true; C.rebuildOcc(); c.inv.wood = 30; st.ppl[1].role = 'research'; C.startResearch('saw'); C.step(45); out.research = !!st.research.done.saw;
                 // グレードアップ
-                C.place('wall', c.x + 4, c.y + 4); const w = st.blds.find(b => b.type === 'wall'); w.done = true; C.rebuildOcc(); c.inv.stone = 20; st.ppl.forEach(q => { q.role = 'build'; C.order(q, null); q.inv = {}; }); C.startUpgrade(w); C.step(40); out.up = w.type === 'swall';
+                for (let k = 0; k < 40 && !st.blds.some(b => b.type === 'wall'); k++) C.place('wall', c.x + 4 + (k % 5), c.y + 4 + Math.floor(k / 5)); const w = st.blds.find(b => b.type === 'wall'); w.done = true; C.rebuildOcc(); c.inv.stone = 20; st.ppl.forEach(q => { q.role = 'build'; C.order(q, null); q.inv = {}; }); C.startUpgrade(w); C.step(40); out.up = w.type === 'swall';
                 // 寝るのは指示だけ（夜・寝床）
                 for (let k = 0; k < 60 && !st.blds.some(b => b.type === 'bed'); k++) C.place('bed', c.x - 4 + (k % 9), c.y + 2 + Math.floor(k / 9)); st.blds.find(b => b.type === 'bed').done = true; C.rebuildOcc(); C.assignBeds();
                 st.t = Colony.DATA.DAY - 0.5; const d0 = st.day; C.step(3); out.noSleep = C.isNight() && !st.ppl.some(q => q.sleeping);

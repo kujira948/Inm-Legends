@@ -11,6 +11,8 @@
     'use strict';
     const mk0 = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     const hm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    // 🕘 メッセージの下に出す時刻（今日なら 時:分、ちがう日なら 月/日 時:分）
+    const when = t => { const d = new Date(t), n = new Date(), hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; return d.toDateString() === n.toDateString() ? hhmm : `${d.getMonth() + 1}/${d.getDate()} ${hhmm}`; };
     const GAME_JP = { inamu: 'いなむー', shogi: '将棋', chess: 'チェス', mahjong: '麻雀', reversi: 'リバーシ', block: 'ブロック', king: 'キング' };
     const DM = {
         convs: new Map(),   // pid -> { name, msgs: [{ me, text, time }], unread }
@@ -159,9 +161,10 @@
                 const others = this.online.filter(p => p.id !== me && p.pid);
                 E.list.appendChild(mk0('div', 'dm-sec', `🟢 オンライン（${others.length}人）`));
                 if (!others.length) E.list.appendChild(mk0('div', 'dm-empty', 'ほかにオンラインの人はいません'));
-                others.forEach(p => { seen.add(p.pid); const c = this.convs.get(p.pid); row('👤', p.name, c && c.msgs.length ? c.msgs[c.msgs.length - 1].text : '', c ? c.unread : 0, () => this.open(p.pid, p.name), p.role ? 'role-' + p.role : ''); });
+                const lastP = c => { const m = c && c.msgs.length ? c.msgs[c.msgs.length - 1] : null; return m ? (m.time ? `🕘${when(m.time)} ` : '') + m.text : ''; };
+                others.forEach(p => { seen.add(p.pid); const c = this.convs.get(p.pid); row('👤', p.name, lastP(c), c ? c.unread : 0, () => this.open(p.pid, p.name), p.role ? 'role-' + p.role : ''); });
                 const past = [...this.convs].filter(([k]) => !seen.has(k));
-                if (past.length) { E.list.appendChild(mk0('div', 'dm-sec', '🕘 これまでの個人チャット')); past.forEach(([k, c]) => row('💌', c.name, c.msgs.length ? c.msgs[c.msgs.length - 1].text : '', c.unread, () => this.open(k), 'dm-li-off')); }
+                if (past.length) { E.list.appendChild(mk0('div', 'dm-sec', '🕘 これまでの個人チャット')); past.forEach(([k, c]) => row('💌', c.name, lastP(c), c.unread, () => this.open(k), 'dm-li-off')); }
             } else {
                 const L = this.cur === 'global' ? this.global : this.cur === 'room' ? this.room : (this.convs.get(this.cur) || { msgs: [] }).msgs;
                 E.title.textContent = this.cur === 'global' ? '🌐 全体チャット' : this.cur === 'room' ? '🏠 部屋のチャット' : '💌 ' + ((this.convs.get(this.cur) || {}).name || '');
@@ -172,7 +175,7 @@
                     const r = mk0('div', 'dm-msg' + (m.sys ? ' sys' : m.me ? ' me' : ''));
                     if (group && !m.sys && !m.me && m.name) r.appendChild(mk0('b', 'dm-msg-name', m.name));
                     r.appendChild(document.createTextNode(m.text));
-                    if (!m.sys && m.time) r.title = hm(m.time);
+                    if (!m.sys && m.time) { r.title = hm(m.time); r.appendChild(mk0('span', 'dm-msg-time', when(m.time))); } // 🕘 送った時刻（2026-12-03）
                     E.msgs.appendChild(r);
                 }
                 E.msgs.scrollTop = E.msgs.scrollHeight;

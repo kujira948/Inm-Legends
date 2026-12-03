@@ -463,6 +463,7 @@
         isNight() { return this.st.t >= DAY; },
         update(dt) {
             const st = this.st; if (!st || st.over) return;
+            { const c0 = this.core(); if (!c0 || c0.hp <= 0) { this.gameOver(); return; } } // 先に見る（同じときになおしている人がいても、こわれたら終わり）
             if (this.flowDirty || !this.fdist) { this._fT = (this._fT || 0) - dt; if (this._fT <= 0 || !this.fdist) { this.flow(); this._fT = 0.3; } }
             const before = st.t; st.t += dt;
             if (before < DAY && st.t >= DAY) this.dusk();
