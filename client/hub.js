@@ -127,6 +127,7 @@
         block: {
             icon: '🟦', name: 'ブロック', sub: 'ブロックを並べて消す、落ちものパズル', color: '#5fd8ff',
             buttons: [['⏱ 40ライン', 'btn-gold', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('40l'); } }],
+                ['⚡ ウルトラ', 'btn-orange', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('ultra'); } }],
                 ['♾ エンドレス', 'btn-purple', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('endless'); } }],
                 ['🤖 CPUと対戦', 'btn-green', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('cpu'); } }],
                 ['🌐 部屋で対戦', 'btn-red', () => { if (window.BlockGame) { BlockGame.open(); scrollLobby('#bk-lobby'); } }],

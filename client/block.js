@@ -174,18 +174,19 @@
             if (n) {
                 this.combo++;
                 const special = n === 4 || !!ts;
+                const b2bNow = special && this.b2b; // B2B は「前に消したのもむずかしい消し方」のときだけ（2026-12-03: いつも付いていたのを直す）
                 const pc = this.board.every(r => r.every(v => !v));
                 // スコア
                 let pts = ts && !ts.mini ? [400, 800, 1200, 1600][n] : ts ? ([100, 200, 400][n] || 400) : [0, 100, 300, 500, 800][n];
-                if (special && this.b2b) pts *= 1.5;
+                if (b2bNow) pts *= 1.5;
                 if (this.combo > 0) pts += 50 * this.combo;
                 if (pc) pts += [0, 800, 1200, 1800, 2000][n] || 2000;
                 this.score += Math.round(pts * this.level);
-                atk = attackOf(n, !!ts, ts && ts.mini, special && this.b2b, this.combo, pc);
+                atk = attackOf(n, !!ts, ts && ts.mini, b2bNow, this.combo, pc);
                 this.b2b = special ? true : false;
                 this.lines += n;
                 if (this.opts.levelUp) this.level = 1 + Math.floor(this.lines / 10);
-                this.lastClear = { n, tspin: !!ts, mini: !!(ts && ts.mini), pc, combo: this.combo, b2b: special && this.b2b, at: this.time, rows };
+                this.lastClear = { n, tspin: !!ts, mini: !!(ts && ts.mini), pc, combo: this.combo, b2b: b2bNow, at: this.time, rows };
                 this.events.push('clear');
                 // 来ているおじゃまを先に打ち消す
                 while (atk > 0 && this.pending.length) { const p = this.pending[0]; const k = Math.min(atk, p.lines); p.lines -= k; atk -= k; if (!p.lines) this.pending.shift(); }
