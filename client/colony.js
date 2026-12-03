@@ -12,22 +12,34 @@
 (function () {
     'use strict';
     const N = 96, TS = 16, VER = 2;
-    const DAY = 110, NIGHT = 70;
+    const RS = 1.5; // 🎨 マップの絵のこまかさ（1マス 24px で描いて、ちぢめて出す）
+    const DAY = 165, NIGHT = 105; // 2026-12-03: 昼と夜を1.5倍に（前は 110・70）
     const SAVE_KEY = 'inamu_colony', BEST_KEY = 'inamu_colony_best';
     const T_GRASS = 0, T_DIRT = 1, T_WATER = 2, T_SAND = 3;
     // マスの上のもの（5〜7 は残骸＝歩ける）
     const O_TREE = 1, O_BUSH = 2, O_ROCK = 3, O_IRON = 4, O_BUSH0 = 5, O_STUMP = 6, O_RUBBLE = 7, O_COAL = 8, O_GOLD = 9, O_CRYS = 10;
+    // ⛰ 鉱脈（2026-12-03）: 中心から遠いところに、まれに 2×2 マス。たくさんとれて、とりきっても日がたつと もどる
+    const O_VSTONE = 11, O_VCOAL = 12, O_VIRON = 13, O_VGOLD = 14, O_VCRYS = 15, O_VEIN0 = 16;
     const NODE = {
         [O_TREE]: { name: '木', ic: '🌲', res: 'wood', hp: 10, tool: 'axe', tier: 0, rem: O_STUMP, days: 2 },
         [O_BUSH]: { name: 'しげみ', ic: '🌿', res: 'fiber', hp: 5, tool: 'axe', tier: 0, rem: O_BUSH0, days: 1 },
-        [O_ROCK]: { name: '岩', ic: '🪨', res: 'stone', hp: 10, tool: 'pick', tier: 0, rem: O_RUBBLE, days: 3 },
-        [O_COAL]: { name: '石炭の岩', ic: '⚫', res: 'coal', hp: 10, tool: 'pick', tier: 0, rem: O_RUBBLE, days: 3 },
-        [O_IRON]: { name: '鉄の岩', ic: '🟤', res: 'ironore', hp: 12, tool: 'pick', tier: 2, rem: O_RUBBLE, days: 4 },
-        [O_GOLD]: { name: '金の岩', ic: '🔶', res: 'goldore', hp: 14, tool: 'pick', tier: 3, rem: O_RUBBLE, days: 5 },
-        [O_CRYS]: { name: '魔石の岩', ic: '💎', res: 'crystal', hp: 16, tool: 'pick', tier: 4, rem: O_RUBBLE, days: 6 }
+        // 岩・鉱石は、とりきるとなくなる（もどらない・2026-12-03）
+        [O_ROCK]: { name: '岩', ic: '🪨', res: 'stone', hp: 10, tool: 'pick', tier: 0, rem: 0, days: 0 },
+        [O_COAL]: { name: '石炭の岩', ic: '⚫', res: 'coal', hp: 10, tool: 'pick', tier: 0, rem: 0, days: 0 },
+        [O_IRON]: { name: '鉄の岩', ic: '🟤', res: 'ironore', hp: 12, tool: 'pick', tier: 2, rem: 0, days: 0 },
+        [O_GOLD]: { name: '金の岩', ic: '🔶', res: 'goldore', hp: 14, tool: 'pick', tier: 3, rem: 0, days: 0 },
+        [O_CRYS]: { name: '魔石の岩', ic: '💎', res: 'crystal', hp: 16, tool: 'pick', tier: 4, rem: 0, days: 0 },
+        // ⛰ 鉱脈: 1マス 60〜40こ（4マスで 240〜160こ）。とりきると「かれた鉱脈」になり、何日かでもどる
+        [O_VSTONE]: { name: '石の鉱脈', ic: '⛰', res: 'stone', hp: 60, tool: 'pick', tier: 0, rem: O_VEIN0, days: 2, vein: true },
+        [O_VCOAL]: { name: '石炭の鉱脈', ic: '⛰', res: 'coal', hp: 60, tool: 'pick', tier: 0, rem: O_VEIN0, days: 2, vein: true },
+        [O_VIRON]: { name: '鉄の鉱脈', ic: '⛰', res: 'ironore', hp: 55, tool: 'pick', tier: 2, rem: O_VEIN0, days: 3, vein: true },
+        [O_VGOLD]: { name: '金の鉱脈', ic: '⛰', res: 'goldore', hp: 50, tool: 'pick', tier: 3, rem: O_VEIN0, days: 4, vein: true },
+        [O_VCRYS]: { name: '魔石の鉱脈', ic: '⛰', res: 'crystal', hp: 40, tool: 'pick', tier: 4, rem: O_VEIN0, days: 5, vein: true }
     };
-    const REMNANT = { [O_STUMP]: '切り株', [O_RUBBLE]: 'がれき', [O_BUSH0]: 'かれたしげみ' };
-    const solidObj = o => o > 0 && o !== O_BUSH0 && o !== O_STUMP && o !== O_RUBBLE;
+    const REMNANT = { [O_STUMP]: '切り株', [O_RUBBLE]: 'がれき', [O_BUSH0]: 'かれたしげみ', [O_VEIN0]: 'かれた鉱脈' };
+    // 通れないのは 岩・鉱石・鉱脈だけ（木・しげみは通りぬけられる・水は泳げる・2026-12-03）
+    const solidObj = o => o === O_ROCK || o === O_IRON || o === O_COAL || o === O_GOLD || o === O_CRYS || (o >= O_VSTONE && o <= O_VCRYS);
+    const ROCKY = new Set([O_ROCK, O_IRON, O_COAL, O_GOLD, O_CRYS]);
     // ---------------- アイテム（p: 売る値段・slot: 装備の場所・t: 強さの順） ----------------
     const I = {
         wood: { n: '木材', ic: '🪵', p: 2 }, stone: { n: '石', ic: '🪨', p: 2 }, fiber: { n: '繊維', ic: '🧵', p: 2 }, coal: { n: '石炭', ic: '⚫', p: 3 },
@@ -155,6 +167,9 @@
     };
     const NAMES = ['コメ太', 'イネ子', 'もみじ', 'あわ吉', 'ソーダ', 'ラムネ', 'こむぎ', 'ぬか助', 'はるか', 'ひえ丸', 'きびこ', 'たけし', 'みのり', 'あおば', 'つくし', 'わら太', 'すずな', 'なずな', 'ごろう', 'さくら', 'かえで', 'ゆず', 'まめ', 'くるみ', 'しじみ', 'たまき', 'ふうか', 'りく'];
     const KIND = 'colony';
+    // 役わりごとの仕事の順番（need: 足りない材料をとる）
+    const ORDER = { auto: ['equip', 'deliver', 'build', 'craft', 'pickup', 'take', 'need'], gather: ['equip', 'gather'], mine: ['equip', 'mine'], build: ['equip', 'deliverB', 'build', 'repair', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] };
+    const FIGHT = [['hunt', '🎯 一番近い敵をねらう'], ['near', '🛡 近くに来た敵だけ'], ['none', '🏃 戦わない']];
     const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('ui', k, Object.assign({ gap: 60 }, o || {})); } catch (e) {} };
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     const fmtCost = c => Object.keys(c).map(k => `${I[k].ic}${c[k]}`).join(' ') || '－';
@@ -211,12 +226,28 @@
                 stats: { kills: 0, built: 0, gathered: 0, sold: 0, hired: 0, crafted: 0, bossKills: 0 }, over: false, spawnQ: []
             };
             this.st = st;
+            this.addVeins(st, r);
             st.blds.push({ id: st.nextId++, type: 'core', x: c, y: c, hp: 400, maxHp: 400, done: true, prog: 1, got: {}, inv: { wood: 30, stone: 20, fiber: 10 }, cd: 0 });
             this.afterLoad();
             this.addPerson(c - 1.5, c + 1.5); this.addPerson(c + 2.5, c + 1.5);
             this.cam = { x: c + 0.5, y: c + 0.5, z: 2.2 };
             this.logs = [];
             this.save();
+        },
+        // ⛰ 鉱脈を置く（中心から遠いところに、まれに 2×2）。前の保存にもつける
+        addVeins(st, r) {
+            const c = Math.floor(N / 2), list = st.veins = [];
+            for (let t = 0; t < 6000 && list.length < 9; t++) {
+                const x = 1 + Math.floor(r() * (N - 3)), y = 1 + Math.floor(r() * (N - 3)), d = Math.hypot(x + 1 - c, y + 1 - c);
+                if (d < 30) continue;
+                const cells = [idx(x, y), idx(x + 1, y), idx(x, y + 1), idx(x + 1, y + 1)];
+                if (cells.some(i => st.ter[i] === T_WATER || ROCKY.has(st.obj[i]) || (st.obj[i] >= O_VSTONE && st.obj[i] <= O_VEIN0))) continue;
+                if (list.some(v => Math.hypot(v.x - x, v.y - y) < 12)) continue;
+                const q = r(), far = d > 38;
+                const o = far && q < 0.1 ? O_VCRYS : far && q < 0.25 ? O_VGOLD : q < 0.5 ? O_VIRON : q < 0.72 ? O_VCOAL : O_VSTONE;
+                cells.forEach(i => { st.obj[i] = o; st.amt[i] = NODE[o].hp; delete st.regrow[i]; });
+                list.push({ x, y, o });
+            }
         },
         core() { return this.st.blds.find(b => b.type === 'core'); },
         addPerson(x, y) {
@@ -239,6 +270,9 @@
             if (!o || o.v !== VER || !o.ter || o.ter.length !== N * N) return false;
             o.ter = Uint8Array.from(o.ter); o.obj = Uint8Array.from(o.obj); o.amt = Uint8Array.from(o.amt);
             o.shots = []; o.fx = []; o.spawnQ = o.spawnQ || []; o.regrow = o.regrow || {}; o.piles = o.piles || [];
+            // 2026-12-03: 岩・鉱石はもどらなくなったので、前の「もどる予定」とがれきを消す。鉱脈がなければつける
+            for (const k of Object.keys(o.regrow)) { const g = o.regrow[k]; if (ROCKY.has(g.o)) { if (o.obj[+k] === O_RUBBLE) o.obj[+k] = 0; delete o.regrow[k]; } }
+            if (!o.veins) this.addVeins(o, rng(o.seed + 99));
             this.st = o; this.afterLoad(); this.logs = [];
             const c = this.core(); this.cam = { x: c.x + 0.5, y: c.y + 0.5, z: 2.2 };
             return true;
@@ -258,7 +292,7 @@
         walk(x, y) {
             if (!inb(x, y)) return false;
             const i = idx(x, y), st = this.st;
-            if (st.ter[i] === T_WATER || solidObj(st.obj[i])) return false;
+            if (solidObj(st.obj[i])) return false; // 🌊 水は泳げる・🌲 木は通りぬけられる（2026-12-03）
             const id = this.occ[i]; if (id) { const b = this.bmap.get(id), D = B[b.type]; if (b.done && !D.floor && !D.door) return false; }
             return true;
         },
@@ -286,7 +320,7 @@
                 for (const [dx, dy] of DIRS) {
                     const nx = x + dx, ny = y + dy; if (!this.walk(nx, ny)) continue;
                     if (dx && dy && (!this.walk(x + dx, y) || !this.walk(x, y + dy))) continue;
-                    const j = idx(nx, ny), ng = g[i] + (dx && dy ? 1.414 : 1);
+                    const j = idx(nx, ny), ng = g[i] + (dx && dy ? 1.414 : 1) * (this.st.ter[j] === T_WATER ? 2.5 : 1); // 泳ぐのはおそいので、なるべく陸を
                     if (ng < g[j]) { g[j] = ng; from[j] = i; h.push(ng + Math.hypot(nx - hx, ny - hy) * 1.05, j); }
                 }
             }
@@ -297,15 +331,15 @@
             const st = this.st, d = this.fdist = new Float32Array(N * N).fill(1e9), h = new Heap(), c = this.core();
             if (!c) return;
             const s = idx(c.x, c.y); d[s] = 0; h.push(0, s);
-            const hard = j => { if (st.ter[j] === T_WATER || solidObj(st.obj[j])) return true; const id = this.occ[j]; if (id) return this.blockM(this.bmap.get(id)); return false; };
+            const hard = j => { if (solidObj(st.obj[j])) return true; const id = this.occ[j]; if (id) return this.blockM(this.bmap.get(id)); return false; };
             while (h.size) {
                 const [k, i] = h.pop(); if (k > d[i]) continue;
                 const x = i % N, y = (i - x) / N;
                 for (const [dx, dy] of DIRS) {
                     const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue;
-                    const j = idx(nx, ny); if (st.ter[j] === T_WATER || solidObj(st.obj[j])) continue;
+                    const j = idx(nx, ny); if (solidObj(st.obj[j])) continue;
                     if (dx && dy && (hard(idx(x + dx, y)) || hard(idx(x, y + dy)))) continue;
-                    let cost = dx && dy ? 1.414 : 1;
+                    let cost = (dx && dy ? 1.414 : 1) * (st.ter[j] === T_WATER ? 2 : 1);
                     const id = this.occ[j]; if (id && id !== c.id) { const b = this.bmap.get(id); if (this.blockM(b)) cost += 4 + b.hp / 40; }
                     if (d[i] + cost < d[j]) { d[j] = d[i] + cost; h.push(d[j], j); }
                 }
@@ -351,7 +385,7 @@
             for (let dy = 0; dy < (D.h || 1); dy++) for (let dx = 0; dx < (D.w || 1); dx++) {
                 const X = x + dx, Y = y + dy; if (!inb(X, Y)) return 'ここには置けない';
                 const i = idx(X, Y);
-                if (st.ter[i] === T_WATER || solidObj(st.obj[i]) || this.occ[i]) return 'ここには置けない';
+                if (st.ter[i] === T_WATER || NODE[st.obj[i]] || this.occ[i]) return 'ここには置けない';
                 if (st.mons.some(m => Math.floor(m.x) === X && Math.floor(m.y) === Y)) return 'モンスターがいる';
             }
             return '';
@@ -437,6 +471,7 @@
             // 製造: 次に作るものを決める（できたものが8こたまったら止まる）
             for (const b of st.blds) if (B[b.type].prod && b.done && !b.up && !b.batch && b.q && b.q.length && sum(b.out) < 8) { const q = b.q[0], r = RC.find(x => x.id === q.r); if (r && (!r.need || this.done(r.need))) b.batch = { r: q.r, got: {}, prog: 0 }; else b.q.shift(); }
             for (const p of st.ppl) this.person(p, dt);
+            this.separate();
             for (const m of st.mons) this.monster(m, dt);
             st.mons = st.mons.filter(m => m.hp > 0 || (this.kill(m), false));
             this.defense(dt);
@@ -445,6 +480,22 @@
             const c = this.core();
             if (!c || c.hp <= 0) { this.gameOver(); return; }
             if (!this.isNight() && c.hp < c.maxHp) c.hp = Math.min(c.maxHp, c.hp + dt * 1.5); // 💎 昼はコアが少しずつなおる
+        },
+        // 👥 人どうしが重ならないように、少しずつはなす（止まっている人は、今のマスの中で動く）
+        separate() {
+            const L = this.st.ppl.filter(p => !p.down && !this.safe(p)), R0 = 0.46;
+            for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
+                const p = L[a], q = L[b]; let dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
+                if (d >= R0) continue;
+                const push = (R0 - d) / 2 * 0.5;
+                if (d < 1e-4) { const ang = (p.id * 2.39996 + q.id) % (Math.PI * 2); dx = Math.cos(ang); dy = Math.sin(ang); d = 1; } // ぴったり同じ場所: 人ごとに決まった向きへ
+                this.nudge(p, -dx / d * push, -dy / d * push); this.nudge(q, dx / d * push, dy / d * push);
+            }
+        },
+        nudge(p, ax, ay) {
+            let nx = p.x + ax, ny = p.y + ay;
+            if (!p.path || !p.path.length) { const tx = Math.floor(p.x), ty = Math.floor(p.y); nx = Math.max(tx + 0.12, Math.min(tx + 0.88, nx)); ny = Math.max(ty + 0.12, Math.min(ty + 0.88, ny)); }
+            if (this.walk(Math.floor(nx), Math.floor(ny))) { p.x = nx; p.y = ny; }
         },
         dusk() {
             const st = this.st, day = st.day, list = [], r = rng(st.seed + day * 977);
@@ -499,6 +550,25 @@
         room(p) { return this.capP(p) - this.carried(p); },
         reserved(key, p) { return this.st.ppl.some(q => q !== p && q.job && q.job.key === key); },
         // 仕事をさがす（指示 → 夜の防衛 → 持ちものをしまう → 役わりの仕事）
+        // 役わりの優先度: p.pri = { 役わり: 順位(1がいちばん) }。p.role は いちばん上の役わり（色・前の保存）
+        rolesOf(p) {
+            const P = p.pri;
+            if (P && Object.keys(P).length && P[p.role] !== undefined) { const lv = [...new Set(Object.values(P))].sort((a, b) => a - b); return lv.map(l => Object.keys(P).filter(k => P[k] === l)); }
+            return [[p.role || 'auto']];
+        },
+        // same: Shift（または 🔗）で押すと、今のいちばん下の順位と同じ順位にする
+        setRole(p, k, same) {
+            if (k === 'auto') { p.pri = {}; p.role = 'auto'; }
+            else {
+                const P = {}; const cur = this.rolesOf(p); cur.forEach((lv, i) => lv.forEach(r => { if (r !== 'auto') P[r] = i + 1; }));
+                if (P[k] !== undefined) delete P[k];
+                else { const mx = Math.max(0, ...Object.values(P)); P[k] = same && mx > 0 ? mx : mx + 1; }
+                const lv = [...new Set(Object.values(P))].sort((a, b) => a - b), Q = {}; for (const r in P) Q[r] = lv.indexOf(P[r]) + 1; // 1, 2, 3… につめる
+                p.pri = Q; const top = Object.keys(Q).sort((a, b) => Q[a] - Q[b])[0]; p.role = top || 'auto';
+            }
+            if (!p.cmd) { p.job = null; p.path = null; } p.working = false;
+        },
+        hasRole(p, k) { return this.rolesOf(p).some(lv => lv.includes(k)); },
         findJob(p) {
             const st = this.st, c = p.cmd;
             if (c) {
@@ -515,11 +585,16 @@
                     return { k: 'fetch', item: c.item, n, from: from.id, to: to.id, store: true };
                 }
             }
-            if (this.isNight() && p.role === 'guard') return this.guardJob(p);
+            const levels = this.rolesOf(p);
+            if (this.isNight() && levels[0].includes('guard')) return this.guardJob(p);
             if (this.carried(p) > 0 && this.nearStore(p, s => this.free(s) > 0)) return { k: 'store' }; // 持っているものは、まずしまう（しまう場所がいっぱいなら、持ったままほかの仕事）
-            const order = { auto: ['equip', 'deliver', 'build', 'craft', 'pickup', 'take', 'need'], gather: ['equip', 'gather'], mine: ['equip', 'mine'], build: ['equip', 'deliverB', 'build', 'repair', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] }[p.role] || ['need'];
-            for (const k of order) { const j = this.jobOf(k, p); if (j) return j; }
-            if (p.role !== 'auto' && p.role !== 'gather' && p.role !== 'mine') { const j = this.jobOf('need', p); if (j) return j; }
+            // 順位の高い役わりから。同じ順位の役わりは、かわりばんこ（20秒ごとに始めを変える）
+            for (const lv of levels) {
+                if (this.isNight() && lv.includes('guard')) return this.guardJob(p);
+                const s = lv.length > 1 ? (p.id + Math.floor(st.t / 20)) % lv.length : 0, rs = lv.slice(s).concat(lv.slice(0, s));
+                for (const role of rs) for (const k of (ORDER[role] || [])) { if (k === 'need') continue; const j = this.jobOf(k, p); if (j) return j; }
+            }
+            if (levels.some(lv => lv.some(r => ORDER[r] && ORDER[r].includes('need')))) { const j = this.jobOf('need', p); if (j) return j; }
             return null;
         },
         jobOf(k, p) {
@@ -584,7 +659,8 @@
             if (k === 'gather') want = lo('fiber', 10) && p.id % 2 ? [O_BUSH, O_TREE] : [O_TREE, O_BUSH];
             else if (k === 'mine') { const tier = (I[p.eq.pick] || {}).tier || 0; want = [lo('coal', 8) ? O_COAL : null, tier >= 4 ? O_CRYS : null, tier >= 3 && lo('goldore', 10) ? O_GOLD : null, tier >= 2 && lo('ironore', 16) ? O_IRON : null, O_ROCK, O_COAL, tier >= 2 ? O_IRON : null].filter(Boolean); }
             else want = lo('wood', 30) ? [O_TREE, O_ROCK] : lo('stone', 25) ? [O_ROCK, O_TREE] : lo('fiber', 12) ? [O_BUSH, O_TREE] : (p.id % 3 === 0 ? [O_ROCK, O_COAL, O_TREE] : p.id % 3 === 1 ? [O_TREE, O_BUSH] : [O_COAL, O_ROCK, O_TREE]);
-            for (const o of want) { const j = this.nearestNode(p, o); if (j) return j; }
+            const VEIN_OF = { [O_ROCK]: O_VSTONE, [O_COAL]: O_VCOAL, [O_IRON]: O_VIRON, [O_GOLD]: O_VGOLD, [O_CRYS]: O_VCRYS };
+            for (const o of want.flatMap(o => VEIN_OF[o] ? [o, VEIN_OF[o]] : [o])) { const j = this.nearestNode(p, o); if (j) return j; } // 岩がなくなったら ⛰ 鉱脈へ
             return null;
         },
         fullWarn() { if (!this._fullT || Date.now() - this._fullT > 15000) { this._fullT = Date.now(); this.log('⚠ しまう場所がいっぱい！ 🧰収納箱を建てるか、📦で売ろう'); } },
@@ -592,6 +668,14 @@
         nearestNode(p, o) {
             if (!this.canHit(p, o)) return null;
             const st = this.st, px = Math.floor(p.x), py = Math.floor(p.y); let best = null;
+            if (NODE[o].vein) { // ⛰ 鉱脈は、遠くにあるので一覧からさがす
+                for (const v of st.veins || []) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+                    const x = v.x + dx, y = v.y + dy, i = idx(x, y); if (st.obj[i] !== o) continue;
+                    const key = 'n' + i; if (this.reserved(key, p) || (this.bad && this.bad[key] > Date.now())) continue;
+                    const d = Math.hypot(x - p.x, y - p.y); if (!best || d < best.d) best = { i, d, key };
+                }
+                return best ? { k: 'node', i: best.i, key: best.key } : null;
+            }
             for (let r = 1; r < 46 && !best; r++) {
                 for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) {
                     if (Math.max(Math.abs(x - px), Math.abs(y - py)) !== r || !inb(x, y)) continue;
@@ -602,6 +686,7 @@
             }
             return best ? { k: 'node', i: best.i, key: best.key } : null;
         },
+        nearMon(p, r) { let best = null; for (const m of this.st.mons) { if (m.hp <= 0) continue; const d = Math.hypot(m.x - p.x, m.y - p.y); if (d <= r && (!best || d < best.d)) best = { m, d }; } return best && best.m; },
         guardJob(p) {
             const st = this.st, c = this.core(); let best = null;
             for (const m of st.mons) { const d = Math.hypot(m.x - p.x, m.y - p.y), dc = Math.hypot(m.x - c.x, m.y - c.y); if (dc > 18) continue; if (!best || d < best.d) best = { m, d }; }
@@ -617,6 +702,7 @@
             p.path = pa; return pa.length === 0;
         },
         at(p, set) { return set.has(idx(Math.floor(p.x), Math.floor(p.y))); },
+        swim(p) { const x = Math.floor(p.x), y = Math.floor(p.y); return inb(x, y) && this.st.ter[idx(x, y)] === T_WATER && !this.occ[idx(x, y)]; }, // 🌊 泳いでいる
         person(p, dt) {
             const st = this.st;
             if (p.down) return;
@@ -627,10 +713,16 @@
             // 寝ている: HPが回復（夜のあいだ）
             if (p.sleeping) { p.hp = Math.min(mh, p.hp + mh / 18 * dt); if (!this.isNight()) { p.sleeping = false; p.cmd = null; p.job = null; } return; }
             // 近くにモンスター: 武器があれば戦う
-            if (!p.job || p.job.k !== 'fight') { const m = st.mons.find(q => Math.hypot(q.x - p.x, q.y - p.y) < 1.3); if (m && p.eq.weapon && !(p.cmd && p.cmd.k === 'sleep')) { p.job = { k: 'fight', m: m.id, back: true }; p.path = null; } }
+            const fm = p.fight || 'near';
+            if (fm !== 'none' && st.mons.length && (!p.job || p.job.k !== 'fight') && p.eq.weapon && !(p.cmd && p.cmd.k === 'sleep')) {
+                const reach = Math.max(1.3, ((I[p.eq.weapon] || {}).rng || 0) + 0.3);
+                const m = st.mons.find(q => Math.hypot(q.x - p.x, q.y - p.y) < reach);
+                if (m) { p.job = { k: 'fight', m: m.id, back: true }; p.path = null; }
+                else if (fm === 'hunt' && !p.cmd) { const n = this.nearMon(p, 26); if (n) { p.job = { k: 'fight', m: n.id, hunt: true }; p.path = null; } }
+            }
             // 歩く
             if (p.path && p.path.length) {
-                const [tx, ty] = p.path[0], gx = tx + 0.5, gy = ty + 0.5, dx = gx - p.x, dy = gy - p.y, d = Math.hypot(dx, dy), sp = this.speedOf(p) * dt;
+                const [tx, ty] = p.path[0], gx = tx + 0.5, gy = ty + 0.5, dx = gx - p.x, dy = gy - p.y, d = Math.hypot(dx, dy), sp = this.speedOf(p) * dt * (this.swim(p) ? 0.45 : 1);
                 if (!this.walk(tx, ty)) { p.path = null; return; }
                 if (d <= sp) { p.x = gx; p.y = gy; p.path.shift(); } else { p.x += dx / d * sp; p.y += dy / d * sp; }
                 p.face = dx < 0 ? -1 : 1; p.walkT = (p.walkT || 0) + dt; p.working = false;
@@ -670,7 +762,7 @@
                         st.amt[i] -= n; addTo(p.inv, D.res, n); st.stats.gathered += n;
                         st.fx.push({ k: 'txt', x: x + 0.5, y: y, text: `${I[D.res].ic}+${n}`, t: 0, dur: 0.7 });
                         if (st.amt[i] <= 0) {
-                            st.obj[i] = D.rem; st.regrow[i] = { o, d: D.days }; this.tileDirty(i); this.accCache = new Map(); this.flowDirty = true; p.working = false;
+                            st.obj[i] = D.rem || 0; if (D.rem) st.regrow[i] = { o, d: D.days }; else delete st.regrow[i]; this.tileDirty(i); this.accCache = new Map(); this.flowDirty = true; p.working = false; // 岩・鉱石は消える（鉱脈・木・しげみはもどる）
                             const cmdG = p.cmd && p.cmd.k === 'gather'; if (cmdG) p.cmd = null;
                             p.job = cmdG || this.carried(p) >= this.capP(p) * 0.5 ? { k: 'store' } : null;
                         }
@@ -771,7 +863,8 @@
                     if (!j.back && !this.isNight()) return done();
                     const m = j.m && st.mons.find(q => q.id === j.m);
                     if (!m || m.hp <= 0) {
-                        if (j.back || p.role !== 'guard') return done();
+                        if (j.hunt) { const n = this.nearMon(p, 26); if (n) { p.job = { k: 'fight', m: n.id, hunt: true }; return; } return done(); } // 🎯 次に近い敵へ
+                        if (j.back || !this.hasRole(p, 'guard')) return done();
                         const nj = this.guardJob(p); p.job = nj;
                         if (nj.k === 'patrol') { const c = this.core(), ring = (x, y) => Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) <= 3 && this.walk(x, y); if (!ring(Math.floor(p.x), Math.floor(p.y)) && (!p.path || !p.path.length)) p.path = this.path(p.x, p.y, ring, c.x, c.y, 3000) || null; }
                         return;
@@ -819,7 +912,7 @@
                     tx = bx + 0.5; ty = by + 0.5;
                 }
             }
-            const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy) || 1, sp = D.spd * dt;
+            const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy) || 1, sw = !D.fly && inb(Math.floor(m.x), Math.floor(m.y)) && st.ter[idx(Math.floor(m.x), Math.floor(m.y))] === T_WATER, sp = D.spd * dt * (sw ? 0.5 : 1);
             m.x += dx / d * Math.min(sp, d); m.y += dy / d * Math.min(sp, d); m.face = dx < 0 ? -1 : 1;
             const b = this.bAt(Math.floor(m.x), Math.floor(m.y));
             if (b && B[b.type].trap && b.done && !D.fly && (b.cd || 0) <= 0) { m.hp -= B[b.type].trap; m.hitT = 0.2; b.cd = 0.8; b.hp -= 5; st.fx.push({ k: 'spark', x: m.x, y: m.y, t: 0, dur: 0.3 }); if (b.hp <= 0) this.destroy(b); }
@@ -856,34 +949,85 @@
         },
 
         // ---------------- 🎨 描く ----------------
-        tileDirty(i) { (this.dirtyTiles = this.dirtyTiles || []).push(i); },
+        tileDirty(i) { const D = this.dirtyTiles = this.dirtyTiles || [], x = i % N, y = (i - x) / N; D.push(i); for (const [dx, dy] of DIRS.slice(0, 4)) if (inb(x + dx, y + dy)) D.push(idx(x + dx, y + dy)); }, // となりも（鉱脈のつながり）
+        // 🎨 マス（2026-12-03 作り直し: 1.5倍のこまかさ・草の葉・水ぎわの波・木と岩に光と影・鉱脈）
         drawTile(x0, i) {
-            const st = this.st, x = i % N, y = (i - x) / N, px = x * TS, py = y * TS, t = st.ter[i], h = ((x * 73856093) ^ (y * 19349663)) >>> 0, k = TS / 24;
-            const v = (h % 13) / 13;
-            x0.fillStyle = t === T_WATER ? '#2f7fd0' : t === T_SAND ? `hsl(45, 55%, ${68 + v * 4}%)` : t === T_DIRT ? `hsl(30, 35%, ${42 + v * 5}%)` : `hsl(${100 + v * 12}, 45%, ${40 + v * 5}%)`;
-            x0.fillRect(px, py, TS, TS);
-            if (t === T_WATER && h % 3 === 0) { x0.strokeStyle = 'rgba(255,255,255,0.35)'; x0.lineWidth = 1; x0.beginPath(); x0.moveTo(px + 3, py + 7 + v * 4); x0.quadraticCurveTo(px + 8, py + 4 + v * 4, px + 13, py + 7 + v * 4); x0.stroke(); }
+            const st = this.st, x = i % N, y = (i - x) / N, Z = TS * RS, px = x * Z, py = y * Z, t = st.ter[i], h = ((x * 73856093) ^ (y * 19349663)) >>> 0, k = Z / 24;
+            const v = (h % 13) / 13, rnd = n => ((h >>> (n * 3)) % 97) / 97;
+            const ter = (X, Y) => inb(X, Y) ? st.ter[idx(X, Y)] : t;
+            // 地面
+            if (t === T_WATER) {
+                const g = x0.createLinearGradient(px, py, px, py + Z); g.addColorStop(0, '#2a78c8'); g.addColorStop(1, '#2468b4'); x0.fillStyle = g; x0.fillRect(px, py, Z, Z);
+                if (h % 3 === 0) { x0.strokeStyle = 'rgba(255,255,255,0.28)'; x0.lineWidth = 1.2 * k; x0.beginPath(); x0.moveTo(px + 4 * k, py + (9 + v * 6) * k); x0.quadraticCurveTo(px + 10 * k, py + (5 + v * 6) * k, px + 17 * k, py + (9 + v * 6) * k); x0.stroke(); }
+                // 水ぎわの白い波
+                x0.fillStyle = 'rgba(190,235,255,0.55)';
+                if (ter(x, y - 1) !== T_WATER) x0.fillRect(px, py, Z, 2.5 * k); if (ter(x, y + 1) !== T_WATER) x0.fillRect(px, py + Z - 2.5 * k, Z, 2.5 * k);
+                if (ter(x - 1, y) !== T_WATER) x0.fillRect(px, py, 2.5 * k, Z); if (ter(x + 1, y) !== T_WATER) x0.fillRect(px + Z - 2.5 * k, py, 2.5 * k, Z);
+            } else {
+                x0.fillStyle = t === T_SAND ? `hsl(45, 52%, ${70 + v * 4}%)` : t === T_DIRT ? `hsl(30, 33%, ${41 + v * 5}%)` : `hsl(${98 + v * 14}, 44%, ${39 + v * 5}%)`;
+                x0.fillRect(px, py, Z, Z);
+                if (t === T_GRASS) { // 草の葉
+                    for (let n = 0; n < 5; n++) { const gx = px + (2 + rnd(n) * 20) * k, gy = py + (4 + rnd(n + 5) * 18) * k; x0.strokeStyle = n % 2 ? 'rgba(20,70,20,0.35)' : 'rgba(190,240,140,0.28)'; x0.lineWidth = 1.1 * k; x0.beginPath(); x0.moveTo(gx, gy + 3 * k); x0.lineTo(gx + (rnd(n + 2) - 0.5) * 3 * k, gy); x0.stroke(); }
+                    if (h % 23 === 0) { x0.fillStyle = ['#fff6a8', '#ffc4e1', '#ffffff'][h % 3]; for (let n = 0; n < 3; n++) { x0.beginPath(); x0.arc(px + (6 + n * 5) * k, py + (8 + rnd(n) * 8) * k, 1.4 * k, 0, Math.PI * 2); x0.fill(); } }
+                } else if (t === T_DIRT) { x0.fillStyle = 'rgba(60,35,20,0.35)'; for (let n = 0; n < 3; n++) { x0.beginPath(); x0.ellipse(px + (4 + rnd(n) * 16) * k, py + (4 + rnd(n + 4) * 16) * k, 1.6 * k, 1.1 * k, 0, 0, Math.PI * 2); x0.fill(); } }
+                else { x0.fillStyle = 'rgba(150,120,60,0.3)'; for (let n = 0; n < 4; n++) x0.fillRect(px + rnd(n) * 22 * k, py + rnd(n + 6) * 22 * k, 1.2 * k, 1.2 * k); }
+                // 水のとなりは、少し しめった色
+                if (ter(x, y - 1) === T_WATER || ter(x, y + 1) === T_WATER || ter(x - 1, y) === T_WATER || ter(x + 1, y) === T_WATER) { x0.fillStyle = 'rgba(40,60,40,0.12)'; x0.fillRect(px, py, Z, Z); }
+            }
             const o = st.obj[i], P = (a, b) => [px + a * k, py + b * k];
+            const shadow = (a, b, rx, ry) => { x0.fillStyle = 'rgba(0,0,0,0.22)'; x0.beginPath(); x0.ellipse(...P(a, b), rx * k, ry * k, 0, 0, Math.PI * 2); x0.fill(); };
+            const rock = (base, hi, lo) => { // 光が左上から当たる岩
+                shadow(12.5, 20, 9.5, 3);
+                const g = x0.createLinearGradient(...P(4, 4), ...P(20, 20)); g.addColorStop(0, hi); g.addColorStop(0.55, base); g.addColorStop(1, lo);
+                x0.fillStyle = g; x0.beginPath(); x0.moveTo(...P(3, 19)); x0.lineTo(...P(5, 9)); x0.lineTo(...P(11, 4)); x0.lineTo(...P(18, 6)); x0.lineTo(...P(21, 12)); x0.lineTo(...P(20.5, 19.5)); x0.closePath(); x0.fill();
+                x0.strokeStyle = 'rgba(0,0,0,0.5)'; x0.lineWidth = 1 * k; x0.stroke();
+                x0.strokeStyle = 'rgba(255,255,255,0.35)'; x0.beginPath(); x0.moveTo(...P(5.5, 10)); x0.lineTo(...P(11, 5.5)); x0.lineTo(...P(17, 7)); x0.stroke();
+                x0.strokeStyle = 'rgba(0,0,0,0.25)'; x0.beginPath(); x0.moveTo(...P(11, 9)); x0.lineTo(...P(13, 14)); x0.lineTo(...P(11.5, 17)); x0.stroke();
+            };
+            const gems = (col, n, big) => { for (let m = 0; m < n; m++) { const gx = 7 + ((m * 5 + (h % 5)) % 11), gy = 9 + ((m * 7 + (h % 3)) % 8), r = (big ? 2.6 : 1.9) * k; x0.fillStyle = col; x0.beginPath(); x0.moveTo(...P(gx, gy - r / k)); x0.lineTo(...P(gx + r / k, gy)); x0.lineTo(...P(gx, gy + r / k)); x0.lineTo(...P(gx - r / k, gy)); x0.closePath(); x0.fill(); x0.fillStyle = 'rgba(255,255,255,0.7)'; x0.fillRect(...P(gx - 0.5, gy - 1), 1 * k, 1 * k); } };
             if (o === O_TREE) {
-                x0.fillStyle = '#6b4423'; x0.fillRect(px + 10 * k, py + 13 * k, 4 * k, 9 * k);
-                x0.fillStyle = '#1f6b2e'; x0.beginPath(); x0.arc(...P(12, 10), 9 * k, 0, Math.PI * 2); x0.fill();
-                x0.fillStyle = '#2f8f3e'; x0.beginPath(); x0.arc(...P(10, 8), 5.5 * k, 0, Math.PI * 2); x0.fill();
+                shadow(12, 21, 8, 2.6);
+                const tg = x0.createLinearGradient(...P(10, 0), ...P(14, 0)); tg.addColorStop(0, '#7a5030'); tg.addColorStop(1, '#4e3018'); x0.fillStyle = tg; x0.fillRect(...P(10.2, 12), 3.6 * k, 9 * k);
+                x0.fillStyle = '#1a5a28'; x0.beginPath(); x0.arc(...P(12, 10.5), 9 * k, 0, Math.PI * 2); x0.fill();
+                x0.fillStyle = '#2b7d38'; x0.beginPath(); x0.arc(...P(10.5, 9), 7 * k, 0, Math.PI * 2); x0.arc(...P(15, 10), 5 * k, 0, Math.PI * 2); x0.fill();
+                x0.fillStyle = '#4aa556'; x0.beginPath(); x0.arc(...P(9, 6.8), 3.6 * k, 0, Math.PI * 2); x0.fill();
+                x0.fillStyle = 'rgba(255,255,255,0.18)'; x0.beginPath(); x0.arc(...P(8.2, 5.8), 1.6 * k, 0, Math.PI * 2); x0.fill();
             } else if (o === O_STUMP) {
-                x0.fillStyle = '#6b4423'; x0.beginPath(); x0.ellipse(...P(12, 15), 5 * k, 3.5 * k, 0, 0, Math.PI * 2); x0.fill(); x0.fillStyle = '#c8955a'; x0.beginPath(); x0.ellipse(...P(12, 14), 4 * k, 2.6 * k, 0, 0, Math.PI * 2); x0.fill();
+                shadow(12, 17, 6, 2);
+                x0.fillStyle = '#5e3a1e'; x0.beginPath(); x0.ellipse(...P(12, 15), 5 * k, 3.5 * k, 0, 0, Math.PI * 2); x0.fill(); x0.fillStyle = '#d2a066'; x0.beginPath(); x0.ellipse(...P(12, 14), 4 * k, 2.6 * k, 0, 0, Math.PI * 2); x0.fill();
+                x0.strokeStyle = 'rgba(120,70,30,0.6)'; x0.lineWidth = 0.8 * k; x0.beginPath(); x0.ellipse(...P(12, 14), 2.2 * k, 1.4 * k, 0, 0, Math.PI * 2); x0.stroke();
             } else if (o === O_BUSH || o === O_BUSH0) {
-                x0.fillStyle = o === O_BUSH ? '#3f9d43' : '#8a8a4a'; x0.beginPath(); x0.arc(...P(8, 14), 6 * k, 0, Math.PI * 2); x0.arc(...P(16, 14), 6 * k, 0, Math.PI * 2); x0.arc(...P(12, 9), 6 * k, 0, Math.PI * 2); x0.fill();
-                if (o === O_BUSH) { x0.strokeStyle = '#d9f5b0'; x0.lineWidth = 1; x0.beginPath(); x0.moveTo(...P(8, 14)); x0.lineTo(...P(11, 9)); x0.moveTo(...P(14, 15)); x0.lineTo(...P(16, 11)); x0.stroke(); }
+                shadow(12, 19, 8, 2.4);
+                const c1 = o === O_BUSH ? '#2f8a3a' : '#7d7a44', c2 = o === O_BUSH ? '#4caf50' : '#9c9858';
+                x0.fillStyle = c1; x0.beginPath(); x0.arc(...P(8, 14.5), 5.8 * k, 0, Math.PI * 2); x0.arc(...P(16, 14.5), 5.8 * k, 0, Math.PI * 2); x0.arc(...P(12, 10), 6 * k, 0, Math.PI * 2); x0.fill();
+                x0.fillStyle = c2; x0.beginPath(); x0.arc(...P(10.5, 9), 3.2 * k, 0, Math.PI * 2); x0.arc(...P(6.5, 13), 2.6 * k, 0, Math.PI * 2); x0.fill();
+                if (o === O_BUSH) { x0.fillStyle = '#e8f7c4'; [[9, 15], [14, 12], [16, 16]].forEach(([a, b]) => { x0.beginPath(); x0.arc(...P(a, b), 1.1 * k, 0, Math.PI * 2); x0.fill(); }); }
             } else if (o === O_RUBBLE) {
-                x0.fillStyle = '#8d95a3'; [[7, 15, 3], [13, 13, 2.5], [16, 17, 2.2], [10, 18, 2]].forEach(([a, b, r]) => { x0.beginPath(); x0.arc(...P(a, b), r * k, 0, Math.PI * 2); x0.fill(); });
-            } else if (NODE[o]) {
-                x0.fillStyle = o === O_COAL ? '#4a4e58' : o === O_CRYS ? '#6a5a9a' : '#8d95a3'; x0.beginPath(); x0.moveTo(...P(3, 20)); x0.lineTo(...P(6, 8)); x0.lineTo(...P(13, 4)); x0.lineTo(...P(20, 9)); x0.lineTo(...P(21, 20)); x0.closePath(); x0.fill();
-                x0.strokeStyle = 'rgba(0,0,0,0.45)'; x0.lineWidth = 1; x0.stroke();
-                const sp = { [O_IRON]: '#e8a25a', [O_GOLD]: '#ffd94a', [O_COAL]: '#15171c', [O_CRYS]: '#c9a4ff' }[o];
-                if (sp) { x0.fillStyle = sp; [[9, 14], [15, 12], [13, 17], [17, 16]].forEach(([a, b]) => x0.fillRect(px + (a - 1.5) * k, py + (b - 1.5) * k, 3 * k, 3 * k)); }
+                [[7, 15, 3], [13, 13, 2.5], [16, 17, 2.2], [10, 18, 2]].forEach(([a, b, r]) => { x0.fillStyle = '#7d8593'; x0.beginPath(); x0.arc(...P(a, b), r * k, 0, Math.PI * 2); x0.fill(); x0.fillStyle = 'rgba(255,255,255,0.3)'; x0.beginPath(); x0.arc(...P(a - r * 0.3, b - r * 0.3), r * 0.4 * k, 0, Math.PI * 2); x0.fill(); });
+            } else if (o === O_VEIN0) { // かれた鉱脈（日がたつと もどる）
+                x0.fillStyle = 'rgba(40,30,30,0.45)'; x0.fillRect(px, py, Z, Z);
+                [[6, 8, 2], [15, 7, 1.6], [9, 16, 2.2], [17, 17, 1.8]].forEach(([a, b, r]) => { x0.fillStyle = '#6a6470'; x0.beginPath(); x0.arc(...P(a, b), r * k, 0, Math.PI * 2); x0.fill(); });
+            } else if (o >= O_VSTONE && o <= O_VCRYS) { // ⛰ 鉱脈: 2×2 でひとつの大きな岩山に見えるように
+                const same = (X, Y) => inb(X, Y) && st.obj[idx(X, Y)] === o;
+                const col = { [O_VSTONE]: ['#a3abb8', '#dfe4ea', '#5d6470', null], [O_VCOAL]: ['#4b4f59', '#8a8f9a', '#22252b', '#111'], [O_VIRON]: ['#8c7a6a', '#d1bba4', '#4d3d30', '#f0a050'], [O_VGOLD]: ['#8f8a70', '#e2d9a6', '#4f4a30', '#ffd94a'], [O_VCRYS]: ['#5e5288', '#b9a8ee', '#2d2550', '#d9b8ff'] }[o];
+                x0.fillStyle = 'rgba(30,24,20,0.35)'; x0.fillRect(px, py, Z, Z);
+                const L = same(x - 1, y) ? 0 : 2, R2 = same(x + 1, y) ? 24 : 22, T2 = same(x, y - 1) ? 0 : 3, B2 = same(x, y + 1) ? 24 : 21;
+                const g = x0.createLinearGradient(...P(L, T2), ...P(R2, B2)); g.addColorStop(0, col[1]); g.addColorStop(0.5, col[0]); g.addColorStop(1, col[2]);
+                x0.fillStyle = g; x0.beginPath(); x0.moveTo(...P(L, B2)); x0.lineTo(...P(L, T2 + 4)); x0.lineTo(...P(L + 4, T2)); x0.lineTo(...P(R2 - 4, T2)); x0.lineTo(...P(R2, T2 + 4)); x0.lineTo(...P(R2, B2)); x0.closePath(); x0.fill();
+                x0.strokeStyle = 'rgba(0,0,0,0.25)'; x0.lineWidth = 1 * k; x0.beginPath(); x0.moveTo(...P(4 + (h % 6), 6)); x0.lineTo(...P(10 + (h % 5), 13)); x0.lineTo(...P(8 + (h % 7), 20)); x0.stroke();
+                if (col[3]) { // 鉱石のすじと結晶
+                    x0.strokeStyle = col[3]; x0.lineWidth = 1.6 * k; x0.beginPath(); x0.moveTo(...P(3, 14 + (h % 5))); x0.quadraticCurveTo(...P(12, 8 + (h % 6)), ...P(21, 13 + (h % 4))); x0.stroke();
+                    gems(col[3], 3, o === O_VCRYS || o === O_VGOLD);
+                } else gems('#eef2f6', 2, false);
+                if (o === O_VCRYS || o === O_VGOLD) { const rg = x0.createRadialGradient(...P(12, 12), 0, ...P(12, 12), 12 * k); rg.addColorStop(0, o === O_VCRYS ? 'rgba(210,180,255,0.28)' : 'rgba(255,230,120,0.25)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); x0.fillStyle = rg; x0.fillRect(px, py, Z, Z); }
+            } else if (NODE[o]) { // 岩・鉱石
+                if (o === O_COAL) rock('#5a5e68', '#8d929c', '#2a2d33'); else if (o === O_CRYS) rock('#6a5a9a', '#a796d8', '#3a2f60'); else rock('#959dab', '#d6dbe3', '#5d6470');
+                const sp = { [O_IRON]: '#f0a050', [O_GOLD]: '#ffd94a', [O_COAL]: '#121418', [O_CRYS]: '#e2c8ff' }[o];
+                if (sp) gems(sp, 4, o === O_CRYS);
             }
         },
         renderMap() {
-            if (!this.mapCv) { this.mapCv = document.createElement('canvas'); this.mapCv.width = N * TS; this.mapCv.height = N * TS; }
+            if (!this.mapCv) { this.mapCv = document.createElement('canvas'); this.mapCv.width = N * TS * RS; this.mapCv.height = N * TS * RS; }
             const x0 = this.mapCv.getContext('2d');
             if (this.mapDirty) { for (let i = 0; i < N * N; i++) this.drawTile(x0, i); this.mapDirty = false; this.dirtyTiles = []; }
             else if (this.dirtyTiles && this.dirtyTiles.length) { this.dirtyTiles.forEach(i => this.drawTile(x0, i)); this.dirtyTiles = []; }
@@ -904,7 +1048,7 @@
             x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
             x.fillStyle = '#123'; x.fillRect(0, 0, this.W, this.H);
             const [ox, oy] = this.toScreen(0, 0);
-            x.imageSmoothingEnabled = z < 1.6; x.drawImage(this.mapCv, ox, oy, N * S, N * S); x.imageSmoothingEnabled = true;
+            x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(this.mapCv, ox, oy, N * S, N * S);
             const vis = (wx, wy, r) => { const [sx, sy] = this.toScreen(wx, wy); return sx > -r * S && sy > -r * S && sx < this.W + r * S && sy < this.H + r * S; };
             // 掘っている途中の木・岩ののこり
             for (const p of st.ppl) if (p.job && p.job.k === 'node' && p.working) { const i = p.job.i, D = NODE[st.obj[i]]; if (D) { const tx = i % N, ty = (i - tx) / N, [sx, sy] = this.toScreen(tx, ty); this.bar(x, sx + 1, sy - 4, S - 2, st.amt[i] / D.hp, '#ffd94a'); } }
@@ -928,9 +1072,10 @@
                 if (D.range) { x.strokeStyle = 'rgba(255,255,255,0.4)'; x.setLineDash([5, 4]); x.beginPath(); x.arc(sx + S / 2, sy + S / 2, D.range * S, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
             } else if (this.tool && this.hover) { const [hx, hy] = this.hover, [sx, sy] = this.toScreen(hx, hy); x.strokeStyle = '#ffd94a'; x.lineWidth = 2; x.setLineDash([4, 3]); x.strokeRect(sx + 1, sy + 1, S - 2, S - 2); x.setLineDash([]); }
             // 選んだ人の行き先・選んだ建物
-            if (this.sel && this.sel.p) { const p = st.ppl.find(q => q.id === this.sel.p); if (p && p.cmd && p.cmd.x !== undefined) { const [sx, sy] = this.toScreen(p.cmd.x + 0.5, p.cmd.y + 0.5); x.font = `${Math.max(12, S * 0.8)}px sans-serif`; x.textAlign = 'center'; x.fillText('📍', sx, sy); } }
+            if (this.sel && this.sel.p) { const p = st.ppl.find(q => q.id === this.sel.p); if (p && p.cmd && p.cmd.x !== undefined && Math.hypot(p.cmd.x + 0.5 - p.x, p.cmd.y + 0.5 - p.y) > 0.8) { const [sx, sy] = this.toScreen(p.cmd.x + 0.5, p.cmd.y + 0.5); x.font = `${Math.max(12, S * 0.8)}px sans-serif`; x.textAlign = 'center'; x.fillText('📍', sx, sy); } }
             if (this.sel && this.sel.b) { const b = this.bmap.get(this.sel.b); if (b) { const [w, h] = this.dims(b), [sx, sy] = this.toScreen(b.x, b.y); x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.strokeRect(sx - 1, sy - 1, S * w + 2, S * h + 2); const D = B[b.type]; if (D.range) { x.strokeStyle = 'rgba(255,215,0,0.5)'; x.setLineDash([5, 4]); x.beginPath(); x.arc(sx + S * w / 2, sy + S * h / 2, D.range * S, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); } } }
             this.drawNight(x, S);
+            if (this.boxRect) { const [a, b, c2, d] = this.boxRect; x.fillStyle = 'rgba(255,217,74,0.12)'; x.fillRect(Math.min(a, c2), Math.min(b, d), Math.abs(c2 - a), Math.abs(d - b)); x.strokeStyle = '#ffd94a'; x.lineWidth = 1.5; x.setLineDash([6, 4]); x.strokeRect(Math.min(a, c2), Math.min(b, d), Math.abs(c2 - a), Math.abs(d - b)); x.setLineDash([]); }
         },
         bar(x, sx, sy, w, f, col) { const h = Math.max(3, Math.min(6, w * 0.1)); x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(sx, sy, w, h); x.fillStyle = col; x.fillRect(sx + 1, sy + 1, Math.max(0, (w - 2) * Math.max(0, Math.min(1, f))), h - 2); },
         drawB(x, b, S, now) {
@@ -967,22 +1112,38 @@
         drawP(x, p, S, now) {
             const [sx, sy] = this.toScreen(p.x, p.y), r = S * 0.26;
             if (this.safe(p)) return; // 家の中
-            x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.ellipse(sx, sy + r * 1.1, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); x.fill();
+            const swim = this.swim(p), selp0 = this.sel && (this.sel.p === p.id || (this.sel.ps && this.sel.ps.includes(p.id)));
+            if (selp0) { x.fillStyle = 'rgba(255,215,0,0.22)'; x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.beginPath(); x.ellipse(sx, sy + r * 1.1, r * 1.35, r * 0.55, 0, 0, Math.PI * 2); x.fill(); x.stroke(); } // 選んでいる人: 足もとが光る
+            if (!swim) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.ellipse(sx, sy + r * 1.1, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); x.fill(); }
             if (p.down || p.sleeping) { x.fillStyle = ROLE_COL[p.role]; x.beginPath(); x.ellipse(sx, sy + r * 0.4, r * 1.2, r * 0.55, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = p.col; x.beginPath(); x.arc(sx - r * 0.9, sy + r * 0.2, r * 0.55, 0, Math.PI * 2); x.fill(); x.font = `bold ${Math.max(9, r * 1.2)}px sans-serif`; x.textAlign = 'center'; x.fillText(p.down ? '💫' : '💤', sx + r * 0.9, sy - r * 0.6 - Math.sin(now * 2) * r * 0.3); if (p.sleeping && p.hp < this.maxHp(p)) this.bar(x, sx - r, sy - r * 1.6, r * 2, p.hp / this.maxHp(p), '#7bed9f'); return; }
-            const bob = p.path && p.path.length ? Math.abs(Math.sin((p.walkT || 0) * 10)) * r * 0.25 : 0, wk = p.working ? Math.sin(now * 10) * r * 0.35 : 0;
-            x.fillStyle = ROLE_COL[p.role]; x.beginPath(); x.ellipse(sx, sy + r * 0.45 - bob, r * 0.75, r * 0.7, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = Math.max(1, S * 0.05); x.stroke();
-            if (p.eq.armor) { x.strokeStyle = '#c6d2e3'; x.lineWidth = Math.max(1, S * 0.06); x.beginPath(); x.ellipse(sx, sy + r * 0.45 - bob, r * 0.6, r * 0.55, 0, 0, Math.PI * 2); x.stroke(); }
-            x.fillStyle = p.hurt > 0 ? '#ff8080' : p.col; x.beginPath(); x.arc(sx, sy - r * 0.45 - bob, r * 0.62, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = Math.max(1, S * 0.05); x.stroke();
-            x.fillStyle = '#222'; x.beginPath(); x.arc(sx + (p.face || 1) * r * 0.22, sy - r * 0.5 - bob, Math.max(1, r * 0.1), 0, Math.PI * 2); x.fill();
+            const walking = p.path && p.path.length, ph = (p.walkT || 0) * 10, bob = walking && !swim ? Math.abs(Math.sin(ph)) * r * 0.22 : swim ? Math.sin(now * 3 + p.id) * r * 0.08 : 0, wk = p.working ? Math.sin(now * 10) * r * 0.35 : 0;
+            const ol = 'rgba(20,16,30,0.7)', lw = Math.max(1, S * 0.045), fc = p.face || 1;
+            // 🌊 泳いでいるときは、上半身だけ・まわりに波
+            if (swim) { x.save(); x.beginPath(); x.rect(sx - r * 3, sy - r * 4, r * 6, r * 4.55); x.clip(); }
+            // 足（歩くと交互に）
+            if (!swim) { const lg = walking ? Math.sin(ph) * r * 0.28 : 0; x.fillStyle = '#3b3346'; x.beginPath(); x.ellipse(sx - r * 0.3 + lg, sy + r * 1.0, r * 0.24, r * 0.16, 0, 0, Math.PI * 2); x.ellipse(sx + r * 0.3 - lg, sy + r * 1.0, r * 0.24, r * 0.16, 0, 0, Math.PI * 2); x.fill(); }
+            // からだ（役わりの色の服・上が明るい）
+            const by = sy + r * 0.4 - bob, rc = ROLE_COL[p.role] || '#ccc';
+            const bg = x.createLinearGradient(sx, by - r * 0.7, sx, by + r * 0.7); bg.addColorStop(0, rc); bg.addColorStop(1, 'rgba(0,0,0,0.35)');
+            x.fillStyle = rc; x.beginPath(); x.ellipse(sx, by, r * 0.72, r * 0.68, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = bg; x.fill(); x.strokeStyle = ol; x.lineWidth = lw; x.stroke();
+            x.fillStyle = 'rgba(60,40,20,0.55)'; x.fillRect(sx - r * 0.66, by + r * 0.12, r * 1.32, r * 0.14); // ベルト
+            if (p.eq.armor) { x.strokeStyle = '#d6e0ee'; x.lineWidth = Math.max(1, S * 0.06); x.beginPath(); x.ellipse(sx, by, r * 0.56, r * 0.52, 0, Math.PI * 1.1, Math.PI * 1.9); x.stroke(); }
+            // 頭（はだ・かみの毛・目・ほっぺ）
+            const hy = sy - r * 0.5 - bob, hr = r * 0.6;
+            x.fillStyle = p.hurt > 0 ? '#ff8080' : p.col; x.beginPath(); x.arc(sx, hy, hr, 0, Math.PI * 2); x.fill(); x.strokeStyle = ol; x.lineWidth = lw; x.stroke();
+            const hair = ['#3b2a1e', '#6b3f1f', '#1f1f2a', '#a8642a', '#d9a441', '#5a3a6a'][p.id % 6];
+            x.fillStyle = hair; x.beginPath(); x.arc(sx, hy - hr * 0.08, hr * 1.02, Math.PI * 1.02, Math.PI * 1.98); x.quadraticCurveTo(sx + fc * hr * 0.2, hy - hr * 0.25, sx - hr, hy - hr * 0.05); x.fill();
+            x.fillStyle = '#1b1b24'; x.beginPath(); x.arc(sx + fc * hr * 0.18, hy + hr * 0.08, Math.max(1, hr * 0.13), 0, Math.PI * 2); x.arc(sx + fc * hr * 0.55, hy + hr * 0.08, Math.max(1, hr * 0.12), 0, Math.PI * 2); x.fill();
+            x.fillStyle = 'rgba(255,120,120,0.35)'; x.beginPath(); x.arc(sx + fc * hr * 0.42, hy + hr * 0.42, hr * 0.18, 0, Math.PI * 2); x.fill();
+            if (swim) { x.restore(); const wv = Math.sin(now * 4 + p.id) * r * 0.06; x.strokeStyle = 'rgba(220,245,255,0.85)'; x.lineWidth = Math.max(1, S * 0.05); x.beginPath(); x.ellipse(sx, sy + r * 0.55 + wv, r * 1.05, r * 0.32, 0, 0, Math.PI * 2); x.stroke(); x.strokeStyle = 'rgba(220,245,255,0.4)'; x.beginPath(); x.ellipse(sx, sy + r * 0.6 + wv, r * 1.5, r * 0.45, 0, 0, Math.PI * 2); x.stroke(); }
             // 手に持っているもの（仕事で変わる）
             const job = p.job && p.job.k, tool = job === 'node' ? (NODE[this.st.obj[p.job.i]] || {}).tool : job === 'fight' ? 'weapon' : (job === 'build' || job === 'repair' || job === 'craft') ? 'hammer' : null;
             if (tool) { x.strokeStyle = tool === 'weapon' ? '#e6ecf3' : tool === 'hammer' ? '#b07d3a' : '#9aa3b2'; x.lineWidth = Math.max(1.5, S * 0.07); x.beginPath(); const hx = sx + (p.face || 1) * r * 0.85, hy = sy - r * 0.1 - bob; x.moveTo(hx, hy); x.lineTo(hx + (p.face || 1) * r * 0.5, hy - r * 0.6 + wk); x.stroke(); }
             const n = this.carried(p); if (n) { x.fillStyle = '#c8a46a'; x.beginPath(); x.arc(sx - (p.face || 1) * r * 0.8, sy + r * 0.2 - bob, r * (0.3 + 0.3 * n / this.capP(p)), 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1; x.stroke(); }
             const mh = this.maxHp(p); if (p.hp < mh) this.bar(x, sx - r, sy - r * 1.9, r * 2, p.hp / mh, '#7bed9f');
             if (p.cmd && p.cmd.k !== 'sleep') { x.font = `${Math.max(9, r * 1.1)}px sans-serif`; x.textAlign = 'center'; x.fillText(p.cmd.k === 'gather' ? '⛏' : p.cmd.k === 'haul' ? '📦' : '📍', sx + r * 1.2, sy - r * 1.3); }
-            const selp = this.sel && this.sel.p === p.id;
+            const selp = this.sel && (this.sel.p === p.id || (this.sel.ps && this.sel.ps.includes(p.id)));
             if (S > 40 || selp) { x.font = `bold ${Math.max(9, S * 0.3)}px sans-serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(p.name, sx, sy + r * 2.3); x.fillStyle = '#fff'; x.fillText(p.name, sx, sy + r * 2.3); }
-            if (selp) { x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.beginPath(); x.arc(sx, sy, r * 1.7, 0, Math.PI * 2); x.stroke(); }
         },
         drawM(x, m, S) {
             const D = MON[m.k], [sx, sy] = this.toScreen(m.x, m.y), r = S * D.r, sq = 1 + Math.sin(m.anim) * 0.08;
@@ -1022,7 +1183,8 @@
             cv.addEventListener('pointerdown', e => {
                 cv.setPointerCapture(e.pointerId); const [sx, sy] = pos(e); P.set(e.pointerId, [sx, sy]);
                 if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; down = null; return; }
-                down = { sx, sy, cam: { ...this.cam }, moved: false, btn: e.button, painted: new Set() };
+                down = { sx, sy, cam: { ...this.cam }, moved: false, btn: e.button, painted: new Set(), box: !this.tool && e.button === 0 && (this.boxMode || e.shiftKey) };
+                this._addKey = e.shiftKey || e.ctrlKey || e.metaKey;
                 if (paint() && e.button === 0) { const [tx, ty] = tileAt(sx, sy); this.tryPlace(tx, ty, down.painted); }
             });
             cv.addEventListener('pointermove', e => {
@@ -1031,10 +1193,13 @@
                 if (pinch && P.size >= 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; this.zoomAt(pinch.cx, pinch.cy, this.cam.z * d / pinch.d); this.cam.x -= (mx - pinch.cx) / (this.cam.z * TS); this.cam.y -= (my - pinch.cy) / (this.cam.z * TS); pinch.cx = mx; pinch.cy = my; pinch.d = d; this.clampCam(); return; }
                 if (!down) return;
                 if (Math.hypot(sx - down.sx, sy - down.sy) > 6) down.moved = true;
+                if (down.box) { this.boxRect = [down.sx, down.sy, sx, sy]; return; }
                 if (paint() && down.btn === 0) { const [tx, ty] = tileAt(sx, sy); this.tryPlace(tx, ty, down.painted); return; }
                 if (down.moved) { this.cam.x = down.cam.x - (sx - down.sx) / (this.cam.z * TS); this.cam.y = down.cam.y - (sy - down.sy) / (this.cam.z * TS); this.clampCam(); }
             });
-            const up = e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; if (!down) return; const d = down; down = null; if (d.moved || d.painted.size) return; const [sx, sy] = pos(e); this.tap(sx, sy); };
+            const up = e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; if (!down) return; const d = down; down = null; this.boxRect = null; const [sx, sy] = pos(e);
+                if (d.box && d.moved) { this.boxSelect([d.sx, d.sy], [sx, sy], e.shiftKey && !this.boxMode); if (this.boxMode) this.setBoxMode(false); return; }
+                if (d.moved || d.painted.size) return; this.tap(sx, sy); };
             cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { P.delete(e.pointerId); down = null; pinch = null; });
             cv.addEventListener('pointerleave', () => { this.hover = null; });
             cv.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = pos(e); this.zoomAt(sx, sy, this.cam.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)); }, { passive: false });
@@ -1064,6 +1229,7 @@
         tap(sx, sy) {
             const st = this.st, [wx, wy] = this.toWorld(sx, sy), tx = Math.floor(wx), ty = Math.floor(wy);
             const T = this.tool;
+            if (T && T.startsWith('cmd-') && this.toolArg.pids) { this.orderMany(T, tx, ty); return; }
             if (T && T.startsWith('cmd-')) {
                 const p = st.ppl.find(q => q.id === this.toolArg.pid); if (!p) { this.setTool(null); return; }
                 if (T === 'cmd-move') { if (!this.walk(tx, ty)) { this.flash('そこには立てない'); return; } this.order(p, { k: 'move', x: tx, y: ty }); this.flash(`📍 ${p.name}: そこへ行く（自動にもどすまで、そこにいる）`); }
@@ -1073,6 +1239,7 @@
             }
             if (T) { this.tryPlace(tx, ty); this.renderPanel(); return; }
             const p = st.ppl.filter(q => Math.hypot(q.x - wx, q.y - wy) < 0.6 && !this.safe(q)).sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+            if (p && this._addKey && this.selList().length) { const ids = this.selList().map(q => q.id), has = ids.includes(p.id), next = has ? ids.filter(id => id !== p.id) : ids.concat(p.id); this.sel = next.length > 1 ? { ps: next } : next.length ? { p: next[0] } : null; this.tab = this.sel ? 'sel' : null; this._pk = ''; this.renderPanel(); return; } // Shift/Ctrl で足す・はずす
             if (p) { this.sel = { p: p.id }; this.tab = 'sel'; this._haulPick = null; this._eqSlot = null; this.renderPanel(); return; }
             const b = this.bAt(tx, ty);
             if (b) { this.sel = { b: b.id }; this.tab = 'sel'; this.renderPanel(); return; }
@@ -1080,6 +1247,33 @@
             if (q) { this.flash(`👜 おちているもの: ${Object.keys(q.inv).map(k => I[k].ic + q.inv[k]).join(' ')}（運搬・おまかせの人がひろう）`); return; }
             if (inb(tx, ty)) { const o = st.obj[idx(tx, ty)]; if (NODE[o]) { const D = NODE[o]; this.flash(`${D.ic} ${D.name}: のこり ${st.amt[idx(tx, ty)]} / ${D.hp}（${D.tool === 'pick' ? '⛏ つるはし' + (D.tier ? `（${['', '', '石', '鉄', '鋼'][D.tier]}以上）` : '') : '🪓 斧'}でとる）`); return; } if (REMNANT[o]) { this.flash(`${REMNANT[o]}（何日かでもとにもどる）`); return; } }
             this.sel = null; if (this.tab === 'sel') this.tab = null; this.renderPanel();
+        },
+        // 👥 みんなへの指示: 📍 移動は近くのマスにちらばる・⛏ とるのは、押したものと同じ種類の近いものを分ける
+        orderMany(T, tx, ty) {
+            const st = this.st, list = this.toolArg.pids.map(id => st.ppl.find(q => q.id === id)).filter(Boolean);
+            if (T === 'cmd-move') {
+                if (!this.walk(tx, ty)) { this.flash('そこには立てない'); return; }
+                const spots = [], seen = new Set([idx(tx, ty)]), qu = [[tx, ty]];
+                while (qu.length && spots.length < list.length) { const [x, y] = qu.shift(); spots.push([x, y]); for (const [dx, dy] of DIRS.slice(0, 4)) { const nx = x + dx, ny = y + dy, i = idx(nx, ny); if (inb(nx, ny) && !seen.has(i) && this.walk(nx, ny)) { seen.add(i); qu.push([nx, ny]); } } }
+                list.forEach((p, k) => { const [x, y] = spots[k % spots.length]; this.order(p, { k: 'move', x, y }); });
+                this.flash(`📍 ${list.length}人がそこへ行く`);
+            } else if (T === 'cmd-gather') {
+                const o = inb(tx, ty) && st.obj[idx(tx, ty)], D = NODE[o]; if (!D) { this.flash('木・しげみ・岩・鉱脈を押してね'); return; }
+                const cand = []; for (let y = ty - 7; y <= ty + 7; y++) for (let x = tx - 7; x <= tx + 7; x++) if (inb(x, y) && st.obj[idx(x, y)] === o) cand.push([idx(x, y), Math.hypot(x - tx, y - ty)]);
+                cand.sort((a, b) => a[1] - b[1]);
+                let n = 0; list.forEach((p, k) => { if (!this.canHit(p, o)) return; this.order(p, { k: 'gather', i: cand[k % cand.length][0] }); n++; });
+                this.flash(n ? `⛏ ${n}人で${D.name}をとる` : `${D.name}は、もっと強いつるはしがいる`);
+            }
+            this.setTool(null); this._pk = ''; this.renderPanel();
+        },
+        // ⬚ 範囲の中の人を選ぶ
+        boxSelect(a, b, add) {
+            const [x0, y0] = this.toWorld(Math.min(a[0], b[0]), Math.min(a[1], b[1])), [x1, y1] = this.toWorld(Math.max(a[0], b[0]), Math.max(a[1], b[1]));
+            const ids = this.st.ppl.filter(p => !this.safe(p) && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1).map(p => p.id);
+            const all = add ? [...new Set(this.selList().map(p => p.id).concat(ids))] : ids;
+            if (!all.length) { this.flash('⬚ 範囲の中に人がいない'); return; }
+            this.sel = all.length === 1 ? { p: all[0] } : { ps: all }; this.tab = 'sel'; this._haulPick = null; this._eqSlot = null; this._pk = ''; this.renderPanel();
+            this.flash(`👥 ${all.length}人を選んだ`);
         },
         flash(t) { const e = this.el.msg; if (!e) return; e.textContent = t; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); },
         log(t) { this.flash(t); (this.logs = this.logs || []).unshift(t); this.logs.length = Math.min(this.logs.length, 30); },
@@ -1090,7 +1284,7 @@
             root.innerHTML = `
                 <div id="cl-top"><div class="cl-clock"><b id="cl-day"></b><i id="cl-tbar"><i></i></i></div><div id="cl-res"></div>
                     <div class="cl-topbtns"><button id="cl-spd" title="速さ（スペースで止める）"></button><button id="cl-tut" title="チュートリアル">🎓</button><button id="cl-help" title="遊び方">❓</button><button id="cl-exit" title="ホームへ">🚪</button></div></div>
-                <div id="cl-view"><canvas id="cl-cv"></canvas><div id="cl-msg"></div><div id="cl-toolbar" hidden></div></div>
+                <div id="cl-view"><canvas id="cl-cv"></canvas><button id="cl-boxbtn" title="範囲選択（PCは Shift を押しながらドラッグでも）">⬚ 範囲選択</button><div id="cl-msg"></div><div id="cl-toolbar" hidden></div></div>
                 <div id="cl-panel" hidden></div>
                 <div id="cl-bar"><button data-t="build">🔨<span>建てる</span></button><button data-t="ppl">👥<span>人</span></button><button data-t="store">📦<span>倉庫・売る</span></button><button data-t="prod">🔧<span>製造</span></button><button data-t="lab">🧪<span>研究</span></button><button data-t="info">📊<span>記録</span></button></div>
                 <div id="cl-dialog" class="mg-dialog" hidden><div class="bg-panel" id="cl-dialog-body"></div></div>`;
@@ -1098,6 +1292,7 @@
             const $ = id => root.querySelector('#' + id);
             this.el = { root, cv: $('cl-cv'), view: $('cl-view'), day: $('cl-day'), tbar: root.querySelector('#cl-tbar i'), res: $('cl-res'), spd: $('cl-spd'), msg: $('cl-msg'), panel: $('cl-panel'), bar: $('cl-bar'), tb: $('cl-toolbar'), dialog: $('cl-dialog'), dbody: $('cl-dialog-body') };
             $('cl-exit').onclick = () => this.close();
+            $('cl-boxbtn').onclick = () => this.setBoxMode(!this.boxMode);
             $('cl-help').onclick = () => this.help();
             $('cl-tut').onclick = () => this.tutorial();
             $('cl-spd').onclick = () => this.setSpeed(this.speed >= 3 ? 0 : this.speed + 1);
@@ -1130,11 +1325,12 @@
         },
         close() { this.save(); cancelAnimationFrame(this.raf); this.raf = 0; if (this.el.root) this.el.root.hidden = true; this.setTool(null); if (window.Coach && Coach.isActive() && Coach.key === 'colony') Coach.stop(false); if (window.Hub && Hub.current === 'colony') Hub.renderRecords(); },
         setSpeed(s) { this.speed = s; this.renderTop(); },
+        setBoxMode(on) { this.boxMode = !!on; if (on) this.setTool(null); const b = this.el.root && this.el.root.querySelector('#cl-boxbtn'); if (b) { b.classList.toggle('on', this.boxMode); b.textContent = this.boxMode ? '⬚ なぞって囲む（✕ やめる）' : '⬚ 範囲選択'; } },
         setTool(t, arg) {
             this.tool = t; this.toolArg = arg || null; const tb = this.el.tb; if (!tb) return;
             if (!t) { tb.hidden = true; return; }
             tb.hidden = false; tb.innerHTML = '';
-            const txt = t === 'del' ? '🗑 こわす（押した建物をこわす・材料の半分がその場に出る）' : t === 'up' ? '⬆ グレードアップ（押した建物を強くする・なぞると続けて）' : t === 'cmd-move' ? '📍 行く場所を押してね' : t === 'cmd-gather' ? '⛏ とる木・しげみ・岩を押してね' : t === 'cmd-haul' ? `📦 ${I[arg.item].ic}${I[arg.item].n}を運ぶ先（コア・収納箱）を押してね` : `${B[t].ic} ${B[t].name}（${fmtCost(B[t].cost)}）${B[t].paint ? '・なぞると続けて置ける' : ''}`;
+            const txt = arg && arg.pids ? (t === 'cmd-move' ? `📍 ${arg.pids.length}人で行く場所を押してね` : `⛏ ${arg.pids.length}人でとるものを押してね（近くの同じものを分ける）`) : t === 'del' ? '🗑 こわす（押した建物をこわす・材料の半分がその場に出る）' : t === 'up' ? '⬆ グレードアップ（押した建物を強くする・なぞると続けて）' : t === 'cmd-move' ? '📍 行く場所を押してね' : t === 'cmd-gather' ? '⛏ とる木・しげみ・岩を押してね' : t === 'cmd-haul' ? `📦 ${I[arg.item].ic}${I[arg.item].n}を運ぶ先（コア・収納箱）を押してね` : `${B[t].ic} ${B[t].name}（${fmtCost(B[t].cost)}）${B[t].paint ? '・なぞると続けて置ける' : ''}`;
             tb.append(mk('b', '', txt));
             const x = mk('button', '', '✋ やめる'); x.onclick = () => { this.setTool(null); this._pk = ''; this.renderPanel(); }; tb.appendChild(x);
         },
@@ -1156,8 +1352,8 @@
             const P = this.el.panel, st = this.st, tab = this.tab;
             if (!tab || !st) { P.hidden = true; P.innerHTML = ''; this._pk = ''; return; }
             const pp = this.sel && this.sel.p && st.ppl.find(q => q.id === this.sel.p), sb = this.sel && this.sel.b && this.bmap.get(this.sel.b);
-            const key = tab + this.bcat + JSON.stringify([this.sel, this.tool, this._haulPick, this._eqSlot]) + (tab === 'ppl' ? st.ppl.map(p => p.id + p.role + Math.ceil(p.hp / 10) + p.bed + (p.cmd ? p.cmd.k : '') + (p.down ? 1 : 0) + this.carried(p) + (p.job ? p.job.k : '')).join() + st.coin + this.isNight() : '')
-                + (pp ? JSON.stringify([pp.role, pp.eq, pp.inv, pp.cmd && pp.cmd.k, Math.ceil(pp.hp), pp.sleeping, pp.down, pp.job && pp.job.k, pp.bed]) + JSON.stringify(this.total()) + this.isNight() : '')
+            const key = tab + this.bcat + JSON.stringify([this.sel, this.tool, this._haulPick, this._eqSlot]) + (this.sel && this.sel.ps ? JSON.stringify(this.selList().map(p => [p.pri, p.role, p.fight, p.cmd && p.cmd.k, p.job && p.job.k])) + this.isNight() + this._samePri : '') + (tab === 'ppl' ? st.ppl.map(p => p.id + p.role + JSON.stringify(p.pri || {}) + Math.ceil(p.hp / 10) + p.bed + (p.cmd ? p.cmd.k : '') + (p.down ? 1 : 0) + this.carried(p) + (p.job ? p.job.k : '')).join() + st.coin + this.isNight() : '')
+                + (pp ? JSON.stringify([pp.role, pp.pri, pp.fight, this._samePri, pp.eq, pp.inv, pp.cmd && pp.cmd.k, Math.ceil(pp.hp), pp.sleeping, pp.down, pp.job && pp.job.k, pp.bed]) + JSON.stringify(this.total()) + this.isNight() : '')
                 + (sb ? JSON.stringify([sb.type, sb.done, Math.ceil(sb.hp / 5), sb.got, sb.up && [sb.up.to, sb.up.got, Math.floor(sb.up.prog)], sb.inv, sb.q, sb.out, sb.batch && [sb.batch.r, sb.batch.got], Math.floor(sb.prog), this.access(sb).size]) : '')
                 + (tab === 'store' ? JSON.stringify(this.total()) + st.coin + this.stores().map(b => this.used(b) + ':' + this.access(b).size).join() : '') + (tab === 'prod' ? JSON.stringify(st.blds.filter(b => b.q).map(b => [b.q, b.batch && [b.batch.r, b.batch.got, Math.floor(b.batch.prog)], b.out, b.done])) + JSON.stringify(st.research.done) + JSON.stringify(this.total()) : '')
                 + (tab === 'lab' ? JSON.stringify([st.research.cur, st.research.got, Math.floor(st.research.prog), !!this.lab(), st.research.done]) + JSON.stringify(this.total()) : '') + (tab === 'build' ? Object.keys(st.research.done).join() + JSON.stringify(this.total()) : '') + (tab === 'info' ? st.day + ':' + (this.logs || []).length : '');
@@ -1186,7 +1382,7 @@
             } else if (tab === 'ppl') {
                 head(`👥 人（${st.ppl.length}人・🛏寝床 ${this.bedSlots().length}）`);
                 const c = this.hireCost(), hb = mk('button', 'cl-hire' + (st.coin < c ? ' poor' : ''), `👤 人を雇う（💰${c}）`); hb.onclick = () => { this.hire(); this.renderAll(); }; P.appendChild(hb);
-                if (this.isNight()) { const sl = mk('button', 'cl-hire', '🛏 寝床のある人を、みんな寝かせる（防衛の人はのぞく）'); sl.onclick = () => { let n = 0; st.ppl.forEach(p => { if (p.bed && !p.down && p.role !== 'guard') { this.order(p, { k: 'sleep' }); n++; } }); this.flash(`🛏 ${n}人が寝に行く`); this.renderPanel(); }; P.appendChild(sl); }
+                if (this.isNight()) { const sl = mk('button', 'cl-hire', '🛏 寝床のある人を、みんな寝かせる（防衛の人はのぞく）'); sl.onclick = () => { let n = 0; st.ppl.forEach(p => { if (p.bed && !p.down && !this.hasRole(p, 'guard')) { this.order(p, { k: 'sleep' }); n++; } }); this.flash(`🛏 ${n}人が寝に行く`); this.renderPanel(); }; P.appendChild(sl); }
                 P.appendChild(mk('div', 'cl-note', '雇うほど高くなる。名前を押すと、指示・装備・持ちものが見られる'));
                 st.ppl.forEach(p => P.appendChild(this.personRow(p)));
             } else if (tab === 'store') {
@@ -1201,7 +1397,7 @@
                 if (!Object.keys(T).length) P.appendChild(mk('div', 'cl-note', 'まだ何もない'));
             } else if (tab === 'prod') {
                 head('🔧 製造（作る場所ごと。材料は人が運び、製造・おまかせの人が作る）');
-                if (!st.ppl.some(p => p.role === 'craft' || p.role === 'auto')) P.appendChild(mk('div', 'cl-note', '⚠ 「🔧 製造」か「おまかせ」の人がいないと進まない（👥 人 で変える）'));
+                if (!st.ppl.some(p => this.hasRole(p, 'craft') || this.hasRole(p, 'auto'))) P.appendChild(mk('div', 'cl-note', '⚠ 「🔧 製造」か「おまかせ」の人がいないと進まない（👥 人 で変える）'));
                 let any = false;
                 Object.keys(B).filter(t => B[t].prod).forEach(t => {
                     const bs = st.blds.filter(b => b.type === t && b.done); if (!bs.length) return; any = true;
@@ -1243,7 +1439,8 @@
                 P.appendChild(mk('div', 'cl-sub', '📜 できごと'));
                 (this.logs || []).slice(0, 14).forEach(t => P.appendChild(mk('div', 'cl-log', t)));
             } else if (tab === 'sel') {
-                if (pp) this.personPanel(P, pp, head);
+                if (this.sel.ps) { const L = this.selList(); if (L.length > 1) this.multiPanel(P, L, head); else if (L.length === 1) { this.sel = { p: L[0].id }; return this.renderPanel(); } else { this.tab = null; this.sel = null; return this.renderPanel(); } }
+                else if (pp) this.personPanel(P, pp, head);
                 else if (sb) this.buildingPanel(P, sb, head);
                 else { this.tab = null; this.sel = null; return this.renderPanel(); }
             }
@@ -1261,16 +1458,49 @@
             const more = mk('button', 'cl-more', '指示・装備 ▶'); more.onclick = go; top.appendChild(more);
             r.appendChild(top); r.appendChild(this.roleChips(p)); return r;
         },
-        roleChips(p) {
-            const roles = mk('div', 'cl-roles');
-            ROLES.forEach(([k, n, ic]) => { const b = mk('button', p.role === k ? 'on' : '', `${ic}${n}`); b.style.setProperty('--rc', ROLE_COL[k]); b.onclick = () => { p.role = k; if (!p.cmd) { p.job = null; p.path = null; } p.working = false; this._pk = ''; this.renderPanel(); }; roles.appendChild(b); });
+        // 🔁 役わり: 押した順に優先度 1・2・3…（もう一度押すとはずす）。Shift を押しながら（スマホは 🔗）だと、今のいちばん下と同じ優先度
+        roleChips(p, list) {
+            list = list || [p];
+            const roles = mk('div', 'cl-roles'), lv = this.rolesOf(p), rank = {}; lv.forEach((l, i) => l.forEach(r => { rank[r] = i + 1; }));
+            ROLES.forEach(([k, n, ic]) => {
+                const on = k === 'auto' ? lv.length === 1 && lv[0][0] === 'auto' : rank[k] !== undefined;
+                const b = mk('button', on ? 'on' : '', `${ic}${n}`); b.style.setProperty('--rc', ROLE_COL[k]); b.dataset.role = k;
+                if (on && k !== 'auto' && (lv.length > 1 || lv[0].length > 1)) b.appendChild(mk('i', 'cl-rank', String(rank[k])));
+                b.onclick = e => { const same = !!(e.shiftKey || this._samePri); list.forEach(q => { if (q !== p && k !== 'auto') { const has = this.hasRole(q, k), want = !(rank[k] !== undefined); if (has === want) return; } this.setRole(q, k, same); }); this._pk = ''; this.renderPanel(); };
+                roles.appendChild(b);
+            });
+            const lk = mk('button', 'cl-same' + (this._samePri ? ' on' : ''), '🔗 同じ優先度'); lk.title = 'Shift を押しながら押すのと同じ（同じ優先度の役わりを作る）';
+            lk.onclick = () => { this._samePri = !this._samePri; this._pk = ''; this.renderPanel(); }; roles.appendChild(lk);
             return roles;
+        },
+        // ⚔ 戦い方
+        fightChips(list) {
+            const row = mk('div', 'cl-roles cl-fight'), cur = list[0].fight || 'near';
+            FIGHT.forEach(([k, n]) => { const b = mk('button', cur === k ? 'on' : '', n); b.dataset.fight = k; b.onclick = () => { list.forEach(q => { q.fight = k; if (q.job && q.job.k === 'fight' && k === 'none') q.job = null; }); this._pk = ''; this.renderPanel(); }; row.appendChild(b); });
+            return row;
+        },
+        // 👥 いっしょに選んでいる人（2人以上）
+        selList() { const st = this.st, s = this.sel; if (!s || !st) return []; const ids = s.ps || (s.p ? [s.p] : []); return ids.map(id => st.ppl.find(q => q.id === id)).filter(Boolean); },
+        multiPanel(P, list, head) {
+            head(`👥 ${list.length}人を選んでいる`);
+            const nm = mk('div', 'cl-stores'); list.forEach(p => { const b = mk('button', 'cl-chip', `${p.name}・${this.statusOf(p)}`); b.onclick = () => { this.sel = { p: p.id }; this._pk = ''; this.renderPanel(); }; nm.appendChild(b); }); P.appendChild(nm);
+            P.appendChild(mk('div', 'cl-sub', '🔁 役わり（みんなに。押した順に優先度・Shift か 🔗 で同じ優先度）')); P.appendChild(this.roleChips(list[0], list));
+            P.appendChild(mk('div', 'cl-sub', '⚔ 戦い方（みんなに）')); P.appendChild(this.fightChips(list));
+            P.appendChild(mk('div', 'cl-sub', '📣 指示（みんなに）'));
+            const cm = mk('div', 'cl-cmds'), ids = list.map(p => p.id);
+            const cbtn = (t, fn, dis, id) => { const b = mk('button', '', t); b.disabled = !!dis; b.onclick = fn; if (id) b.dataset.cmd = id; cm.appendChild(b); };
+            cbtn('📍 みんなで移動', () => { this.setTool('cmd-move', { pids: ids }); this._pk = ''; this.renderPanel(); }, false, 'move');
+            cbtn('⛏ みんなでとる', () => { this.setTool('cmd-gather', { pids: ids }); this._pk = ''; this.renderPanel(); }, false, 'gather');
+            cbtn('🛏 寝る', () => { let n = 0; list.forEach(p => { if (p.bed && !p.down) { this.order(p, { k: 'sleep' }); n++; } }); this.flash(`🛏 ${n}人が寝に行く`); this._pk = ''; this.renderPanel(); }, !this.isNight(), 'sleep');
+            cbtn('🔁 自動にもどす', () => { list.forEach(p => this.order(p, null)); this.flash('👥 役わりの仕事にもどる'); this._pk = ''; this.renderPanel(); }, !list.some(p => p.cmd), 'auto');
+            P.appendChild(cm);
         },
         personPanel(P, p, head) {
             const T = this.total();
             head(`👤 ${p.name}`);
             P.appendChild(mk('div', 'cl-note', `❤ ${Math.ceil(p.hp)} / ${this.maxHp(p)}・${p.bed ? '🛏 寝床あり' : '⚠ 寝床なし'}・${this.statusOf(p)}${p.cmd ? `（指示: ${{ move: '📍移動', hold: '📍待つ', gather: '⛏とる', haul: '📦運ぶ', sleep: '🛏寝る' }[p.cmd.k]}）` : ''}`));
-            P.appendChild(mk('div', 'cl-sub', '🔁 役わり（指示がないときの仕事）')); P.appendChild(this.roleChips(p));
+            P.appendChild(mk('div', 'cl-sub', '🔁 役わり（指示がないときの仕事。押した順に優先度・Shift か 🔗 で同じ優先度）')); P.appendChild(this.roleChips(p));
+            P.appendChild(mk('div', 'cl-sub', '⚔ 戦い方')); P.appendChild(this.fightChips([p]));
             P.appendChild(mk('div', 'cl-sub', '📣 指示'));
             const cm = mk('div', 'cl-cmds');
             const cbtn = (t, fn, dis, id) => { const b = mk('button', '', t); b.disabled = !!dis; b.onclick = fn; if (id) b.dataset.cmd = id; cm.appendChild(b); };
@@ -1339,9 +1569,13 @@
             this.dialog(first ? '🏕 いなむ～へようこそ！' : '❓ 遊び方', (old ? '⚠ いなむ～が新しくなったので、新しいマップから始めます。\n\n' : '') + [
                 '💎 まん中のコアを、夜にやってくる 👾 モンスターから守ろう。',
                 '👥 人は自動で働く。人を押すと 指示（📍移動・⛏これをとる・📦運ぶ・🛏寝る）・装備・持ちもの が見られる。',
+                '🔁 役わりはいくつでも選べる。押した順に優先度 1・2・3…（Shift を押しながら・または 🔗 で同じ優先度）。⚔ 戦い方も人ごとに選べる。',
+                '⬚ 範囲選択（PCは Shift を押しながらドラッグ）で何人も選んで、まとめて指示できる。',
                 '📦 アイテムはコア（100こ）と 🧰収納箱（50こ）にしまう。となりのマスに立てないと出し入れできない。',
                 '🔨 建てる・🔧 作る・🧪 研究するときは、人がしまってある材料を運んで使う。',
-                '⛏ 木や岩は、たたくたびに「力」ぶんアイテムがとれる。強い斧・つるはしほど早い。とった後は残骸が残り、何日かでもとにもどる。',
+                '⛏ 木や岩は、たたくたびに「力」ぶんアイテムがとれる。強い斧・つるはしほど早い。木・しげみは何日かでもどるけれど、岩・鉱石はとるとなくなる。',
+                '⛰ 中心から遠いところに、まれに「鉱脈」（4マス）がある。たくさんとれて、とりきっても日がたつと もどる。',
+                '🌊 水は泳げる（おそい）・🌲 木は通りぬけられる・🪨 岩や鉱石は通れない。',
                 '🛏 夜に「寝る」の指示を出すとHPが回復する（寝ている間は無防備・家の中なら安全）。',
                 '💰「倉庫・売る」でアイテムを売って、人を雇おう（雇うほど高い）。',
                 '🖐 ドラッグでマップを動かす・ホイール／2本指で拡大。🎓 でチュートリアル。'

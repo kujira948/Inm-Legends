@@ -398,6 +398,42 @@ module.exports = async function browserTest() {
             } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: コアは1マス・100こまで・となりに立てないと出し入れできない・人が運んで建てる/作る/研究・採掘力と残骸・指示・装備・寝るのは指示だけ・グレードアップ ' + r);
         }
+        {   // 🏕 いなむ～（2026-12-03）: 昼夜1.5倍・岩はとると消える・⛰ 鉱脈（たくさん・もどる）・水は泳げる/木は通れる/岩は通れない・人が重ならない・役わりの優先度・戦い方・範囲選択
+            const r = await A(`(() => { try {
+                const C = Colony; C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), D = Colony.DATA, out = {};
+                out.time = D.DAY === 165 && D.NIGHT === 105;
+                // 鉱脈: 中心から遠く・2×2・たくさん
+                out.veins = st.veins.length >= 3 && st.veins.every(v => Math.hypot(v.x + 1 - c.x, v.y + 1 - c.y) >= 29 && [[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => st.obj[(v.y + b) * 96 + v.x + a] === v.o && st.amt[(v.y + b) * 96 + v.x + a] >= 40));
+                // 通れる・通れない
+                const wi = [...st.ter.keys()].find(k => st.ter[k] === 2), ti = [...st.obj.keys()].find(k => st.obj[k] === 1), ri = [...st.obj.keys()].find(k => st.obj[k] === 3);
+                out.walk = C.walk(wi % 96, Math.floor(wi / 96)) && C.walk(ti % 96, Math.floor(ti / 96)) && !C.walk(ri % 96, Math.floor(ri / 96));
+                // 岩はとると消える（もどらない）
+                const p = st.ppl[0]; p.inv = {};
+                const rk = [...st.obj.keys()].filter(k => st.obj[k] === 3).sort((a, b) => Math.hypot(a % 96 - c.x, Math.floor(a / 96) - c.y) - Math.hypot(b % 96 - c.x, Math.floor(b / 96) - c.y))[0];
+                st.amt[rk] = 1; C.order(p, { k: 'gather', i: rk }); C.step(20); out.rock = st.obj[rk] === 0 && !st.regrow[rk];
+                // 鉱脈はとりきると「かれた鉱脈」→ 日がたつともどる
+                const v = st.veins[0], vi = v.y * 96 + v.x; p.x = v.x - 0.5; p.y = v.y + 0.5; p.eq.pick = 'cpick'; st.amt[vi] = 1; C.order(p, { k: 'gather', i: vi }); C.step(8);
+                out.vein0 = st.obj[vi] === 16 && !!st.regrow[vi] && !C.walk(v.x + 1, v.y);
+                for (let d = 0; d < 6; d++) C.dawn(); out.veinBack = st.obj[vi] === v.o && st.amt[vi] === D.NODE[v.o].hp;
+                // 人が重ならない
+                const a = st.ppl[0], b = st.ppl[1]; C.order(a, { k: 'hold', x: c.x + 2, y: c.y + 2 }); C.order(b, { k: 'hold', x: c.x + 2, y: c.y + 2 }); a.x = b.x = c.x + 2.5; a.y = b.y = c.y + 2.5; a.path = b.path = null;
+                for (let k = 0; k < 30; k++) C.separate(); out.apart = Math.hypot(a.x - b.x, a.y - b.y) > 0.3 && Math.floor(a.x) === c.x + 2 && Math.floor(b.y) === c.y + 2;
+                // 役わり: 押した順に優先度・Shift で同じ優先度・もう一度押すとはずす
+                C.setRole(a, 'build'); C.setRole(a, 'haul'); C.setRole(a, 'mine', true);
+                const r1 = JSON.stringify(C.rolesOf(a)); C.setRole(a, 'build'); const r2 = JSON.stringify(C.rolesOf(a)); C.setRole(a, 'auto');
+                out.roles = r1 === '[["build"],["haul","mine"]]' && r2 === '[["haul","mine"]]' && a.role === 'auto' && JSON.stringify(C.rolesOf(a)) === '[["auto"]]';
+                // 戦い方: 一番近い敵をねらう（遠くても行く）・戦わない
+                C.order(a, null); a.fight = 'hunt'; st.t = D.DAY + 1; st.mons.push({ id: 9999, k: 'slime', x: a.x + 8, y: a.y, hp: 999, maxHp: 999, cd: 0, anim: 0 }); C.person(a, 0.1);
+                out.hunt = !!(a.job && a.job.k === 'fight' && a.job.hunt); a.fight = 'none'; a.job = null; st.mons[st.mons.length - 1].x = a.x + 0.5; C.person(a, 0.1); out.none = !(a.job && a.job.k === 'fight'); st.mons = []; st.t = 10; a.fight = 'near';
+                // ⬚ 範囲選択 → みんなに指示（ちらばって移動）
+                C.layout(); C.boxSelect([0, 0], [C.W, C.H]); const n = C.selList().length;
+                out.multi = n === st.ppl.length && !!C.sel.ps && /人を選んでいる/.test(C.el.panel.textContent) && !!C.el.panel.querySelector('[data-fight="hunt"]');
+                C.setTool('cmd-move', { pids: C.sel.ps }); C.orderMany('cmd-move', c.x + 3, c.y - 3); const spots = new Set(st.ppl.map(q => q.cmd && q.cmd.x + ',' + q.cmd.y));
+                out.spread = spots.size === st.ppl.length && st.ppl.every(q => q.cmd && q.cmd.k === 'move');
+                C.close(); return JSON.stringify(out);
+            } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 昼夜1.5倍・岩はとると消える・鉱脈（たくさん・もどる）・水は泳げる/木は通れる・人が重ならない・役わりの優先度（Shift で同じ）・戦い方・範囲選択でみんなに指示 ' + r);
+        }
         {   // 📖 ガイド: ホームの「📖 ガイド」で始まり、押して進む・次へで進む・最後まで行くと記録される
             const r = await A(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); BlockGame.close();
                 const btn = document.querySelector('.home-big-btn.hb-guide'); if (!btn) return 'nobtn'; localStorage.removeItem('inamu_tut_guide'); btn.click(); await w(300);
