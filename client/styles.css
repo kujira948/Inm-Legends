@@ -3051,3 +3051,7 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 .daily-gift-t { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .daily-gift-t b { font-size: 0.9rem; color: #ffe9a0; }
 .daily-gift-t span { font-size: 0.75rem; color: #d9c79a; }
+
+/* 👤 プロフィール: 🏠 ホームにいた時間（2026-12-03） */
+.prof-home { border-top: 1px dashed rgba(255, 255, 255, 0.15); margin-top: 4px; padding-top: 4px; }
+.prof-bar-none { visibility: hidden; }

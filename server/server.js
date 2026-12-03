@@ -656,7 +656,7 @@ wss.on('connection', (ws) => {
                     // 👤 プロフィールに出す記録（実績の数・もらったスター・ゲームごとの遊んだ分・称号）
                     if (data.prof && typeof data.prof === 'object') {
                         const p = data.prof, int = v => Math.max(0, Math.min(1e9, Math.floor(Number(v) || 0))), play = {};
-                        for (const g of SCORE_GAMES) play[g] = int((p.play || {})[g]);
+                        for (const g of SCORE_GAMES.concat('home')) play[g] = int((p.play || {})[g]); // 🏠 ホームにいた分も
                         const prof = { ach: [int((p.ach || [])[0]), int((p.ach || [])[1])], stars: int(p.stars), play, title: String(p.title || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 12) };
                         if (JSON.stringify(prof) !== JSON.stringify(d.prof || null)) { d.prof = prof; changed = true; }
                     }

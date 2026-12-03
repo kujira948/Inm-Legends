@@ -587,25 +587,28 @@
                 if (typeof Presence === 'undefined') return null;
                 const a = Presence.current();
                 if (a === 'cpu' || a === 'boss' || a === 'practice' || (a === 'home' && typeof gameState !== 'undefined' && gameState.isPlaying)) return 'inamu';
-                const m = /^(chess|shogi|mahjong)/.exec(a); if (m) return m[1];
-                return { reversi: 'reversi', block: 'block', td: 'king', idle: 'farm', rhythm: 'rhythm', colony: 'colony' }[a] || (/^td/.test(a) ? 'king' : /^idle/.test(a) ? 'farm' : null);
+                // 2026-12-03: ブロック（block-solo など）・リバーシ（reversi-cpu など）も数える。ホームにいる時間は 'home'
+                const m = /^(chess|shogi|mahjong|reversi|block|rhythm|colony)/.exec(a); if (m) return m[1];
+                if (/^td/.test(a)) return 'king'; if (/^idle/.test(a)) return 'farm';
+                return a === 'home' ? 'home' : null;
             } catch (e) { return null; }
         },
         tickPlay() {
             if (document.hidden || Date.now() - (this.lastInput || 0) > 90000) return;
             const g = this.activeGame(); if (!g) return;
-            const P = load(K.play, { total: {}, week: {} }), wk = weekId();
+            const P = this._playBuf || load(K.play, { total: {}, week: {} }), wk = weekId(); // 2026-12-03: 毎秒読み直すと、まだ書いていない9秒ぶんが消えていた
             if (P.wk !== wk) { P.wk = wk; P.week = {}; }
             P.total[g] = (P.total[g] || 0) + 1; P.week[g] = (P.week[g] || 0) + 1;
             this._playBuf = P;
             if (++this._pc % 10 === 0) save(K.play, P);
             for (const kind of ['daily', 'weekly']) {
+                if (g === 'home') continue; // ホームにいる時間は、ミッションの「遊んだ」には入れない
                 const D = this.dailyState(kind); D.sec = (D.sec || 0) + 1; if (D.sec >= 120) D.games[g] = 1;
                 save(MSETS[kind].key, D);
                 if (D.sec % 30 === 0) this.daily(null, null, null, kind);
             }
         },
-        playTime(g) { const P = this._playBuf || load(K.play, { total: {} }); return g ? (P.total[g] || 0) : Object.values(P.total || {}).reduce((a, b) => a + b, 0); },
+        playTime(g) { const P = this._playBuf || load(K.play, { total: {} }); return g ? (P.total[g] || 0) : Object.entries(P.total || {}).reduce((a, [k, b]) => a + (k === 'home' ? 0 : b), 0); }, // 全部の合計にホームは入れない
 
         // ---------------- 🏆 ランキングの点 ----------------
         // 🏆 ランキングの点（2026-11-29 作り直し）
@@ -639,6 +642,7 @@
         profile() {
             let got = 0, all = 0; const play = {};
             for (const g of GAME_ORDER) { for (const a of this.list(g)) { all++; if (a.got) got++; } play[g] = Math.floor(this.playTime(g) / 60); }
+            play.home = Math.floor(this.playTime('home') / 60); // 🏠 ホームにいた分
             let title = ''; try { title = window.Progress ? Progress.title() : ''; } catch (e) {}
             return { ach: [got, all], stars: this.wallet().earned || 0, play, title };
         },

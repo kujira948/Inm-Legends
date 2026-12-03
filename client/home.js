@@ -219,6 +219,7 @@
                 row.append(mk('span', '', 'prof-g', `${ic} ${nm}`), bar, mk('span', '', 'prof-gv', `${(parts[g] || 0).toLocaleString()}点`), mk('span', '', 'prof-gt', play[g] ? hm(play[g]) : '－'));
                 box.appendChild(row);
             });
+            { const row = mk('div', '', 'prof-game prof-home'); row.append(mk('span', '', 'prof-g', '🏠 ホーム'), mk('i', '', 'prof-bar prof-bar-none'), mk('span', '', 'prof-gv', ''), mk('span', '', 'prof-gt', play.home ? hm(play.home) : '－')); box.appendChild(row); } // 🏠 ホームにいた時間（2026-12-03）
             // 個人チャット
             if (p.online && !p.me && p.id && window.DM) {
                 const b = mk('button', '', 'prof-dm', '💌 個人チャット'); b.onclick = () => { const mm = document.getElementById('hub-popup'); if (mm) mm.classList.add('hidden'); DM.open(p.pid || p.id, p.name); };

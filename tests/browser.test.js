@@ -220,7 +220,7 @@ module.exports = async function browserTest() {
                 const ev = (t, o) => li.dispatchEvent(new PointerEvent(t, Object.assign({ pointerType: 'touch', bubbles: true }, o || {})));
                 ev('pointerdown'); ev('pointerup'); li.click(); await new Promise(r => setTimeout(r, 500));
                 const pop = document.getElementById('hub-popup');
-                const out = { show: !pop.classList.contains('hidden') && pop.dataset.kind === 'profile' && !!pop.querySelector('.prof-name') && pop.querySelectorAll('.prof-game').length === 9 && !!pop.querySelector('.prof-dm'), dm: !DM.isOpen() };
+                const out = { show: !pop.classList.contains('hidden') && pop.dataset.kind === 'profile' && !!pop.querySelector('.prof-name') && pop.querySelectorAll('.prof-game:not(.prof-home)').length === 9 && !!pop.querySelector('.prof-home') && !!pop.querySelector('.prof-dm'), dm: !DM.isOpen() };
                 pop.classList.add('hidden');
                 ev('pointerdown'); await new Promise(r => setTimeout(r, 650)); ev('pointerup'); li.click();
                 out.longOpen = DM.isOpen() && !!DM.cur; DM.close();
@@ -289,6 +289,17 @@ module.exports = async function browserTest() {
                 out.table = JSON.stringify(B.KICK['0>1']) === '[[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]]' && JSON.stringify(B.KICK_I['0>1']) === '[[0,0],[-2,0],[1,0],[-2,-1],[1,2]]';
                 return out; })()`);
             ok(r.ok5 && r.i && r.table, 'ブロック: 回転は SRS（かべけりの向きが正しい・180°回転にもかべけり） ' + JSON.stringify(r));
+        }
+        {
+            // B2B: むずかしい消し方（テトリス・Tスピン）を、ふつうの消し方をはさまずに続けたときだけ
+            const r = await A(`(() => { const B = BlockGame, out = [];
+                const g = new B.Game(3, {}); g.board.forEach(row => row.fill(0)); const H = g.board.length;
+                const fill = (k, hole) => { for (let y = 0; y < k; y++) for (let x = 0; x < 10; x++) g.board[H - 1 - y][x] = x === hole ? 0 : 'G'; };
+                const quad = () => { fill(4, 0); g.cur = { t: 'I', r: 1, x: -2, y: 10 }; g.hardDrop(); out.push(g.lastClear.n + ':' + g.lastClear.b2b); };
+                const single = () => { fill(1, 0); g.cur = { t: 'I', r: 1, x: -2, y: 10 }; g.hardDrop(); out.push(g.lastClear.n + ':' + g.lastClear.b2b); g.board.forEach(row => row.fill(0)); };
+                quad(); quad(); single(); quad();
+                return out.join(','); })()`);
+            ok(r === '4:false,4:true,1:false,4:false', 'ブロック: B2B は、テトリス・Tスピンを続けたときだけ付く ' + r);
         }
         {
             const r = await A(`(() => {
@@ -445,13 +456,13 @@ module.exports = async function browserTest() {
             // 🦄 キメラが同時に・🤖 自動の転生は前回の○%（1回目はしない）・🌟 特別なスキル（研究を2つ同時に・研究の予約）
             ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keep = JSON.stringify(s), keepT = localStorage.getItem('inamu_idle_tree'); s.chal = null; s.ev = null;
                 F.goldens.forEach(g => g.el.remove()); F.goldens = []; const gr = F.goldenRate; F.goldenRate = () => 6; F.spawnGolden(); out.multi = F.goldens.length === 3 && document.querySelectorAll('.if-goldx').length >= 3; F.catchGolden(F.goldens[1]); out.catch1 = F.goldens.length === 2; F.goldens.forEach(g => g.el.remove()); F.goldens = []; F.goldenRate = gr;
-                out.first = !F.autoOK(50, 0, 'rebP') && !F.autoOK(50, undefined, 'rebP'); s.auto.rebP = 150; out.pct = !F.autoOK(14, 10, 'rebP') && F.autoOK(15, 10, 'rebP');
+                s.auto.rebP = 100; out.first = F.autoOK(50, 0, 'rebP', 0) && F.autoOK(1, undefined, 'rebP', 0) && !F.autoOK(50, 0, 'rebP', 60) && F.autoOK(60, 0, 'rebP', 60) && !F.autoOK(0, 0, 'rebP', 0); s.auto.rebP = 150; out.pct = !F.autoOK(14, 10, 'rebP') && F.autoOK(15, 10, 'rebP');
                 const t = JSON.parse(keepT || '{}'); t.sp_lab2 = 1; t.sp_labq = 1; localStorage.setItem('inamu_idle_tree', JSON.stringify(t)); F._tree = null;
                 s.resCur = null; s.resMore = []; s.res = {}; s.resProg = {}; F.startResearch('prod'); F.startResearch('tap'); F.startResearch('golden'); out.two = F.activeRes().length === 2 && F.resSlots() === 2;
                 s.resCur.end = Date.now() - 1; F.tick(); out.queue = F.activeRes().length === 2 && s.res.prod === 1 && F.activeRes().some(c => c.id === 'prod');
                 out.tree = IdleFarm.DATA.STREE.filter(n => n.sp).length >= 12;
                 if (keepT === null) localStorage.removeItem('inamu_idle_tree'); else localStorage.setItem('inamu_idle_tree', keepT); F._tree = null;
-                F.s = JSON.parse(keep); return JSON.stringify(out); })()`).then(r => !/false/.test(r) && /^\{/.test(r)), '農園: キメラがよく来ると同時に何体も・自動の転生は前回の○%（1回目はしない）・特別なスキル（研究を2つ同時に・研究の予約）');
+                F.s = JSON.parse(keep); return JSON.stringify(out); })()`).then(r => !/false/.test(r) && /^\{/.test(r)), '農園: キメラがよく来ると同時に何体も・自動の転生は前回の○%（前回がないときは今持っている数の○%・0こでも動く）・特別なスキル（研究を2つ同時に・研究の予約）');
             // 🪐 新宇宙（4段目）・使わない通貨では強くならない
             ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keep = JSON.stringify(s); F.nextEvent = Infinity; s.ev = null; s.chal = null;
                 const m0 = F.allMult(); s.seeds += 1000; s.ears = (s.ears || 0) + 100; s.gems = (s.gems || 0) + 50; out.noBonus = Math.abs(F.allMult() - m0) < 1e-9;
@@ -520,7 +531,7 @@ module.exports = async function browserTest() {
             ok(await A(`(() => { let s = 0; for (const k of ['march', 'cola', 'secret', 'matsuri', 'neon']) for (let d = 0; d < 4; d++) for (const n of Music.chart(Music.SONGS[k], d).notes) s = (s * 31 + Math.round(n.t * 1000) + n.lane * 7 + n.type.length + (n.end ? Math.round(n.end * 1000) : 0)) % 1000000007; return s; })()`) === 396509533, 'リズム: 曲に楽器を足しても、譜面は前と同じ');
             ok(await A(`(() => { const c = Music.compose(Music.SONGS.matsuri).events; return ['koto', 'shime', 'kane', 'shami', 'harm'].every(ch => c.some(e => e.ch === ch)) && ['bell', 'harm', 'ghost', 'str'].every(ch => Music.compose(Music.SONGS.march).events.some(e => e.ch === ch)); })()`), 'リズム: 曲ごとに楽器が増えている（祭り: 琴・三味線・締太鼓・鉦・篠笛 / マーチ: グロッケン・クラリネット・小太鼓・ストリングス）');
             ok(await A(`(() => { Meta.openDaily(); const n = document.querySelectorAll('.daily-row').length; Meta.openAch('shogi'); const a = document.querySelectorAll('.ach-row').length; document.querySelector('#hub-popup button').click(); return n === 12 && a >= 18; })()`), 'デイリーは10個・将棋の実績が出る');
-            // 📅 ミッション: デイリー10個・ウィークリー7個（タブ）。デイリーを全部クリアすると、ウィークリーの「デイリーを3日」が進む
+            // 📅 ミッション: デイリー12個・ウィークリー8個（タブ）。デイリーを全部クリアすると、ウィークリーの「デイリーを3日」が進む
             ok(await A(`(() => { Meta.missionTab = 'daily'; Meta.openDaily(); const tabs = document.querySelectorAll('#hub-popup .daily-tabs button'); tabs[1].click();
                 const wk = document.querySelectorAll('#hub-popup .daily-row').length, title = document.querySelector('#hub-popup .hub-popup-title').textContent;
                 const W = Meta.dailyState('weekly'); const has = W.list.some(x => x.id === 'w_daily3'); const before = has ? W.list.find(x => x.id === 'w_daily3').prog : 0;
@@ -529,6 +540,12 @@ module.exports = async function browserTest() {
                 document.querySelector('#hub-popup button').click(); Meta.missionTab = 'daily';
                 return tabs.length === 2 && wk === 8 && /ミッション/.test(title) && !/デイリーミッション/.test(title) && after === before + (has ? 1 : 0) + (has ? 0 : 1) && Meta.dailyCount().n === 20 && !!document.querySelector('.daily-gift'); })()`), 'ミッション: デイリー（10個）とウィークリー（7個）のタブ・デイリーを全部クリアするとウィークリーが進む');
         }
+        // ⏱ 遊んだ時間: 1秒ごとにちゃんと数える（前は10秒に1秒しか増えなかった）・ブロック/リバーシも数える・ホームにいる時間も
+        ok(await A(`(() => { const M = Meta, cur = Presence.current; M.lastInput = Date.now();
+            Presence.current = () => 'home'; const h0 = M.playTime('home'), all0 = M.playTime(); for (let i = 0; i < 25; i++) M.tickPlay(); const home = M.playTime('home') - h0 === 25 && M.playTime() === all0;
+            Presence.current = () => 'block-solo'; const b0 = M.playTime('block'); for (let i = 0; i < 3; i++) M.tickPlay(); const blk = M.playTime('block') - b0 === 3;
+            const rv = (Presence.current = () => 'reversi-cpu', M.activeGame()) === 'reversi';
+            Presence.current = cur; return home && blk && rv && M.profile().play.home >= 0; })()`), '遊んだ時間: 1秒ずつ数える・ブロックとリバーシも・ホームにいる時間も');
         await A(`IdleFarm.close(); RhythmGame.open(); RhythmGame.songIdx = 0; RhythmGame.diff = 0; RhythmGame.start(); 1`);
         await A(`window.__rh = setInterval(() => { const R = RhythmGame, P = R.play; if (!P) return; const t = R.now(); for (const n of P.notes) if (!n.done && !n.holding && Math.abs(n.t - t) < 0.02) { R.hit(n.lane, n.type === 'flick'); if (n.type === 'hold') setTimeout(() => R.release(n.lane), (n.end - n.t) * 1000 + 30); } }, 8); 1`);
         await sleep(5000);
