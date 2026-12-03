@@ -416,9 +416,11 @@
         { id: 'farm_buy', text: '🌾 農園で働き手を20人雇う', target: 20, reward: 10, on: (g, t, d) => g === 'farm' && t === 'buy' ? d.n || 1 : 0 },
         { id: 'farm_gold', text: '🌾 シークレットキメラを1回つかまえる', target: 1, reward: 15, on: (g, t) => g === 'farm' && t === 'golden' ? 1 : 0 },
         { id: 'online', text: '🌐 オンラインでだれかと遊ぶ', target: 1, reward: 20, on: (g, t, d) => t === 'result' && d.mode === 'online' ? 1 : 0 },
-        { id: 'ach', text: '🏅 実績を1つ解除する', target: 1, reward: 20, on: (g, t) => t === 'ach' ? 1 : 0 }
+        { id: 'ach', text: '🏅 実績を1つ解除する', target: 1, reward: 20, on: (g, t) => t === 'ach' ? 1 : 0 },
+        { id: 'cl_night', text: '🏕 いなむ～で夜を1回守る', target: 1, reward: 20, on: (g, t, d) => g === 'colony' && t === 'result' && d.night ? 1 : 0 },
+        { id: 'bk_ultra', text: '🟦 ブロックのウルトラを最後まで遊ぶ', target: 1, reward: 15, on: (g, t, d) => g === 'block' && t === 'result' && d.mode === 'ultra' && d.done ? 1 : 0 }
     ];
-    const DAILY_N = 10, DAILY_BONUS = 100, DAILY_BONUS_COINS = 300;
+    const DAILY_N = 12, DAILY_BONUS = 150, DAILY_BONUS_COINS = 400; // 2026-12-03: デイリー12＋ウィークリー8＝20こ
     // 📆 ウィークリーミッション（2026-11-29）: 毎週月曜0時（日本時間）に新しい7個。デイリーより大きなめあてと、大きなごほうび
     const WEEKLY = [
         { id: 'w_play20', text: '🌍 どれかの世界で20回遊ぶ（試合・曲・ステージ）', target: 20, reward: 50, on: (g, t) => isResult(g, t) ? 1 : 0 },
@@ -435,9 +437,10 @@
         { id: 'w_farm_reb', text: '🌾 農園で5回転生する', target: 5, reward: 50, on: (g, t) => g === 'farm' && t === 'rebirth' ? 1 : 0 },
         { id: 'w_online', text: '🌐 オンラインでだれかと5回遊ぶ', target: 5, reward: 60, on: (g, t, d) => t === 'result' && d.mode === 'online' ? 1 : 0 },
         { id: 'w_ach', text: '🏅 実績を5つ解除する', target: 5, reward: 60, on: (g, t) => t === 'ach' ? 1 : 0 },
+        { id: 'w_cl_night', text: '🏕 いなむ～で夜を5回守る', target: 5, reward: 60, on: (g, t, d) => g === 'colony' && t === 'result' && d.night ? 1 : 0 },
         { id: 'w_daily3', text: '📅 デイリーミッションを3日、全部クリアする', target: 3, reward: 80, on: (g, t) => t === 'dailyBonus' ? 1 : 0 }
     ];
-    const WEEKLY_N = 7, WEEKLY_BONUS = 400, WEEKLY_BONUS_COINS = 1500;
+    const WEEKLY_N = 8, WEEKLY_BONUS = 1000, WEEKLY_BONUS_COINS = 4000; // ウィークリーを全部クリアのごほうびを大きく
     // ミッションの種類（デイリー・ウィークリー）。どちらも同じしくみ
     const MSETS = {
         daily: { key: K.daily, defs: MISSIONS, n: DAILY_N, bonus: DAILY_BONUS, coins: DAILY_BONUS_COINS, period: () => today(), name: 'デイリー', icon: '📅', when: '毎日0時（日本時間）', done: '今日は全部クリア！' },
@@ -510,6 +513,7 @@
                 D = { day: per, list, games: {}, sec: 0, bonus: false };
                 save(M.key, D);
             }
+            if (D.list.length < M.n) { const have = new Set(D.list.map(it => it.id)); M.defs.filter(m => !have.has(m.id)).slice(0, M.n - D.list.length).forEach(m => D.list.push({ id: m.id, prog: 0, done: false, claimed: false })); D.bonus = false; save(M.key, D); } // 数がふえたら足す
             if (D.list.some(it => !M.defs.some(m => m.id === it.id))) { // なくなったミッション（いなむーレジェンズ）を入れかえる
                 const have = new Set(D.list.map(it => it.id)), pool = M.defs.filter(m => !have.has(m.id));
                 D.list = D.list.map(it => M.defs.some(m => m.id === it.id) || !pool.length ? it : { id: pool.splice(0, 1)[0].id, prog: 0, done: false, claimed: false });
@@ -704,7 +708,16 @@
             box.appendChild(tabs);
             const ca = this.dailyCount('daily').claimable + this.dailyCount('weekly').claimable;
             if (ca) { const all = mk('button', 'daily-all', `📥 まとめて受け取る（${ca}こ・デイリーとウィークリー）`); all.onclick = () => this.claimAll(); box.appendChild(all); }
-            box.appendChild(mk('div', 'daily-note', `${M.when}に新しい${M.n}個。全部の世界で進む。1つクリアで🌟、全部受け取ると 🌟${M.bonus}＋👑${M.coins}（キング）`));
+            // 🎁 全部クリアのごほうび（2026-12-03: 上に出す・あと何こか見える）
+            { const got = D.list.filter(x => x.claimed).length, all = got === D.list.length;
+                const card = mk('div', 'daily-gift' + (D.bonus ? ' got' : all ? ' ready' : ''));
+                card.append(mk('div', 'daily-gift-ic', D.bonus ? '🎉' : '🎁'));
+                const tx = mk('div', 'daily-gift-t'); tx.append(mk('b', '', `${M.name}を全部クリアのごほうび`), mk('span', '', `🌟${M.bonus}＋👑${M.coins}（キングのコイン）`));
+                const gb = mk('i', 'daily-bar'); const gf = mk('i'); gf.style.width = Math.round(got / D.list.length * 100) + '%'; gb.appendChild(gf); tx.append(gb, mk('span', 'daily-num', D.bonus ? M.done : `受け取った ${got} / ${D.list.length}${all ? '' : `（あと ${D.list.length - got}こ）`}`));
+                card.appendChild(tx);
+                if (!D.bonus) { const gbtn = mk('button', 'daily-claim', all ? '受け取る' : '🔒'); gbtn.disabled = !all; gbtn.onclick = () => this.claimBonus(kind); card.appendChild(gbtn); }
+                box.appendChild(card); }
+            box.appendChild(mk('div', 'daily-note', `${M.when}に新しい${M.n}個。全部の世界で進む。1つクリアで🌟`));
             D.list.forEach(it => {
                 const def = M.defs.find(m => m.id === it.id); if (!def) return;
                 const row = mk('div', 'daily-row' + (it.claimed ? ' claimed' : it.done ? ' done' : ''));
@@ -715,10 +728,6 @@
                 const btn = mk('button', 'daily-claim', it.claimed ? '✅' : `🌟${def.reward}`); btn.disabled = !it.done || it.claimed; btn.onclick = () => this.claim(it.id, kind);
                 row.appendChild(btn); box.appendChild(row);
             });
-            const all = D.list.every(x => x.claimed);
-            const bonus = mk('button', 'daily-bonus' + (D.bonus ? ' got' : all ? ' ready' : ''), D.bonus ? `🎉 ${M.done}` : `🎁 全部クリアのごほうび 🌟${M.bonus}＋👑${M.coins}`);
-            bonus.disabled = D.bonus || !all; bonus.onclick = () => this.claimBonus(kind);
-            box.appendChild(bonus);
             return box;
         },
         openAch(game) {

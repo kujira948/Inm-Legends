@@ -519,7 +519,7 @@ module.exports = async function browserTest() {
             // 🎻 曲に楽器を足しても、譜面は前と同じ
             ok(await A(`(() => { let s = 0; for (const k of ['march', 'cola', 'secret', 'matsuri', 'neon']) for (let d = 0; d < 4; d++) for (const n of Music.chart(Music.SONGS[k], d).notes) s = (s * 31 + Math.round(n.t * 1000) + n.lane * 7 + n.type.length + (n.end ? Math.round(n.end * 1000) : 0)) % 1000000007; return s; })()`) === 396509533, 'リズム: 曲に楽器を足しても、譜面は前と同じ');
             ok(await A(`(() => { const c = Music.compose(Music.SONGS.matsuri).events; return ['koto', 'shime', 'kane', 'shami', 'harm'].every(ch => c.some(e => e.ch === ch)) && ['bell', 'harm', 'ghost', 'str'].every(ch => Music.compose(Music.SONGS.march).events.some(e => e.ch === ch)); })()`), 'リズム: 曲ごとに楽器が増えている（祭り: 琴・三味線・締太鼓・鉦・篠笛 / マーチ: グロッケン・クラリネット・小太鼓・ストリングス）');
-            ok(await A(`(() => { Meta.openDaily(); const n = document.querySelectorAll('.daily-row').length; Meta.openAch('shogi'); const a = document.querySelectorAll('.ach-row').length; document.querySelector('#hub-popup button').click(); return n === 10 && a >= 18; })()`), 'デイリーは10個・将棋の実績が出る');
+            ok(await A(`(() => { Meta.openDaily(); const n = document.querySelectorAll('.daily-row').length; Meta.openAch('shogi'); const a = document.querySelectorAll('.ach-row').length; document.querySelector('#hub-popup button').click(); return n === 12 && a >= 18; })()`), 'デイリーは10個・将棋の実績が出る');
             // 📅 ミッション: デイリー10個・ウィークリー7個（タブ）。デイリーを全部クリアすると、ウィークリーの「デイリーを3日」が進む
             ok(await A(`(() => { Meta.missionTab = 'daily'; Meta.openDaily(); const tabs = document.querySelectorAll('#hub-popup .daily-tabs button'); tabs[1].click();
                 const wk = document.querySelectorAll('#hub-popup .daily-row').length, title = document.querySelector('#hub-popup .hub-popup-title').textContent;
@@ -527,7 +527,7 @@ module.exports = async function browserTest() {
                 const D = Meta.dailyState(); D.list.forEach(x => { x.done = true; x.claimed = true; }); localStorage.setItem('inamu_daily', JSON.stringify(D)); Meta.claimBonus();
                 const after = has ? Meta.dailyState('weekly').list.find(x => x.id === 'w_daily3').prog : 1;
                 document.querySelector('#hub-popup button').click(); Meta.missionTab = 'daily';
-                return tabs.length === 2 && wk === 7 && /ミッション/.test(title) && !/デイリーミッション/.test(title) && after === before + (has ? 1 : 0) + (has ? 0 : 1) && Meta.dailyCount().n === 17; })()`), 'ミッション: デイリー（10個）とウィークリー（7個）のタブ・デイリーを全部クリアするとウィークリーが進む');
+                return tabs.length === 2 && wk === 8 && /ミッション/.test(title) && !/デイリーミッション/.test(title) && after === before + (has ? 1 : 0) + (has ? 0 : 1) && Meta.dailyCount().n === 20 && !!document.querySelector('.daily-gift'); })()`), 'ミッション: デイリー（10個）とウィークリー（7個）のタブ・デイリーを全部クリアするとウィークリーが進む');
         }
         await A(`IdleFarm.close(); RhythmGame.open(); RhythmGame.songIdx = 0; RhythmGame.diff = 0; RhythmGame.start(); 1`);
         await A(`window.__rh = setInterval(() => { const R = RhythmGame, P = R.play; if (!P) return; const t = R.now(); for (const n of P.notes) if (!n.done && !n.holding && Math.abs(n.t - t) < 0.02) { R.hit(n.lane, n.type === 'flick'); if (n.type === 'hold') setTimeout(() => R.release(n.lane), (n.end - n.t) * 1000 + 30); } }, 8); 1`);

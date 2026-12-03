@@ -27,7 +27,7 @@
                 { text: 'ためしに「🟦 ブロック」を選んでみよう！（スマホは「🌍 世界を選ぶ」を押してから）', target: '.hub-item[data-id="block"], .hub-bar-btn', check: () => window.Hub && Hub.current === 'block' },
                 { text: 'まん中が、その世界のホームになった。「▶ 遊ぶ」で始める。下はその世界の記録。キング・農園・いなむ～には 🎓 チュートリアルもあるよ。', target: '.hub-btns', next: true, enter: () => { try { Hub.closeDrawer(); } catch (e) {} } },
                 { text: '🌟 スター: 遊ぶ・ミッション・実績でもらえる。右上に今の数が出ているよ。', target: '#top-right .tr-stars', next: true },
-                { text: '📅 ミッション: 毎日10こ・毎週7こ。クリアするとスター。「📥 まとめて受け取る」で全部いっぺんに受け取れる。', next: true, enter: () => { try { Meta.openDaily('daily'); } catch (e) {} } },
+                { text: '📅 ミッション: 毎日12こ・毎週8こ。クリアするとスター。全部クリアすると 🎁 大きなごほうび。「📥 まとめて受け取る」で全部いっぺんに受け取れる。', next: true, enter: () => { try { Meta.openDaily('daily'); } catch (e) {} } },
                 { text: '🏅 実績: 世界ごとに目標がたくさん。とるとスターがもらえる。右上のメダルから見られる。', target: '#top-right .tr-ach', next: true, enter: closePopup },
                 { text: '🎨 スキン: スターで見た目を変えられる（強さは同じ）。右上のパレットを押してみよう！', target: '#top-right .tr-skin', check: () => popupOpen('skins') },
                 { text: '駒・石・牌・ミノ・ノーツ・チェスの盤・キングのユニット・ホームの背景がある。リズムは「👀 試着」で1曲ためせる。見たら ✕ でとじよう。', target: '#hub-popup .hub-popup-title button', check: () => !popupOpen() },
