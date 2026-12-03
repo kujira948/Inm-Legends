@@ -3028,3 +3028,17 @@ body:has(.mg-root:not([hidden])) #skin-amb { visibility: hidden; }
 
 /* 🥤 いなむーレジェンズは遊べなくした（2026-12-02）: そのゲームだけの設定・ボタンはかくす（中身は残す） */
 .inamu-only { display: none !important; }
+
+/* 🏠 ホームの透明度（2026-12-03・Skins.homeSee）: 背景のスキンをつけているとき、ホームのうしろがどれくらい見えるか。--home-see は 0〜0.9（はじめは 0.2） */
+:root { --home-see: 0.2; }
+body.sk-home #menu.overlay { background: rgba(8, 10, 18, calc(0.95 * (1 - var(--home-see)))); }
+body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - var(--home-see)))) !important; backdrop-filter: none; }
+.home-see-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: #ddd; margin: 4px 0; }
+.home-see-row input { flex: 1; min-width: 80px; cursor: pointer; }
+.home-see-row b { min-width: 36px; text-align: right; color: #ffd94a; }
+.sk-note { font-size: 0.7rem; color: #9fb0d0; margin: -2px 0 6px; }
+
+/* 🏰 キング: 選んでいるユニットをわかりやすく（2026-12-03） */
+.td-unit.on { border-color: #ffd700; background: #5a4a10; box-shadow: 0 0 0 2px rgba(255, 215, 0, 0.5), 0 0 14px rgba(255, 215, 0, 0.8); transform: translateY(-3px); }
+.td-unit.on::after { content: '選択中'; position: absolute; left: 50%; bottom: -2px; transform: translate(-50%, 50%); background: #ffd700; color: #2a2000; font-size: 0.55rem; font-weight: bold; border-radius: 6px; padding: 0 4px; white-space: nowrap; }
+#td-bar { padding-top: 8px; padding-bottom: 10px; }

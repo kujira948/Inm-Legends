@@ -168,7 +168,7 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         const t = ws.userToken, d = t && Store.getUser(t);
         const no = text => { send(ws, { type: 'fb_res', ok: false, text }); return true; };
         if (!d) return no('サーバーにつながってから送ってください。');
-        const text = String(data.text || '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, 500);
+        const text = String(data.text || '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, 5000); // 📮 5000文字まで（2026-12-03）
         if (text.length < 2) return no('意見を書いてください。');
         const now = Date.now(), day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
         if (ws.lastFb && now - ws.lastFb < FB_GAP_MS) return no('続けて送れません。少し待ってください。');

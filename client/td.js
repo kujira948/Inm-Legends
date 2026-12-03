@@ -38,7 +38,8 @@
     const ELEM_X = { good: 2, bad: 0.4 };
     // 💧 マナ（2026-11-29: きびしく）: 敵をたおしたときのマナの倍率・合成1回の攻撃の倍率
     //   TUNE: kill たおしたとき（敵の reward × これ）・regen 1秒に・bonus ウェーブを守ったとき（a + b × ウェーブ）・interest 利子（最大 imax）・lvx 合成1回の攻撃の倍率
-    const TUNE = { kill: 0.8, regen: 0.55, bonus: [8, 1.4], interest: 0.03, imax: 15, lvx: 1.8 };
+    const TUNE = { kill: 1.6, regen: 0, // 💧 2026-12-03: 時間でマナはたまらない。かわりに たおしたときのマナを 0.8 → 1.6 に
+         bonus: [8, 1.4], interest: 0.03, imax: 15, lvx: 1.8 };
     // そのユニット（spec）が、その属性の敵に与えるダメージの倍率
     const elMul = (sp, el) => (sp.good || []).includes(el) ? ELEM_X.good : (sp.bad || []).includes(el) ? ELEM_X.bad : 1;
     // かべ（block）が、その属性の敵から受けるダメージの倍率（強い相手からは半分・弱い相手からは2倍）
@@ -65,7 +66,9 @@
         swarm: { name: 'つぶ', shape: 'dot', hp: 0.3, speed: 1.35, armor: 0, reward: 1, size: 0.42 },
         crow: { name: 'ひらひら', shape: 'kite', hp: 0.7, speed: 1.55, armor: 0, reward: 3, size: 0.6, fly: true },
         healer: { name: 'たすけ十字', shape: 'plus', hp: 1.3, speed: 0.85, armor: 1, reward: 3, size: 0.64, heal: true },
-        boss: { name: '図形の大王', shape: 'star8', hp: 18, speed: 0.46, armor: 6, reward: 40, size: 1.15, lives: 5 }
+        boss: { name: '図形の大王', shape: 'star8', hp: 18, speed: 0.46, armor: 6, reward: 40, size: 1.15, lives: 5 },
+        split: { name: 'ぶんれつ', shape: 'hex', hp: 1.3, speed: 0.95, armor: 0, reward: 2, size: 0.66, split: true }, // たおすと「つぶ」2つにわかれる
+        mini: { name: '親衛隊長', shape: 'star', hp: 7, speed: 0.6, armor: 4, reward: 12, size: 0.95, lives: 2 }
     };
     const SKILLS = [
         { id: 'thunder', icon: '⚡', name: '雷', cd: 30, desc: 'タップした場所に雷。まわりの敵に大ダメージ、少し止める（属性なし）' },
@@ -252,6 +255,15 @@
     //   kind: shoot 撃つ / pulse まわり全部 / shell 放物線で爆発（空には当たらない）/ laser 一直線 / aura まわりを強く / block 道のかべ
     //   good: 強い属性（×2）・bad: 弱い属性（×0.4）。かべは good の敵からのダメージが半分・bad の敵からは2倍
     //   cost: マナ・rar: レア度（ガチャ）。snipe: 一番強い敵をねらう・burst: 連射・chain: はねる・splash: まわりにも・poison: 毒・slow: おそく
+    // 🎲 形のあるウェーブ（2026-12-03・途中から単調にならないように）
+    const WAVE_THEMES = [
+        { id: 'swarm', name: '🐝 大群', make: (w, n) => Array.from({ length: Math.round(n * 2.2) }, () => 'swarm') },
+        { id: 'sky', name: '🪶 空の群れ', make: (w, n) => Array.from({ length: n }, (_, i) => i % 4 === 3 ? 'fast' : 'crow') },
+        { id: 'iron', name: '🛡 鉄の行進', make: (w, n) => Array.from({ length: Math.ceil(n * 0.6) }, (_, i) => i % 3 === 2 ? 'healer' : 'tank') },
+        { id: 'rush', name: '⚡ 突撃', make: (w, n) => Array.from({ length: Math.round(n * 1.2) }, (_, i) => i % 5 === 4 ? 'normal' : 'fast') },
+        { id: 'split', name: '🧩 ぶんれつ', make: (w, n) => Array.from({ length: Math.ceil(n * 0.7) }, (_, i) => i % 3 === 2 ? 'normal' : 'split') },
+        { id: 'guard', name: '👑 親衛隊', make: (w, n) => ['mini'].concat(Array.from({ length: Math.ceil(n * 0.6) }, (_, i) => i % 2 ? 'tank' : 'normal'), w >= 20 ? ['mini'] : []) }
+    ];
     const UNITS = {
         TRI_FIRE: { name: 'ほのおの三角', shape: 'tri', el: 'fire', rar: 1, kind: 'shoot', cost: 45, dmg: 13, cd: 1.0, range: 3, good: ['grass'], bad: ['water'], sound: 'rice', desc: '火の玉を撃つ' },
         DIA_WATER: { name: 'みずのひし形', shape: 'diamond', el: 'water', rar: 1, kind: 'shoot', cost: 45, dmg: 13, cd: 1.0, range: 3, good: ['fire'], bad: ['grass'], sound: 'rice', desc: '水の弾を撃つ' },
@@ -302,7 +314,7 @@
         { id: 'spd', icon: '⚡', name: '攻撃の速さ', desc: '全部の塔の攻撃の速さ', max: 15, base: 150, fmt: l => `+${l * 4}%` },
         { id: 'range', icon: '🎯', name: '射程', desc: '全部の塔のとどく広さ', max: 10, base: 180, fmt: l => `+${(l * 0.05).toFixed(2)}マス` },
         { id: 'mana', icon: '💧', name: 'はじめのマナ', desc: 'ステージの最初にあるマナ', max: 10, base: 100, fmt: l => `+${l * 8}` },
-        { id: 'regen', icon: '🌊', name: 'マナの増え方', desc: '1秒ごとに増えるマナ', max: 10, base: 160, fmt: l => `+${(l * 0.06).toFixed(2)}/秒` },
+        { id: 'regen', icon: '🌊', name: 'マナのしずく', desc: '敵をたおしたときのマナ', max: 10, base: 160, fmt: l => `+${l * 8}%` }, // 2026-12-03: 時間でたまるマナはなくしたので、たおしたときのマナに
         { id: 'castle', icon: '🏰', name: '城のHP', desc: '城のHP（最大）', max: 10, base: 140, fmt: l => `+${l}` },
         { id: 'skill', icon: '👑', name: 'スキルの回復', desc: '王様のスキルが使えるまでの時間', max: 10, base: 200, fmt: l => `-${l * 4}%` }
     ];
@@ -315,8 +327,8 @@
     const unitCost = lv => ({ coins: Math.round(60 * Math.pow(1.45, lv)), shards: lv + 1 });
     const rewardMult = mapIdx => STAGE_MULT[(MAPS[mapIdx] || MAPS[0]).lv] || 1;
     // ステージの報酬（👑）: ウェーブを守るごと・クリア・はじめてのクリア・はじめての★3
-    const waveCoins = (w, mult) => Math.round((3 + w * 0.6) * mult);
-    const clearCoins = mult => ({ clear: Math.round(150 * mult), first: Math.round(250 * mult), star3: Math.round(150 * mult) });
+    const waveCoins = (w, mult) => Math.round((3 + w * 0.6) * mult * 1.2); // 👑 2026-12-03: コイン 1.2倍
+    const clearCoins = mult => ({ clear: Math.round(150 * mult * 1.2), first: Math.round(250 * mult * 1.2), star3: Math.round(150 * mult * 1.2) }); // 👑 1.2倍
     const IMG = {};
     function unitImg(key) {
         const d = window.Skins && Skins.kingSkin && Skins.kingSkin(key), ik = key + (d ? ':' + d.st : '');
@@ -416,11 +428,11 @@
             $('td-btn-start').onclick = () => { if (!this.unlocked(this.mapIdx)) { err(); return; } this.start(); };
             $('td-btn-room').onclick = () => { this.close(); if (window.RoomsUI) RoomsUI.openFor('king'); };
             $('td-btn-close').onclick = () => this.close();
-            $('td-btn-help').onclick = () => this.dialog('📖 遊び方', '敵（図形の軍団）は道を通って城をねらってくる。城にたどり着かれると城のHPが減り、0になると負け。\n\n下の一覧からユニットを選び、草の上をタップして置く（かべは道の上）。置いた塔をタップすると、合成（強化）・売却ができる。同じユニットを重ねて置いても合成。\n\n🔥💧🌿✨🌑 属性: 強い相手に×2、弱い相手に×0.4。\n🔥→🌿→💧→🔥　✨⇄🌑\n「次のウェーブ」で敵の属性を見て選ぼう。\n\n王様のスキル: ⚡ 雷（ボタンを押してから場所をタップ）、💚 城の修理、⏸ 時間停止。\n\nマナ: 時間・敵をたおす・ウェーブを守ると増える。ウェーブの終わりに、ためたマナの3%が利子でもらえる。30ウェーブ守ればクリア！\n\n🗺 マップには難しさ（★1〜★5）がある。前のマップをクリアすると、次のマップが開く。\n👑 コイン: ウェーブを守るたびと、クリアでもらえる（難しいマップほど多い）。\n🎰 ガチャでユニットが仲間に。持っているユニットが出たら 🧩かけら。\n📖 図鑑でユニットを強化・デッキ（6体まで）を決める。⬆ 強化で全部の塔や城を強くできる。', [['OK', () => {}]]);
+            $('td-btn-help').onclick = () => this.dialog('📖 遊び方', '敵（図形の軍団）は道を通って城をねらってくる。城にたどり着かれると城のHPが減り、0になると負け。\n💧 マナは、敵をたおしたとき・ウェーブを守ったときにもらえる（時間ではたまらない）。\n\n下の一覧からユニットを選び、草の上をタップして置く（かべは道の上）。置いた塔をタップすると、合成（強化）・売却ができる。同じユニットを重ねて置いても合成。\n\n🔥💧🌿✨🌑 属性: 強い相手に×2、弱い相手に×0.4。\n🔥→🌿→💧→🔥　✨⇄🌑\n「次のウェーブ」で敵の属性を見て選ぼう。\n\n王様のスキル: ⚡ 雷（ボタンを押してから場所をタップ）、💚 城の修理、⏸ 時間停止。\n\nマナ: 時間・敵をたおす・ウェーブを守ると増える。ウェーブの終わりに、ためたマナの3%が利子でもらえる。30ウェーブ守ればクリア！\n\n🗺 マップには難しさ（★1〜★5）がある。前のマップをクリアすると、次のマップが開く。\n👑 コイン: ウェーブを守るたびと、クリアでもらえる（難しいマップほど多い）。\n🎰 ガチャでユニットが仲間に。持っているユニットが出たら 🧩かけら。\n📖 図鑑でユニットを強化・デッキ（6体まで）を決める。⬆ 強化で全部の塔や城を強くできる。', [['OK', () => {}]]);
             $('td-btn-exit').onclick = () => this.net ? this.dialog('部屋の対戦をぬけますか？', this.net.mode === 'vs' ? 'ぬけると負けになります。' : (this.net.host ? 'あなたは部屋を作った人なので、ぬけるとみんなの遊びが終わります。' : ''), [['ぬける', () => { this.leaveNet(); this.toSetup(); }], ['続ける', () => {}]])
                 : this.dialog('ステージをやめますか？', this.st ? `👑 ここまでのコイン +${this.st.earned}（もうもらっています）` : '', [['やめる', () => this.toSetup()], ['続ける', () => {}]]);
             $('td-btn-wave').onclick = () => this.nextWave(true);
-            $('td-btn-speed').onclick = () => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 3 : 1; $('td-btn-speed').textContent = '×' + this.speed; };
+            $('td-btn-speed').onclick = () => { this.speed = { 1: 2, 2: 4, 4: 8 }[this.speed] || 1; $('td-btn-speed').textContent = '×' + this.speed; }; // ⏩ ×1・×2・×4・×8
             $('td-btn-pause').onclick = () => this.togglePause();
             this.el.canvas.addEventListener('click', e => this.clickCanvas(e));
             window.addEventListener('keydown', e => { if (this.isOpen() && this.st && !this.net && !this.el.game.hidden && (e.key === 'p' || e.key === 'P')) this.togglePause(); });
@@ -731,7 +743,7 @@
             const deco = [];
             for (let i = 0; i < 26; i++) { const gx = Math.floor(Math.random() * GW), gy = Math.floor(Math.random() * GH); if (!pathCells.has(gx + ',' + gy)) deco.push({ x: gx + 0.15 + Math.random() * 0.7, y: gy + 0.15 + Math.random() * 0.7, c: Math.floor(Math.random() * 3) }); }
             // ✨ スキンのつぶ: マップの上を、ずっと少しずつ（雪・火の粉・おかし・ネオン）
-            this.st = { map, D, theme: THEMES[map.theme], pathCells, pts, segLen, total, deco, wave: 0, lives: D.lives + (g.castle || 0), maxLives: D.lives + (g.castle || 0), mana: D.mana + 8 * (g.mana || 0), regen: TUNE.regen + 0.06 * (g.regen || 0), cdMul: 1 - 0.04 * (g.skill || 0), mult: rewardMult(this.mapIdx), earned: 0, deck: M.deck.slice(), ulv: Object.fromEntries(M.deck.map(k => [k, (M.units[k] || {}).lv || 0])), gups: { ...g }, towers: [], enemies: [], shots: [], fx: [], parts: [], nums: [], spawnQ: [], spawnT: 0, sel: null, pick: null, over: false, time: 0, waveActive: false, auto: 8, cleared: false, paused: false, skillCd: { thunder: 0, repair: 0, stop: 0 }, aiming: null, stopT: 0, shake: 0, castleFlash: 0, kills: 0, weakKills: 0 };
+            this.st = { map, D, theme: THEMES[map.theme], pathCells, pts, segLen, total, deco, wave: 0, lives: D.lives + (g.castle || 0), maxLives: D.lives + (g.castle || 0), mana: D.mana + 8 * (g.mana || 0), regen: 0, cdMul: 1 - 0.04 * (g.skill || 0), mult: rewardMult(this.mapIdx), earned: 0, deck: M.deck.slice(), ulv: Object.fromEntries(M.deck.map(k => [k, (M.units[k] || {}).lv || 0])), gups: { ...g }, towers: [], enemies: [], shots: [], fx: [], parts: [], nums: [], spawnQ: [], spawnT: 0, sel: null, pick: null, over: false, time: 0, waveActive: false, auto: 8, cleared: false, paused: false, skillCd: { thunder: 0, repair: 0, stop: 0 }, aiming: null, stopT: 0, shake: 0, castleFlash: 0, kills: 0, weakKills: 0 };
             this.speed = 1; this.el.root.querySelector('#td-btn-speed').textContent = '×1';
             this.el.root.querySelector('#td-btn-pause').textContent = '⏸';
             this.el.root.querySelector('#td-btn-speed').hidden = !!this.net; this.el.root.querySelector('#td-btn-pause').hidden = !!this.net;
@@ -813,10 +825,13 @@
         toast(t) { if (typeof Progress !== 'undefined' && Progress.toast) Progress.toast(t, true); else this.banner(t); },
 
         // ---------------- ウェーブ ----------------
+        // ウェーブ7からは、3回に2回くらい「形のあるウェーブ」（決まった順番なので、次のウェーブの見本と同じ）
+        waveTheme(w) { if (w < 7 || w % 10 === 0 || w % 3 === 1) return null; return WAVE_THEMES[(w * 5 + Math.floor(w / 10)) % WAVE_THEMES.length]; },
         waveList(w) {
             const list = [];
             if (w % 10 === 0) { list.push('boss'); for (let i = 0; i < w / 2; i++) list.push(i % 3 ? 'normal' : 'fast'); return list; }
             const n = 6 + Math.floor(w * 0.9);
+            const th = this.waveTheme(w); if (th) return th.make(w, n);
             for (let i = 0; i < n; i++) {
                 let t = 'normal';
                 if (w >= 3 && i % 4 === 1) t = 'fast';
@@ -840,7 +855,8 @@
             const st = this.st, N = this.el.next; N.innerHTML = '';
             const w = st.wave + 1, list = this.waveList(w), cnt = {};
             list.forEach((t, i) => { const k = t + ':' + this.waveEl(w, i, t); cnt[k] = (cnt[k] || 0) + 1; });
-            const lab = document.createElement('span'); lab.className = 'td-next-lab'; lab.textContent = `次のウェーブ ${w}${w % 10 === 0 ? '（⚠ ボス）' : ''}:`; N.appendChild(lab);
+            const th = this.waveTheme(w);
+            const lab = document.createElement('span'); lab.className = 'td-next-lab'; lab.textContent = `次のウェーブ ${w}${w % 10 === 0 ? '（⚠ ボス）' : th ? `（${th.name}）` : ''}:`; N.appendChild(lab);
             for (const key in cnt) {
                 const [t, el] = key.split(':');
                 const s = document.createElement('span'); s.className = 'td-next-e' + (t === 'boss' ? ' boss' : ''); s.style.borderColor = ELEM[el].col;
@@ -859,9 +875,9 @@
             st.wave++;
             const w = st.wave, hp = this.waveHp(w);
             st.spawnQ = this.waveList(w).map((t, i) => ({ t, hp, el: this.waveEl(w, i, t) }));
-            st.spawnT = 0; st.waveActive = true; st.auto = 10;
+            st.spawnT = 0; st.waveActive = true; st.auto = 4; // 次のウェーブまで4秒（前は10秒）
             if (w % 10 === 0) { const bel = st.spawnQ[0].el; snd('boss', { gap: 0 }); this.banner(`⚠ ウェーブ ${w}: ${ELEM[bel].icon}${ELEM[bel].name}の 図形の大王 が来る！`); st.shake = 0.6; }
-            else { snd('wave', { gap: 0 }); this.banner(`ウェーブ ${w}`); }
+            else { const th = this.waveTheme(w); snd('wave', { gap: 0 }); this.banner(`ウェーブ ${w}${th ? '：' + th.name : ''}`); }
             this.renderNext();
         },
         posAt(d) {
@@ -1015,7 +1031,8 @@
             for (const e of st.enemies) if (e.hp <= 0 && !e.escaped && !e.counted) {
                 e.counted = true; st.kills++;
                 if ((e.lastMul || 1) > 1) st.weakKills++;
-                const rw = Math.max(1, Math.round((ENEMY[e.t].reward + Math.floor(st.wave / 10)) * TUNE.kill * st.D.reward));
+                const rw = Math.max(1, Math.round((ENEMY[e.t].reward + Math.floor(st.wave / 10)) * TUNE.kill * st.D.reward * (1 + 0.08 * ((st.gups && st.gups.regen) || 0))));
+                if (ENEMY[e.t].split) for (let k = 0; k < 2; k++) this.spawn('swarm', e.max * 0.3, Math.max(0, e.d - k * 0.25), e.el); // 🧩 ぶんれつ: 2つにわかれる
                 if (st.pm) st.pm.forEach((m, i) => { st.pm[i] += rw; }); else st.mana += rw;
                 this.float(e.x, e.y - 0.3, `+💧${rw}`, '#9fe8ff');
                 this.burst(e.x, e.y, e.t === 'boss' ? '#ff5f6d' : ELEM[e.el].col, e.t === 'boss' ? 40 : 10);
@@ -1109,7 +1126,7 @@
                 const sp = this.specs[st.pick];
                 if (here) {
                     if (here.key === st.pick) { this.upgrade(here); return; }
-                    this.say('ここにはもう置いてあります。'); err(); return;
+                    st.pick = null; st.sel = here; this.renderBar(); this.renderPanel(); this.say(`${unitDef(here.key).name}（Lv${here.lv}）を選びました`); return;
                 }
                 if ((sp.kind === 'block') !== onPath) { this.say(sp.kind === 'block' ? 'かべは道の上に置きます。' : '道の上には置けません（かべだけ置けます）。'); err(); return; }
                 if (st.mana < sp.cost) { this.say('💧マナが足りません。'); err(); return; }
@@ -1210,6 +1227,12 @@
             x.imageSmoothingEnabled = true;
             const sel = st.sel;
             if (sel && sel.spec.range) { x.strokeStyle = 'rgba(255,255,255,0.7)'; x.setLineDash([6, 4]); x.beginPath(); x.arc(X(sel.x + 0.5, sel.y + 0.5), Y(sel.x + 0.5, sel.y + 0.5), (sel.spec.range + (sel.lv - 1) * 0.2) * cs, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
+            // 🟩 ユニットを選んでいるとき: 置ける場所をうすく光らせる
+            if (st.pick && this.specs[st.pick]) {
+                const blk = this.specs[st.pick].kind === 'block', pul = 0.2 + 0.1 * Math.sin(performance.now() / 200);
+                x.fillStyle = blk ? `rgba(255,210,90,${pul})` : `rgba(255,255,255,${pul})`;
+                for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) { if (st.pathCells.has(gx + ',' + gy) !== blk) continue; if (st.towers.some(t => t.x === gx && t.y === gy)) continue; x.fillRect(X(gx, gy) + 1, Y(gx, gy) + 1, cs - 2, cs - 2); }
+            }
             // 塔
             for (const t of st.towers) {
                 const s = unitSkinSprite(t.key, Math.floor(st.time * 9 + t.x * 3 + t.y * 5)), tx = X(t.x, t.y), ty = Y(t.x, t.y); // 🎨 スキンがあれば動く絵
@@ -1461,7 +1484,7 @@
                     } else {
                         const win = d.winner === N.seat;
                         try { if (window.SoundManager) SoundManager.sfx('ui', win ? 'win' : 'lose', { gap: 0 }); } catch (e) {}
-                        if (win) this.addCoins(Math.round(50 * st.mult));
+                        if (win) this.addCoins(Math.round(50 * st.mult * 1.2));
                         this.dialog(win ? '🏆 あなたの勝ち！' : d.winner >= 0 ? `🏆 ${N.names[d.winner]} の勝ち` : '引き分け', `ウェーブ ${st.wave}・たおした敵 ${st.kills}体${win ? `
 👑 勝ったボーナス +${Math.round(50 * st.mult)}` : ''}`, back);
                     }

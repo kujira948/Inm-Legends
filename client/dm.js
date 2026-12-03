@@ -186,7 +186,7 @@
 
     // =====================================================================
     // 📮 意見箱（2026-11-30）: 不具合・要望・その他を、権限のある人（管理者・副管理者・モデレーター）に直接送る
-    //   送る: { type: 'feedback', cat, text }（500文字まで・30秒に1回・1日10回まで）→ サーバー（admin-tools.js）
+    //   送る: { type: 'feedback', cat, text }（5000文字まで・30秒に1回・1日10回まで）→ サーバー（admin-tools.js）
     //   権限のある人には fb_new が届き、💌 個人チャットに「📮 名前」として出る（そのまま返事もできる。相手がオンラインなら届く）
     //   🛠 開発者のツールの「📮 意見箱」タブに一覧がある
     // =====================================================================
@@ -205,10 +205,10 @@
             B.appendChild(mkE('div', 'fb-lead', '管理する人に、直接とどきます（ほかの人には見えません）'));
             const cats = mkE('div', 'fb-cats');
             FB_CATS.forEach(([k, l]) => { const b = mkE('button', 'fb-cat' + (k === this.cat ? ' on' : ''), l); b.onclick = () => { this.cat = k; this.render(); }; cats.appendChild(b); });
-            const ta = mkE('textarea', 'fb-text'); ta.maxLength = 500; ta.rows = 5; ta.value = this.draft;
+            const ta = mkE('textarea', 'fb-text'); ta.maxLength = 5000; ta.rows = 7; ta.value = this.draft;
             ta.placeholder = this.cat === 'bug' ? 'どの世界で、何をしたら、どうなったか' : this.cat === 'idea' ? 'こうしてほしい・こんなものがほしい' : this.cat === 'review' ? '遊んでみての感想（よかったところ・もっとこうなるとうれしいところ）' : '感想など';
-            const cnt = mkE('div', 'fb-count', `${ta.value.length} / 500`);
-            ta.oninput = () => { this.draft = ta.value; cnt.textContent = `${ta.value.length} / 500`; };
+            const cnt = mkE('div', 'fb-count', `${ta.value.length} / 5000`);
+            ta.oninput = () => { this.draft = ta.value; cnt.textContent = `${ta.value.length} / 5000`; };
             const send = mkE('button', 'fb-send', this.sending ? '送っています…' : '📮 送る'); send.disabled = this.sending;
             send.onclick = () => this.send();
             this.msgEl = mkE('div', 'fb-msg', this.msg || '');

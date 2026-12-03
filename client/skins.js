@@ -360,7 +360,7 @@
         },
         // 自分の画面だけで決まるもの（ブロックの自分の盤・リズム）。駒・石・牌は、ゲームが席ごとに Skins.on / 相手のスキンを見る
         apply(game) {
-            const d = this.data(game);
+            const id = this.on(game), d = this.data(game); // id: ホームの背景の場面（2026-12-03: これがなくて途中で止まり、すけない・動かなかった）
             try {
                 if (game === 'home') {
                     // 🏠 奥の背景: ゆっくり動く絵（#skin-bg）＋ 専用のつぶ（奥のキャンバス）。ホームの画面（#menu）は、すけるように（styles.css）
@@ -368,6 +368,7 @@
                     if (d && d.img) { if (!bg) { bg = document.createElement('div'); bg.id = 'skin-bg'; document.body.prepend(bg); } bg.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)), url(${d.img})`; bg.dataset.sk = id; }
                     else if (bg) bg.remove();
                     document.body.classList.toggle('sk-home', !!(d && d.img));
+                    this.homeSee();
                     const home = () => document.querySelector('.mg-root:not([hidden])') ? false : { left: 0, top: 0, right: innerWidth, bottom: innerHeight, width: innerWidth, height: innerHeight };
                     FX.ambient('home', d && d.img && id !== 'fireworks' ? THEME['home:' + id] : null, home, 2.2, true);
                     FX.scene = d && d.img ? { id, on: () => !!home() } : null; // 場面ごとの動き（花火は打ち上げも、ここで）
@@ -379,6 +380,19 @@
             } catch (e) {}
         },
         applyAll() { ORDER.forEach(g => this.apply(g)); },
+        // 🏠 ホームの透明度（背景のスキンをつけているとき、うしろがどれくらい見えるか）。0〜90%・はじめは20%
+        homeSeeVal() { try { const v = localStorage.getItem('inamu_home_see'); return v === null ? 20 : Math.max(0, Math.min(90, +v || 0)); } catch (e) { return 20; } },
+        homeSee(v) {
+            if (v !== undefined) try { localStorage.setItem('inamu_home_see', String(v)); } catch (e) {}
+            const t = this.homeSeeVal() / 100; document.documentElement.style.setProperty('--home-see', t);
+            document.querySelectorAll('.home-see-val').forEach(e => { e.textContent = Math.round(t * 100) + '%'; });
+            document.querySelectorAll('.home-see-range').forEach(e => { if (+e.value !== Math.round(t * 100)) e.value = Math.round(t * 100); });
+        },
+        homeSeeRow() {
+            const row = mk('div', 'home-see-row'); row.append(mk('span', '', '🏠 ホームの透明度'));
+            const r = mk('input', 'home-see-range'); r.type = 'range'; r.min = 0; r.max = 90; r.step = 5; r.value = this.homeSeeVal(); r.oninput = () => this.homeSee(+r.value);
+            row.append(r, mk('b', 'home-see-val', this.homeSeeVal() + '%')); return row;
+        },
         // 💸 値下げの前に買ったスキン: 差額を1回だけ返す
         refundHalf() {
             const v = load(); if (v.half) return 0;
@@ -424,6 +438,7 @@
             box.appendChild(tabs);
             const G = CAT[this.tab], cur = this.on(this.tab), multi = !!G.multi;
             G.items.forEach(it => { if (it.d) { image(it.d.img); image(it.d.sheet); image(it.d.gimg); } }); // 見本の画像を先に読みこむ
+            if (this.tab === 'home') { box.appendChild(this.homeSeeRow()); box.appendChild(mk('div', 'sk-note', 'ホームの透明度: 背景のスキンが、ホームのうしろにどれくらい見えるか（0%で見えない）')); }
             box.appendChild(mk('div', 'sk-title', `${G.icon} ${G.name}の${G.what}` + (multi ? '（ユニットごとに、いくつでもつけられる）' : '')));
             const grid = mk('div', 'sk-grid');
             if (!multi) {
@@ -455,6 +470,9 @@
     };
     window.Skins = Skins;
     try { Skins.applyAll(); } catch (e) {}
+    // ≡ メニューの「ホームの透明度」
+    const seeSide = () => { const box = document.getElementById('home-see-side'); if (box && !box.firstChild) box.appendChild(Skins.homeSeeRow()); Skins.homeSee(); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', seeSide); else seeSide();
     // Meta（スター）が使えるようになってから、なくなったスキンの分を返す
     setTimeout(() => { try { Skins.refundOld(); Skins.refundHalf(); } catch (e) {} }, 1500);
 })();
