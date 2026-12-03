@@ -3107,3 +3107,12 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
     #cl-bar button { font-size: 1.3rem; }
     #cl-bar button span { font-size: 0.66rem; }
 }
+/* 🌾 農園の設定（2026-12-03） */
+.if-opts { display: flex; flex-direction: column; gap: 6px; text-align: left; margin: 6px 0 10px; }
+.if-opts > b { color: #ffd94a; font-size: 0.9rem; }
+.if-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: #22304f; border: 2px solid #3a4a78; color: #fff; border-radius: 10px; padding: 8px 12px; cursor: pointer; text-align: left; }
+.if-opt small { color: #b9c6e0; font-size: 0.75rem; }
+.if-opt.on { border-color: #ffd94a; background: #3a3210; }
+/* 🌲 深い森のスキル */
+.if-tnode.df:not(.got) { border-color: #3fae6a; }
+.if-tnode.df.got { box-shadow: 0 0 8px rgba(80, 220, 130, 0.55); }

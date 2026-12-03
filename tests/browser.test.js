@@ -522,6 +522,21 @@ module.exports = async function browserTest() {
                 out.tree = IdleFarm.DATA.STREE.filter(n => n.sp).length >= 12;
                 if (keepT === null) localStorage.removeItem('inamu_idle_tree'); else localStorage.setItem('inamu_idle_tree', keepT); F._tree = null;
                 F.s = JSON.parse(keep); return JSON.stringify(out); })()`).then(r => !/false/.test(r) && /^\{/.test(r)), '農園: キメラがよく来ると同時に何体も・自動の転生は前回の○%（前回がないときは今持っている数の○%・0こでも動く）・特別なスキル（研究を2つ同時に・研究の予約）');
+            // ⚙ 数字の書き方・🌙 閉じている間（種もみ なども増える・おかえりボーナス）・🌲 深い森（2026-12-03）
+            ok(await A(`(() => { try { const F = IdleFarm, s = F.s, out = {}; const keep = JSON.stringify(s), keepT = localStorage.getItem('inamu_idle_tree'), keepO = localStorage.getItem('inamu_idle_opts'); s.chal = null;
+                document.getElementById('if-btn-opt').click(); out.opt = !F.el.dialog.hidden && F.el.dialogBody.querySelectorAll('.if-opt').length === 2;
+                F.el.dialogBody.querySelector('[data-num="sci"]').click(); s.rice = 1.234e15; F.renderPanel(true); out.sci = JSON.parse(localStorage.getItem('inamu_idle_opts')).num === 'sci';
+                F.el.dialogBody.querySelector('[data-num="jp"]').click(); F.el.dialog.hidden = true;
+                const t = Date.now(); F._sess = 7; s.rh = []; for (let k = 0; k < 10; k++) s.rh.push([t - (10 - k) * 60000, 100 + k * 60, 0, 0, 0, 7]);
+                out.rate = Math.abs(F.rates()[0] - 1) < 1e-9; const sd = s.seeds, sa = s.seedsAll || 0; F.offline(3600);
+                out.off = s.seeds - sd === Math.floor(3600 * F.awayEff()) && (s.seedsAll || 0) - sa === s.seeds - sd && F.boost.mult === 3 && /おかえりボーナス/.test(F.el.dialogBody.textContent); F.el.dialog.hidden = true; F.boost = { mult: 1, until: 0 };
+                s.rh = [[t, 1, 0, 0, 0, 1], [t + 1000, 2, 0, 0, 0, 2]]; out.noRate = F.rates() === null;
+                const D = F.DATA.STREE, df = D.filter(n => n.df); out.forest = df.length === 33 && Math.abs(df.reduce((a, n) => a + n.cost, 0) - 5000) < 300 && D.length === 141;
+                const tt = {}; D.forEach(n => { tt[n.id] = 1; }); localStorage.setItem('inamu_idle_tree', JSON.stringify(tt)); F._tree = null;
+                out.lab4 = F.resSlots() === 4 && F.awayCapH() >= 8 + 12 + 24 && F.awayEff() === F.pv('barn') * 4;
+                if (keepT === null) localStorage.removeItem('inamu_idle_tree'); else localStorage.setItem('inamu_idle_tree', keepT); F._tree = null;
+                if (keepO === null) localStorage.removeItem('inamu_idle_opts'); else localStorage.setItem('inamu_idle_opts', keepO);
+                F.s = JSON.parse(keep); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`).then(r => { if (!/^\{/.test(r) || /false/.test(r)) console.log('    ', r); return !/false/.test(r) && /^\{/.test(r); }), '農園: ⚙ 数字の書き方（1.00e○○）・閉じている間に種もみなども増える（開いている間の速さ×50%）・おかえりボーナス・🌲 深い森（🍀およそ5000こ分）');
             // 🪐 新宇宙（4段目）・使わない通貨では強くならない
             ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keep = JSON.stringify(s); F.nextEvent = Infinity; s.ev = null; s.chal = null;
                 const m0 = F.allMult(); s.seeds += 1000; s.ears = (s.ears || 0) + 100; s.gems = (s.gems || 0) + 50; out.noBonus = Math.abs(F.allMult() - m0) < 1e-9;
@@ -584,7 +599,7 @@ module.exports = async function browserTest() {
                 const s = TowerDefense.meta(); s.coins = 20000; TowerDefense.writeSave(s); TowerDefense.checkAch();
                 const k = Meta.list('king').find(a => a.id === 'coins10k'), f = Meta.list('farm').find(a => a.id === 'x_reb7');
                 return { n, king: !!(k && k.got && k.tier === 2), farm: !!(f && f.tier === 4), mj: Meta.list('mahjong').some(a => a.id === 'haitei' && a.tier === 3) }; })()`);
-            const want = { king: 32, farm: 151, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
+            const want = { king: 32, farm: 152, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
             ok(Object.keys(want).every(g => ac.n[g] === want[g]) && ac.king && ac.farm && ac.mj, '実績: どのゲームにも20こずつ増えた ' + JSON.stringify(ac.n));
             // 🎻 曲に楽器を足しても、譜面は前と同じ
             ok(await A(`(() => { let s = 0; for (const k of ['march', 'cola', 'secret', 'matsuri', 'neon']) for (let d = 0; d < 4; d++) for (const n of Music.chart(Music.SONGS[k], d).notes) s = (s * 31 + Math.round(n.t * 1000) + n.lane * 7 + n.type.length + (n.end ? Math.round(n.end * 1000) : 0)) % 1000000007; return s; })()`) === 396509533, 'リズム: 曲に楽器を足しても、譜面は前と同じ');
