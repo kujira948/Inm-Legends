@@ -546,7 +546,7 @@
             x.fillStyle = 'rgba(255,255,255,0.15)'; x.fillRect(0, 0, w, 4); x.fillStyle = '#c08bff'; x.fillRect(0, 0, w * Math.max(0, Math.min(1, t / P.chart.len)), 4);
         },
         noteBar(x, laneX, lane, y, col, judgeY, topY) {
-            const k = (y - topY) / (judgeY - topY), th = 6 + 12 * k;
+            const k = Math.max(0, (y - topY) / (judgeY - topY)), th = 9 + 9 * Math.pow(k, 0.6); // 2026-12-03: 奥でうすくなりすぎないように（イージングで上にいるときも太さを保つ）
             const x1 = laneX(lane, y, 0.06), x2 = laneX(lane, y, 0.94);
             if (NOTE_ST !== 'def') { skinNote(x, x1, x2, y, th, col); return; }
             x.fillStyle = col; x.shadowColor = col; x.shadowBlur = 10;
@@ -561,14 +561,19 @@
         if (NOTE_ST === 'jelly' || NOTE_ST === 'spark' || NOTE_ST === 'crystal') { skinNote2(x, x1, x2, y, th, col); return; }
         // 2026-12-01: 夜桜と月の静寂は、シンプルで神秘的に（光る細い線と、やわらかいにじみ）
         if (NOTE_ST === 'petal' || NOTE_ST === 'veil') {
-            const g = x.createLinearGradient(x1, 0, x2, 0); g.addColorStop(0, col + '00'); g.addColorStop(0.22, col); g.addColorStop(0.5, '#ffffff'); g.addColorStop(0.78, col); g.addColorStop(1, col + '00');
+            let g = x.createLinearGradient(x1, 0, x2, 0); g.addColorStop(0, col + '00'); g.addColorStop(0.22, col); g.addColorStop(0.5, '#ffffff'); g.addColorStop(0.78, col); g.addColorStop(1, col + '00');
             const sh = 0.85 + 0.15 * Math.sin(performance.now() / 650 + x1 * 0.02);
             const hg = x.createLinearGradient(0, y - th, 0, y + th); hg.addColorStop(0, col + '00'); hg.addColorStop(0.5, col + (NOTE_ST === 'veil' ? '50' : '40')); hg.addColorStop(1, col + '00');
             x.globalAlpha = sh; x.fillStyle = hg; x.fillRect(x1 + w * 0.15, y - th, w * 0.7, th * 2); // にじみ
-            const lh = Math.max(3, th * (NOTE_ST === 'veil' ? 0.26 : 0.75)); // 夜桜は太め（2026-12-02）
+            const lh = Math.max(3, th * (NOTE_ST === 'veil' ? 0.26 : 0.8)); // 夜桜は太め（2026-12-02）
+            if (NOTE_ST === 'petal') { // 2026-12-03: 夜桜は背景（ピンク）ととけないように、こいふちと白いしんをつける
+                x.globalAlpha = 1; x.fillStyle = 'rgba(30,4,20,0.85)'; x.beginPath(); x.ellipse(x1 + w / 2, y, w / 2 + 2, lh / 2 + 2.5, 0, 0, Math.PI * 2); x.fill();
+                g = x.createLinearGradient(x1, 0, x2, 0); g.addColorStop(0, col); g.addColorStop(0.3, '#ffe3f0'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(0.7, '#ffe3f0'); g.addColorStop(1, col);
+            }
             x.fillStyle = g; x.shadowColor = NOTE_ST === 'veil' ? '#ffffff' : col; x.shadowBlur = 12;
             x.beginPath(); x.ellipse(x1 + w / 2, y, w / 2, lh / 2, 0, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0;
-            if (NOTE_ST === 'petal') { const s = Math.max(2, th * 0.34); x.fillStyle = 'rgba(255,240,246,0.9)'; x.beginPath(); x.ellipse(x1 + w / 2, y, s, s * 0.55, -0.6, 0, Math.PI * 2); x.fill(); } // 花びらをひとつだけ
+            if (NOTE_ST === 'petal') { x.strokeStyle = '#ffffff'; x.lineWidth = 1.5; x.stroke(); }
+            if (NOTE_ST === 'petal') { const s = Math.max(2, th * 0.34); x.fillStyle = '#ff5fa2'; x.beginPath(); x.ellipse(x1 + w / 2, y, s, s * 0.55, -0.6, 0, Math.PI * 2); x.fill(); } // 花びらをひとつだけ
             x.globalAlpha = 1;
             return;
         }
