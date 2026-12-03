@@ -756,9 +756,9 @@
                 }
                 if (s.auto.ups && !this.upsBlocked()) for (const u of this.upgrades(true)) if (u.cost <= s.rice && !s.auto.skipU[this.upKind(u.id)]) { s.rice -= u.cost; if (u.id === 'click') s.clickUps++; else s.ups[u.id] = true; bought = true; }
                 if (bought && this.tab !== 'workers') this._upKey = null;
-                if (s.auto.reb && this.canReb()) { const gain = this.seedsAvailable() - (s.seeds + (s.spent || 0)); if (this.autoOK(gain, s.lastReb, 'rebP')) this.doRebirth(gain, true); }
-                if (s.sperks.s_autoT && s.auto.ten && this.canTen()) { const g = this.earsAvailable(); if (this.autoOK(g, s.lastTen, 'tenP')) this.doTenchi(g, true); }
-                if (this.upk('u_autoS') && s.auto.sou && !s.chal) { const g = this.gemsAvailable(); if (this.autoOK(g, s.lastSou, 'souP')) this.doSousei(g, true); }
+                if (s.auto.reb && this.canReb()) { const gain = this.seedsAvailable() - (s.seeds + (s.spent || 0)); if (this.autoOK(gain, s.lastReb, 'rebP', s.seeds + (s.spent || 0))) this.doRebirth(gain, true); }
+                if (s.sperks.s_autoT && s.auto.ten && this.canTen()) { const g = this.earsAvailable(); if (this.autoOK(g, s.lastTen, 'tenP', (s.ears || 0) + (s.earsSpent || 0))) this.doTenchi(g, true); }
+                if (this.upk('u_autoS') && s.auto.sou && !s.chal) { const g = this.gemsAvailable(); if (this.autoOK(g, s.lastSou, 'souP', (s.gems || 0) + (s.gemsSpent || 0))) this.doSousei(g, true); }
             }
             if (s.chal) {
                 const c = this.chalOf();
@@ -783,7 +783,8 @@
         // 🤖 自動の転生（2026-12-02）: 前回もらった数の ○% 以上もらえるときにする。前回がない（1回目）ときは、しない（0 とくらべない）
         autoPct(k) { return this.s.auto[k] || 100; },
         stepPct(v, d) { const L = [10, 25, 50, 75, 90, 100, 110, 125, 150, 200, 300, 500, 1000]; let i = L.indexOf(v); if (i < 0) i = L.indexOf(100); return L[Math.max(0, Math.min(L.length - 1, i + d))]; },
-        autoOK(gain, last, k) { return gain > 0 && last > 0 && gain >= Math.ceil(last * this.autoPct(k) / 100); },
+        // 前回の○%以上で自動。前回がない（天地返し・創世のあとなど）ときは、今持っている数の○%（0こなら、1こでももらえれば）で（2026-12-03）
+        autoOK(gain, last, k, held) { const base = last > 0 ? last : Math.max(0, held || 0); return gain > 0 && gain >= Math.ceil(base * this.autoPct(k) / 100); },
         // 研究しているもの（🧪 ふたつの研究・みっつの研究 で同時にいくつも）
         resSlots() { return 1 + (this.tree('sp_lab2') ? 1 : 0) + (this.tree('sp_lab3') ? 1 : 0); },
         activeRes() { const s = this.s; return [s.resCur].concat(s.resMore || []).filter(Boolean); },
@@ -909,7 +910,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
             const s = this.s;
             if (gain <= 0 || !this.canTen()) return;
             const keep = this.carry(['seeds', 'spent', 'infS'].concat(s.eperks.e_keep ? [] : ['perks']));
-            keep.ears = (s.ears || 0) + gain; keep.earsAll = (s.earsAll || 0) + gain; keep.tenchis = (s.tenchis || 0) + 1; keep.rebRun = 0; keep.lastTen = gain;
+            keep.ears = (s.ears || 0) + gain; keep.earsAll = (s.earsAll || 0) + gain; keep.tenchis = (s.tenchis || 0) + 1; keep.rebRun = 0; keep.lastTen = gain; delete keep.lastReb;
             this.s = Object.assign(fresh(), keep); this.applyStart();
             this.save(); if (window.Meta) Meta.emit('farm', 'tenchi', {});
             if (!this.quietPrestige(auto)) { sfx('rebirth', { gap: 0 }); this.flash = 1.5; this.toast('🌌 天と地がひっくり返った！ 黄金の稲穂を手に入れた'); }
@@ -921,7 +922,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
             const s = this.s;
             if (gain <= 0 || s.chal) return;
             const keep = this.carry(['seeds', 'spent', 'perks', 'infS', 'ears', 'earsSpent', 'infE'].concat(s.sperks.s_keepE ? [] : ['eperks']));
-            keep.gems = (s.gems || 0) + gain; keep.gemsAll = (s.gemsAll || 0) + gain; keep.souseis = (s.souseis || 0) + 1; keep.rebRun = 0; keep.lastSou = gain;
+            keep.gems = (s.gems || 0) + gain; keep.gemsAll = (s.gemsAll || 0) + gain; keep.souseis = (s.souseis || 0) + 1; keep.rebRun = 0; keep.lastSou = gain; delete keep.lastReb; delete keep.lastTen;
             if (this.upk('u_start')) keep.ears = 20;
             this.s = Object.assign(fresh(), keep); this.applyStart();
             this.save(); if (window.Meta) Meta.emit('farm', 'sousei', {});
@@ -1137,7 +1138,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                     P.appendChild(mk('div', 'if-sub', '🤖 自動化（転生の回数で使えるようになる・ずっと続く）'));
                     const g = mk('div', 'if-autos');
                     const T = s.tenchis > 0;
-                    [['buy', '👥 働き手を自動で雇う', '高い働き手から、買えるだけ雇う（下の「くわしい設定」で選べる）', T || s.rebirths >= 1, '転生1回'], ['ups', '⬆ 強化を自動で買う', '買える強化を安いものから買う（下の「くわしい設定」で選べる）', T || s.rebirths >= 2, '転生2回'], ['reb', '🌱 自動で転生', s.lastReb ? `前回（🌱${s.lastReb}）の ${this.autoPct('rebP')}%（🌱${Math.ceil(s.lastReb * this.autoPct('rebP') / 100)}）以上もらえるとき、自動で転生` : `前回の ${this.autoPct('rebP')}% 以上もらえるとき、自動で転生（1回目は自分で転生してね）`, T || s.rebirths >= 5, '転生5回'], ['ten', '🌌 自動で天地返し', s.lastTen ? `前回（🌾${s.lastTen}）の ${this.autoPct('tenP')}%（🌾${Math.ceil(s.lastTen * this.autoPct('tenP') / 100)}）以上もらえるとき、自動で天地返し` : `前回の ${this.autoPct('tenP')}% 以上もらえるとき、自動で天地返し（1回目は自分で）`, !!s.sperks.s_autoT, '星の木「自動の天地返し」'], ['sou', '🌠 自動で創世', s.lastSou ? `前回（💎${s.lastSou}）の ${this.autoPct('souP')}%（💎${Math.ceil(s.lastSou * this.autoPct('souP') / 100)}）以上もらえるとき、自動で創世` : `前回の ${this.autoPct('souP')}% 以上もらえるとき、自動で創世（1回目は自分で）`, this.upk('u_autoS'), '宇宙の木「自動の創世」'], ['perk', '🌳 種もみの木を自動で覚える', '買える種もみの木・大樹・♾無限強化を、安いものから覚える（下の「くわしい設定」で選べる）', this.perkAutoOk(), '転生8回'],
+                    [['buy', '👥 働き手を自動で雇う', '高い働き手から、買えるだけ雇う（下の「くわしい設定」で選べる）', T || s.rebirths >= 1, '転生1回'], ['ups', '⬆ 強化を自動で買う', '買える強化を安いものから買う（下の「くわしい設定」で選べる）', T || s.rebirths >= 2, '転生2回'], ['reb', '🌱 自動で転生', s.lastReb ? `前回（🌱${s.lastReb}）の ${this.autoPct('rebP')}%（🌱${Math.ceil(s.lastReb * this.autoPct('rebP') / 100)}）以上もらえるとき、自動で転生` : `前回の ${this.autoPct('rebP')}% 以上もらえるとき、自動で転生（前回がないときは、今持っている🌱の ${this.autoPct('rebP')}% 以上で）`, T || s.rebirths >= 5, '転生5回'], ['ten', '🌌 自動で天地返し', s.lastTen ? `前回（🌾${s.lastTen}）の ${this.autoPct('tenP')}%（🌾${Math.ceil(s.lastTen * this.autoPct('tenP') / 100)}）以上もらえるとき、自動で天地返し` : `前回の ${this.autoPct('tenP')}% 以上もらえるとき、自動で天地返し（前回がないときは、今持っている🌾の ${this.autoPct('tenP')}% 以上で）`, !!s.sperks.s_autoT, '星の木「自動の天地返し」'], ['sou', '🌠 自動で創世', s.lastSou ? `前回（💎${s.lastSou}）の ${this.autoPct('souP')}%（💎${Math.ceil(s.lastSou * this.autoPct('souP') / 100)}）以上もらえるとき、自動で創世` : `前回の ${this.autoPct('souP')}% 以上もらえるとき、自動で創世（前回がないときは、今持っている💎の ${this.autoPct('souP')}% 以上で）`, this.upk('u_autoS'), '宇宙の木「自動の創世」'], ['perk', '🌳 種もみの木を自動で覚える', '買える種もみの木・大樹・♾無限強化を、安いものから覚える（下の「くわしい設定」で選べる）', this.perkAutoOk(), '転生8回'],
                         ['eup', '🌌 黄金の木・無限強化を自動で', '黄金の稲穂で、黄金の木（安いものから）と ♾黄金の無限強化を買う', this.unlocked('tenchi'), '天地返しが使えるようになる'],
                         ['sup', '🌠 星の木・無限強化を自動で', '星の宝石で、星の木（安いものから）と ♾星の無限強化を買う', this.unlocked('sousei'), '創世が使えるようになる'],
                         ['uup', '🪐 宇宙の木・無限強化を自動で', '宇宙のかけらで、宇宙の木（安いものから）と ♾宇宙の無限強化を買う', this.unlocked('cosmos'), '新宇宙が使えるようになる']].forEach(([k, name, desc, ok, need]) => {
