@@ -302,6 +302,29 @@ module.exports = async function browserTest() {
             ok(r === '4:false,4:true,1:false,4:false', 'ブロック: B2B は、テトリス・Tスピンを続けたときだけ付く ' + r);
         }
         {
+            // 場外に置いても、次のブロックが出られれば続く（tetr.io と同じ）・下の段に来たら、置くまでの時間をのばせる回数がもどる
+            const r = await A(`(() => { const B = BlockGame, out = {};
+                const g = new B.Game(4, {}); g.board.forEach(row => row.fill(0)); const H = g.board.length;
+                for (let y = 21; y < H; y++) for (let x = 0; x < 10; x++) if (x !== 9) g.board[y][x] = 'G'; // 見えている場所の上まで、左の9列をうめる（右の1列だけあける）
+                g.cur = { t: 'O', r: 0, x: 0, y: 18 }; g.lowY = 18; g.lock(); // 見えている場所の上に置く
+                out.alive = !g.dead && g.board[19][1] === 'O';
+                const h = new B.Game(5, {}); h.board.forEach(row => row.fill(0)); h.cur = { t: 'T', r: 0, x: 3, y: 30 }; h.lowY = 30; h.lockResets = 15;
+                h.softDrop(); out.reset = h.lockResets === 0;
+                return out; })()`);
+            ok(r.alive && r.reset, 'ブロック: 場外に置いても負けない（次が出られれば）・下の段に来ると、のばせる回数がもどる ' + JSON.stringify(r));
+        }
+        {
+            // 🏆 エンドレスのランキング: 自己ベストを送ると、みんなの一覧に出る
+            await A(`(() => { const keep = localStorage.getItem('inamu_block_endless'); window.__ekeep = keep; localStorage.setItem('inamu_block_endless', JSON.stringify({ score: 123456, lines: 77, level: 8, time: 200 })); BlockGame._erepAt = 0; BlockGame.reportEndless(); return 1; })()`);
+            await sleep(500);
+            await A(`BlockGame.openEndlessRank(); 1`); await sleep(1200);
+            const r = await A(`(async () => { const tk = localStorage.getItem('inamu_user_token'); const d = await (await fetch('/api/endless_ranking', { headers: { 'x-user-token': tk } })).json();
+                const rows = document.querySelectorAll('.bk-erank-row').length, me = (document.querySelector('.bk-erank-me') || {}).textContent || '';
+                BlockGame.el.dialog.hidden = true; if (window.__ekeep === null) localStorage.removeItem('inamu_block_endless'); else localStorage.setItem('inamu_block_endless', window.__ekeep);
+                return { has: d.list.some(p => p.score === 123456 && p.lines === 77 && p.level === 8), rank: d.me && d.me.rank, rows, me }; })()`);
+            ok(r.has && r.rank >= 1 && r.rows >= 1 && /位/.test(r.me), 'ブロック: エンドレスのランキング（自己ベストを送る・みんなの一覧と自分の順位） ' + JSON.stringify(r));
+        }
+        {
             const r = await A(`(() => {
                 const B = BlockGame, S = B.set;
                 const das = S.das === 167 && S.arr === 33 && S.sdf === 6 && S.dcd === 0;

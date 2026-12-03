@@ -109,7 +109,7 @@
             const t = type || this.queue.shift();
             if (!type) this.refill();
             this.cur = { t, r: 0, x: 3, y: this.spawnY(t) };
-            this.lockT = 0; this.lockResets = 0; this.lastRot = false; this.fall = 0;
+            this.lockT = 0; this.lockResets = 0; this.lastRot = false; this.fall = 0; this.lowY = this.cur.y;
             if (!this.fits(this.cur.t, 0, this.cur.x, this.cur.y)) { this.dead = true; this.events.push('dead'); }
             else this.events.push('spawn');
         }
@@ -122,7 +122,8 @@
             return true;
         }
         onGround() { return !this.fits(this.cur.t, this.cur.r, this.cur.x, this.cur.y + 1); }
-        touched() { if (this.onGround() && this.lockResets < 15) { this.lockT = 0; this.lockResets++; } }
+        lowCheck() { if (this.cur.y > (this.lowY == null ? -99 : this.lowY)) { this.lowY = this.cur.y; this.lockResets = 0; } } // 新しくいちばん下の段に来たら、のばせる回数をもどす
+        touched() { this.lowCheck(); if (this.onGround() && this.lockResets < 15) { this.lockT = 0; this.lockResets++; } }
         move(dx) { const c = this.cur; if (this.dead || !this.fits(c.t, c.r, c.x + dx, c.y)) return false; c.x += dx; this.lastRot = false; this.touched(); return true; }
         rotate(d) {
             const c = this.cur; if (this.dead || c.t === 'O') return false;
@@ -136,7 +137,7 @@
             return false;
         }
         ghostY() { const c = this.cur; let y = c.y; while (this.fits(c.t, c.r, c.x, y + 1)) y++; return y; }
-        softDrop(byPlayer) { const c = this.cur; if (this.fits(c.t, c.r, c.x, c.y + 1)) { c.y++; this.lastRot = false; if (byPlayer) this.score += 1; return true; } return false; }
+        softDrop(byPlayer) { const c = this.cur; if (this.fits(c.t, c.r, c.x, c.y + 1)) { c.y++; this.lastRot = false; if (byPlayer) this.score += 1; this.lowCheck(); return true; } return false; }
         hardDrop() { if (this.dead) return; const y = this.ghostY(), c = this.cur; this.events.push({ hard: { t: c.t, r: c.r, x: c.x, from: c.y, to: y } }); this.score += 2 * (y - c.y); if (y !== c.y) this.lastRot = false; c.y = y; this.lock(); }
         doHold() {
             if (this.dead || !this.canHold) return;
@@ -160,8 +161,7 @@
         lock() {
             const c = this.cur;
             const ts = this.tspinCheck();
-            let above = true;
-            for (const [cx, cy] of CELLS[c.t][c.r]) { const y = c.y + cy; if (y >= 0) this.board[y][c.x + cx] = c.t; if (y >= H - VIS) above = false; }
+            for (const [cx, cy] of CELLS[c.t][c.r]) { const y = c.y + cy; if (y >= 0) this.board[y][c.x + cx] = c.t; }
             this.pieces++;
             this.events.push({ locked: { t: c.t, cells: CELLS[c.t][c.r].map(([cx, cy]) => [c.x + cx, c.y + cy - (H - VIS)]) } });
             // ライン消し
@@ -197,7 +197,7 @@
                 this.applyGarbage();
                 this.events.push('lock');
             }
-            if (above && !n) { this.dead = true; this.events.push('dead'); return; }
+            // 2026-12-03: 見えている場所より上に置いても負けにしない。次のブロックが出られない（重なる）ときだけ負け（spawn で見る）
             this.canHold = true;
             this.spawn();
         }
@@ -466,6 +466,7 @@
                         <button id="bk-btn-40" class="bk-mode"><span class="bk-mode-ic">⏱</span><b>40ライン</b><small id="bk-best"></small></button>
                         <button id="bk-btn-ultra" class="bk-mode"><span class="bk-mode-ic">⚡</span><b>ウルトラ</b><small id="bk-best-u"></small></button>
                         <button id="bk-btn-endless" class="bk-mode"><span class="bk-mode-ic">♾</span><b>エンドレス</b><small id="bk-best-e"></small></button>
+                        <button id="bk-btn-erank" class="bk-mode"><span class="bk-mode-ic">🏆</span><b>エンドレスのランキング</b><small>みんなの最高スコア</small></button>
                         <div class="bk-mode bk-mode-box"><button id="bk-btn-cpu" class="bk-mode-main"><span class="bk-mode-ic">🤖</span><b>CPUバトル</b></button>
                             <div class="bg-choice bk-mini" id="bk-cpun"><button data-n="1">1体</button><button data-n="2">2体</button><button data-n="3">3体</button></div></div>
                         <div class="bk-mode bk-mode-box"><button id="bk-btn-watch" class="bk-mode-main"><span class="bk-mode-ic">👀</span><b>CPU観戦</b></button>
@@ -501,6 +502,7 @@
             $('bk-btn-40').onclick = () => this.start('40l');
             $('bk-btn-endless').onclick = () => this.start('endless');
             $('bk-btn-ultra').onclick = () => this.start('ultra');
+            $('bk-btn-erank').onclick = () => this.openEndlessRank();
             $('bk-btn-cpu').onclick = () => this.start('cpu');
             $('bk-btn-watch').onclick = () => this.start('watch');
             $('bk-btn-close').onclick = () => this.close();
@@ -511,6 +513,8 @@
             $('bk-btn-retry').onclick = () => { if (this.mode && this.mode !== 'online') this.start(this.mode); };
             window.addEventListener('keydown', e => this.key(e, true));
             window.addEventListener('keyup', e => this.key(e, false));
+            window.addEventListener('blur', () => this.releaseAll()); // ほかの画面にうつったら、押しっぱなしをやめる
+            document.addEventListener('visibilitychange', () => { if (document.hidden) this.releaseAll(); });
             root.querySelectorAll('#bk-touch button').forEach(b => {
                 const k = b.dataset.k;
                 const down = ev => { ev.preventDefault(); this.press(k, true); };
@@ -525,6 +529,7 @@
             if (window.closeOtherGames) closeOtherGames(this);
             this.el.root.hidden = false;
             this.toSetup();
+            if (!this._erep) { this._erep = 1; setTimeout(() => this.reportEndless(), 1500); } // 🏆 前からの自己ベストも、ランキングへ（1回だけ）
         },
         close() {
             this.stop();
@@ -685,6 +690,7 @@
 
         // ---------------- 操作（キーは設定から） ----------------
         key(e, down) {
+            if (!down && this.keys) { const k0 = ACTIONS.map(a => a[0]).find(a => (this.set.keys[a] || []).includes(e.code)); if (k0 && this.keys[k0 === 'r180' ? '180' : k0]) { this.press(k0 === 'r180' ? '180' : k0, false); return; } }
             if (!this.isOpen() || this.el.game.hidden || !this.mode || !this.el.dialog.hidden) return;
             if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
             const k = ACTIONS.map(a => a[0]).find(a => (this.set.keys[a] || []).includes(e.code));
@@ -720,6 +726,7 @@
             if (ok) this.cut();
             if (ok) snd('bk', g.cur.t === 'T' && g.tspinCheck() ? 'rotspin' : 'rotate', { gap: 20 });
         },
+        releaseAll() { if (!this.keys) return; for (const k of ['left', 'right', 'soft']) this.keys[k] = null; this.dir = null; },
         // ⏸ DCD: 回転・ホールド・一気に落としたあと、ためてある横移動を少し待つ
         cut() { const h = this.dir && this.keys[this.dir], d = this.set.dcd || 0; if (h && d > 0 && h.t >= this.set.das) h.rep = Math.min(h.rep, -d); },
         handleHeld(dt) {
@@ -852,6 +859,7 @@
                     this.over = true;
                     const b = endlessBest(), nb = g.score > (b.score || 0);
                     if (nb) try { localStorage.setItem('inamu_block_endless', JSON.stringify({ score: g.score, lines: g.lines, level: g.level, time: this.elapsed })); } catch (e) {}
+                    if (nb) this.reportEndless(); // 🏆 みんなのランキングへ
                     snd('ui', nb ? 'win' : 'lose');
                     if (window.Meta) Meta.emit('block', 'result', { mode: 'endless', score: g.score, lines: g.lines, time: this.elapsed });
                     this.result(nb ? '🏆 自己ベスト！' : '💥 おしまい', `⭐ スコア ${g.score.toLocaleString()}\nレベル ${g.level}・${g.lines}ライン・⏱ ${fmt(this.elapsed)}${nb ? '' : `\n🏆 ベスト ${(b.score || 0).toLocaleString()}`}`);
@@ -907,6 +915,32 @@
             setTimeout(() => { if (this.over && !this.el.game.hidden) this.el.dialog.hidden = false; }, 500); // メニューにもどったあとは出さない
         },
         say(t) { this.el.msg.textContent = t || ''; },
+        // 🏆 エンドレスのランキング（2026-12-03）: 自己ベストをサーバーへ送り、みんなの最高スコアを見る
+        reportEndless() { const b = endlessBest(); if (b && b.score > 0) send({ type: 'endless_report', score: b.score, lines: b.lines, level: b.level, time: b.time }); },
+        async openEndlessRank() {
+            this.reportEndless();
+            const body = this.el.dialogBody; body.innerHTML = '';
+            const h = document.createElement('h3'); h.textContent = '🏆 エンドレスのランキング'; body.appendChild(h);
+            const box = document.createElement('div'); box.className = 'bk-erank'; box.textContent = '読みこみ中…'; body.appendChild(box);
+            const row = document.createElement('div'); row.className = 'bg-choice'; const cl = document.createElement('button'); cl.textContent = 'とじる'; cl.onclick = () => { this.el.dialog.hidden = true; }; row.appendChild(cl); body.appendChild(row);
+            this.el.dialog.hidden = false;
+            let data = null;
+            try { await new Promise(r => setTimeout(r, 300)); const tk = (() => { try { return localStorage.getItem('inamu_user_token') || ''; } catch (e) { return ''; } })(); const r = await fetch('/api/endless_ranking', { headers: { 'x-user-token': tk } }); if (r.ok) data = await r.json(); } catch (e) {}
+            box.innerHTML = '';
+            if (!data) { box.textContent = 'ランキングを読みこめませんでした。'; return; }
+            if (!data.list.length) { box.textContent = 'まだだれも記録がありません。エンドレスで遊んでみよう！'; return; }
+            data.list.forEach((p, i) => {
+                const r = document.createElement('div'); r.className = 'bk-erank-row' + (i < 3 ? ' top' + (i + 1) : '');
+                const nm = document.createElement('span'); nm.className = 'bk-erank-name'; nm.textContent = p.name;
+                const rk = document.createElement('b'); rk.textContent = i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1) + '';
+                const sc = document.createElement('span'); sc.className = 'bk-erank-sc'; sc.textContent = p.score.toLocaleString();
+                const sub = document.createElement('small'); sub.textContent = `Lv${p.level}・${p.lines}ライン・${fmt(p.time)}`;
+                r.append(rk, nm, sc, sub); box.appendChild(r);
+            });
+            const me = document.createElement('div'); me.className = 'bk-erank-me';
+            me.textContent = data.me && data.me.rank ? `あなた: ${data.me.rank}位 / ${data.n}人（${data.me.best.score.toLocaleString()}）` : 'あなたの記録はまだありません（エンドレスで遊ぶと、ここに出ます）';
+            box.appendChild(me);
+        },
         dialog(title, text, buttons) {
             const body = this.el.dialogBody; body.innerHTML = '';
             const h = document.createElement('h3'); h.textContent = title; body.appendChild(h);

@@ -183,6 +183,14 @@ app.get('/api/score_ranking', (req, res) => {
     const i = token ? all.findIndex(x => x.t === token) : -1;
     res.json({ kind, week: weekId(), list: all.slice(0, 30).map(x => ({ name: x.name, score: x.score })), me: token ? { rank: i >= 0 ? i + 1 : null, score: i >= 0 ? all[i].score : scoreOf(Store.getUser(token), kind) } : null });
 });
+// 🟦 ブロックのエンドレス: みんなの自己ベスト（2026-12-03）。権限のある人・テストアカウント・順位をかくしている人は出ない
+app.get('/api/endless_ranking', (req, res) => {
+    const all = [];
+    for (const [t, d] of Store.users) { const e = d.endless; if (!e || !(e.score > 0) || rankHidden(t, d)) continue; all.push({ t, name: d.name || 'ゲスト', score: e.score, lines: e.lines || 0, level: e.level || 1, time: e.time || 0 }); }
+    all.sort((a, b) => b.score - a.score);
+    const token = getUserToken(req), i = token ? all.findIndex(x => x.t === token) : -1;
+    res.json({ list: all.slice(0, 50).map(({ t, ...x }) => x), me: token ? { rank: i >= 0 ? i + 1 : null, best: i >= 0 ? all[i] && { score: all[i].score, lines: all[i].lines, level: all[i].level, time: all[i].time } : null } : null, n: all.length });
+});
 app.get('/api/ranking', (req, res) => {
     const ranking = Array.from(Store.users.values())
         .filter(d => (d.ratedGames || 0) > 0 && !d.role && !d.test && d.rankShow !== 'hide')
@@ -623,6 +631,17 @@ wss.on('connection', (ws) => {
                     AdminTools.onRegister(ws);
                     sendDmHistory(ws); // 💌 1日分の個人チャット
                     broadcastOnlinePlayers();
+                    break;
+                }
+
+                case 'endless_report': { // 🟦 ブロックのエンドレスの自己ベスト（よいときだけ書きかえる・1秒に1回まで）
+                    if (!ws.userToken) break;
+                    const nowE = Date.now(); if (ws.lastEndlessAt && nowE - ws.lastEndlessAt < 1000) break; ws.lastEndlessAt = nowE;
+                    const n = (v, mx) => Math.max(0, Math.min(mx, Math.floor(Number(v) || 0)));
+                    const e = { score: n(data.score, 1e8), lines: n(data.lines, 1e5), level: Math.max(1, n(data.level, 1e4)), time: n(data.time, 1e6), at: nowE };
+                    if (!e.score) break;
+                    const d = getOrCreateUser(ws.userToken);
+                    if (!d.endless || e.score > (d.endless.score || 0)) { d.endless = e; Store.setUser(ws.userToken, d); }
                     break;
                 }
 
