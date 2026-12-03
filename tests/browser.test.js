@@ -601,9 +601,15 @@ module.exports = async function browserTest() {
                 return { n, king: !!(k && k.got && k.tier === 2), farm: !!(f && f.tier === 4), mj: Meta.list('mahjong').some(a => a.id === 'haitei' && a.tier === 3) }; })()`);
             const want = { king: 32, farm: 152, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
             ok(Object.keys(want).every(g => ac.n[g] === want[g]) && ac.king && ac.farm && ac.mj, '実績: どのゲームにも20こずつ増えた ' + JSON.stringify(ac.n));
-            // 🎻 曲に楽器を足しても、譜面は前と同じ
-            ok(await A(`(() => { let s = 0; for (const k of ['march', 'cola', 'secret', 'matsuri', 'neon']) for (let d = 0; d < 4; d++) for (const n of Music.chart(Music.SONGS[k], d).notes) s = (s * 31 + Math.round(n.t * 1000) + n.lane * 7 + n.type.length + (n.end ? Math.round(n.end * 1000) : 0)) % 1000000007; return s; })()`) === 396509533, 'リズム: 曲に楽器を足しても、譜面は前と同じ');
-            ok(await A(`(() => { const c = Music.compose(Music.SONGS.matsuri).events; return ['koto', 'shime', 'kane', 'shami', 'harm'].every(ch => c.some(e => e.ch === ch)) && ['bell', 'harm', 'ghost', 'str'].every(ch => Music.compose(Music.SONGS.march).events.some(e => e.ch === ch)); })()`), 'リズム: 曲ごとに楽器が増えている（祭り: 琴・三味線・締太鼓・鉦・篠笛 / マーチ: グロッケン・クラリネット・小太鼓・ストリングス）');
+            // 🎼 リズムの曲（2026-12-03 作り直し）: 楽譜に書きまちがいがない・12曲それぞれジャンルがある・難しいほどノーツが多い・長押し/同時押し/キメがある・譜面は毎回同じ
+            ok(await A(`(() => { const ids = Object.keys(Music.SONGS); if (ids.length !== 12 || Music._warn.length) return 'warn ' + ids.length + ' ' + Music._warn.slice(0, 3);
+                for (const id of ids) { const d = Music.SONGS[id]; if (!d.genre) return 'genre ' + id; const c = Music.compose(d); if (!c.events.some(e => e.ch === 'kime') && id !== 'lofi' && id !== 'techno') return 'kime ' + id;
+                    const n = [0, 1, 3, 5].map(k => Music.chart(d, k)); if (!(n[0].notes.length < n[1].notes.length && n[1].notes.length < n[2].notes.length && n[2].notes.length < n[3].notes.length)) return 'count ' + id;
+                    const ap = n[3].notes, tm = {}; ap.forEach(x => tm[x.t.toFixed(3)] = (tm[x.t.toFixed(3)] || 0) + 1); if (!Object.values(tm).some(v => v >= 2)) return 'chord ' + id;
+                    if (JSON.stringify(Music.chart(d, 3).notes) !== JSON.stringify(n[2].notes)) return 'same ' + id; }
+                return ids.some(id => Music.chart(Music.SONGS[id], 0).notes.some(x => x.type === 'hold')) ? 'ok' : 'hold'; })()`) === 'ok', 'リズム: 12曲の楽譜に書きまちがいがない・ジャンル・キメ・難しいほどノーツが多い・同時押し・譜面は毎回同じ');
+            ok(await A(`(() => { const has = (id, chs) => { const c = Music.compose(Music.SONGS[id]).events; return chs.every(ch => c.some(e => e.ch === ch)); };
+                return has('matsuri', ['koto', 'shami', 'shime', 'kane', 'taiko', 'wood']) && has('march', ['brass', 'bell', 'piano', 'str', 'tamb', 'ghost']) && has('rock', ['harmg', 'mute', 'gtr', 'tom']) && has('swing', ['clar', 'brass', 'scratch', 'snap']) && has('techno', ['acid', 'stab', 'rim', 'cow']) && has('trance', ['tim', 'horn', 'hit', 'riser', 'boom']); })()`), 'リズム: 曲ごとにジャンルに合った楽器（祭り: 琴・三味線・太鼓 / マーチ: ブラス・グロッケン / メタル: ツインギター / スウィング: クラリネット / テクノ: アシッド / トランス: ティンパニ）');
             ok(await A(`(() => { Meta.openDaily(); const n = document.querySelectorAll('.daily-row').length; Meta.openAch('shogi'); const a = document.querySelectorAll('.ach-row').length; document.querySelector('#hub-popup button').click(); return n === 12 && a >= 18; })()`), 'デイリーは10個・将棋の実績が出る');
             // 📅 ミッション: デイリー12個・ウィークリー8個（タブ）。デイリーを全部クリアすると、ウィークリーの「デイリーを3日」が進む
             ok(await A(`(() => { Meta.missionTab = 'daily'; Meta.openDaily(); const tabs = document.querySelectorAll('#hub-popup .daily-tabs button'); tabs[1].click();
@@ -640,7 +646,7 @@ module.exports = async function browserTest() {
                 const songs = document.querySelectorAll('#rh-songs button').length;
                 return { failed: !!P.failed, hp: P.hp, songs, title: R.el.title.textContent };
             })()`);
-            ok(r.failed && r.hp === 0 && r.songs === 10 && /Lv\d+/.test(r.title), `音ゲー: 9曲＋ランダム・曲ごとのレベル・HPが0で失敗 (${r.title})`);
+            ok(r.failed && r.hp === 0 && r.songs === 13 && /Lv\d+/.test(r.title), `音ゲー: 12曲＋ランダム・曲ごとのレベル・HPが0で失敗 (${r.title})`);
             await sleep(2200);
             ok(await A(`document.getElementById('rh-dialog-body').textContent.includes('FAILED')`), '音ゲー: 失敗の結果が出る');
             await A(`RhythmGame.start({ calib: true }); window.__cal = setInterval(() => { const R = RhythmGame, P = R.play; if (!P || !P.calib) return; const t = R.now(); for (const n of P.notes) if (!n.done && t - n.t >= 0.03 && t - n.t < 0.06) R.hit(0); }, 4); 1`);

@@ -403,6 +403,14 @@ R8-main/
   - 閉じている間: `rateTick`（1分ごと・開いている間だけ・60こ）で 種もみ・稲穂・宝石・かけら の「これまで」をおぼえ、`rates()` で1秒あたりを出す（2分以上はかったときだけ。`_sess` がちがう間はつなげない）。`offline(away)` で お米 と それらを `awayEff()`（ふだんは50%）で足す。10分以上いなかったら、生産×3（いなかった時間の5%・最大30分）。チャレンジ中は お米だけ。
   - 🌲 深い森: 特別なスキルの下に 7列×4段（ふつうの木の3倍の力）＋ 特別4つ（df_lab4・df_keep・df_away・df_gold）＋ df_king。🍀 およそ5000こ分（木の合計 8094 → 13127）。スキルは全部で141こ。
 
+### ③-64 リズムの曲を楽譜で作り直し（12曲・2026-12-04）
+- **楽譜**: `client/music-scores.js`（`window.MusicScores`、music.js より前に読む。sw.js・server.js の VERSIONED_ASSETS にもある）。1曲 = `{ name, genre, bpm, seed, swing, scale, bassLo, chords, mel, drums, bass, parts, form, inst, mix }`。書き方は music.js の「楽譜で書く曲」のコメント。
+  - `form` の1つ = 区切り（`s` 名前・`n` 小節・`ch` コード・`mel` メロディ（配列ならつなげる）・`dr` ドラム（配列なら小節ごと）・`fill`（最後の小節）・`fill4`（4小節ごと）・`bs` ベース・`pt` パート・`tr` 転調・`mtr` メロディだけ上げる・`leadCh` メロディの楽器・`cr` 頭にシンバル・`kime`（キメ: `rh` の X は強い）。
+  - パート: `pad`（のばす和音）・`rh`（刻む和音）・`arp`（数字は和音の何番目）・`power`（パワーコード）・`dbl`（メロディを重ねる。`third` で3度下のハモり）・`mel`（べつのメロディ）・`fx: 'riser' | 'boom'`。
+- **曲**: march（J-POP・最後のサビで半音上げ）・cola（FUTURE BASS）・secret（アニソン×J-ROCK）・matsuri（和風エレクトロニック）・neon（HARDCORE）・lofi（JAZZ HIPHOP）・chip（8ビット×FUNK）・rock（METAL）・trance（ORCHESTRAL TRANCE）・**新しく** swing（ELECTRO SWING）・techno（ACID TECHNO）・art（ARTCORE）。id と名前は前と同じ（実績・BGM が使う）。BPM は変わったものがある（クリエイト譜面は少しずれることがある）。
+- **譜面**（`Music.chart`）: メロディ（`isLead`）を中心に、`!` アクセントは HARD から同時押し（NORMAL はフリック）・強いキメは HARD から両はし（APPEND は3つ）・EXPERT からドラムのフィルを連打に（タムは高い→低いレーン）・EASY/NORMAL は1小節に2〜3こは入るようにキック/スネアを足す。
+- rhythm.js の `SONGS` は `MusicScores` から作る（ボタンにジャンルを出す）。楽譜の書きまちがいは `Music._warn`（テストで0こか見る）。ランダム曲は前のまま（`STYLES`・`randomSong`）。
+
 ### ③-62 ミッション20こ・ブロック・前回のつづき・いなむ～（2026-12-03）
 - **リンクの説明・アイコン**: 説明文（meta description / og / twitter）は見えない1文字 `&#8203;`（空だとページの文を拾われる）。アイコンは白い地に黒い稲（`py tools/gen_icon.py client/icons`）。
 - **ミッション**（meta.js）: デイリー12・ウィークリー8（`DAILY_N`・`WEEKLY_N`）。全部クリアのごほうび デイリー🌟150＋👑400・ウィークリー🌟1000＋👑4000、上に `.daily-gift` のカードで出す。前の日のリストが短いときは `dailyState` で足す。新しいミッション `cl_night`・`bk_ultra`・`w_cl_night`。

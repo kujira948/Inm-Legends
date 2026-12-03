@@ -23,17 +23,9 @@
     let BG_IMG = null;   // 🖼 スキンの背景の画像（skins/rh_….jpg）
     // レーンの色（6レーンのときは、4色をくり返す）
     const laneCol = l => LANE_COL[LANES === 6 ? [0, 1, 2, 3, 1, 0][l] : l];
-    const SONGS = [
-        { id: 'march', name: '🌾 田植えマーチ', bpm: 112, len: 64, seed: 11 },
-        { id: 'cola', name: '🥤 コーラのあわ', bpm: 140, len: 70, seed: 23 },
-        { id: 'secret', name: '✨ シークレット・ラッシュ', bpm: 172, len: 76, seed: 37 },
-        { id: 'matsuri', name: '🏮 稲むら祭り', bpm: 96, len: 78, seed: 53 },
-        { id: 'neon', name: '⚡ ネオン・チャージ', bpm: 190, len: 68, seed: 71 },
-        { id: 'lofi', name: '☕ 雨あがりのカフェ', bpm: 82, len: 80, seed: 89 },
-        { id: 'chip', name: '👾 ピコピコ大冒険', bpm: 152, len: 68, seed: 97 },
-        { id: 'rock', name: '🎸 いなむーロック', bpm: 164, len: 66, seed: 101 },
-        { id: 'trance', name: '🌠 流れ星トランス', bpm: 138, len: 64, seed: 113 }
-    ];
+    // 🎼 曲の一覧（2026-12-03 作り直し）: 楽譜は music-scores.js。長さ（len）は曲から計算する（曲がないときの目安 64秒）
+    const SONGS = Object.keys(window.MusicScores || {}).map(id => { const s = window.MusicScores[id]; return { id, name: s.name, genre: s.genre, bpm: s.bpm, seed: s.seed, len: 64 }; });
+    if (window.Music) SONGS.forEach(s => { try { const d = Music.SONGS[s.id]; if (d) s.len = Math.round(Music.compose(d).len); } catch (e) {} });
     // 曲と難しさごとのレベル（1〜15）: ノーツの多さから
     const LV_CACHE = {};
     function levelOf(song, diff) {
@@ -122,7 +114,7 @@
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('rh-setup'), game: $('rh-game'), canvas: $('rh-canvas'), title: $('rh-title'), songs: $('rh-songs'), diffs: $('rh-diffs'), best: $('rh-best'), dialog: $('rh-dialog'), dialogBody: $('rh-dialog-body') };
-            SONGS.concat([{ id: 'random', name: '🎲 ランダム曲' }]).forEach((s, i) => { const b = document.createElement('button'); b.dataset.i = i; const n = document.createElement('span'); n.textContent = s.name; b.appendChild(n); if (s.id !== 'random') { const lv = document.createElement('small'); lv.className = 'rh-song-lv'; lv.textContent = `Lv ${levelOf(s, 0)}〜${levelOf(s, APPEND)}・BPM ${s.bpm}`; b.appendChild(lv); } this.el.songs.appendChild(b); });
+            SONGS.concat([{ id: 'random', name: '🎲 ランダム曲' }]).forEach((s, i) => { const b = document.createElement('button'); b.dataset.i = i; const n = document.createElement('span'); n.textContent = s.name; b.appendChild(n); if (s.id !== 'random') { const lv = document.createElement('small'); lv.className = 'rh-song-lv'; lv.textContent = `${s.genre ? s.genre + '・' : ''}Lv ${levelOf(s, 0)}〜${levelOf(s, APPEND)}・BPM ${s.bpm}`; b.appendChild(lv); } this.el.songs.appendChild(b); });
             DIFFS.forEach((d, i) => { const b = document.createElement('button'); b.textContent = d.name; b.dataset.i = i; b.style.color = d.col; this.el.diffs.appendChild(b); });
             this.el.songs.onclick = e => { const b = e.target.closest('button'); if (b) { this.songIdx = +b.dataset.i; this.renderSetup(); } };
             this.el.diffs.onclick = e => { const b = e.target.closest('button'); if (b) { this.diff = +b.dataset.i; this.renderSetup(); } };
