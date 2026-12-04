@@ -371,7 +371,7 @@ module.exports = async function browserTest() {
                 C.step(40); const box = st.blds.find(b => b.type === 'box'); out.built = box.done && st.blds.find(b => b.type === 'bench').done && B_cap(box) === 50 && C.used(c) < 60 + st.stats.gathered;
                 // 採掘力: 木（10）は1回で1こ・とりきると切り株
                 const p = st.ppl[0], i = [...st.obj.keys()].filter(k => st.obj[k] === 1 && st.amt[k] === 10 && !st.ppl.some(q => q.job && q.job.i === k)).sort((a, b) => Math.hypot(a % 96 - p.x, Math.floor(a / 96) - p.y) - Math.hypot(b % 96 - p.x, Math.floor(b / 96) - p.y))[0]; const D = Colony.DATA.NODE[1]; out.node = D.hp === 10 && st.amt[i] === 10;
-                C.order(p, { k: 'gather', i }); C.step(25); out.gather = st.obj[i] === 6 && !!st.regrow[i];
+                C.order(p, { k: 'gather', i }); C.step(40); out.gather = st.obj[i] === 6 && !!st.regrow[i];
                 // となりに立てないと出し入れできない
                 const bx = box.x, by = box.y; for (let y = by - 1; y <= by + 1; y++) for (let x = bx - 1; x <= bx + 1; x++) if (!(x === bx && y === by) && C.walk(x, y)) { C.place('wall', x, y); }
                 st.blds.forEach(b => { if (b.type === 'wall') { b.done = true; b.hp = b.maxHp; } }); C.rebuildOcc(); out.access = C.access(box).size === 0 && !C.nearStore(p, s => s === box);
@@ -442,6 +442,16 @@ module.exports = async function browserTest() {
                 const [x, y] = s, [a, b] = st.ppl; a.x = x + 0.5; a.y = y + 0.5; b.x = x + 6.5; b.y = y + 0.5;
                 C.order(a, { k: 'move', x: x + 6, y }); C.order(b, { k: 'move', x, y }); C.step(15, 1 / 60);
                 out.pass = Math.floor(a.x) === x + 6 && Math.floor(b.x) === x;
+                // 6人が同じマスへ・十字にすれちがう → 最後はみんな止まる（まわりをぐるぐる回らない）
+                while (st.ppl.length < 6) { st.coin += 9999; C.hire(); }
+                const ok9 = (x0, y0) => { for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) if (!C.walk(x0 + i, y0 + j) || st.ter[(y0 + j) * 96 + x0 + i] === 2) return false; return true; };
+                let sq = null; for (let yy = c.y - 20; yy < c.y + 20 && !sq; yy++) for (let xx = c.x - 20; xx < c.x + 20 && !sq; xx++) if (ok9(xx, yy)) sq = [xx, yy];
+                const calm = () => { const P0 = st.ppl.map(q => [q.x, q.y]); let w = 0; for (let k = 0; k < 120; k++) { const P1 = st.ppl.map(q => [q.x, q.y]); C.update(1 / 60); st.ppl.forEach((q, i) => w = Math.max(w, Math.hypot(q.x - P1[i][0], q.y - P1[i][1]))); } return w < 0.01 && st.ppl.every(q => !q.path || !q.path.length); };
+                if (sq) { const [X, Y] = sq; st.ppl.forEach(q => { q.job = null; q.path = null; q.cmd = null; });
+                    st.ppl.forEach((q, i) => { q.x = X + (i % 3) * 4 + 0.5; q.y = Y + Math.floor(i / 3) * 8 + 0.5; C.order(q, { k: 'move', x: X + 4, y: Y + 4 }); }); C.step(12, 1 / 60); out.crowd = calm();
+                    const dirs = [[0, 4, 8, 4], [8, 4, 0, 4], [4, 0, 4, 8], [4, 8, 4, 0]]; st.ppl.slice(0, 4).forEach((q, i) => { const d = dirs[i]; q.x = X + d[0] + 0.5; q.y = Y + d[1] + 0.5; C.order(q, { k: 'move', x: X + d[2], y: Y + d[3] }); });
+                    st.ppl.slice(4).forEach((q, i) => { q.x = X + 1.5 + i; q.y = Y + 1.5; C.order(q, null); q.job = { k: 'idle' }; q.path = null; }); C.step(12, 1 / 60);
+                    out.cross = st.ppl.slice(0, 4).every((q, i) => Math.floor(q.x) === X + dirs[i][2] && Math.floor(q.y) === Y + dirs[i][3]); }
                 // ボタン: 押す → 画面が作り直される → はなす
                 C.tab = 'ppl'; C.sel = null; C.renderPanel(); st.coin = 9999; const n0 = st.ppl.length;
                 const btn = () => C.el.panel.querySelector('.cl-hire'), ev = (t, el, r) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerType: 'mouse' }));
@@ -452,7 +462,7 @@ module.exports = async function browserTest() {
                 b0 = btn(); rc = b0.getBoundingClientRect(); ev('pointerdown', b0, rc); ev('pointerup', b0, rc); b0.click(); await new Promise(f => setTimeout(f, 50)); out.once = st.ppl.length === n0 + 2;
                 C.close(); return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 正面からすれちがっても止まらない・何人で集まってもぐるぐる回らない・🖱 押している間にボタンが作り直されても押せる ' + r);
         }
         {   // 📖 ガイド: ホームの「📖 ガイド」で始まり、押して進む・次へで進む・最後まで行くと記録される
             const r = await A(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); BlockGame.close();

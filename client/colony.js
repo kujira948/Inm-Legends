@@ -472,7 +472,7 @@
             // 製造: 次に作るものを決める（できたものが8こたまったら止まる）
             for (const b of st.blds) if (B[b.type].prod && b.done && !b.up && !b.batch && b.q && b.q.length && sum(b.out) < 8) { const q = b.q[0], r = RC.find(x => x.id === q.r); if (r && (!r.need || this.done(r.need))) b.batch = { r: q.r, got: {}, prog: 0 }; else b.q.shift(); }
             for (const p of st.ppl) this.person(p, dt);
-            this.separate();
+            this.separate(dt);
             for (const m of st.mons) this.monster(m, dt);
             st.mons = st.mons.filter(m => m.hp > 0 || (this.kill(m), false));
             this.defense(dt);
@@ -484,15 +484,16 @@
         },
         // 👥 人どうしが重ならないように、少しずつはなす（止まっている人は、今のマスの中で動く）
         //   歩いている人は、うしろへは押さない（正面からぶつかっても止まらない）。横へだけよけて（それぞれ自分の右へ）すれちがう
-        separate() {
-            const L = this.st.ppl.filter(p => !p.down && !this.safe(p)), R0 = 0.46;
+        //   横へよける速さは、歩く速さより遅く（よけるのが強いと、まわりをぐるぐる回ってしまう）
+        separate(dt) {
+            const L = this.st.ppl.filter(p => !p.down && !this.safe(p)), R0 = 0.46, cap = 1.4 * (dt || 1 / 60);
             const head = p => { if (!p.path || !p.path.length) return null; const [tx, ty] = p.path[0], hx = tx + 0.5 - p.x, hy = ty + 0.5 - p.y, h = Math.hypot(hx, hy); return h > 1e-3 ? [hx / h, hy / h] : null; };
             for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
                 const p = L[a], q = L[b]; let dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
                 if (d >= R0) continue;
                 const hp = head(p), hq = head(q);
                 if (hp || hq) {
-                    const push = (R0 - d) * 0.15, ux = d > 1e-4 ? dx / d : 0, uy = d > 1e-4 ? dy / d : 0;
+                    const push = Math.min((R0 - d) * 0.15, cap), ux = d > 1e-4 ? dx / d : 0, uy = d > 1e-4 ? dy / d : 0;
                     [[p, hp, -1], [q, hq, 1]].forEach(([w, h, sg]) => {
                         if (!h) { if (d > 1e-4) this.nudge(w, sg * ux * push, sg * uy * push); return; } // 止まっている人は、はなれる
                         const rx = -h[1], ry = h[0]; let s = sg * (ux * rx + uy * ry); s = Math.abs(s) < 0.25 ? 1 : Math.sign(s);
@@ -746,8 +747,9 @@
                 const [tx, ty] = p.path[0], gx = tx + 0.5, gy = ty + 0.5, dx = gx - p.x, dy = gy - p.y, d = Math.hypot(dx, dy), sp = this.speedOf(p) * dt * (this.swim(p) ? 0.45 : 1);
                 if (!this.walk(tx, ty)) { p.path = null; return; }
                 // とちゅうのマスは、まん中の近く（0.3）まで来たら次へ（すれちがう人とまん中を取り合わない）
-                if (d <= sp) { p.x = gx; p.y = gy; p.path.shift(); } else if (d < 0.3 && p.path.length > 1) p.path.shift(); else { p.x += dx / d * sp; p.y += dy / d * sp; }
-                p.face = dx < 0 ? -1 : 1; p.walkT = (p.walkT || 0) + dt; p.working = false;
+                // 最後のマスも、ほかの人がいて混んでいたら、まん中の近く（0.35）で着いたことにする（まん中に入れず、まわりを回りつづけないように）
+                if (d <= sp) { p.x = gx; p.y = gy; p.path.shift(); } else if (d < 0.3 && p.path.length > 1) p.path.shift(); else if (d < 0.35 && p.path.length === 1 && this.st.ppl.some(q => q !== p && !q.down && Math.hypot(q.x - p.x, q.y - p.y) < 0.6)) p.path.shift(); else { p.x += dx / d * sp; p.y += dy / d * sp; }
+                if (Math.abs(dx) > d * 0.35) p.face = dx < 0 ? -1 : 1; p.walkT = (p.walkT || 0) + dt; p.working = false;
                 return;
             }
             if (!p.job) { p.think = (p.think || 0) - dt; if (p.think > 0) return; p.think = 0.35 + Math.random() * 0.3; p.job = this.findJob(p); p.workT = 0; p.working = false; if (!p.job) return; }
