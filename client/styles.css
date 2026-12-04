@@ -3127,3 +3127,10 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 /* 🌲 深い森のスキル */
 .if-tnode.df:not(.got) { border-color: #3fae6a; }
 .if-tnode.df.got { box-shadow: 0 0 8px rgba(80, 220, 130, 0.55); }
+/* 🏆 ランキング: 7日間の点・昨日からの ▲▼（2026-12-04） */
+.rank-box .rank-note { font-size: 0.74rem; color: #9aa7c7; margin: -2px 0 6px; }
+.rank-diff { min-width: 4.2em; text-align: right; font-size: 0.74rem; font-weight: bold; white-space: nowrap; }
+.rank-diff.up { color: #5fe08a; }
+.rank-diff.down { color: #ff7a8a; }
+.rank-diff.same { color: #8a94ad; }
+.rank-me .rank-diff { margin-left: 8px; display: inline-block; min-width: 0; }

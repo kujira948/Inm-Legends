@@ -3223,7 +3223,7 @@ function updateOnlinePlayersUI(hostName, players, waiting) {
                 const elo = document.createElement('span');
                 elo.className = 'elo';
                 elo.textContent = `🏆${(p.score || 0).toLocaleString()}`;
-                elo.title = 'ランキングの点（全部の世界）';
+                elo.title = 'これまでの点（全部の世界）';
                 right.append(badge, elo);
                 li.append(name, right);
                 // 💌 個人チャット（自分以外）: マウスはクリック・スマホは長くおす（タップは、何をしているか・スコアを出すだけ）
@@ -3266,7 +3266,7 @@ function updateOfflinePlayersUI(players, now) {
         const name = document.createElement('span'); name.className = 'name' + (p.role ? ' role-' + p.role : ''); name.textContent = p.name;
         const right = document.createElement('span'); right.className = 'pl-info'; // 最後に来た時間・スコアは、カーソルを合わせたときだけ出す
         const seen = document.createElement('span'); seen.className = 'status-badge status-offline'; seen.textContent = relTime(p.lastSeen, now);
-        const elo = document.createElement('span'); elo.className = 'elo'; elo.textContent = `🏆${(p.score || 0).toLocaleString()}`; elo.title = 'ランキングの点（全部の世界）';
+        const elo = document.createElement('span'); elo.className = 'elo'; elo.textContent = `🏆${(p.score || 0).toLocaleString()}`; elo.title = 'これまでの点（全部の世界）';
         right.append(seen, elo); li.append(name, right);
         li.dataset.row = 'off:' + p.name; if (shownPlayerRow === li.dataset.row) li.classList.add('show'); rowPress(li, null, () => window.Home && Home.openProfile({ name: p.name })); li.title = `${p.name} のプロフィール`;
         frag.appendChild(li);

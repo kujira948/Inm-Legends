@@ -133,6 +133,29 @@ function rankHidden(t, d) {
 const SCORE_GAMES = [].concat(...Object.values(SCORE_GENRES));
 // 🥤 いなむーレジェンズの点をランキングから引く（1回だけ。parts.inamu を消すので2回は引かない）
 function dropInamu(sc) { const p = sc && sc.parts && sc.parts.inamu; if (p) { sc.total = Math.max(0, sc.total - p); sc.base = Math.max(0, (sc.base || 0) - p); delete sc.parts.inamu; } }
+// 📅 ランキングは「今日をふくめた7日間」にふえた点（2026-12-04）。sc.h = { 日本時間の日付: { t: その日の終わりの合計, p: 世界ごとの点 } }（11日分とっておく）
+//   7日間の点 = 今の点 − 8日前の終わりの点（記録がない日は、その前の記録・それもなければ いちばん古い記録）。diff = 昨日の7日間の点からの差（▲▼）
+function dayId(t = Date.now()) { return new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10); }
+function dayAdd(id, n) { const d = new Date(id + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function snapAt(sc, day) { const h = sc.h; if (!h) return null; let best = null, first = null; for (const k of Object.keys(h).sort()) { if (!first) first = h[k]; if (k <= day) best = h[k]; } return best || first; }
+function snapVal(s, kind) { if (!s) return 0; if (kind === 'all') return s.t || 0; return (SCORE_GENRES[kind.slice(2)] || []).reduce((a, g) => a + ((s.p || {})[g] || 0), 0); }
+function score7(d, kind) {
+    const sc = d && d.score; if (!sc || sc.ver !== SCORE_VER || !sc.h) return { v: 0, diff: 0 };
+    dropInamu(sc);
+    const today = dayId(), cur = snapVal({ t: sc.total, p: sc.parts }, kind);
+    const v = Math.max(0, cur - snapVal(snapAt(sc, dayAdd(today, -7)), kind));
+    const y = Math.max(0, snapVal(snapAt(sc, dayAdd(today, -1)), kind) - snapVal(snapAt(sc, dayAdd(today, -8)), kind));
+    return { v, diff: v - y };
+}
+// 今日の点を記録する（はじめての人は、前の点を「昨日」として入れる＝これからふえた点だけを数える）
+function snapToday(sc, prevT, prevP) {
+    const day = dayId(); let ch = false;
+    if (!sc.h) { sc.h = {}; sc.h[dayAdd(day, -1)] = { t: prevT, p: prevP }; ch = true; }
+    const now = { t: sc.total, p: Object.assign({}, sc.parts || {}) };
+    if (JSON.stringify(sc.h[day] || null) !== JSON.stringify(now)) { sc.h[day] = now; ch = true; }
+    const old = dayAdd(day, -10); for (const k of Object.keys(sc.h)) if (k < old) { delete sc.h[k]; ch = true; }
+    return ch;
+}
 function scoreOf(d, kind) {
     const sc = d && d.score; if (!sc || sc.ver !== SCORE_VER) return 0;
     dropInamu(sc);
@@ -146,7 +169,7 @@ function rankOf(token) {
     if (Date.now() - rankCache.at > 5000) {
         const lists = {};
         for (const kind of RANK_KINDS) {
-            const arr = []; for (const [t, d] of Store.users) { if (rankHidden(t, d)) continue; const v = scoreOf(d, kind); if (v > 0) arr.push([t, v]); }
+            const arr = []; for (const [t, d] of Store.users) { if (rankHidden(t, d)) continue; const v = score7(d, kind).v; if (v > 0) arr.push([t, v]); }
             arr.sort((a, b) => b[1] - a[1]); lists[kind] = arr.map(x => x[0]);
         }
         rankCache = { at: Date.now(), lists };
@@ -177,11 +200,12 @@ app.get('/api/score_ranking', (req, res) => {
     const q = String(req.query.kind || '');
     const kind = q === 'week' ? 'week' : q.startsWith('g:') && SCORE_GENRES[q.slice(2)] ? q : 'all';
     const all = [];
-    for (const [t, d] of Store.users) { if (rankHidden(t, d)) continue; const v = scoreOf(d, kind); if (v > 0) all.push({ t, name: d.name || 'ゲスト', score: v }); }
+    const val = d => kind === 'week' ? { v: scoreOf(d, kind), diff: null } : score7(d, kind); // all・ジャンル別は 7日間の点
+    for (const [t, d] of Store.users) { if (rankHidden(t, d)) continue; const s = val(d); if (s.v > 0) all.push({ t, name: d.name || 'ゲスト', score: s.v, diff: s.diff }); }
     all.sort((a, b) => b.score - a.score);
     const token = getUserToken(req);
-    const i = token ? all.findIndex(x => x.t === token) : -1;
-    res.json({ kind, week: weekId(), list: all.slice(0, 30).map(x => ({ name: x.name, score: x.score })), me: token ? { rank: i >= 0 ? i + 1 : null, score: i >= 0 ? all[i].score : scoreOf(Store.getUser(token), kind) } : null });
+    const i = token ? all.findIndex(x => x.t === token) : -1, mine = token ? val(Store.getUser(token)) : null;
+    res.json({ kind, days: kind === 'week' ? null : 7, week: weekId(), list: all.slice(0, 30).map(x => ({ name: x.name, score: x.score, diff: x.diff })), me: token ? { rank: i >= 0 ? i + 1 : null, score: i >= 0 ? all[i].score : mine.v, diff: i >= 0 ? all[i].diff : mine.diff } : null });
 });
 // 🟦 ブロックのエンドレス: みんなの自己ベスト（2026-12-03）。権限のある人・テストアカウント・順位をかくしている人は出ない
 app.get('/api/endless_ranking', (req, res) => {
@@ -663,6 +687,7 @@ wss.on('connection', (ws) => {
                     const d = getOrCreateUser(ws.userToken);
                     if (!d.score || d.score.ver !== SCORE_VER) d.score = { total: 0, base: 0, wk: weekId(), ver: SCORE_VER, parts: {} }; // 計算が変わったら0から
                     const sc = d.score; dropInamu(sc);
+                    const prevT = sc.total, prevP = Object.assign({}, sc.parts || {});
                     if (sc.wk !== weekId()) { sc.wk = weekId(); sc.base = sc.total; }
                     const next = Math.min(v, sc.total + 5000);
                     let changed = false;
@@ -672,6 +697,7 @@ wss.on('connection', (ws) => {
                     let sum = 0; for (const g of SCORE_GAMES) { const p = Math.max(0, Math.floor(Number(src[g]) || 0)); parts[g] = p; sum += p; }
                     if (sum > sc.total && sum > 0) { const k = sc.total / sum; for (const g of SCORE_GAMES) parts[g] = Math.floor(parts[g] * k); }
                     if (JSON.stringify(parts) !== JSON.stringify(sc.parts || {})) { sc.parts = parts; changed = true; }
+                    if (snapToday(sc, prevT, prevP)) changed = true; // 📅 7日間の点のための記録
                     // 👤 プロフィールに出す記録（実績の数・もらったスター・ゲームごとの遊んだ分・称号）
                     if (data.prof && typeof data.prof === 'object') {
                         const p = data.prof, int = v => Math.max(0, Math.min(1e9, Math.floor(Number(v) || 0))), play = {};

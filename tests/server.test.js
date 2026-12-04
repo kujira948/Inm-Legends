@@ -260,6 +260,7 @@ module.exports = async function serverTest() {
             A.send(JSON.stringify({ type: 'score_report', total: 500, ver: 2, parts: { inamu: 100, king: 50, shogi: 300, block: 50 } })); B2.send(JSON.stringify({ type: 'score_report', total: 300, ver: 2, parts: { block: 300 } })); await sleep(250);
             const rk = await (await fetch(base + '/api/score_ranking?kind=all', { headers: { 'x-user-token': tB } })).json();
             ok(rk.list.length >= 2 && rk.list[0].name === 'A' && rk.list[0].score === 500 && rk.me.rank === 2, 'ランキング: 点の高い順・自分の順位');
+            ok(rk.days === 7 && rk.list[0].diff === 500 && rk.me.diff === 300, 'ランキング: 7日間にふえた点・昨日からの差（▲▼）');
             const wk = await (await fetch(base + '/api/score_ranking?kind=week')).json();
             ok(wk.list[0].score === 500, 'ランキング: 今週の点');
             const gi = await (await fetch(base + '/api/score_ranking?kind=g:inamu')).json(), gt = await (await fetch(base + '/api/score_ranking?kind=g:table')).json(), go = await (await fetch(base + '/api/score_ranking?kind=g:block')).json(), gr = await (await fetch(base + '/api/score_ranking?kind=g:rhythm')).json();

@@ -157,14 +157,14 @@
             this.RANK_KINDS.forEach(([k, l]) => { const b = mk('button', '', k === this.rankKind ? 'on' : '', l); b.onclick = () => { this.rankKind = k; this.renderRank(); this.loadRank(k); }; tabs.appendChild(b); });
             const how = mk('button', '', 'rank-how', 'ℹ 点の決め方');
             how.onclick = () => { const box = mk('div', '', 'rank-help'); box.textContent = Home.HOW; R.insertBefore(box, list); how.remove(); };
-            R.append(tabs, how);
+            R.append(tabs, mk('div', '', 'rank-note', '📅 今日をふくめた 7日間に ふえた点・右は昨日からの ▲上がった／▼下がった'), how);
             const D = this.rankData[this.rankKind];
             const list = mk('div', '', 'home-list rank-list');
             if (!D) list.appendChild(mk('div', '', 'home-empty', '読み込み中…'));
             else if (!D.list.length) list.appendChild(mk('div', '', 'home-empty', 'まだだれもいません'));
             else D.list.forEach((r, i) => {
                 const row = mk('div', '', 'home-list-row rank-row' + (i < 3 ? ' top' + (i + 1) : ''));
-                row.append(mk('span', '', 'rank-no', i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}`), mk('span', '', 'name', r.name), mk('span', '', 'elo', r.score.toLocaleString()));
+                row.append(mk('span', '', 'rank-no', i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}`), mk('span', '', 'name', r.name), mk('span', '', 'elo', r.score.toLocaleString()), this.diffNode(r.diff));
                 row.classList.add('clickable'); row.title = `${r.name} のプロフィール`; row.onclick = () => this.openProfile({ name: r.name });
                 list.appendChild(row);
             });
@@ -172,8 +172,17 @@
             const sc = window.Meta ? Meta.score() : { total: 0, parts: {} };
             const mine = this.rankKind === 'all' ? sc.total : (window.Meta ? Meta.genreScore(this.rankKind.slice(2), sc) : 0);
             const me = D && D.me;
-            R.appendChild(mk('div', '', 'rank-me', me && me.rank ? `あなた: ${me.rank}位・${me.score.toLocaleString()}点` : `あなた: まだ（この端末で ${mine.toLocaleString()}点）`));
+            const meRow = mk('div', '', 'rank-me', me && me.rank ? `あなた: ${me.rank}位・7日間で ${me.score.toLocaleString()}点` : `あなた: まだ（この7日間にふえた点がありません。これまでの点: この端末で ${mine.toLocaleString()}点）`);
+            if (me && me.rank) meRow.appendChild(this.diffNode(me.diff));
+            R.appendChild(meRow);
             return R;
+        },
+        // ▲▼ 昨日（の7日間の点）からの差
+        diffNode(v) {
+            if (typeof v !== 'number') return mk('span', '', 'rank-diff');
+            const e = mk('span', '', 'rank-diff ' + (v > 0 ? 'up' : v < 0 ? 'down' : 'same'), v > 0 ? `▲${v.toLocaleString()}` : v < 0 ? `▼${(-v).toLocaleString()}` : '＝');
+            e.title = v > 0 ? `昨日より ${v.toLocaleString()}点 上がった` : v < 0 ? `昨日より ${(-v).toLocaleString()}点 下がった` : '昨日と同じ';
+            return e;
         },
 
         // ---------------- 👤 プロフィール（名前を押すと開く） ----------------
@@ -217,7 +226,7 @@
             box.appendChild(rk);
             // 数字
             const nums = mk('div', '', 'prof-nums');
-            [[`🏆 ${(p.score || 0).toLocaleString()}`, 'ランキングの点'], [`🏅 ${(pr.ach || [0, 0])[0]} / ${(pr.ach || [0, 0])[1]}`, '実績'], [`🌟 ${(pr.stars || 0).toLocaleString()}`, 'これまでにもらったスター']]
+            [[`🏆 ${(p.score || 0).toLocaleString()}`, 'これまでの点'], [`🏅 ${(pr.ach || [0, 0])[0]} / ${(pr.ach || [0, 0])[1]}`, '実績'], [`🌟 ${(pr.stars || 0).toLocaleString()}`, 'これまでにもらったスター']]
                 .forEach(([v, l]) => { const c = mk('div', '', 'prof-num'); c.append(mk('b', '', '', v), mk('span', '', '', l)); nums.appendChild(c); });
             box.appendChild(nums);
             // 世界ごとの点と遊んだ分
@@ -270,7 +279,7 @@
             return box;
         }
     };
-    Home.HOW = '世界ごとに「遊んだ時間（1分で1点）」「実績（その世界の実績を全部とると2000点）」「勝ち・クリアなど」を合わせて、その平方根（√）×30 がその世界の点です。全体の点は、それぞれの世界の点の合計。\n\n√ なので、1つの世界だけをたくさん遊ぶより、いろいろな世界を同じくらい遊ぶほうが点が高くなります。\n\nジャンル別は、そのジャンルの世界の点の合計です（🥤 いなむー: いなむーレジェンズ・キング・農園／🎲 テーブルの世界: 将棋・チェス・麻雀・リバーシ／🌍 ほかの世界: ブロック・リズム）。';
+    Home.HOW = 'ランキングは、今日をふくめた 7日間に ふえた点の合計で決まります（8日前より前の点は数えません）。点の右の ▲ は昨日より上がった点、▼ は下がった点（7日より前にふえた点が数えられなくなると下がる）。\n\n世界ごとに「遊んだ時間（1分で1点）」「実績（その世界の実績を全部とると2000点）」「勝ち・クリアなど」を合わせて、その平方根（√）×30 がその世界の点です。全体の点は、それぞれの世界の点の合計。\n\n√ なので、1つの世界だけをたくさん遊ぶより、いろいろな世界を同じくらい遊ぶほうが点が高くなります。\n\nジャンル別は、そのジャンルの世界の点の合計です（🥤 いなむー: いなむーレジェンズ・キング・農園／🎲 テーブルの世界: 将棋・チェス・麻雀・リバーシ／🌍 ほかの世界: ブロック・リズム）。';
     window.Home = Home;
     // ホームを組み立て終わったら、⏳ ロード画面（index.html の #boot）に知らせる。アイコンの置きかえなどが終わるよう少し待つ
     const go = () => setTimeout(() => { try { Home.init(); } finally { setTimeout(() => { if (window.__bootReady) window.__bootReady(); }, 150); } }, 0);
