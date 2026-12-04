@@ -9,7 +9,7 @@
 //   - 🛏 休憩（2026-12-04 に「寝る」から変更）: いつでもできる。寝床があれば寝床で早く、なければその場でゆっくり回復。満タンになると仕事にもどる
 //     （夜に家の中の寝床で休んでいる人は、朝まで休む＝安全）。🩹 自動で休憩: 体力が ○% 以下になった人は、満タンまで休む（st.restPct・はじめは30%）
 //   - 💰 アイテムを売ったお金で人を雇う（雇うほど高い）。夜は👾が来る。コアがこわれたら終わり
-//   座標: マス（x, y）。人・モンスターは小数のマス座標。保存は inamu_colony（ver 2。前の形のデータは使わない）
+//   座標: マス（x, y）。人・モンスターは小数のマス座標。保存は inamu_colony（ver 2。前の形のデータは使わない・マスは base64・10秒ごとと、ページを離れるときに自動で保存）
 // =====================================================================
 (function () {
     'use strict';
@@ -17,6 +17,10 @@
     const RS = 1.5; // 🎨 マップの絵のこまかさ（1マス 24px で描いて、ちぢめて出す）
     const DAY = 165, NIGHT = 105; // 2026-12-03: 昼と夜を1.5倍に（前は 110・70）
     const SAVE_KEY = 'inamu_colony', BEST_KEY = 'inamu_colony_best';
+    const AUTOSAVE = 10; // 💾 何秒ごとに自動で保存するか
+    // 💾 マス（Uint8Array）を短い文字にする（保存が小さくなり、アカウントにも入る）
+    const b64 = a => { a = a instanceof Uint8Array ? a : Uint8Array.from(a); let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); return btoa(s); };
+    const unb64 = v => { if (typeof v !== 'string') return Uint8Array.from(v || []); try { const s = atob(v), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; } catch (e) { return new Uint8Array(0); } };
     const T_GRASS = 0, T_DIRT = 1, T_WATER = 2, T_SAND = 3;
     // マスの上のもの（5〜7 は残骸＝歩ける）
     const O_TREE = 1, O_BUSH = 2, O_ROCK = 3, O_IRON = 4, O_BUSH0 = 5, O_STUMP = 6, O_RUBBLE = 7, O_COAL = 8, O_GOLD = 9, O_CRYS = 10;
@@ -265,13 +269,15 @@
         // ---------------- 💾 保存 ----------------
         save() {
             const st = this.st; if (!st || st.over) return;
-            const o = Object.assign({}, st, { ter: Array.from(st.ter), obj: Array.from(st.obj), amt: Array.from(st.amt), ppl: st.ppl.map(p => Object.assign({}, p, { job: null, path: null })), shots: [], fx: [] });
-            try { localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) {}
+            const o = Object.assign({}, st, { ter: b64(st.ter), obj: b64(st.obj), amt: b64(st.amt), ppl: st.ppl.map(p => Object.assign({}, p, { job: null, path: null })), shots: [], fx: [] });
+            try { localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) { return false; }
+            this._saveT = 0; this.savedAt = Date.now(); this.showSaved(); return true;
         },
         load() {
             let o = null; try { o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { o = null; }
-            if (!o || o.v !== VER || !o.ter || o.ter.length !== N * N) return false;
-            o.ter = Uint8Array.from(o.ter); o.obj = Uint8Array.from(o.obj); o.amt = Uint8Array.from(o.amt);
+            if (!o || o.v !== VER || !o.ter) return false;
+            o.ter = unb64(o.ter); o.obj = unb64(o.obj); o.amt = unb64(o.amt); // 前の保存（数のならび）も読める
+            if (o.ter.length !== N * N || o.obj.length !== N * N || o.amt.length !== N * N) return false;
             o.shots = []; o.fx = []; o.spawnQ = o.spawnQ || []; o.regrow = o.regrow || {}; o.piles = o.piles || [];
             // 2026-12-03: 岩・鉱石はもどらなくなったので、前の「もどる予定」とがれきを消す。鉱脈がなければつける
             for (const k of Object.keys(o.regrow)) { const g = o.regrow[k]; if (ROCKY.has(g.o)) { if (o.obj[+k] === O_RUBBLE) o.obj[+k] = 0; delete o.regrow[k]; } }
@@ -1460,6 +1466,8 @@
                 ['そのまま建てる', () => { if (!this.tool) { this.sel = { b: b.id }; this.tab = 'sel'; this.renderPanel(); } }]
             ]);
         },
+        // 💾 保存したしるし（少しの間だけ）
+        showSaved() { const e = this.el && this.el.root && this.el.root.querySelector('#cl-saved'); if (!e) return; e.textContent = '💾 保存した'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
         flash(t) { const e = this.el.msg; if (!e) return; e.textContent = t; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); },
         log(t) { this.flash(t); (this.logs = this.logs || []).unshift(t); this.logs.length = Math.min(this.logs.length, 30); },
 
@@ -1469,7 +1477,7 @@
             root.innerHTML = `
                 <div id="cl-top"><div class="cl-clock"><b id="cl-day"></b><i id="cl-tbar"><i></i></i></div><div id="cl-res"></div>
                     <div class="cl-topbtns"><button id="cl-spd" title="速さ（スペースで止める）"></button><button id="cl-tut" title="チュートリアル">🎓</button><button id="cl-help" title="遊び方">❓</button><button id="cl-exit" title="ホームへ">🚪</button></div></div>
-                <div id="cl-view"><canvas id="cl-cv"></canvas><button id="cl-boxbtn" title="範囲選択（PCは Shift を押しながらドラッグでも）">⬚ 範囲選択</button><div id="cl-msg"></div><div id="cl-toolbar" hidden></div></div>
+                <div id="cl-view"><canvas id="cl-cv"></canvas><button id="cl-boxbtn" title="範囲選択（PCは Shift を押しながらドラッグでも）">⬚ 範囲選択</button><div id="cl-msg"></div><small id="cl-saved"></small><div id="cl-toolbar" hidden></div></div>
                 <div id="cl-panel" hidden></div>
                 <div id="cl-bar"><button data-t="build">🔨<span>建てる</span></button><button data-t="ppl">👥<span>人</span></button><button data-t="store">📦<span>倉庫・売る</span></button><button data-t="prod">🔧<span>製造</span></button><button data-t="lab">🧪<span>研究</span></button><button data-t="info">📊<span>記録</span></button></div>
                 <div id="cl-dialog" class="mg-dialog" hidden><div class="bg-panel" id="cl-dialog-body"></div></div>`;
@@ -1477,6 +1485,10 @@
             const $ = id => root.querySelector('#' + id);
             this.el = { root, cv: $('cl-cv'), view: $('cl-view'), day: $('cl-day'), tbar: root.querySelector('#cl-tbar i'), res: $('cl-res'), spd: $('cl-spd'), msg: $('cl-msg'), panel: $('cl-panel'), bar: $('cl-bar'), tb: $('cl-toolbar'), dialog: $('cl-dialog'), dbody: $('cl-dialog-body') };
             $('cl-exit').onclick = () => this.close();
+            // 💾 ほかのタブ・アプリに行ったとき、ページを閉じる・読みこみ直すときも保存（アカウントに送る前に保存したいので capture で先に）
+            const bye = () => { if (this.raf && this.st) this.save(); };
+            window.addEventListener('visibilitychange', () => { if (document.hidden) bye(); }, true);
+            window.addEventListener('pagehide', bye, true); window.addEventListener('beforeunload', bye, true);
             $('cl-boxbtn').onclick = () => this.setBoxMode(!this.boxMode);
             $('cl-help').onclick = () => this.help();
             $('cl-tut').onclick = () => this.tutorial();
@@ -1504,7 +1516,7 @@
                 if (this.st) this.st.ppl.forEach(p => { p.hurt = Math.max(0, (p.hurt || 0) - rdt); });
                 this.draw();
                 if ((this._uiT = (this._uiT || 0) + rdt) > 0.3) { this._uiT = 0; this.renderTop(); if (this.tab && this.tab !== 'build') this.renderPanel(true); }
-                if ((this._saveT += rdt) > 15) { this._saveT = 0; this.save(); }
+                if ((this._saveT = (this._saveT || 0) + rdt) > AUTOSAVE) this.save(); // 💾 オートセーブ
             };
             this.raf = requestAnimationFrame(loop);
         },
@@ -1799,6 +1811,7 @@
         },
         help(first, old) {
             this.dialog(first ? '🏕 いなむ～へようこそ！' : '❓ 遊び方', (old ? '⚠ いなむ～が新しくなったので、新しいマップから始めます。\n\n' : '') + [
+                '💾 10秒ごと・とじたとき・ほかのタブに行ったときに、自動で保存される（アカウントがあれば、アカウントにも）。',
                 '💎 まん中のコアを、夜にやってくる 👾 モンスターから守ろう。',
                 '👥 人は自動で働く。人を押して選んだら、🌲木・🪨岩を押すと とりに行き、地面を押すと そこへ行く（もう一度その人を押すか ✕ で選ぶのをやめる）。',
                 '🔧 きずついた建物は、押して「🔧 なおす」で近くの人がなおしに来る（人を選んでから建物を押してもよい）。',

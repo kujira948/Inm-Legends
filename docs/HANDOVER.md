@@ -427,6 +427,9 @@ R8-main/
 - **建物をなおす**（2026-12-05・colony.js）: 指示 `{ k: 'repair', b, x, y }`（`callRepair(b, list)`: たおれていない・休憩/戦い中でない人のうち、建物に近い人。指示のない人をさきに）。`findJob` で建物がない・できていない・HPが満タン・となりに立てない → 指示を消す。仕事は今までの `repair`（HP +14/秒×はやさ）で、満タンになったら指示を消す。
   - 建物のパネル: HPバー（`.cl-bhp`）と「🔧 なおす（近くの人を呼ぶ）」（`data-cmd="repair"`・なおしている人がいると「もう1人呼ぶ」）。人を選んで、きずついた建物を押しても `callRepair`（選んだ人の中から）。材料はいらない。自動でなおすのは今までどおり建築・防衛の人（HP 90% より下）。
 - **おまかせの人も研究する**: `ORDER.auto` に `research`（craft のあと）。研究の材料は前から `deliver`（おまかせ）で運んでいた。研究のパネルの注意は「🧪 研究」か「おまかせ」の人がいないとき。
+- **いなむ～のオートセーブ**（colony.js）: `AUTOSAVE = 10` 秒ごと（ループの `_saveT`）・`close`・1日目のはじまり、に加えて、`visibilitychange`（かくれたとき）・`pagehide`・`beforeunload` でも `save()`（開いているときだけ）。account.js の `upload` より先に保存したいので、window に capture でつける。
+  - 保存の形: `ter`・`obj`・`amt` は base64 の文字（`b64`／`unb64`。60KB → 約40KB）。`load` は前の形（数のならび）も読める。保存すると `savedAt` と、地図の左上に「💾 保存した」（`#cl-saved`・2秒で消える）。
+  - account.js の `SYNC` に `inamu_colony`（`inamu_colony_best` もいっしょ）→ アカウントにも保存される（記録の上限 `MAX_CLOUD` 512KB に注意）。
 
 ### ③-66 農園の作り直し: 転生6段・強化20こずつ・スキル6つの道・実績200・研究20こ（2026-12-04）
 - **転生の強化**（idle.js の `LAYERS`・`ORDER = S E G U D L`）: 6つの段に20こずつ。どれも何回でも買える（値段 `ceil(base × gr^Lv)`・`buyLay('S:sd_sun')`）。前の 種もみの木・大樹・黄金の木・星の木・宇宙の木・無限強化（`perks` `eperks` `sperks` `uperks` と前の `infS`〜`infU`）はなくした。
