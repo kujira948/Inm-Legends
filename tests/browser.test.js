@@ -504,7 +504,7 @@ module.exports = async function browserTest() {
                 bench.q = []; C.tab = 'prod'; C._qty = {}; C._pk = ''; C.renderPanel(); const P = C.el.panel;
                 out.eqsum = !!P.querySelector('.cl-eqrow[data-slot="weapon"] [data-item="wsword"]') && /👤2/.test(P.querySelector('.cl-eqrow[data-slot="weapon"] [data-item="wsword"]').textContent);
                 const card = P.querySelector('.cl-rc[data-rc="spick"]'); card.querySelector('[data-q="+"]').click(); C.el.panel.querySelector('.cl-rc[data-rc="spick"] [data-q="+10"]').click();
-                const card2 = C.el.panel.querySelector('.cl-rc[data-rc="spick"]'); { const g = card2.querySelector('[data-q="go"]').getBoundingClientRect(); out.goWide = g.width > g.height * 2; } // 🔨 つくる が細い縦長にならない（2026-12-05） out.qtyShow = /12こ/.test(card2.querySelector('[data-q="go"]').textContent) && /👤つけている/.test(card2.textContent);
+                const card2 = C.el.panel.querySelector('.cl-rc[data-rc="spick"]'); { const g = card2.querySelector('[data-q="go"]').getBoundingClientRect(); out.goWide = g.width > g.height * 2; } /* 🔨 つくる が細い縦長にならない（2026-12-05） */ out.qtyShow = /12こ/.test(card2.querySelector('[data-q="go"]').textContent) && /👤つけている/.test(card2.textContent);
                 card2.querySelector('[data-q="go"]').click(); const qq = bench.q.find(x => x.r === 'spick'); out.qty = !!qq && qq.n === 12; bench.q = []; C.tab = null; C.renderPanel();
                 // 👆 だれも選んでいないとき: 木を押す → 近くのとれる人が来る・切り株を押す → 近くの人がかたづけに来る（2026-12-04）
                 C.sel = null; C.tab = null; C.setTool(null); st.ppl.forEach(q => { C.order(q, null); q.hp = C.maxHp(q); });
@@ -524,6 +524,18 @@ module.exports = async function browserTest() {
                 st.t = 10; C.step(40); out.repaired = fw.hp === fw.maxHp && !fixer.cmd;
                 C.sel = null; C.tab = null; fw.hp = 5; C.tap(...scr(a.x, a.y)); C.tap(...scr(fw.x + 0.5, fw.y + 0.5)); out.repSel = !!a.cmd && a.cmd.k === 'repair' && a.cmd.b === fw.id;
                 C.remove(fw); C.rebuildOcc(); st.t = 10; C.step(1); out.repGone = !a.cmd; C.sel = null; C.tab = null; st.ppl.forEach(q => C.order(q, null));
+                // 🔧 自動でなおす（2026-12-05）: おまかせの人も・少しでもきずついていたら・夜に敵がすぐ近くにいる建物はあとで
+                { let w2 = null; for (let r = 4; r < 16 && !w2; r++) for (let d = 0; d < 16 && !w2; d++) { const x = Math.floor(c.x + Math.cos(d * 0.4 + 0.2) * r), y = Math.floor(c.y + Math.sin(d * 0.4 + 0.2) * r); if (C.place('wall', x, y) === '') { w2 = C.bAt(x, y); w2.done = true; } } C.rebuildOcc();
+                  const roles = st.ppl.map(q => [q.role, q.pri]); st.ppl.forEach(q => { q.role = 'auto'; q.pri = null; q.hp = C.maxHp(q); C.order(q, null); });
+                  w2.hp = w2.maxHp * 0.95; st.t = 10; C.step(40); out.autoRep = w2.hp === w2.maxHp;
+                  st.t = Colony.DATA.DAY + 5; w2.hp = w2.maxHp * 0.5; st.mons.push({ id: 9997, k: 'slime', x: w2.x + 1.5, y: w2.y + 0.5, hp: 1e9, maxHp: 1e9, cd: 99, anim: 0 }); st.ppl.forEach(q => { q.job = null; q.path = null; q.think = 0; });
+                  const fj = st.ppl.map(q => C.findJob(q)); out.noRepNear = !fj.some(j => j && j.k === 'repair' && j.b === w2.id); st.mons = [];
+                  st.ppl.forEach((q, i) => { q.role = roles[i][0]; q.pri = roles[i][1]; q.job = null; }); C.remove(w2); C.rebuildOcc(); st.t = 10; }
+                // 🛏 夜に家の中で「休憩」しても、満タンになったら出てくる（2026-12-05: 前は朝まで出てこなかった）
+                { let hs = null; for (let r = 4; r < 18 && !hs; r++) for (let d = 0; d < 16 && !hs; d++) { const x = Math.floor(c.x + Math.cos(d * 0.4) * r), y = Math.floor(c.y + Math.sin(d * 0.4) * r); if (C.place('house', x, y) === '') { hs = C.bAt(x, y); hs.done = true; } } C.rebuildOcc();
+                  st.ppl.forEach(q => C.order(q, null)); a.bed = hs.id; st.t = Colony.DATA.DAY + 2; a.hp = C.maxHp(a) * 0.5; C.order(a, { k: 'sleep' }); let sawIn = false;
+                  for (let i = 0; i < 120 && !(sawIn && !a.sleeping); i++) { C.step(0.5); if (a.sleeping && C.safe(a)) sawIn = true; } out.nightIn = sawIn;
+                  out.nightOut = C.isNight() && !a.sleeping && !a.cmd && a.hp >= C.maxHp(a); C.remove(hs); C.rebuildOcc(); a.bed = 0; st.t = 10; }
                 // 🧪 おまかせの人も研究する
                 if (!C.lab()) { let lb = null; for (let r = 3; r < 16 && !lb; r++) for (let d = 0; d < 12 && !lb; d++) { const x = Math.floor(c.x + Math.cos(d) * r), y = Math.floor(c.y + Math.sin(d) * r); if (C.place('lab', x, y) === '') lb = C.bAt(x, y); } lb.done = true; C.rebuildOcc(); }
                 const roles = st.ppl.map(q => [q.role, q.pri]); st.ppl.forEach(q => { q.role = 'auto'; q.pri = null; });
@@ -544,7 +556,7 @@ module.exports = async function browserTest() {
                 out.sync = !window.Account || Object.keys(Account.snapshot()).includes('inamu_colony');
                 C.close(); return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる・移動は着いたら自動にもどる・まとめてグレードアップ／こわす・製造でみんなの装備の数とつくる数・木を押すと近くのとれる人が来る・切り株を押すと人がかたづける・🔧 建物をなおす・おまかせの人も研究する・💾 オートセーブ・下の案内の帯が消える・製造の つくる ボタンが押せる形 ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる・移動は着いたら自動にもどる・まとめてグレードアップ／こわす・製造でみんなの装備の数とつくる数・木を押すと近くのとれる人が来る・切り株を押すと人がかたづける・🔧 建物をなおす・おまかせの人も研究する・💾 オートセーブ・下の案内の帯が消える・製造の つくる ボタンが押せる形・自動でなおす・夜に休憩しても満タンで出てくる ' + r);
         }
         {   // 🏕 いなむ～（2026-12-04）: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる（サイト全体）
             const r = await A(`(async () => { try {

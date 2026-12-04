@@ -7,7 +7,7 @@
 //   - 人を押すと: 役わり・指示（📍移動・⛏これをとる・📦運ぶ・🛏休憩）・装備（武器・斧・つるはし・鞄・防具・靴）・持ちもの
 //   - 2026-12-04: 人を選んだまま マップを押すだけで指示できる（🌲木・🪨岩 → とる／地面 → 行く）。選んだ人の行き先は線で出る
 //   - 🛏 休憩（2026-12-04 に「寝る」から変更）: いつでもできる。寝床があれば寝床で早く、なければその場でゆっくり回復。満タンになると仕事にもどる
-//     （夜に家の中の寝床で休んでいる人は、朝まで休む＝安全）。🩹 自動で休憩: 体力が ○% 以下になった人は、満タンまで休む（st.restPct・はじめは30%）
+//     （2026-12-05: 夜でも満タンになったら出てくる。前は夜に家の中で「休憩」の指示だと朝まで出てこなかった）。🩹 自動で休憩: 体力が ○% 以下になった人は、満タンまで休む（st.restPct・はじめは30%）
 //   - 💰 アイテムを売ったお金で人を雇う（雇うほど高い）。夜は👾が来る。コアがこわれたら終わり
 //   座標: マス（x, y）。人・モンスターは小数のマス座標。保存は inamu_colony（ver 2。前の形のデータは使わない・マスは base64・15秒ごとと、ページを離れるときに自動で保存）
 // =====================================================================
@@ -175,7 +175,7 @@
     const NAMES = ['コメ太', 'イネ子', 'もみじ', 'あわ吉', 'ソーダ', 'ラムネ', 'こむぎ', 'ぬか助', 'はるか', 'ひえ丸', 'きびこ', 'たけし', 'みのり', 'あおば', 'つくし', 'わら太', 'すずな', 'なずな', 'ごろう', 'さくら', 'かえで', 'ゆず', 'まめ', 'くるみ', 'しじみ', 'たまき', 'ふうか', 'りく'];
     const KIND = 'colony';
     // 役わりごとの仕事の順番（need: 足りない材料をとる）
-    const ORDER = { auto: ['equip', 'deliver', 'build', 'craft', 'research', 'pickup', 'take', 'need'], gather: ['equip', 'gather'], mine: ['equip', 'mine'], build: ['equip', 'deliverB', 'build', 'repair', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] };
+    const ORDER = { auto: ['equip', 'deliver', 'build', 'repair', 'craft', 'research', 'pickup', 'take', 'need'], gather: ['equip', 'gather'], mine: ['equip', 'mine'], build: ['equip', 'deliverB', 'build', 'repair', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] };
     const FIGHT = [['hunt', '🎯 一番近い敵をねらう'], ['near', '🛡 近くに来た敵だけ'], ['none', '🏃 戦わない']];
     const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('ui', k, Object.assign({ gap: 60 }, o || {})); } catch (e) {} };
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -667,7 +667,8 @@
                 let best = null;
                 for (const b of st.blds) {
                     const s = !b.done ? { need: B[b.type].cost, got: b.got } : b.up ? { need: B[b.up.to].cost, got: b.up.got } : null;
-                    if (k === 'build' ? !(s && this.ready(s)) : (!b.done || b.up || b.hp >= b.maxHp * 0.9)) continue;
+                    // 🔧 自動でなおす（2026-12-05: おまかせの人も・少しでもきずついていたら。夜に敵がすぐ近くにいる建物は、あぶないのであとで）
+                    if (k === 'build' ? !(s && this.ready(s)) : (!b.done || b.up || b.hp >= b.maxHp || (this.isNight() && st.mons.some(m => m.hp > 0 && Math.hypot(m.x - b.x - 0.5, m.y - b.y - 0.5) < 4)))) continue;
                     if (k === 'build' && this.isNight() && !b.done) continue;
                     const key = 'b' + b.id; if (st.ppl.filter(q => q !== p && q.job && q.job.key === key).length >= 2) continue;
                     if (!this.access(b).size) continue;
@@ -751,12 +752,11 @@
             // 癒しの泉
             if (p.hp < mh) for (const b of st.blds) { const H = B[b.type].heal; if (H && b.done && Math.hypot(b.x + 0.5 - p.x, b.y + 0.5 - p.y) <= 3) { p.hp = Math.min(mh, p.hp + H * dt); break; } }
             p.restCD = Math.max(0, (p.restCD || 0) - dt);
-            // 🛏 休憩中: HPが回復。満タンになったら仕事にもどる（夜に家の中の寝床で「休憩」の指示なら、朝まで休む）。外で休んでいて敵が近づいたら起きる
+            // 🛏 休憩中: HPが回復。満タンになったら仕事にもどる（夜でも）。外で休んでいて敵が近づいたら起きる
             if (p.sleeping) {
                 p.hp = Math.min(mh, p.hp + this.restRate(p) * dt);
-                const keep = this.isNight() && this.safe(p) && p.cmd && p.cmd.k === 'sleep';
                 const foe = !this.safe(p) && st.mons.some(m => m.hp > 0 && Math.hypot(m.x - p.x, m.y - p.y) < 2.2);
-                if ((p.hp >= mh && !keep) || foe) { p.sleeping = false; p.restBed = 0; if (p.cmd && p.cmd.k === 'sleep') p.cmd = null; p.job = null; p.think = 0; if (foe) p.restCD = 8; }
+                if (p.hp >= mh || foe) { p.sleeping = false; p.restBed = 0; if (p.cmd && p.cmd.k === 'sleep') p.cmd = null; p.job = null; p.think = 0; if (foe) p.restCD = 8; }
                 return;
             }
             // 🩹 自動で休憩: 体力がへったら、今の仕事をやめて休む（指示があるとき・戦っているときはのぞく）
@@ -920,7 +920,7 @@
                     p.job = { k: 'store' }; return;
                 }
                 case 'sleep': {
-                    if (p.hp >= this.maxHp(p) && !(this.isNight() && p.cmd && p.cmd.k === 'sleep')) { if (p.cmd && p.cmd.k === 'sleep') { p.cmd = null; this.flash(`${p.name}: 体力は満タン`); } return done(); }
+                    if (p.hp >= this.maxHp(p)) { if (p.cmd && p.cmd.k === 'sleep') { p.cmd = null; this.flash(`${p.name}: 体力は満タン`); } return done(); }
                     const b = j.b && this.bmap.get(j.b);
                     if (j.b && !b) { j.b = 0; return; } // 寝床がなくなった → その場で休む
                     if (b) { const [w, h] = this.dims(b), on = (x, y) => x >= b.x && x < b.x + w && y >= b.y && y < b.y + h; if (!on(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, on, b.x, b.y)) return; } }
@@ -1815,7 +1815,7 @@
                 '💾 15秒ごと・とじたとき・ほかのタブに行ったときに、自動で保存される（アカウントがあれば、アカウントにも）。',
                 '💎 まん中のコアを、夜にやってくる 👾 モンスターから守ろう。',
                 '👥 人は自動で働く。人を押して選んだら、🌲木・🪨岩を押すと とりに行き、地面を押すと そこへ行く（もう一度その人を押すか ✕ で選ぶのをやめる）。',
-                '🔧 きずついた建物は、押して「🔧 なおす」で近くの人がなおしに来る（人を選んでから建物を押してもよい）。',
+                '🔧 きずついた建物は、おまかせ・建築・防衛の人が自動でなおす（夜に敵がすぐ近くにいるときは、あとで）。いそぐときは、押して「🔧 なおす」で近くの人がなおしに来る（人を選んでから建物を押してもよい）。',
                 '👆 だれも選んでいないときに 🌲木・🪨岩を押すと、近くの とれる人が とりに来る。切り株・かれたしげみを押すと、近くの人が かたづけに来る（かたづけると、もうもどらない）。',
                 '📣 下の欄には 指示（📍移動・⛏これをとる・📦運ぶ・🛏休憩）・装備・持ちもの が出る。「🔁 自動」で役わりの仕事にもどる。',
                 '🔁 役わりはいくつでも選べる。押した順に優先度 1・2・3…（Shift を押しながら・または 🔗 で同じ優先度）。⚔ 戦い方も人ごとに選べる。',
@@ -1825,7 +1825,7 @@
                 '⛏ 木や岩は、たたくたびに「力」ぶんアイテムがとれる。強い斧・つるはしほど早い。木・しげみは何日かでもどるけれど、岩・鉱石はとるとなくなる。',
                 '⛰ 中心から遠いところに、まれに「鉱脈」（4マス）がある。たくさんとれて、とりきっても日がたつと もどる。',
                 '🌊 水は泳げる（おそい）・🌲 木は通りぬけられる・🪨 岩や鉱石は通れない。',
-                '🛏「休憩」はいつでもできる。寝床があれば早く、なければその場でゆっくりHPが回復し、満タンで仕事にもどる（休んでいる間は無防備・夜に家の中なら朝まで安全）。',
+                '🛏「休憩」はいつでもできる。寝床があれば早く、なければその場でゆっくりHPが回復し、満タンで仕事にもどる（休んでいる間は無防備・家の中の寝床なら安全）。',
                 '🩹 「👥 人」で「自動で休憩」をえらぶと、体力が へった人が自分で満タンまで休む。',
                 '💰「倉庫・売る」でアイテムを売って、人を雇おう（雇うほど高い）。',
                 '🖐 ドラッグでマップを動かす・ホイール／2本指で拡大。🎓 でチュートリアル。'
