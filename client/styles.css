@@ -3158,3 +3158,5 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 .cl-qty .cl-qm { flex: 0 0 auto; min-width: 2.2em; padding: 3px 6px; background: #2a3a5a; border-color: #5a7ab0; }
 .cl-qty .cl-qn { min-width: 2em; text-align: center; color: #fff; font-size: 0.85rem; }
 .cl-qty .cl-qgo { flex: 1; }
+/* 🏕 いなむ～: 建物のHPバー（2026-12-05） */
+.cl-bhp { display: block; width: auto; margin: 4px 0; }

@@ -500,10 +500,23 @@ module.exports = async function browserTest() {
                 const si = t2; st.obj[si] = 6; st.regrow[si] = { o: 1, d: 2 }; C.tap(...scr(si % 96 + 0.5, Math.floor(si / 96) + 0.5)); const cl = st.ppl.find(q => q.cmd && q.cmd.k === 'clear');
                 out.clearCmd = !!cl && cl.cmd.i === si; st.t = 10; C.step(25); out.cleared = st.obj[si] === 0 && !st.regrow[si] && !cl.cmd;
                 st.ppl.forEach(q => C.order(q, null));
+                // 🔧 建物をなおす（2026-12-05）: 建物のパネルの「🔧 なおす」→ 近くの人が来る／人を選んで、きずついた建物を押す
+                let fw = null; for (let r = 4; r < 16 && !fw; r++) for (let d = 0; d < 16 && !fw; d++) { const x = Math.floor(c.x + Math.cos(d * 0.4) * r), y = Math.floor(c.y + Math.sin(d * 0.4) * r); if (C.place('wall', x, y) === '') { fw = C.bAt(x, y); fw.done = true; } } C.rebuildOcc();
+                st.ppl.forEach(q => { q.hp = C.maxHp(q); }); fw.hp = 5; C.sel = { b: fw.id }; C.tab = 'sel'; C._pk = ''; C.renderPanel();
+                out.bhp = !!C.el.panel.querySelector('.cl-bhp.low'); const rp = C.el.panel.querySelector('[data-cmd="repair"]'); out.repBtn = !!rp; rp.click();
+                const fixer = st.ppl.find(q => q.cmd && q.cmd.k === 'repair'); out.repCmd = !!fixer && fixer.cmd.b === fw.id && st.ppl.filter(q => q.cmd).length === 1;
+                st.t = 10; C.step(40); out.repaired = fw.hp === fw.maxHp && !fixer.cmd;
+                C.sel = null; C.tab = null; fw.hp = 5; C.tap(...scr(a.x, a.y)); C.tap(...scr(fw.x + 0.5, fw.y + 0.5)); out.repSel = !!a.cmd && a.cmd.k === 'repair' && a.cmd.b === fw.id;
+                C.remove(fw); C.rebuildOcc(); st.t = 10; C.step(1); out.repGone = !a.cmd; C.sel = null; C.tab = null; st.ppl.forEach(q => C.order(q, null));
+                // 🧪 おまかせの人も研究する
+                if (!C.lab()) { let lb = null; for (let r = 3; r < 16 && !lb; r++) for (let d = 0; d < 12 && !lb; d++) { const x = Math.floor(c.x + Math.cos(d) * r), y = Math.floor(c.y + Math.sin(d) * r); if (C.place('lab', x, y) === '') lb = C.bAt(x, y); } lb.done = true; C.rebuildOcc(); }
+                const roles = st.ppl.map(q => [q.role, q.pri]); st.ppl.forEach(q => { q.role = 'auto'; q.pri = null; });
+                delete st.research.done.saw; st.research.cur = null; C.startResearch('saw'); st.research.got = { wood: 10 }; st.t = 10; C.step(40); out.autoRes = !!st.research.done.saw;
+                st.ppl.forEach((q, i) => { q.role = roles[i][0]; q.pri = roles[i][1]; });
                 C.sel = { p: a.id }; C.tab = 'sel'; C.renderPanel(); const rb = C.el.panel.querySelector('[data-cmd="sleep"]'); out.btn = !!rb && /休憩/.test(rb.textContent) && !rb.disabled;
                 C.close(); return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる・移動は着いたら自動にもどる・まとめてグレードアップ／こわす・製造でみんなの装備の数とつくる数・木を押すと近くのとれる人が来る・切り株を押すと人がかたづける ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる・移動は着いたら自動にもどる・まとめてグレードアップ／こわす・製造でみんなの装備の数とつくる数・木を押すと近くのとれる人が来る・切り株を押すと人がかたづける・🔧 建物をなおす・おまかせの人も研究する ' + r);
         }
         {   // 🏕 いなむ～（2026-12-04）: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる（サイト全体）
             const r = await A(`(async () => { try {
