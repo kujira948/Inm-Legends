@@ -6,6 +6,8 @@
 //       同じユニットを重ねて置くと合成（Lv5まで）
 //   マップ5つ。マップごとに難しさ（★1〜★5）が決まっていて、前のマップをクリアすると次が開く。30ウェーブ守るとクリア（残りの城のHPで★1〜3）
 //   王様のスキル: ⚡ 雷（タップした場所）・💚 城の修理・⏸ 時間停止
+//   👑 中ボス（親衛隊長）・ボス（図形の大王）の特殊能力（2026-12-04・BOSS_SK）: 👻 透明化（少しの間、攻撃を受けない・ねらわれない）・🎲 属性チェンジ（ランダム）
+//      💥 ユニット破壊（近くのユニットを ためてから こわす。★2以上なら★が1つへる）・🏃 ダッシュ・💚 回復。ウェーブが進むほど多く持つ（bossSkills）
 //   👑 コイン（ウェーブ・クリアでもらう。難しいマップほど多い）→ 🎰 ガチャでユニットをアンロック（持っていたら 🧩かけら）
 //   📖 図鑑・🃏 デッキ（6体まで）・⬆ 強化（全体とユニットごと）。保存は inamu_td_save（v: 2 = 図形のユニットになってから）
 //   🌐 部屋（2026-11-28）: 🤝 協力（部屋を作った人＝host の画面でゲームを動かし、ほかの人は操作を送ってようすを受け取る。
@@ -70,6 +72,18 @@
         split: { name: 'ぶんれつ', shape: 'hex', hp: 1.3, speed: 0.95, armor: 0, reward: 2, size: 0.66, split: true }, // たおすと「つぶ」2つにわかれる
         mini: { name: '親衛隊長', shape: 'star', hp: 7, speed: 0.6, armor: 4, reward: 12, size: 0.95, lives: 2 }
     };
+    // 👑 中ボス・ボスの特殊能力（2026-12-04）。cd: 何秒ごと（少しばらつく）
+    const BOSS_SK = {
+        ghost: { icon: '👻', name: '透明化', cd: 9, dur: 2.5, desc: '少しの間すけて、攻撃を受けない（ねらわれない）' },
+        shift: { icon: '🎲', name: '属性チェンジ', cd: 7, desc: 'ランダムな属性に変わる' },
+        smash: { icon: '💥', name: 'ユニット破壊', cd: 10, wind: 1.4, range: 2.6, desc: '近くのユニットを、ためてから こわす（★2以上なら★が1つへる）' },
+        dash: { icon: '🏃', name: 'ダッシュ', cd: 8, dur: 2, desc: '少しの間、速く走る' },
+        heal: { icon: '💚', name: '回復', cd: 12, desc: 'HPを15%回復する' }
+    };
+    // そのウェーブの中ボス・ボスが持つ能力（決まっているので、次のウェーブの見本にも出せる）
+    const bossSkills = (t, w) => t === 'boss' ? (w >= 30 ? ['ghost', 'shift', 'smash', 'dash', 'heal'] : w >= 20 ? ['ghost', 'shift', 'smash'] : ['ghost', 'shift'])
+        : t === 'mini' ? [['ghost', 'shift', 'smash'][w % 3]].concat(w >= 20 ? [['smash', 'ghost', 'shift'][w % 3]] : []) : [];
+    const skText = ks => ks.map(k => BOSS_SK[k].icon + BOSS_SK[k].name).join('・');
     const SKILLS = [
         { id: 'thunder', icon: '⚡', name: '雷', cd: 30, desc: 'タップした場所に雷。まわりの敵に大ダメージ、少し止める（属性なし）' },
         { id: 'repair', icon: '💚', name: '城の修理', cd: 60, desc: '城のHPを3回復' },
@@ -428,7 +442,7 @@
             $('td-btn-start').onclick = () => { if (!this.unlocked(this.mapIdx)) { err(); return; } this.start(); };
             $('td-btn-room').onclick = () => { this.close(); if (window.RoomsUI) RoomsUI.openFor('king'); };
             $('td-btn-close').onclick = () => this.close();
-            $('td-btn-help').onclick = () => this.dialog('📖 遊び方', '敵（図形の軍団）は道を通って城をねらってくる。城にたどり着かれると城のHPが減り、0になると負け。\n💧 マナは、敵をたおしたとき・ウェーブを守ったときにもらえる（時間ではたまらない）。\n\n下の一覧からユニットを選び、草の上をタップして置く（かべは道の上）。置いた塔をタップすると、合成（強化）・売却ができる。同じユニットを重ねて置いても合成。\n\n🔥💧🌿✨🌑 属性: 強い相手に×2、弱い相手に×0.4。\n🔥→🌿→💧→🔥　✨⇄🌑\n「次のウェーブ」で敵の属性を見て選ぼう。\n\n王様のスキル: ⚡ 雷（ボタンを押してから場所をタップ）、💚 城の修理、⏸ 時間停止。\n\nマナ: 時間・敵をたおす・ウェーブを守ると増える。ウェーブの終わりに、ためたマナの3%が利子でもらえる。30ウェーブ守ればクリア！\n\n🗺 マップには難しさ（★1〜★5）がある。前のマップをクリアすると、次のマップが開く。\n👑 コイン: ウェーブを守るたびと、クリアでもらえる（難しいマップほど多い）。\n🎰 ガチャでユニットが仲間に。持っているユニットが出たら 🧩かけら。\n📖 図鑑でユニットを強化・デッキ（6体まで）を決める。⬆ 強化で全部の塔や城を強くできる。', [['OK', () => {}]]);
+            $('td-btn-help').onclick = () => this.dialog('📖 遊び方', '敵（図形の軍団）は道を通って城をねらってくる。城にたどり着かれると城のHPが減り、0になると負け。\n💧 マナは、敵をたおしたとき・ウェーブを守ったときにもらえる（時間ではたまらない）。\n\n下の一覧からユニットを選び、草の上をタップして置く（かべは道の上）。置いた塔をタップすると、合成（強化）・売却ができる。同じユニットを重ねて置いても合成。\n\n🔥💧🌿✨🌑 属性: 強い相手に×2、弱い相手に×0.4。\n🔥→🌿→💧→🔥　✨⇄🌑\n「次のウェーブ」で敵の属性を見て選ぼう。\n\n王様のスキル: ⚡ 雷（ボタンを押してから場所をタップ）、💚 城の修理、⏸ 時間停止。\n\n👑 中ボス・ボスは特殊能力を使う: 👻 透明化（少しの間、攻撃を受けない）・🎲 属性チェンジ（ランダムな属性に変わる）・💥 ユニット破壊（赤い線でねらったユニットをこわす。★2以上なら★が1つへる）・🏃 ダッシュ・💚 回復。頭の上のマークで、どの能力を持っているかわかる。\n\nマナ: 時間・敵をたおす・ウェーブを守ると増える。ウェーブの終わりに、ためたマナの3%が利子でもらえる。30ウェーブ守ればクリア！\n\n🗺 マップには難しさ（★1〜★5）がある。前のマップをクリアすると、次のマップが開く。\n👑 コイン: ウェーブを守るたびと、クリアでもらえる（難しいマップほど多い）。\n🎰 ガチャでユニットが仲間に。持っているユニットが出たら 🧩かけら。\n📖 図鑑でユニットを強化・デッキ（6体まで）を決める。⬆ 強化で全部の塔や城を強くできる。', [['OK', () => {}]]);
             $('td-btn-exit').onclick = () => this.net ? this.dialog('部屋の対戦をぬけますか？', this.net.mode === 'vs' ? 'ぬけると負けになります。' : (this.net.host ? 'あなたは部屋を作った人なので、ぬけるとみんなの遊びが終わります。' : ''), [['ぬける', () => { this.leaveNet(); this.toSetup(); }], ['続ける', () => {}]])
                 : this.dialog('ステージをやめますか？', this.st ? `👑 ここまでのコイン +${this.st.earned}（もうもらっています）` : '', [['やめる', () => this.toSetup()], ['続ける', () => {}]]);
             $('td-btn-wave').onclick = () => this.nextWave(true);
@@ -862,7 +876,7 @@
                 const s = document.createElement('span'); s.className = 'td-next-e' + (t === 'boss' ? ' boss' : ''); s.style.borderColor = ELEM[el].col;
                 const cv = document.createElement('canvas'); cv.width = 24; cv.height = 24; cv.getContext('2d').drawImage(enemySprite(t, el, 0), 0, 0, 24, 24);
                 const n = document.createElement('b'); n.textContent = `${ELEM[el].icon}×${cnt[key]}`;
-                s.title = `${ELEM[el].name}の${ENEMY[t].name}` + (ENEMY[t].fly ? '（空を飛ぶ）' : ''); s.append(cv, n); N.appendChild(s);
+                s.title = `${ELEM[el].name}の${ENEMY[t].name}` + (ENEMY[t].fly ? '（空を飛ぶ）' : '') + (bossSkills(t, w).length ? `（${skText(bossSkills(t, w))}）` : ''); s.append(cv, n); N.appendChild(s);
             }
         },
         // 敵のHP（ウェーブ w）。マップの強さと、協力のときは人数で強く
@@ -876,8 +890,8 @@
             const w = st.wave, hp = this.waveHp(w);
             st.spawnQ = this.waveList(w).map((t, i) => ({ t, hp, el: this.waveEl(w, i, t) }));
             st.spawnT = 0; st.waveActive = true; st.auto = 4; // 次のウェーブまで4秒（前は10秒）
-            if (w % 10 === 0) { const bel = st.spawnQ[0].el; snd('boss', { gap: 0 }); this.banner(`⚠ ウェーブ ${w}: ${ELEM[bel].icon}${ELEM[bel].name}の 図形の大王 が来る！`); st.shake = 0.6; }
-            else { const th = this.waveTheme(w); snd('wave', { gap: 0 }); this.banner(`ウェーブ ${w}${th ? '：' + th.name : ''}`); }
+            if (w % 10 === 0) { const bel = st.spawnQ[0].el; snd('boss', { gap: 0 }); this.banner(`⚠ ウェーブ ${w}: ${ELEM[bel].icon}${ELEM[bel].name}の 図形の大王 が来る！（${skText(bossSkills('boss', w))}）`); st.shake = 0.6; }
+            else { const th = this.waveTheme(w); snd('wave', { gap: 0 }); this.banner(`ウェーブ ${w}${th ? '：' + th.name : ''}${st.spawnQ.some(q => q.t === 'mini') ? `（👑 親衛隊長: ${skText(bossSkills('mini', w))}）` : ''}`); }
             this.renderNext();
         },
         posAt(d) {
@@ -938,9 +952,12 @@
                 if (e.hitT > 0) e.hitT -= dt;
                 if (e.slowT > 0) e.slowT -= dt; else e.slow = 0;
                 if (e.stunT > 0) e.stunT -= dt;
-                if (e.poisonT > 0) { e.poisonT -= dt; e.hp -= e.poison * dt; if (e.hp <= 0) e.lastMul = e.poisonMul || 1; if (Math.random() < dt * 6) this.parts(e.x, e.y, '#a35bd6', 1, 0.4); }
+                if (e.ghostT > 0) e.ghostT -= dt;
+                if (e.dashT > 0) e.dashT -= dt;
+                if (e.poisonT > 0 && !(e.ghostT > 0)) { e.poisonT -= dt; e.hp -= e.poison * dt; if (e.hp <= 0) e.lastMul = e.poisonMul || 1; if (Math.random() < dt * 6) this.parts(e.x, e.y, '#a35bd6', 1, 0.4); }
                 if (E.heal && !frozen) for (const o of st.enemies) if (o !== e && o.hp > 0 && o.hp < o.max && Math.hypot(o.x - e.x, o.y - e.y) < 1.5) { o.hp = Math.min(o.max, o.hp + o.max * 0.03 * dt); if (Math.random() < dt * 3) this.parts(o.x, o.y, '#7bed9f', 1, 0.5); }
                 if (e.t === 'boss' && !frozen) { e.summon = (e.summon === undefined ? 6 : e.summon) - dt; if (e.summon <= 0) { e.summon = 6; for (let k = 0; k < 3; k++) this.spawn('swarm', e.max * 0.04, Math.max(0, e.d - 0.3 - k * 0.2), e.el); this.float(e.x, e.y - 0.8, '手下をよんだ！', '#ff9f9f'); } }
+                if (e.sk && !frozen && !(e.stunT > 0)) this.bossAct(e, dt); // 👑 特殊能力
                 if (frozen || e.stunT > 0) { const q = this.posAt(e.d); e.x = q.x; e.y = q.y + (E.fly ? -0.25 : 0); continue; }
                 const p = this.posAt(e.d);
                 const blk = !E.fly && st.towers.find(t => t.spec.kind === 'block' && t.hp > 0 && Math.hypot(t.x + 0.5 - p.x, t.y + 0.5 - p.y) < 0.6);
@@ -948,7 +965,7 @@
                     const dmgToShield = (E.size * 12 + st.wave * 1.2) * dt * (e.t === 'boss' ? 4 : 1) * blockMul(blk.spec, e.el);
                     blk.hp -= dmgToShield; blk.hitT = 0.1;
                     if (blk.hp <= 0) { st.towers.splice(st.towers.indexOf(blk), 1); this.burst(blk.x + 0.5, blk.y + 0.5, ELEM[blk.spec.el].col, 18); snd('blast'); if (st.sel === blk) { st.sel = null; this.renderPanel(); } }
-                } else e.d += e.speed * (1 - e.slow) * dt;
+                } else e.d += e.speed * (1 - e.slow) * (e.dashT > 0 ? 2.2 : 1) * dt;
                 const q = this.posAt(e.d); e.x = q.x; e.y = q.y + (E.fly ? -0.25 : 0); e.dir = q.dir;
                 if (e.d >= st.total) {
                     e.hp = -1; e.escaped = true;
@@ -969,7 +986,7 @@
                 t.cd -= dt * (1 + t.haste);
                 if (t.cd > 0) continue;
                 const cx = t.x + 0.5, cy = t.y + 0.5, range = sp.range + (t.lv - 1) * 0.2;
-                const canHit = e => e.hp > 0 && !(sp.kind === 'shell' && ENEMY[e.t].fly);
+                const canHit = e => e.hp > 0 && !(e.ghostT > 0) && !(sp.kind === 'shell' && ENEMY[e.t].fly);
                 const inR = st.enemies.filter(e => canHit(e) && Math.hypot(e.x - cx, e.y - cy) <= range);
                 if (!inR.length) continue;
                 const dmg = sp.dmg * Math.pow(TUNE.lvx, t.lv - 1) * (1 + t.power);
@@ -1058,15 +1075,57 @@
         saveWeak() { const st = this.st; if (!st || !st.weakKills) return; const n = st.weakKills - (st.weakSaved || 0); if (n <= 0) return; st.weakSaved = st.weakKills; const s = this.save(); s.weakKills = (s.weakKills || 0) + n; this.writeSave(s); },
         spawn(type, hp, d, el) {
             const E = ENEMY[type];
-            this.st.enemies.push({ id: (this._eid = (this._eid || 0) + 1), t: type, el: ELEM[el] && el !== 'none' ? el : 'fire', hp, max: hp, d, speed: E.speed * (0.95 + Math.random() * 0.1), armor: E.armor + Math.floor(this.st.wave / 8), slowT: 0, slow: 0, poisonT: 0, poison: 0, stunT: 0, hitT: 0, anim: Math.random() * 6, x: -1, y: 0, dir: 1 });
+            const e = ({ id: (this._eid = (this._eid || 0) + 1), t: type, el: ELEM[el] && el !== 'none' ? el : 'fire', hp, max: hp, d, speed: E.speed * (0.95 + Math.random() * 0.1), armor: E.armor + Math.floor(this.st.wave / 8), slowT: 0, slow: 0, poisonT: 0, poison: 0, stunT: 0, hitT: 0, anim: Math.random() * 6, x: -1, y: 0, dir: 1 });
+            const sk = bossSkills(type, this.st.wave); if (sk.length) { e.sk = sk; e.skT = {}; sk.forEach((k, i) => { e.skT[k] = 3 + i * 1.7 + Math.random() * 2; }); }
+            this.st.enemies.push(e); return e;
+        },
+        // 👑 中ボス・ボスの特殊能力（1回に1つ。💥 はためている間ほかを使わない）
+        bossAct(e, dt) {
+            const st = this.st;
+            if (e.smash) {
+                const tw = st.towers.includes(e.smash.tw) ? e.smash.tw : null;
+                if (!tw) { e.smash = null; return; }
+                if ((e.smash.t -= dt) <= 0) { e.smash = null; this.smashUnit(e, tw); }
+                return;
+            }
+            for (const k of e.sk) {
+                if ((e.skT[k] -= dt) > 0) continue;
+                const S = BOSS_SK[k]; e.skT[k] = S.cd * (0.85 + Math.random() * 0.3);
+                if (k === 'ghost') { e.ghostT = S.dur; this.float(e.x, e.y - 0.8, '👻 透明化！', '#e2e8ff'); this.parts(e.x, e.y, '#ffffff', 12, 2); }
+                else if (k === 'shift') { const o = EL_KEYS.filter(x => x !== e.el), ne = o[Math.floor(Math.random() * o.length)]; this.float(e.x, e.y - 0.8, `🎲 ${ELEM[e.el].icon}→${ELEM[ne].icon}`, ELEM[ne].col); e.el = ne; this.burst(e.x, e.y, ELEM[ne].col, 14); }
+                else if (k === 'smash') {
+                    const tw = st.towers.filter(t => Math.hypot(t.x + 0.5 - e.x, t.y + 0.5 - e.y) <= S.range).sort((a, b) => Math.hypot(a.x + 0.5 - e.x, a.y + 0.5 - e.y) - Math.hypot(b.x + 0.5 - e.x, b.y + 0.5 - e.y))[0];
+                    if (!tw) { e.skT[k] = 1.2; continue; } // 近くにユニットがない → 少しあとでもう一度
+                    e.smash = { tw, t: S.wind }; this.float(e.x, e.y - 0.8, '💥 ユニットをねらっている！', '#ff8a8a'); snd('boss', { gap: 400 });
+                }
+                else if (k === 'dash') { e.dashT = S.dur; this.float(e.x, e.y - 0.8, '🏃 ダッシュ！', '#ffd166'); }
+                else if (k === 'heal') { e.hp = Math.min(e.max, e.hp + e.max * 0.15); this.float(e.x, e.y - 0.8, '💚 回復', '#7bed9f'); this.parts(e.x, e.y, '#7bed9f', 12, 1.5); }
+                return;
+            }
+        },
+        // 💥 ユニット破壊: ★2以上なら★が1つへる・★1ならこわれる
+        smashUnit(e, tw) {
+            const st = this.st, cx = tw.x + 0.5, cy = tw.y + 0.5;
+            this.burst(cx, cy, '#ff5f6d', 22); st.shake = Math.max(st.shake, 0.35); snd('blast', { gap: 0 });
+            if (tw.lv > 1) {
+                tw.spent = Math.round(tw.spent * (tw.lv - 1) / tw.lv); tw.lv--;
+                if (tw.spec.kind === 'block') { tw.maxHp = Math.round(tw.spec.hp * (1 + (tw.lv - 1) * 0.6)); tw.hp = Math.min(tw.hp, tw.maxHp); }
+                this.float(cx, cy - 0.5, `💥 ★${tw.lv + 1}→★${tw.lv}`, '#ff8a8a');
+            } else {
+                st.towers.splice(st.towers.indexOf(tw), 1); this.float(cx, cy - 0.5, '💥 こわされた！', '#ff6b81');
+                if (st.sel === tw) st.sel = null;
+            }
+            tw.hitT = 0.3; if (this.el && this.el.panel) this.renderPanel();
         },
         hit(e, dmg, sp, t) {
+            if (e.ghostT > 0) return; // 👻 透明の間は攻撃を受けない
             const m = elMul(sp, e.el);
             this.damage(e, dmg * m, false, m);
             if (sp.slow) { e.slow = Math.max(e.slow, sp.slow * (m < 1 ? 0.5 : 1)); e.slowT = 2; }
             if (sp.poison) { e.poison = sp.poison * m; e.poisonMul = m; e.poisonT = 3; }
         },
         damage(e, dmg, quiet, mul) {
+            if (e.ghostT > 0) return;
             const real = Math.max(1, dmg - e.armor);
             e.hp -= real; e.hitT = 0.08; e.lastMul = mul || 1;
             if (!quiet) this.st.nums.push({ x: e.x + (Math.random() - 0.5) * 0.3, y: e.y - 0.35, text: String(Math.round(real)) + (mul > 1 ? '!' : ''), life: 0.6, c: mul > 1 ? '#ffd166' : mul < 1 ? '#9aa4b8' : '#ffffff', big: mul > 1 });
@@ -1252,8 +1311,12 @@
                 const frame = Math.floor(e.anim) % 2, bob = Math.sin(e.anim * 1.6) * cs * 0.03;
                 x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(cx, cy + sz * (E.fly ? 0.75 : 0.42), sz * 0.36, sz * 0.12, 0, 0, Math.PI * 2); x.fill();
                 x.save(); x.translate(cx, cy + bob); if (e.dir < 0) x.scale(-1, 1);
+                if (e.ghostT > 0) x.globalAlpha = 0.28 + 0.1 * Math.sin(st.time * 12); // 👻 すけている
                 x.drawImage(enemySprite(e.t, e.el, frame), -sz / 2, -sz / 2, sz, sz);
                 x.restore();
+                if (e.dashT > 0) { x.strokeStyle = 'rgba(255,209,102,0.7)'; x.lineWidth = 2; for (let k = 1; k <= 3; k++) { x.beginPath(); x.moveTo(cx - e.dir * sz * (0.3 + k * 0.15), cy - sz * 0.2 + k * sz * 0.12); x.lineTo(cx - e.dir * sz * (0.55 + k * 0.15), cy - sz * 0.2 + k * sz * 0.12); x.stroke(); } }
+                if (e.smash && e.smash.tw) { const w0 = e.smash.tw, ux = X(w0.x, w0.y) + cs / 2, uy = Y(w0.x, w0.y) + cs / 2, pu = 0.5 + 0.5 * Math.sin(st.time * 16); x.strokeStyle = `rgba(255,70,90,${0.5 + 0.5 * pu})`; x.lineWidth = 3; x.setLineDash([6, 4]); x.beginPath(); x.moveTo(cx, cy); x.lineTo(ux, uy); x.stroke(); x.setLineDash([]); x.beginPath(); x.arc(ux, uy, cs * (0.45 + 0.1 * pu), 0, Math.PI * 2); x.stroke(); x.font = `${Math.round(cs * 0.4)}px sans-serif`; x.textAlign = 'center'; x.fillText('💥', ux, uy - cs * 0.45); }
+                if (e.sk) { x.font = `${Math.max(9, Math.round(cs * 0.22))}px sans-serif`; x.textAlign = 'center'; x.fillText(e.sk.map(k => BOSS_SK[k].icon).join(''), cx, cy - sz / 2 - 9); }
                 if (e.hitT > 0) { x.globalAlpha = 0.55; x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, sz * 0.4, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
                 if (e.slowT > 0) { x.fillStyle = 'rgba(150,220,255,0.3)'; x.beginPath(); x.arc(cx, cy, sz * 0.5, 0, Math.PI * 2); x.fill(); }
                 if (st.stopT > 0 || e.stunT > 0) { x.strokeStyle = 'rgba(200,220,255,0.8)'; x.lineWidth = 2; x.strokeRect(cx - sz / 2, cy - sz / 2, sz, sz); }
@@ -1345,7 +1408,7 @@
                 w: st.wave, l: st.lives, ml: st.maxLives, wa: st.waveActive ? 1 : 0, au: r2(st.auto), so: r2(st.stopT), k: st.kills, q: st.spawnQ.length,
                 pm: st.pm.map(m => Math.floor(m)), cd: st.pcd.map(c => [r2(c.thunder), r2(c.repair), r2(c.stop)]),
                 tw: st.towers.map(t => [t.key, t.x, t.y, t.lv, 0, Math.round(t.hp), Math.round(t.maxHp), t.o || 0, t.spent, t.hitT > 0 ? 1 : 0]),
-                en: st.enemies.map(e => [e.id, e.t, r2(e.x), r2(e.y), Math.round(e.hp), Math.round(e.max), e.dir, (e.slowT > 0 ? 1 : 0) | (e.stunT > 0 ? 2 : 0) | (e.hitT > 0 ? 4 : 0), e.el]),
+                en: st.enemies.map(e => [e.id, e.t, r2(e.x), r2(e.y), Math.round(e.hp), Math.round(e.max), e.dir, (e.slowT > 0 ? 1 : 0) | (e.stunT > 0 ? 2 : 0) | (e.hitT > 0 ? 4 : 0) | (e.ghostT > 0 ? 8 : 0) | (e.dashT > 0 ? 16 : 0), e.el, e.sk ? e.sk.join(',') : 0, e.smash ? [e.smash.tw.x, e.smash.tw.y] : 0]),
                 sh: st.shots.filter(x => !(x.delay > 0)).slice(0, 80).map(x => x.shell ? [1, r2(x.x0), r2(x.y0), r2(x.x1), r2(x.y1), r2(x.t), x.dur, x.sp.el] : [0, r2(x.x), r2(x.y), r2(x.ang), x.sp.el]),
                 fx: st.fx.slice(-30).map(f => f.bolt ? ['b', r2(f.x), r2(f.y), r2(f.t), f.max] : [f.line ? 'l' : f.boom ? 'o' : 'c', r2(f.x), r2(f.y), r2(f.r || 0), r2(f.t), f.max, f.c, r2(f.x2 || 0), r2(f.y2 || 0)]),
                 ev: this.netEv.splice(0)
@@ -1369,11 +1432,12 @@
             });
             if (st.sel) st.sel = st.towers.find(t => t.x === st.sel.x && t.y === st.sel.y) || null;
             const now = performance.now(), em = new Map(st.enemies.map(e => [e.id, e])), seen = new Set();
-            st.enemies = s.en.map(([id, t, x, y, hp, max, dir, fl, el]) => {
+            st.enemies = s.en.map(([id, t, x, y, hp, max, dir, fl, el, sk, sm]) => {
                 seen.add(id);
                 let e = em.get(id);
                 if (!e) e = { id, t, x, y, px: x, py: y, anim: Math.random() * 6 }; else { e.px = e.x; e.py = e.y; }
-                Object.assign(e, { tx: x, ty: y, lt: now, hp, max, dir, el: ELEM[el] ? el : 'fire', slowT: fl & 1 ? 1 : 0, stunT: fl & 2 ? 1 : 0 });
+                Object.assign(e, { tx: x, ty: y, lt: now, hp, max, dir, el: ELEM[el] ? el : 'fire', slowT: fl & 1 ? 1 : 0, stunT: fl & 2 ? 1 : 0, ghostT: fl & 8 ? 1 : 0, dashT: fl & 16 ? 1 : 0, sk: sk ? String(sk).split(',') : null });
+                e.smash = Array.isArray(sm) ? { tw: st.towers.find(q => q.x === sm[0] && q.y === sm[1]) || null } : null;
                 if (fl & 4) e.hitT = 0.08;
                 return e;
             });
@@ -1495,7 +1559,7 @@
     });
     TD.ACH_LIST = ACH;
     TD.allUnitKeys = () => unitKeys(); // 🛠 デバッグ用
-    TD.DATA = { MAPS, UNITS, ELEM, ENEMY, TUNE, elMul, towerSpec, upgradedSpec }; // 🛠 テスト・バランス調べ用
+    TD.DATA = { MAPS, UNITS, ELEM, ENEMY, TUNE, elMul, towerSpec, upgradedSpec, BOSS_SK, bossSkills }; // 🛠 テスト・バランス調べ用
     // 🎨 スキンの見本（skins.js）: 左に標準・右にスキン（f: コマ）
     TD.skinPreview = (c, key, f) => {
         const x = c.getContext('2d'), it = window.Skins && Skins.CAT.king.items.find(i => i.id === key); if (!it) return;

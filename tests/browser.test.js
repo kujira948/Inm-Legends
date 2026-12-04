@@ -518,6 +518,21 @@ module.exports = async function browserTest() {
         ok(await A(`(() => { const T = TowerDefense, D = T.DATA; T.mapIdx = 0; T.start(); const st = T.st; st.mana = 999; st.pick = 'TRI_FIRE'; T.clickCell(4.5, 2.5); st.pick = null; T.nextWave(true); const els = st.spawnQ.map(q => q.el); st.sel = st.towers[0]; T.renderPanel(); const panel = document.getElementById('td-panel').textContent;
             T.spawn('normal', 100, 0, 'grass'); const e = st.enemies[st.enemies.length - 1]; T.hit(e, 10, D.towerSpec('TRI_FIRE'), null); const dmgGood = 100 - e.hp; T.spawn('normal', 100, 0, 'water'); const e2 = st.enemies[st.enemies.length - 1]; T.hit(e2, 10, D.towerSpec('TRI_FIRE'), null); const dmgBad = 100 - e2.hp; T.toSetup();
             return els.length > 0 && els.every(x => ['grass', 'fire'].includes(x)) && !panel.includes('覚醒') && panel.includes('強い') && dmgGood === 20 && dmgBad === 4 && !('awaken' in T); })()`), 'キング: 敵は全員に属性がある・弱点で2倍・苦手で0.4倍・覚醒はない');
+        // 👑 中ボス・ボスの特殊能力（2026-12-04）: 👻 透明化（攻撃を受けない・ねらわれない）・🎲 属性チェンジ・💥 ユニット破壊（★2以上は★がへる）
+        { const r = await A(`(() => { try { const T = TowerDefense, D = T.DATA, out = {}; T.open(); T.mapIdx = 0; T.start(); const st = T.st; st.mana = 9999; st.enemies = []; st.spawnQ = []; st.wave = 20;
+            out.list = D.bossSkills('boss', 10).join() === 'ghost,shift' && D.bossSkills('boss', 30).length === 5 && D.bossSkills('mini', 20).length === 2 && D.bossSkills('normal', 20).length === 0;
+            const b = T.spawn('boss', 5000, 1, 'fire'); out.has = b.sk.includes('smash') && b.sk.includes('ghost');
+            b.ghostT = 2; const h0 = b.hp; T.hit(b, 500, D.towerSpec('TRI_FIRE'), null); T.damage(b, 500); out.ghost = b.hp === h0; b.ghostT = 0; T.damage(b, 500); out.ghost = out.ghost && b.hp < h0;
+            Object.keys(b.skT).forEach(k => { b.skT[k] = 99; }); b.skT.shift = 0; const el0 = b.el; T.bossAct(b, 0.01); out.shift = b.el !== el0 && ['fire', 'water', 'grass', 'light', 'dark'].includes(b.el);
+            const q = T.posAt(b.d); b.x = q.x; b.y = q.y;
+            st.towers = [{ o: 0, key: 'TRI_FIRE', spec: D.towerSpec('TRI_FIRE'), x: Math.floor(b.x), y: Math.max(0, Math.floor(b.y) - 1), lv: 2, cd: 0, hp: 0, maxHp: 0, spent: 20, haste: 0, power: 0, recoil: 0, hitT: 0, placed: 0 }];
+            const tw = st.towers[0]; b.skT.smash = 0; T.bossAct(b, 0.01); out.wind = !!b.smash && b.smash.tw === tw; T.bossAct(b, 2); out.down = tw.lv === 1 && st.towers.length === 1;
+            b.skT.smash = 0; T.bossAct(b, 0.01); T.bossAct(b, 2); out.broken = st.towers.length === 0;
+            b.skT.ghost = 0; T.bossAct(b, 0.01); out.ghostOn = b.ghostT > 0;
+            st.towers = [{ o: 0, key: 'TRI_FIRE', spec: D.towerSpec('TRI_FIRE'), x: Math.floor(b.x), y: Math.max(0, Math.floor(b.y) - 1), lv: 1, cd: 0, hp: 0, maxHp: 0, spent: 20, haste: 0, power: 0, recoil: 0, hitT: 0, placed: 0 }];
+            st.enemies = [b]; const hp1 = b.hp; Object.keys(b.skT).forEach(k => { b.skT[k] = 99; }); T.update(0.5); out.noAim = b.hp === hp1;
+            T.draw && T.draw(); T.close(); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+          ok(/^\{/.test(r) && !/false/.test(r), 'キングディフェンス: 中ボス・ボスの特殊能力（👻 透明化で攻撃を受けない・ねらわれない／🎲 属性チェンジ／💥 ユニット破壊・★2以上は★がへる）' + r); }
         await A(`TowerDefense.close(); localStorage.removeItem('inamu_idle'); IdleFarm.open(); 1`);
         await A(`(() => { const r = IdleFarm.el.scene.getBoundingClientRect(); for (let i = 0; i < 20; i++) IdleFarm.tap(r.left + 50, r.top + 50); IdleFarm.buy(0); })(); 1`);
         ok(await A(`IdleFarm.s.owned[0] === 1 && IdleFarm.rps() > 0`), '放置農園: タップしてお米をため、働き手を雇える');
