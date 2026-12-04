@@ -462,10 +462,22 @@ module.exports = async function browserTest() {
                 st.restPct = 0; C.order(b, null); b.restCD = 0; b.hp = C.maxHp(b) * 0.4; st.t = 10; C.step(2); out.off = !b.sleeping && !(b.job && b.job.k === 'sleep');
                 C.tab = 'ppl'; C.renderPanel(); C.el.panel.querySelector('[data-rest="50"]').click(); out.ui = st.restPct === 50 && !!C.el.panel.querySelector('[data-restall]');
                 b.job = null; b.think = 0; st.t = 10; C.step(2); out.autoRest = b.sleeping; st.t = 10; C.step(45); out.autoFull = !b.sleeping && b.hp >= C.maxHp(b);
+                // 👥 人の一覧: HPバー・持ちもの（2026-12-04）
+                a.hp = C.maxHp(a) / 2; a.inv = { wood: 2, stone: 1 }; C.sel = null; C.tab = 'ppl'; C._pk = ''; C.renderPanel(); const row = C.el.panel.querySelector('.cl-person');
+                const bar = row && row.querySelector('.cl-hpbar i'); out.hpbar = !!bar && Math.abs(parseFloat(bar.style.width) - 50) < 1 && /❤/.test(row.querySelector('.cl-hpbar').textContent) && !!row.querySelector('.cl-hpbar.mid');
+                out.inv = !!row.querySelector('[data-item="wood"]') && /×2/.test(row.querySelector('[data-item="wood"]').textContent) && !!row.querySelector('[data-item="stone"]'); a.inv = {}; a.hp = C.maxHp(a);
+                // 🔨 建築予定地を押すと「やめる？」→ やめると消える（運んだ材料はその場に）
+                let spot = null; for (let r = 3; r < 14 && !spot; r++) for (let d = 0; d < 12 && !spot; d++) { const x = Math.floor(c.x + Math.cos(d) * r), y = Math.floor(c.y + Math.sin(d) * r); if (C.place('box', x, y) === '') spot = [x, y]; }
+                const site = C.bAt(spot[0], spot[1]); site.got = { wood: 3 }; const piles0 = st.piles.length; C.tab = null; C.sel = null;
+                C.tap(...scr(spot[0] + 0.5, spot[1] + 0.5)); out.ask = !C.el.dialog.hidden && /やめる/.test(C.el.dbody.textContent);
+                C.el.dbody.querySelector('button').click(); out.cancel = !st.blds.includes(site) && st.piles.length === piles0 + 1 && C.el.dialog.hidden;
+                // 建てるものを持ったまま押しても同じ
+                C.place('box', spot[0], spot[1]); const site2 = C.bAt(spot[0], spot[1]); C.setTool('box'); C.tap(...scr(spot[0] + 0.5, spot[1] + 0.5)); out.askTool = !C.el.dialog.hidden && st.blds.includes(site2);
+                C.el.dbody.querySelectorAll('button')[1].click(); out.keep = st.blds.includes(site2); C.setTool(null);
                 C.sel = { p: a.id }; C.tab = 'sel'; C.renderPanel(); const rb = C.el.panel.querySelector('[data-cmd="sleep"]'); out.btn = !!rb && /休憩/.test(rb.textContent) && !rb.disabled;
                 C.close(); return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩 ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる ' + r);
         }
         {   // 🏕 いなむ～（2026-12-04）: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる（サイト全体）
             const r = await A(`(async () => { try {

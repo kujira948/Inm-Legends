@@ -3137,3 +3137,13 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 /* 👀 チャットの既読（2026-12-04） */
 .dm-msg-read { display: block; margin-top: 1px; font-size: 0.6rem; color: #9fe8ff; text-align: right; white-space: nowrap; user-select: none; }
 .lobby-chat-read { margin-left: 6px; font-size: 0.66rem; color: #7fc8e0; white-space: nowrap; }
+/* 🏕 いなむ～: 人の一覧の HPバー・持ちもの（2026-12-04） */
+.cl-hpbar { position: relative; display: inline-block; width: 120px; height: 16px; border-radius: 8px; background: #0d1426; border: 1px solid #3a4a6e; overflow: hidden; vertical-align: middle; align-self: center; }
+.cl-hpbar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#7bed9f, #3fbf6a); }
+.cl-hpbar.mid i { background: linear-gradient(#ffe08a, #e0b23a); }
+.cl-hpbar.low i { background: linear-gradient(#ff8a9a, #d9435a); }
+.cl-hpbar b { position: relative; display: block; text-align: center; font-size: 0.66rem; line-height: 16px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); font-weight: bold; cursor: default; }
+.cl-pinv { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 2px; font-size: 0.72rem; }
+.cl-pinv-n { color: #9fb0d0; margin-right: 2px; }
+.cl-pinv-i { background: #26314f; border: 1px solid #3a4a6e; border-radius: 6px; padding: 1px 6px; color: #e8eefc; }
+.cl-pinv-none { color: #7d8aa8; }

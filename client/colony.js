@@ -750,7 +750,7 @@
                 return;
             }
             // 🩹 自動で休憩: 体力がへったら、今の仕事をやめて休む（指示があるとき・戦っているときはのぞく）
-            if (!p.cmd && p.job && p.job.k !== 'sleep' && p.job.k !== 'fight' && this.needRest(p)) { p.job = null; p.path = null; p.working = false; p.think = 0; }
+            if (!p.cmd && !(p.job && (p.job.k === 'sleep' || p.job.k === 'fight')) && (p.job || (p.path && p.path.length)) && this.needRest(p)) { p.job = null; p.path = null; p.working = false; p.think = 0; }
             // 🧱 通れないマスにいる（足もとに建物ができた など）→ 近くの通れるマスへ出る
             { const tx = Math.floor(p.x), ty = Math.floor(p.y); if (!this.walk(tx, ty)) { const e = this.freeNear(tx, ty); if (e) { p.x = e[0] + 0.5; p.y = e[1] + 0.5; p.path = null; } } }
             // 近くにモンスター: 武器があれば戦う
@@ -1311,6 +1311,7 @@
         tryPlace(tx, ty, painted) {
             const k = tx + ',' + ty; if (painted && painted.has(k)) return; if (painted) painted.add(k);
             const many = painted && painted.size > 1;
+            if (B[this.tool] && !many) { const sb = this.bAt(tx, ty); if (sb && !sb.done) { this.askCancel(sb); return; } } // 🔨 建てるものを持ったまま、建築予定地を押した
             if (this.tool === 'del') { const b = this.bAt(tx, ty); if (b && b.type !== 'core') this.remove(b); return; }
             if (this.tool === 'up') { const b = this.bAt(tx, ty); if (b) { const why = this.startUpgrade(b); if (why && !many) this.flash(why); else if (!why && !B[b.type].up && !many) this.flash('これ以上グレードアップできない'); } return; }
             const why = this.place(this.tool, tx, ty);
@@ -1337,6 +1338,7 @@
             // 👆 人を選んでいるときは、押したところで指示（🌲木・🪨岩 → とる／地面 → 行く）
             if (this.selList().length && !this.bAt(tx, ty) && this.quickOrder(tx, ty)) return;
             const b = this.bAt(tx, ty);
+            if (b && !b.done) { this.askCancel(b); return; } // 🔨 建築予定地 → やめる？
             if (b) { this.sel = { b: b.id }; this.tab = 'sel'; this.renderPanel(); return; }
             const q = st.piles.find(x => Math.hypot(x.x - wx, x.y - wy) < 0.6);
             if (q) { this.flash(`👜 おちているもの: ${Object.keys(q.inv).map(k => I[k].ic + q.inv[k]).join(' ')}（運搬・おまかせの人がひろう）`); return; }
@@ -1384,6 +1386,14 @@
             if (!all.length) { this.flash('⬚ 範囲の中に人がいない'); return; }
             this.sel = all.length === 1 ? { p: all[0] } : { ps: all }; this.tab = 'sel'; this._haulPick = null; this._eqSlot = null; this._pk = ''; this.renderPanel();
             this.flash(`👥 ${all.length}人を選んだ`);
+        },
+        // 🔨 建築予定地を押した: やめる？（運んであった材料は、その場に出る）
+        askCancel(b) {
+            const D = B[b.type], got = Object.keys(b.got || {}).filter(k => b.got[k] > 0);
+            this.dialog(`🔨 ${D.ic} ${D.name}の建築をやめる？`, got.length ? `運んであった材料（${got.map(k => I[k].ic + b.got[k]).join(' ')}）は、その場に出る（人がひろってしまう）。` : 'まだ材料は運ばれていない。', [
+                ['✕ 建てるのをやめる', () => { this.remove(b); if (this.sel && this.sel.b === b.id) { this.sel = null; if (this.tab === 'sel') this.tab = null; } this.flash(`🔨 ${D.name}の建築をやめた`); this.renderAll(); }],
+                ['そのまま建てる', () => { if (!this.tool) { this.sel = { b: b.id }; this.tab = 'sel'; this.renderPanel(); } }]
+            ]);
         },
         flash(t) { const e = this.el.msg; if (!e) return; e.textContent = t; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); },
         log(t) { this.flash(t); (this.logs = this.logs || []).unshift(t); this.logs.length = Math.min(this.logs.length, 30); },
@@ -1479,7 +1489,7 @@
             this.renderHint();
             if (!tab || !st) { P.hidden = true; P.innerHTML = ''; this._pk = ''; return; }
             const pp = this.sel && this.sel.p && st.ppl.find(q => q.id === this.sel.p), sb = this.sel && this.sel.b && this.bmap.get(this.sel.b);
-            const key = tab + this.bcat + JSON.stringify([this.sel, this.tool, this._haulPick, this._eqSlot]) + (this.sel && this.sel.ps ? JSON.stringify(this.selList().map(p => [p.pri, p.role, p.fight, p.cmd && p.cmd.k, p.job && p.job.k])) + this.isNight() + this._samePri : '') + (tab === 'ppl' ? st.ppl.map(p => p.id + p.role + JSON.stringify(p.pri || {}) + Math.ceil(p.hp / 10) + p.bed + (p.cmd ? p.cmd.k : '') + (p.down ? 1 : 0) + (p.sleeping ? 'z' : '') + this.carried(p) + (p.job ? p.job.k : '')).join() + st.coin + this.isNight() + this.restPct() : '')
+            const key = tab + this.bcat + JSON.stringify([this.sel, this.tool, this._haulPick, this._eqSlot]) + (this.sel && this.sel.ps ? JSON.stringify(this.selList().map(p => [p.pri, p.role, p.fight, p.cmd && p.cmd.k, p.job && p.job.k])) + this.isNight() + this._samePri : '') + (tab === 'ppl' ? st.ppl.map(p => p.id + p.role + JSON.stringify(p.pri || {}) + Math.round(p.hp / this.maxHp(p) * 40) + JSON.stringify(p.inv) + p.bed + (p.cmd ? p.cmd.k : '') + (p.down ? 1 : 0) + (p.sleeping ? 'z' : '') + this.carried(p) + (p.job ? p.job.k : '')).join() + st.coin + this.isNight() + this.restPct() : '')
                 + (pp ? JSON.stringify([pp.role, pp.pri, pp.fight, this._samePri, pp.eq, pp.inv, pp.cmd && pp.cmd.k, Math.ceil(pp.hp), pp.sleeping, pp.down, pp.job && pp.job.k, pp.bed]) + JSON.stringify(this.total()) + this.isNight() : '')
                 + (sb ? JSON.stringify([sb.type, sb.done, Math.ceil(sb.hp / 5), sb.got, sb.up && [sb.up.to, sb.up.got, Math.floor(sb.up.prog)], sb.inv, sb.q, sb.out, sb.batch && [sb.batch.r, sb.batch.got], Math.floor(sb.prog), this.access(sb).size]) : '')
                 + (tab === 'store' ? JSON.stringify(this.total()) + st.coin + this.stores().map(b => this.used(b) + ':' + this.access(b).size).join() : '') + (tab === 'prod' ? JSON.stringify(st.blds.filter(b => b.q).map(b => [b.q, b.batch && [b.batch.r, b.batch.got, Math.floor(b.batch.prog)], b.out, b.done])) + JSON.stringify(st.research.done) + JSON.stringify(this.total()) : '')
@@ -1582,9 +1592,19 @@
         personRow(p) {
             const r = mk('div', 'cl-person');
             const top = mk('div', 'cl-pt'); const nm = mk('b', '', p.name); const go = () => { this.sel = { p: p.id }; this.cam.x = p.x; this.cam.y = p.y; this.tab = 'sel'; this._haulPick = null; this._eqSlot = null; this.renderPanel(); }; nm.onclick = go;
-            top.append(nm, mk('small', '', `❤${Math.ceil(p.hp)}/${this.maxHp(p)} ${p.bed ? '🛏' : '⚠寝床なし'} 👜${this.carried(p)}/${this.capP(p)}・${this.statusOf(p)}`));
+            top.append(nm, this.hpBar(p), mk('small', '', `${p.bed ? '🛏' : '⚠寝床なし'}・${this.statusOf(p)}`));
             const more = mk('button', 'cl-more', '指示・装備 ▶'); more.onclick = go; top.appendChild(more);
-            r.appendChild(top); r.appendChild(this.roleChips(p)); return r;
+            // 👜 持ちもの（何を持っているか）
+            const inv = mk('div', 'cl-pinv'); inv.appendChild(mk('span', 'cl-pinv-n', `👜 ${this.carried(p)}/${this.capP(p)}`));
+            const ks = Object.keys(p.inv).filter(k => p.inv[k] > 0);
+            if (ks.length) ks.forEach(k => { const c = mk('span', 'cl-pinv-i', `${I[k].ic}${I[k].n}×${p.inv[k]}`); c.dataset.item = k; inv.appendChild(c); }); else inv.appendChild(mk('span', 'cl-pinv-none', 'なにも持っていない'));
+            r.append(top, inv, this.roleChips(p)); return r;
+        },
+        // ❤ HPバー（2026-12-04）: 緑 → 黄 → 赤
+        hpBar(p) {
+            const mh = this.maxHp(p), f = Math.max(0, Math.min(1, p.hp / mh)), w = mk('span', 'cl-hpbar' + (f <= 0.3 ? ' low' : f <= 0.6 ? ' mid' : ''));
+            const fill = mk('i'); fill.style.width = (f * 100).toFixed(1) + '%'; w.append(fill, mk('b', '', `❤ ${Math.ceil(p.hp)}/${mh}`)); w.title = `体力 ${Math.ceil(p.hp)} / ${mh}`;
+            return w;
         },
         // 🔁 役わり: 押した順に優先度 1・2・3…（もう一度押すとはずす）。Shift を押しながら（スマホは 🔗）だと、今のいちばん下と同じ優先度
         roleChips(p, list) {
