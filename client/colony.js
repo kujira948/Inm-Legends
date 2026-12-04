@@ -4,8 +4,10 @@
 //   - 💎コア（1マス）にはアイテムを100こまで、🧰収納箱は50こ、もっと大きい入れものもある。となりのマスに立てないと出し入れできない
 //   - 人はアイテムを持って運ぶ: 建てる・作る・研究するときも、しまってあるところから取り出して、その場所へ運んで使う
 //   - 採取・採掘: 1回たたくと「力」ぶんアイテムがとれる（木は10・岩は10…。木の道具は力1）。道具が強いほど早い・かたい岩は強いつるはしがいる
-//   - 人を押すと: 役わり・指示（📍移動・⛏これをとる・📦運ぶ・🛏寝る）・装備（武器・斧・つるはし・鞄・防具・靴）・持ちもの
-//   - 寝るのは指示したときだけ（夜・寝床で）。寝るとHPが回復する。寝ている間は無防備（家の中なら安全）
+//   - 人を押すと: 役わり・指示（📍移動・⛏これをとる・📦運ぶ・🛏休憩）・装備（武器・斧・つるはし・鞄・防具・靴）・持ちもの
+//   - 2026-12-04: 人を選んだまま マップを押すだけで指示できる（🌲木・🪨岩 → とる／地面 → 行く）。選んだ人の行き先は線で出る
+//   - 🛏 休憩（2026-12-04 に「寝る」から変更）: いつでもできる。寝床があれば寝床で早く、なければその場でゆっくり回復。満タンになると仕事にもどる
+//     （夜に家の中の寝床で休んでいる人は、朝まで休む＝安全）。🩹 自動で休憩: 体力が ○% 以下になった人は、満タンまで休む（st.restPct・はじめは30%）
 //   - 💰 アイテムを売ったお金で人を雇う（雇うほど高い）。夜は👾が来る。コアがこわれたら終わり
 //   座標: マス（x, y）。人・モンスターは小数のマス座標。保存は inamu_colony（ver 2。前の形のデータは使わない）
 // =====================================================================
@@ -519,14 +521,14 @@
             while (left > 0) { const k = kinds[Math.floor(r() * kinds.length)], c = k === 'troll' ? 8 : k === 'golem' ? 4 : k === 'slime' ? 1 : 1.5; list.push(k); left -= c; }
             const dirs = 1 + Math.min(3, Math.floor(day / 3)), base = r() * Math.PI * 2;
             st.spawnQ = list.map((k, i) => ({ k, at: DAY + 2 + (i / list.length) * NIGHT * 0.55, a: base + (i % dirs) * Math.PI * 2 / dirs + (r() - 0.5) * 0.7, r: r() }));
-            this.log(`🌙 ${day}日目の夜。👾 モンスターが ${list.length}体 来る！${day % 5 === 0 ? '（👑 まおうもいる！）' : ''}　🛏 寝かせたい人には「寝る」の指示を`);
+            this.log(`🌙 ${day}日目の夜。👾 モンスターが ${list.length}体 来る！${day % 5 === 0 ? '（👑 まおうもいる！）' : ''}　🛏 休ませたい人には「休憩」の指示を`);
             snd('count', { gap: 0 });
         },
         dawn() {
             const st = this.st;
             st.day++;
             st.mons.forEach(m => st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.6 })); st.mons = []; st.spawnQ = [];
-            st.ppl.forEach(p => { if (p.down) { p.down = false; p.hp = Math.round(this.maxHp(p) * 0.3); } p.sleeping = false; if (p.cmd && p.cmd.k === 'sleep') { p.cmd = null; p.job = null; p.path = null; } if (p.job && (p.job.k === 'fight' || p.job.k === 'patrol')) p.job = null; });
+            st.ppl.forEach(p => { if (p.down) { p.down = false; p.hp = Math.round(this.maxHp(p) * 0.3); } if (p.job && (p.job.k === 'fight' || p.job.k === 'patrol')) p.job = null; });
             // 残骸がもとにもどる
             for (const k of Object.keys(st.regrow)) { const g = st.regrow[k]; if (--g.d <= 0) { const i = +k; if (!this.occ[i] && st.obj[i] === NODE[g.o].rem) { st.obj[i] = g.o; st.amt[i] = NODE[g.o].hp; this.tileDirty(i); this.accCache = new Map(); this.flowDirty = true; } delete st.regrow[k]; } }
             this.log(`☀ ${st.day}日目の朝。${st.day - 1}日目の夜を守りきった！`);
@@ -587,7 +589,7 @@
             const st = this.st, c = p.cmd;
             if (c) {
                 if (c.k === 'move' || c.k === 'hold') return { k: 'move', x: c.x, y: c.y };
-                if (c.k === 'sleep') { const b = p.bed && this.bmap.get(p.bed); if (!this.isNight() || !b || !b.done) { p.cmd = null; this.flash(`${p.name}: ${!this.isNight() ? '寝られるのは夜だけ' : '🛏 寝床がない'}`); return null; } return { k: 'sleep', b: b.id }; }
+                if (c.k === 'sleep') return this.restJob(p);
                 if (c.k === 'gather') { if (!NODE[st.obj[c.i]]) { p.cmd = null; return this.carried(p) ? { k: 'store' } : null; } if (this.room(p) <= 0) return { k: 'store' }; return { k: 'node', i: c.i, key: 'n' + c.i }; }
                 if (c.k === 'haul') {
                     if (c.n <= 0) { p.cmd = null; return null; }
@@ -599,6 +601,8 @@
                     return { k: 'fetch', item: c.item, n, from: from.id, to: to.id, store: true };
                 }
             }
+            // 🩹 自動で休憩: 体力が ○% 以下なら、満タンまで休む（モンスターに起こされたら、しばらくはしない）
+            if (this.needRest(p)) return Object.assign(this.restJob(p), { auto: true });
             const levels = this.rolesOf(p);
             if (this.isNight() && levels[0].includes('guard')) return this.guardJob(p);
             // 🌙 コアのすぐ近く（8マス）に敵が来たら、仕事より先に守る（「戦わない」の人はのぞく）
@@ -615,6 +619,12 @@
             if (this.isNight() && st.mons.length && p.eq.weapon && (p.fight || 'near') !== 'none') { const g = this.guardJob(p); if (g.k === 'fight') return Object.assign(g, { def: true }); }
             return null;
         },
+        // 🛏 休憩: 寝床があれば寝床へ（早く回復）、なければその場で（ゆっくり）
+        restJob(p) { const b = p.bed && this.bmap.get(p.bed); return { k: 'sleep', b: b && b.done ? b.id : 0 }; },
+        restPct() { const v = this.st.restPct; return v === undefined ? 30 : v; },
+        needRest(p) { const pc = this.restPct(); return pc > 0 && !p.down && p.hp <= this.maxHp(p) * pc / 100 && !((p.restCD || 0) > 0); },
+        // 休憩でふえるHP（1秒あたり）: 寝床 18秒で満タン・その場 40秒で満タン
+        restRate(p) { return this.maxHp(p) / (p.restBed ? 18 : 40); },
         jobOf(k, p) {
             const st = this.st;
             if (k === 'equip') { // しまってある、もっと強い装備をつける
@@ -730,13 +740,20 @@
             const mh = this.maxHp(p); if (p.hp > mh) p.hp = mh;
             // 癒しの泉
             if (p.hp < mh) for (const b of st.blds) { const H = B[b.type].heal; if (H && b.done && Math.hypot(b.x + 0.5 - p.x, b.y + 0.5 - p.y) <= 3) { p.hp = Math.min(mh, p.hp + H * dt); break; } }
-            // 寝ている: HPが回復（夜のあいだ）
-            if (p.sleeping) { p.hp = Math.min(mh, p.hp + mh / 18 * dt); if (!this.isNight()) { p.sleeping = false; p.cmd = null; p.job = null; } return; }
+            p.restCD = Math.max(0, (p.restCD || 0) - dt);
+            // 🛏 休憩中: HPが回復。満タンになったら仕事にもどる（夜に家の中の寝床で「休憩」の指示なら、朝まで休む）。外で休んでいて敵が近づいたら起きる
+            if (p.sleeping) {
+                p.hp = Math.min(mh, p.hp + this.restRate(p) * dt);
+                const keep = this.isNight() && this.safe(p) && p.cmd && p.cmd.k === 'sleep';
+                const foe = !this.safe(p) && st.mons.some(m => m.hp > 0 && Math.hypot(m.x - p.x, m.y - p.y) < 2.2);
+                if ((p.hp >= mh && !keep) || foe) { p.sleeping = false; p.restBed = 0; if (p.cmd && p.cmd.k === 'sleep') p.cmd = null; p.job = null; p.think = 0; if (foe) p.restCD = 8; }
+                return;
+            }
             // 🧱 通れないマスにいる（足もとに建物ができた など）→ 近くの通れるマスへ出る
             { const tx = Math.floor(p.x), ty = Math.floor(p.y); if (!this.walk(tx, ty)) { const e = this.freeNear(tx, ty); if (e) { p.x = e[0] + 0.5; p.y = e[1] + 0.5; p.path = null; } } }
             // 近くにモンスター: 武器があれば戦う
             const fm = p.fight || 'near';
-            if (fm !== 'none' && st.mons.length && (!p.job || p.job.k !== 'fight') && p.eq.weapon && !(p.cmd && p.cmd.k === 'sleep')) {
+            if (fm !== 'none' && st.mons.length && (!p.job || p.job.k !== 'fight') && p.eq.weapon && !(p.cmd && p.cmd.k === 'sleep') && !(p.job && p.job.k === 'sleep')) {
                 const reach = Math.max(1.3, ((I[p.eq.weapon] || {}).rng || 0) + 0.3);
                 const m = st.mons.find(q => Math.hypot(q.x - p.x, q.y - p.y) < reach);
                 if (m) { p.job = { k: 'fight', m: m.id, back: true }; p.path = null; }
@@ -877,10 +894,11 @@
                     p.job = { k: 'store' }; return;
                 }
                 case 'sleep': {
-                    const b = this.bmap.get(j.b); if (!b || !this.isNight()) { p.cmd = null; return done(); }
-                    const [w, h] = this.dims(b), on = (x, y) => x >= b.x && x < b.x + w && y >= b.y && y < b.y + h;
-                    if (!on(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, on, b.x, b.y)) return; }
-                    p.sleeping = true; p.working = false;
+                    if (p.hp >= this.maxHp(p) && !(this.isNight() && p.cmd && p.cmd.k === 'sleep')) { if (p.cmd && p.cmd.k === 'sleep') { p.cmd = null; this.flash(`${p.name}: 体力は満タン`); } return done(); }
+                    const b = j.b && this.bmap.get(j.b);
+                    if (j.b && !b) { j.b = 0; return; } // 寝床がなくなった → その場で休む
+                    if (b) { const [w, h] = this.dims(b), on = (x, y) => x >= b.x && x < b.x + w && y >= b.y && y < b.y + h; if (!on(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, on, b.x, b.y)) return; } }
+                    p.sleeping = true; p.restBed = b ? b.id : 0; p.working = false; p.path = null;
                     return;
                 }
                 case 'fight': case 'patrol': {
@@ -908,7 +926,7 @@
             done();
         },
         // 指示を出す（null で役わりの仕事にもどる）
-        order(p, cmd) { p.cmd = cmd; p.job = null; p.path = null; p.sleeping = false; p.working = false; p.think = 0; },
+        order(p, cmd) { p.cmd = cmd; p.job = null; p.path = null; p.sleeping = false; p.restBed = 0; p.working = false; p.think = 0; if (!cmd || cmd.k !== 'sleep') p.restCD = 6; },
 
         // ---------------- 👾 モンスター ----------------
         monster(m, dt) {
@@ -941,7 +959,7 @@
             const b = this.bAt(Math.floor(m.x), Math.floor(m.y));
             if (b && B[b.type].trap && b.done && !D.fly && (b.cd || 0) <= 0) { m.hp -= B[b.type].trap; m.hitT = 0.2; b.cd = 0.8; b.hp -= 5; st.fx.push({ k: 'spark', x: m.x, y: m.y, t: 0, dur: 0.3 }); if (b.hp <= 0) this.destroy(b); }
         },
-        safe(p) { if (!p.sleeping) return false; const b = p.bed && this.bmap.get(p.bed); return !!(b && B[b.type].door && b.done); },
+        safe(p) { if (!p.sleeping || !p.restBed) return false; const b = this.bmap.get(p.restBed); return !!(b && B[b.type].door && b.done); },
         destroy(b) {
             const st = this.st, D = B[b.type];
             const drop = {}; for (const k in b.inv || {}) addTo(drop, k, b.inv[k]); for (const k in b.out || {}) addTo(drop, k, b.out[k]);
@@ -1095,7 +1113,7 @@
                 if (D.range) { x.strokeStyle = 'rgba(255,255,255,0.4)'; x.setLineDash([5, 4]); x.beginPath(); x.arc(sx + S / 2, sy + S / 2, D.range * S, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
             } else if (this.tool && this.hover) { const [hx, hy] = this.hover, [sx, sy] = this.toScreen(hx, hy); x.strokeStyle = '#ffd94a'; x.lineWidth = 2; x.setLineDash([4, 3]); x.strokeRect(sx + 1, sy + 1, S - 2, S - 2); x.setLineDash([]); }
             // 選んだ人の行き先・選んだ建物
-            if (this.sel && this.sel.p) { const p = st.ppl.find(q => q.id === this.sel.p); if (p && p.cmd && p.cmd.x !== undefined && Math.hypot(p.cmd.x + 0.5 - p.x, p.cmd.y + 0.5 - p.y) > 0.8) { const [sx, sy] = this.toScreen(p.cmd.x + 0.5, p.cmd.y + 0.5); x.font = `${Math.max(12, S * 0.8)}px sans-serif`; x.textAlign = 'center'; x.fillText('📍', sx, sy); } }
+            this.drawOrders(x, S, now);
             if (this.sel && this.sel.b) { const b = this.bmap.get(this.sel.b); if (b) { const [w, h] = this.dims(b), [sx, sy] = this.toScreen(b.x, b.y); x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.strokeRect(sx - 1, sy - 1, S * w + 2, S * h + 2); const D = B[b.type]; if (D.range) { x.strokeStyle = 'rgba(255,215,0,0.5)'; x.setLineDash([5, 4]); x.beginPath(); x.arc(sx + S * w / 2, sy + S * h / 2, D.range * S, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); } } }
             this.drawNight(x, S);
             const night = this.isNight();
@@ -1107,6 +1125,28 @@
             }
             this.edgeArrows(x, S, now);
             if (this.boxRect) { const [a, b, c2, d] = this.boxRect; x.fillStyle = 'rgba(255,217,74,0.12)'; x.fillRect(Math.min(a, c2), Math.min(b, d), Math.abs(c2 - a), Math.abs(d - b)); x.strokeStyle = '#ffd94a'; x.lineWidth = 1.5; x.setLineDash([6, 4]); x.strokeRect(Math.min(a, c2), Math.min(b, d), Math.abs(c2 - a), Math.abs(d - b)); x.setLineDash([]); }
+        },
+        // 👆 選んでいる人: 指示の行き先へ点線・マウスの下に「押すと何をするか」・押したところのしるし
+        drawOrders(x, S, now) {
+            const st = this.st, list = this.selList();
+            for (const p of list) {
+                const c = p.cmd; if (!c) continue;
+                const gx = c.x !== undefined ? c.x + 0.5 : c.i !== undefined ? c.i % N + 0.5 : null, gy = c.x !== undefined ? c.y + 0.5 : c.i !== undefined ? Math.floor(c.i / N) + 0.5 : null;
+                if (gx === null || Math.hypot(gx - p.x, gy - p.y) < 0.8) continue;
+                const [ax, ay] = this.toScreen(p.x, p.y), [bx, by] = this.toScreen(gx, gy);
+                x.strokeStyle = c.k === 'gather' ? 'rgba(255,200,90,0.85)' : 'rgba(120,220,255,0.85)'; x.lineWidth = 2; x.setLineDash([6, 5]); x.lineDashOffset = -now * 18; x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke(); x.setLineDash([]); x.lineDashOffset = 0;
+                x.font = `${Math.max(12, S * 0.7)}px sans-serif`; x.textAlign = 'center'; x.fillText(c.k === 'gather' ? '⛏' : '📍', bx, by - S * 0.1);
+            }
+            if (list.length && !this.tool && this.hover) {
+                const [hx, hy] = this.hover; if (inb(hx, hy) && !this.bAt(hx, hy)) {
+                    const D = NODE[st.obj[idx(hx, hy)]], can = D || this.walk(hx, hy), [sx, sy] = this.toScreen(hx, hy);
+                    if (can) { x.strokeStyle = D ? '#ffc85a' : '#7fdcff'; x.lineWidth = 2; x.setLineDash([4, 3]); x.strokeRect(sx + 1, sy + 1, S - 2, S - 2); x.setLineDash([]); x.font = `${Math.max(10, S * 0.45)}px sans-serif`; x.textAlign = 'left'; x.fillText(D ? '⛏' : '📍', sx + S * 0.75, sy + S * 0.1); }
+                }
+            }
+            const m = this._mark; if (m) {
+                const k = (performance.now() - m.at) / 700; if (k >= 1) { this._mark = null; return; }
+                const [sx, sy] = this.toScreen(m.x, m.y); x.globalAlpha = 1 - k; x.strokeStyle = m.ic === '⛏' ? '#ffc85a' : '#7fdcff'; x.lineWidth = 3; x.beginPath(); x.arc(sx, sy, S * (0.25 + 0.6 * k), 0, Math.PI * 2); x.stroke(); x.globalAlpha = 1;
+            }
         },
         // 👾 画面の外にいる敵の方向を、画面のはしに矢印で出す（近い敵ほどこく）
         edgeArrows(x, S, now) {
@@ -1277,18 +1317,23 @@
         tap(sx, sy) {
             const st = this.st, [wx, wy] = this.toWorld(sx, sy), tx = Math.floor(wx), ty = Math.floor(wy);
             const T = this.tool;
-            if (T && T.startsWith('cmd-') && this.toolArg.pids) { this.orderMany(T, tx, ty); return; }
+            if (T && T.startsWith('cmd-') && this.toolArg.pids) { this.mark(tx, ty, T === 'cmd-gather' ? '⛏' : '📍'); this.orderMany(T, tx, ty); return; }
             if (T && T.startsWith('cmd-')) {
                 const p = st.ppl.find(q => q.id === this.toolArg.pid); if (!p) { this.setTool(null); return; }
+                if (T !== 'cmd-haul') this.mark(tx, ty, T === 'cmd-gather' ? '⛏' : '📍');
                 if (T === 'cmd-move') { if (!this.walk(tx, ty)) { this.flash('そこには立てない'); return; } this.order(p, { k: 'move', x: tx, y: ty }); this.flash(`📍 ${p.name}: そこへ行く（自動にもどすまで、そこにいる）`); }
                 else if (T === 'cmd-gather') { const o = inb(tx, ty) && st.obj[idx(tx, ty)], D = NODE[o]; if (!D) { this.flash('木・しげみ・岩を押してね'); return; } if (!this.canHit(p, o)) { this.flash(`${D.name}は、もっと強いつるはしがいる`); return; } this.order(p, { k: 'gather', i: idx(tx, ty) }); this.flash(`⛏ ${p.name}: ${D.name}をとる`); }
                 else if (T === 'cmd-haul') { const b = this.bAt(tx, ty); if (!b || !b.inv || !b.done) { this.flash('しまう場所（コア・収納箱）を押してね'); return; } this.order(p, { k: 'haul', item: this.toolArg.item, n: this.toolArg.n, to: b.id }); this.flash(`📦 ${p.name}: ${I[this.toolArg.item].n}を${B[b.type].name}へ運ぶ`); }
                 this.setTool(null); this._pk = ''; this.renderPanel(); return;
             }
             if (T) { this.tryPlace(tx, ty); this.renderPanel(); return; }
-            const p = st.ppl.filter(q => Math.hypot(q.x - wx, q.y - wy) < 0.6 && !this.safe(q)).sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+            const hitR = Math.max(0.6, 22 / (this.cam.z * TS));
+            const p = st.ppl.filter(q => Math.hypot(q.x - wx, q.y + 0.1 - wy) < hitR && !this.safe(q)).sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
             if (p && this._addKey && this.selList().length) { const ids = this.selList().map(q => q.id), has = ids.includes(p.id), next = has ? ids.filter(id => id !== p.id) : ids.concat(p.id); this.sel = next.length > 1 ? { ps: next } : next.length ? { p: next[0] } : null; this.tab = this.sel ? 'sel' : null; this._pk = ''; this.renderPanel(); return; } // Shift/Ctrl で足す・はずす
+            if (p && this.sel && this.sel.p === p.id && this.tab === 'sel') { this.sel = null; this.tab = null; this.renderPanel(); return; } // 選んでいる人をもう一度押すと、選ぶのをやめる
             if (p) { this.sel = { p: p.id }; this.tab = 'sel'; this._haulPick = null; this._eqSlot = null; this.renderPanel(); return; }
+            // 👆 人を選んでいるときは、押したところで指示（🌲木・🪨岩 → とる／地面 → 行く）
+            if (this.selList().length && !this.bAt(tx, ty) && this.quickOrder(tx, ty)) return;
             const b = this.bAt(tx, ty);
             if (b) { this.sel = { b: b.id }; this.tab = 'sel'; this.renderPanel(); return; }
             const q = st.piles.find(x => Math.hypot(x.x - wx, x.y - wy) < 0.6);
@@ -1296,6 +1341,21 @@
             if (inb(tx, ty)) { const o = st.obj[idx(tx, ty)]; if (NODE[o]) { const D = NODE[o]; this.flash(`${D.ic} ${D.name}: のこり ${st.amt[idx(tx, ty)]} / ${D.hp}（${D.tool === 'pick' ? '⛏ つるはし' + (D.tier ? `（${['', '', '石', '鉄', '鋼'][D.tier]}以上）` : '') : '🪓 斧'}でとる）`); return; } if (REMNANT[o]) { this.flash(`${REMNANT[o]}（何日かでもとにもどる）`); return; } }
             this.sel = null; if (this.tab === 'sel') this.tab = null; this.renderPanel();
         },
+        // 👆 選んでいる人に、押したところで指示（道具のボタンを押さなくてよい）。指示できたら true
+        quickOrder(tx, ty) {
+            const st = this.st, list = this.selList().filter(p => !p.down); if (!list.length || !inb(tx, ty)) return false;
+            const o = st.obj[idx(tx, ty)], D = NODE[o];
+            let T = D ? 'cmd-gather' : this.walk(tx, ty) ? 'cmd-move' : null;
+            if (!T) { this.flash('そこには立てない'); return true; }
+            this.mark(tx, ty, T === 'cmd-gather' ? '⛏' : '📍');
+            if (list.length > 1) { this.toolArg = { pids: list.map(p => p.id) }; const keep = this.sel; this.orderMany(T, tx, ty); this.sel = keep; this.tab = 'sel'; this._pk = ''; this.renderPanel(); return true; }
+            const p = list[0];
+            if (T === 'cmd-gather') { if (!this.canHit(p, o)) { this.flash(`${D.name}は、もっと強いつるはしがいる`); return true; } this.order(p, { k: 'gather', i: idx(tx, ty) }); this.flash(`⛏ ${p.name}: ${D.name}をとる`); }
+            else { this.order(p, { k: 'move', x: tx, y: ty }); this.flash(`📍 ${p.name}: そこへ行く（「🔁 自動」で仕事にもどる）`); }
+            snd('click', { gap: 0 }); this._pk = ''; this.renderPanel(); return true;
+        },
+        // 押したところに、少しの間しるしを出す
+        mark(tx, ty, ic) { this._mark = { x: tx + 0.5, y: ty + 0.5, ic, at: performance.now() }; },
         // 👥 みんなへの指示: 📍 移動は近くのマスにちらばる・⛏ とるのは、押したものと同じ種類の近いものを分ける
         orderMany(T, tx, ty) {
             const st = this.st, list = this.toolArg.pids.map(id => st.ppl.find(q => q.id === id)).filter(Boolean);
@@ -1376,12 +1436,28 @@
         setBoxMode(on) { this.boxMode = !!on; if (on) this.setTool(null); const b = this.el.root && this.el.root.querySelector('#cl-boxbtn'); if (b) { b.classList.toggle('on', this.boxMode); b.textContent = this.boxMode ? '⬚ なぞって囲む（✕ やめる）' : '⬚ 範囲選択'; } },
         setTool(t, arg) {
             this.tool = t; this.toolArg = arg || null; const tb = this.el.tb; if (!tb) return;
-            if (!t) { tb.hidden = true; return; }
-            tb.hidden = false; tb.innerHTML = '';
+            if (!t) { this._hk = ''; this.renderHint(); return; }
+            this._hk = 'tool'; tb.hidden = false; tb.classList.remove('cl-hint'); tb.innerHTML = '';
             const txt = arg && arg.pids ? (t === 'cmd-move' ? `📍 ${arg.pids.length}人で行く場所を押してね` : `⛏ ${arg.pids.length}人でとるものを押してね（近くの同じものを分ける）`) : t === 'del' ? '🗑 こわす（押した建物をこわす・材料の半分がその場に出る）' : t === 'up' ? '⬆ グレードアップ（押した建物を強くする・なぞると続けて）' : t === 'cmd-move' ? '📍 行く場所を押してね' : t === 'cmd-gather' ? '⛏ とる木・しげみ・岩を押してね' : t === 'cmd-haul' ? `📦 ${I[arg.item].ic}${I[arg.item].n}を運ぶ先（コア・収納箱）を押してね` : `${B[t].ic} ${B[t].name}（${fmtCost(B[t].cost)}）${B[t].paint ? '・なぞると続けて置ける' : ''}`;
             tb.append(mk('b', '', txt));
             const x = mk('button', '', '✋ やめる'); x.onclick = () => { this.setTool(null); this._pk = ''; this.renderPanel(); }; tb.appendChild(x);
         },
+        // 👆 人を選んでいるときの帯: 押すとどうなるか・休憩・自動・選ぶのをやめる
+        renderHint() {
+            const tb = this.el.tb; if (!tb || this.tool) return;
+            const list = this.st ? this.selList() : [];
+            const key = list.length ? list.map(p => p.id + ':' + (p.cmd ? p.cmd.k : '') + (p.sleeping ? 'z' : '')).join() : '';
+            if (key === this._hk) return; this._hk = key;
+            if (!list.length) { tb.hidden = true; tb.innerHTML = ''; return; }
+            tb.hidden = false; tb.innerHTML = ''; tb.classList.add('cl-hint');
+            tb.append(mk('b', '', `${list.length > 1 ? `👥 ${list.length}人` : `👤 ${list[0].name}`}：🌲🪨を押す → とる・地面を押す → 行く`));
+            const btn = (txt, fn, cls, dis) => { const b = mk('button', cls || '', txt); b.disabled = !!dis; b.onclick = () => { fn(); snd('click', { gap: 0 }); this._hk = ''; this._pk = ''; this.renderPanel(); }; tb.appendChild(b); return b; };
+            btn('🛏 休憩', () => this.restMany(list), 'cl-hb', list.every(p => p.sleeping || p.down)).dataset.hint = 'rest';
+            btn('🔁 自動', () => { list.forEach(p => this.order(p, null)); this.flash(`${list.length > 1 ? `👥 ${list.length}人` : list[0].name}: 役わりの仕事にもどる`); }, 'cl-hb', !list.some(p => p.cmd)).dataset.hint = 'auto';
+            btn('✕', () => { this.sel = null; if (this.tab === 'sel') this.tab = null; }, '').title = '選ぶのをやめる';
+        },
+        // 🛏 休憩させる（いつでも）
+        restMany(list) { let n = 0; list.forEach(p => { if (!p.down) { this.order(p, { k: 'sleep' }); n++; } }); this.flash(n === 1 ? `🛏 ${list.find(p => !p.down).name}: 休憩する（体力が満タンになったら仕事にもどる）` : `🛏 ${n}人が休憩する`); },
         renderAll() { this.renderTop(); this.renderPanel(); },
         renderTop() {
             const st = this.st; if (!st) return;
@@ -1398,9 +1474,10 @@
         // 下の欄（中身が変わったときだけ作り直す）
         renderPanel(soft) {
             const P = this.el.panel, st = this.st, tab = this.tab;
+            this.renderHint();
             if (!tab || !st) { P.hidden = true; P.innerHTML = ''; this._pk = ''; return; }
             const pp = this.sel && this.sel.p && st.ppl.find(q => q.id === this.sel.p), sb = this.sel && this.sel.b && this.bmap.get(this.sel.b);
-            const key = tab + this.bcat + JSON.stringify([this.sel, this.tool, this._haulPick, this._eqSlot]) + (this.sel && this.sel.ps ? JSON.stringify(this.selList().map(p => [p.pri, p.role, p.fight, p.cmd && p.cmd.k, p.job && p.job.k])) + this.isNight() + this._samePri : '') + (tab === 'ppl' ? st.ppl.map(p => p.id + p.role + JSON.stringify(p.pri || {}) + Math.ceil(p.hp / 10) + p.bed + (p.cmd ? p.cmd.k : '') + (p.down ? 1 : 0) + this.carried(p) + (p.job ? p.job.k : '')).join() + st.coin + this.isNight() : '')
+            const key = tab + this.bcat + JSON.stringify([this.sel, this.tool, this._haulPick, this._eqSlot]) + (this.sel && this.sel.ps ? JSON.stringify(this.selList().map(p => [p.pri, p.role, p.fight, p.cmd && p.cmd.k, p.job && p.job.k])) + this.isNight() + this._samePri : '') + (tab === 'ppl' ? st.ppl.map(p => p.id + p.role + JSON.stringify(p.pri || {}) + Math.ceil(p.hp / 10) + p.bed + (p.cmd ? p.cmd.k : '') + (p.down ? 1 : 0) + (p.sleeping ? 'z' : '') + this.carried(p) + (p.job ? p.job.k : '')).join() + st.coin + this.isNight() + this.restPct() : '')
                 + (pp ? JSON.stringify([pp.role, pp.pri, pp.fight, this._samePri, pp.eq, pp.inv, pp.cmd && pp.cmd.k, Math.ceil(pp.hp), pp.sleeping, pp.down, pp.job && pp.job.k, pp.bed]) + JSON.stringify(this.total()) + this.isNight() : '')
                 + (sb ? JSON.stringify([sb.type, sb.done, Math.ceil(sb.hp / 5), sb.got, sb.up && [sb.up.to, sb.up.got, Math.floor(sb.up.prog)], sb.inv, sb.q, sb.out, sb.batch && [sb.batch.r, sb.batch.got], Math.floor(sb.prog), this.access(sb).size]) : '')
                 + (tab === 'store' ? JSON.stringify(this.total()) + st.coin + this.stores().map(b => this.used(b) + ':' + this.access(b).size).join() : '') + (tab === 'prod' ? JSON.stringify(st.blds.filter(b => b.q).map(b => [b.q, b.batch && [b.batch.r, b.batch.got, Math.floor(b.batch.prog)], b.out, b.done])) + JSON.stringify(st.research.done) + JSON.stringify(this.total()) : '')
@@ -1430,8 +1507,9 @@
             } else if (tab === 'ppl') {
                 head(`👥 人（${st.ppl.length}人・🛏寝床 ${this.bedSlots().length}）`);
                 const c = this.hireCost(), hb = mk('button', 'cl-hire' + (st.coin < c ? ' poor' : ''), `👤 人を雇う（💰${c}）`); hb.onclick = () => { this.hire(); this.renderAll(); }; P.appendChild(hb);
-                if (this.isNight()) { const sl = mk('button', 'cl-hire', '🛏 寝床のある人を、みんな寝かせる（防衛の人はのぞく）'); sl.onclick = () => { let n = 0; st.ppl.forEach(p => { if (p.bed && !p.down && !this.hasRole(p, 'guard')) { this.order(p, { k: 'sleep' }); n++; } }); this.flash(`🛏 ${n}人が寝に行く`); this.renderPanel(); }; P.appendChild(sl); }
-                P.appendChild(mk('div', 'cl-note', '雇うほど高くなる。名前を押すと、指示・装備・持ちものが見られる'));
+                { const hurt = st.ppl.filter(p => !p.down && !p.sleeping && p.hp < this.maxHp(p) && !this.hasRole(p, 'guard')); const sl = mk('button', 'cl-hire' + (hurt.length ? '' : ' poor'), `🛏 体力がへっている人を、みんな休憩させる（${hurt.length}人・防衛の人はのぞく）`); sl.dataset.restall = '1'; sl.onclick = () => { if (!hurt.length) { this.flash('体力がへっている人はいない'); return; } hurt.forEach(p => this.order(p, { k: 'sleep' })); this.flash(`🛏 ${hurt.length}人が休憩する`); this._pk = ''; this.renderPanel(); }; P.appendChild(sl); }
+                { const row = mk('div', 'cl-roles cl-restpct'), cur = this.restPct(); row.appendChild(mk('span', 'cl-note', '🩹 自動で休憩: 体力が')); [[0, 'しない'], [30, '30%'], [50, '50%'], [70, '70%']].forEach(([v, n]) => { const b = mk('button', cur === v ? 'on' : '', n); b.dataset.rest = v; b.onclick = () => { st.restPct = v; this._pk = ''; this.renderPanel(); this.flash(v ? `🩹 体力が ${v}% 以下になった人は、満タンまで休憩する` : '🩹 自動で休憩しない'); }; row.appendChild(b); }); row.appendChild(mk('span', 'cl-note', cur ? '以下になったら、満タンまで休む' : '')); P.appendChild(row); }
+                P.appendChild(mk('div', 'cl-note', '雇うほど高くなる。名前を押すと、指示・装備・持ちものが見られる。🛏 休憩は、寝床があると早く回復する（なければその場でゆっくり）'));
                 st.ppl.forEach(p => P.appendChild(this.personRow(p)));
             } else if (tab === 'store') {
                 const [u, a] = this.totalCap(), mkt = st.blds.some(b => b.type === 'market' && b.done);
@@ -1496,8 +1574,8 @@
         },
         itemDesc(k) { const D = I[k]; if (!D.slot) return `売ると💰${D.p}`; return D.atk ? `攻撃 ${D.atk}${D.rng ? '・とおくから' : ''}` : D.pow ? `力 ${D.pow}${D.tier ? `・かたさ${D.tier}まで` : ''}` : D.bag ? `持てる数 +${D.bag}` : D.hp ? `HP +${D.hp}` : D.spd ? `速さ +${Math.round(D.spd * 100)}%` : ''; },
         statusOf(p) {
-            const jobJP = { node: '⛏ とっている', store: '📦 しまいに行く', fetch: '📦 材料を取りに行く', deliver: '🚚 運んでいる', build: '🔨 建てている', repair: '🔧 なおしている', craft: '🔧 作っている', research: '🧪 研究している', take: '📦 作ったものを取り出す', pickup: '👜 ひろっている', equip: '🎒 装備を取りに行く', sleep: '🛏 寝に行く', fight: '⚔ 戦っている', patrol: '👀 見回り', move: '📍 移動' };
-            return p.down ? '💫 たおれている' : p.sleeping ? '💤 寝ている' : p.cmd && p.cmd.k === 'hold' ? '📍 待っている' : p.job ? (jobJP[p.job.k] || '') : 'ひま';
+            const jobJP = { node: '⛏ とっている', store: '📦 しまいに行く', fetch: '📦 材料を取りに行く', deliver: '🚚 運んでいる', build: '🔨 建てている', repair: '🔧 なおしている', craft: '🔧 作っている', research: '🧪 研究している', take: '📦 作ったものを取り出す', pickup: '👜 ひろっている', equip: '🎒 装備を取りに行く', sleep: '🛏 休憩しに行く', fight: '⚔ 戦っている', patrol: '👀 見回り', move: '📍 移動' };
+            return p.down ? '💫 たおれている' : p.sleeping ? '💤 休憩中' : p.cmd && p.cmd.k === 'hold' ? '📍 待っている' : p.job ? (jobJP[p.job.k] || '') : 'ひま';
         },
         personRow(p) {
             const r = mk('div', 'cl-person');
@@ -1534,28 +1612,28 @@
             const nm = mk('div', 'cl-stores'); list.forEach(p => { const b = mk('button', 'cl-chip', `${p.name}・${this.statusOf(p)}`); b.onclick = () => { this.sel = { p: p.id }; this._pk = ''; this.renderPanel(); }; nm.appendChild(b); }); P.appendChild(nm);
             P.appendChild(mk('div', 'cl-sub', '🔁 役わり（みんなに。押した順に優先度・Shift か 🔗 で同じ優先度）')); P.appendChild(this.roleChips(list[0], list));
             P.appendChild(mk('div', 'cl-sub', '⚔ 戦い方（みんなに）')); P.appendChild(this.fightChips(list));
-            P.appendChild(mk('div', 'cl-sub', '📣 指示（みんなに）'));
+            P.appendChild(mk('div', 'cl-sub', '📣 指示（みんなに）… マップの 🌲木・🪨岩 を押すと とる・地面を押すと 行く（ボタンからでもよい）'));
             const cm = mk('div', 'cl-cmds'), ids = list.map(p => p.id);
             const cbtn = (t, fn, dis, id) => { const b = mk('button', '', t); b.disabled = !!dis; b.onclick = fn; if (id) b.dataset.cmd = id; cm.appendChild(b); };
             cbtn('📍 みんなで移動', () => { this.setTool('cmd-move', { pids: ids }); this._pk = ''; this.renderPanel(); }, false, 'move');
             cbtn('⛏ みんなでとる', () => { this.setTool('cmd-gather', { pids: ids }); this._pk = ''; this.renderPanel(); }, false, 'gather');
-            cbtn('🛏 寝る', () => { let n = 0; list.forEach(p => { if (p.bed && !p.down) { this.order(p, { k: 'sleep' }); n++; } }); this.flash(`🛏 ${n}人が寝に行く`); this._pk = ''; this.renderPanel(); }, !this.isNight(), 'sleep');
+            cbtn('🛏 休憩', () => { this.restMany(list); this._pk = ''; this.renderPanel(); }, list.every(p => p.sleeping || p.down), 'sleep');
             cbtn('🔁 自動にもどす', () => { list.forEach(p => this.order(p, null)); this.flash('👥 役わりの仕事にもどる'); this._pk = ''; this.renderPanel(); }, !list.some(p => p.cmd), 'auto');
             P.appendChild(cm);
         },
         personPanel(P, p, head) {
             const T = this.total();
             head(`👤 ${p.name}`);
-            P.appendChild(mk('div', 'cl-note', `❤ ${Math.ceil(p.hp)} / ${this.maxHp(p)}・${p.bed ? '🛏 寝床あり' : '⚠ 寝床なし'}・${this.statusOf(p)}${p.cmd ? `（指示: ${{ move: '📍移動', hold: '📍待つ', gather: '⛏とる', haul: '📦運ぶ', sleep: '🛏寝る' }[p.cmd.k]}）` : ''}`));
+            P.appendChild(mk('div', 'cl-note', `❤ ${Math.ceil(p.hp)} / ${this.maxHp(p)}・${p.bed ? '🛏 寝床あり' : '⚠ 寝床なし'}・${this.statusOf(p)}${p.cmd ? `（指示: ${{ move: '📍移動', hold: '📍待つ', gather: '⛏とる', haul: '📦運ぶ', sleep: '🛏休憩' }[p.cmd.k]}）` : ''}`));
             P.appendChild(mk('div', 'cl-sub', '🔁 役わり（指示がないときの仕事。押した順に優先度・Shift か 🔗 で同じ優先度）')); P.appendChild(this.roleChips(p));
             P.appendChild(mk('div', 'cl-sub', '⚔ 戦い方')); P.appendChild(this.fightChips([p]));
-            P.appendChild(mk('div', 'cl-sub', '📣 指示'));
+            P.appendChild(mk('div', 'cl-sub', '📣 指示 … マップの 🌲木・🪨岩 を押すと とる・地面を押すと 行く（ボタンからでもよい）'));
             const cm = mk('div', 'cl-cmds');
             const cbtn = (t, fn, dis, id) => { const b = mk('button', '', t); b.disabled = !!dis; b.onclick = fn; if (id) b.dataset.cmd = id; cm.appendChild(b); };
             cbtn('📍 移動', () => { this.setTool('cmd-move', { pid: p.id }); this._pk = ''; this.renderPanel(); }, false, 'move');
             cbtn('⛏ これをとる', () => { this.setTool('cmd-gather', { pid: p.id }); this._pk = ''; this.renderPanel(); }, false, 'gather');
             cbtn('📦 運ぶ', () => { this._haulPick = this._haulPick ? null : p.id; this._eqSlot = null; this._pk = ''; this.renderPanel(); }, false, 'haul');
-            cbtn(this.isNight() ? '🛏 寝る' : '🛏 寝る（夜だけ）', () => { this.order(p, { k: 'sleep' }); this._pk = ''; this.renderPanel(); }, !this.isNight() || !p.bed || p.sleeping, 'sleep');
+            cbtn(p.bed ? '🛏 休憩（寝床で）' : '🛏 休憩（その場で）', () => { this.restMany([p]); this._pk = ''; this.renderPanel(); }, p.sleeping || p.down, 'sleep');
             cbtn('🔁 自動にもどす', () => { this.order(p, null); this.flash(`${p.name}: 役わりの仕事にもどる`); this._pk = ''; this.renderPanel(); }, !p.cmd, 'auto');
             P.appendChild(cm);
             if (this._haulPick === p.id) {
@@ -1616,7 +1694,8 @@
         help(first, old) {
             this.dialog(first ? '🏕 いなむ～へようこそ！' : '❓ 遊び方', (old ? '⚠ いなむ～が新しくなったので、新しいマップから始めます。\n\n' : '') + [
                 '💎 まん中のコアを、夜にやってくる 👾 モンスターから守ろう。',
-                '👥 人は自動で働く。人を押すと 指示（📍移動・⛏これをとる・📦運ぶ・🛏寝る）・装備・持ちもの が見られる。',
+                '👥 人は自動で働く。人を押して選んだら、🌲木・🪨岩を押すと とりに行き、地面を押すと そこへ行く（もう一度その人を押すか ✕ で選ぶのをやめる）。',
+                '📣 下の欄には 指示（📍移動・⛏これをとる・📦運ぶ・🛏休憩）・装備・持ちもの が出る。「🔁 自動」で役わりの仕事にもどる。',
                 '🔁 役わりはいくつでも選べる。押した順に優先度 1・2・3…（Shift を押しながら・または 🔗 で同じ優先度）。⚔ 戦い方も人ごとに選べる。',
                 '⬚ 範囲選択（PCは Shift を押しながらドラッグ）で何人も選んで、まとめて指示できる。',
                 '📦 アイテムはコア（100こ）と 🧰収納箱（50こ）にしまう。となりのマスに立てないと出し入れできない。',
@@ -1624,7 +1703,8 @@
                 '⛏ 木や岩は、たたくたびに「力」ぶんアイテムがとれる。強い斧・つるはしほど早い。木・しげみは何日かでもどるけれど、岩・鉱石はとるとなくなる。',
                 '⛰ 中心から遠いところに、まれに「鉱脈」（4マス）がある。たくさんとれて、とりきっても日がたつと もどる。',
                 '🌊 水は泳げる（おそい）・🌲 木は通りぬけられる・🪨 岩や鉱石は通れない。',
-                '🛏 夜に「寝る」の指示を出すとHPが回復する（寝ている間は無防備・家の中なら安全）。',
+                '🛏「休憩」はいつでもできる。寝床があれば早く、なければその場でゆっくりHPが回復し、満タンで仕事にもどる（休んでいる間は無防備・夜に家の中なら朝まで安全）。',
+                '🩹 「👥 人」で「自動で休憩」をえらぶと、体力が へった人が自分で満タンまで休む。',
                 '💰「倉庫・売る」でアイテムを売って、人を雇おう（雇うほど高い）。',
                 '🖐 ドラッグでマップを動かす・ホイール／2本指で拡大。🎓 でチュートリアル。'
             ].join('\n'), [['はじめる！', () => {}], ['🎓 チュートリアル', () => this.tutorial(true)]]);
@@ -1640,14 +1720,15 @@
                     { text: 'ようこそ！ まん中の 💎 がコア。夜に来る 👾 からコアを守ろう。人は自動で働くよ。', next: true },
                     { text: '人を押してみよう！（マップの上の人を押す）', target: '#cl-cv', check: () => !!(this.sel && this.sel.p) },
                     { text: '下に 役わり・指示・装備・持ちもの が出た。みんな 🗡木の剣・🪓木の斧・⛏木のつるはし を持っているよ。', target: '#cl-panel', next: true },
-                    { text: '「⛏ これをとる」を押して、近くの 🌲木 を押そう。その木をとりに行くよ', target: '#cl-panel [data-cmd="gather"]', check: () => st().ppl.some(p => p.cmd && p.cmd.k === 'gather') },
+                    { text: '選んだまま、近くの 🌲木 を押そう。その木をとりに行くよ（地面を押すと、そこへ行く）', target: '#cl-cv', check: () => st().ppl.some(p => p.cmd && p.cmd.k === 'gather') },
+                    { text: '「🔁 自動」を押すと、役わりの仕事にもどる。もう一度その人を押すか「✕」で、選ぶのをやめられるよ', target: '#cl-toolbar', next: true },
                     { text: '木は「力」ぶんずつとれる（木は10・木の斧は1回で1こ）。とりきると切り株が残り、2日でもどる。とったものはコアにしまう（100こまで）', next: true },
                     { text: 'しまう場所をふやそう。「🔨 建てる」→「🧰 しまう」→「収納箱」をえらんで、コアの近くを押そう', target: '#cl-bar [data-t="build"]', check: () => has('box') },
                     { text: '材料（🪵6）は、人がコアから取り出して運んで建てる。できるまで待とう（右上の ⏩ で速くできる）', check: () => built('box'), enter: () => { this.setTool(null); } },
                     { text: '「🔨 建てる」→「🛏 くらし」→「寝床」も置こう（🪵4 🧵2）', target: '#cl-bar [data-t="build"]', check: () => has('bed') },
                     { text: '「📦 倉庫・売る」でアイテムを売ってお金にしよう（なにか売ってみて）', target: '#cl-bar [data-t="store"]', check: () => st().stats.sold > 0, enter: () => { this.setTool(null); } },
                     { text: '「👥 人」で人を雇おう。雇うほど高くなるよ', target: '#cl-bar [data-t="ppl"]', check: () => st().ppl.length >= 3, enter: () => { if (st().coin < this.hireCost()) st().coin = this.hireCost(); } },
-                    { text: '夜はモンスターが来る。人に「🛏 寝る」と指示するとHPが回復する（寝ている間は無防備）。「⚔ 防衛」の人は夜に戦うよ', next: true },
+                    { text: '夜はモンスターが来る。「🛏 休憩」でHPが回復する（いつでもできる・寝床があると早い）。体力がへると自分で休む（👥 人 で変えられる）。「⚔ 防衛」の人は夜に戦うよ', next: true },
                     { text: '「🔨 作る」の 作業台 で、石の道具・弓・鞄が作れる。研究所 で研究すると、もっと強いものや建物が作れる。これで準備OK！', next: true }
                 ], () => {});
             };

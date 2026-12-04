@@ -3101,7 +3101,18 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 .cl-ph b { font-size: 0.98rem; }
 .cl-roles button { font-size: 0.78rem; padding: 3px 9px; }
 #cl-toolbar { font-size: 0.88rem; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
+/* 👆 人を選んでいるときの帯（2026-12-04） */
+#cl-toolbar.cl-hint { border-color: #7fdcff; flex-wrap: wrap; justify-content: center; row-gap: 4px; gap: 6px; width: max-content; padding: 4px 8px; font-size: 0.8rem; }
+#cl-toolbar.cl-hint b { font-weight: bold; text-align: center; }
+#cl-toolbar.cl-hint button { padding: 4px 9px; }
+#cl-toolbar.cl-hint button.cl-hb { background: #2a5a8a; }
+#cl-toolbar.cl-hint button:disabled { opacity: 0.45; cursor: default; }
+.cl-restpct { align-items: center; margin: 4px 0 6px; }
+.cl-restpct button.on { background: #7bed9f; color: #0f2016; border-color: #fff; font-weight: bold; }
+.cl-restpct .cl-note { margin: 0; }
 @media (max-width: 520px) {
+    #cl-toolbar.cl-hint { font-size: 0.72rem; bottom: 6px; }
+    #cl-toolbar.cl-hint b { flex-basis: 100%; }
     #cl-msg { top: 48px; max-width: 94%; font-size: 0.82rem; }
     #cl-res { font-size: 0.7rem; letter-spacing: 0; }
     #cl-bar button { font-size: 1.3rem; }

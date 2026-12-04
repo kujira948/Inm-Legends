@@ -382,7 +382,7 @@ module.exports = async function browserTest() {
                 C.place('lab', c.x, c.y + 3); st.blds.find(b => b.type === 'lab').done = true; C.rebuildOcc(); c.inv.wood = 30; st.ppl[1].role = 'research'; C.startResearch('saw'); C.step(45); out.research = !!st.research.done.saw;
                 // グレードアップ
                 for (let k = 0; k < 40 && !st.blds.some(b => b.type === 'wall'); k++) C.place('wall', c.x + 4 + (k % 5), c.y + 4 + Math.floor(k / 5)); const w = st.blds.find(b => b.type === 'wall'); w.done = true; C.rebuildOcc(); c.inv.stone = 20; st.ppl.forEach(q => { q.role = 'build'; C.order(q, null); q.inv = {}; }); C.startUpgrade(w); C.step(40); out.up = w.type === 'swall';
-                // 寝るのは指示だけ（夜・寝床）
+                // 夜になっても勝手には寝ない・🛏 休憩の指示で回復（寝床）
                 for (let k = 0; k < 60 && !st.blds.some(b => b.type === 'bed'); k++) C.place('bed', c.x - 4 + (k % 9), c.y + 2 + Math.floor(k / 9)); st.blds.find(b => b.type === 'bed').done = true; C.rebuildOcc(); C.assignBeds();
                 st.t = Colony.DATA.DAY - 0.5; const d0 = st.day; C.step(3); out.noSleep = C.isNight() && !st.ppl.some(q => q.sleeping);
                 const sp = st.ppl.find(q => q.bed), bd = C.bmap.get(sp.bed); sp.x = bd.x + 0.5; sp.y = bd.y + 0.5; sp.hp = 10; C.order(sp, { k: 'sleep' }); C.step(5); out.sleep = sp.sleeping && sp.hp > 10;
@@ -433,6 +433,36 @@ module.exports = async function browserTest() {
                 C.close(); return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 昼夜1.5倍・岩はとると消える・鉱脈（たくさん・もどる）・水は泳げる/木は通れる・人が重ならない・役わりの優先度（Shift で同じ）・戦い方・範囲選択でみんなに指示 ' + r);
+        }
+        {   // 🏕 いなむ～（2026-12-04 その2）: 人を選んだまま押すだけで指示（木 → とる・地面 → 行く・もう一度押すとやめる）・🛏 休憩はいつでも・🩹 自動で休憩
+            const r = await A(`(() => { try {
+                const C = Colony; C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}; st.mons = []; st.t = 10; C.layout();
+                const [a, b] = st.ppl, scr = (x, y) => C.toScreen(x, y);
+                C.tap(...scr(a.x, a.y)); out.pick = C.sel && C.sel.p === a.id && !C.el.tb.hidden && /とる/.test(C.el.tb.textContent);
+                const far = i => st.ppl.every(q => Math.hypot(q.x - (i % 96 + 0.5), q.y - (Math.floor(i / 96) + 0.5)) > 2) && !C.bAt(i % 96, Math.floor(i / 96));
+                const tree = [...st.obj.keys()].filter(k => st.obj[k] === 1 && far(k)).sort((p, q) => Math.hypot(p % 96 - a.x, Math.floor(p / 96) - a.y) - Math.hypot(q % 96 - a.x, Math.floor(q / 96) - a.y))[0];
+                C.tap(...scr(tree % 96 + 0.5, Math.floor(tree / 96) + 0.5)); out.gather = a.cmd && a.cmd.k === 'gather' && a.cmd.i === tree && C.sel && C.sel.p === a.id && !!C._mark;
+                let g = null; for (let r = 3; r < 12 && !g; r++) for (let d = 0; d < 8 && !g; d++) { const x = Math.floor(c.x + Math.cos(d) * r), y = Math.floor(c.y + Math.sin(d) * r), i = y * 96 + x; if (C.walk(x, y) && !st.obj[i] && st.ter[i] !== 2 && far(i)) g = [x, y]; }
+                C.tap(...scr(g[0] + 0.5, g[1] + 0.5)); out.move = a.cmd && a.cmd.k === 'move' && a.cmd.x === g[0] && a.cmd.y === g[1];
+                C.el.tb.querySelector('[data-hint="auto"]').click(); out.auto = !a.cmd;
+                C.tap(...scr(a.x, a.y)); out.unsel = !C.sel && C.el.tb.hidden;
+                // 👥 何人か選んで、木を押す → みんなでとる
+                C.boxSelect([0, 0], [C.W, C.H]); C.tap(...scr(tree % 96 + 0.5, Math.floor(tree / 96) + 0.5)); out.many = st.ppl.every(q => q.cmd && q.cmd.k === 'gather') && !!C.sel.ps;
+                C.sel = null; C.tab = null; C.renderPanel(); st.ppl.forEach(q => C.order(q, null));
+                // 🛏 休憩: 昼でも・寝床がなくてもその場で。満タンで仕事にもどる
+                st.blds.filter(x => x.type === 'bed').forEach(x => C.remove(x)); st.ppl.forEach(q => { q.bed = 0; });
+                st.t = 10; a.hp = 5; C.order(a, { k: 'sleep' }); C.step(1); out.rest = a.sleeping && !a.restBed && C.statusOf(a) === '💤 休憩中';
+                st.t = 10; C.step(45); out.full = !a.sleeping && !a.cmd && a.hp >= C.maxHp(a);
+                // 外で休んでいて敵が近づいたら起きる
+                a.hp = 5; C.order(a, { k: 'sleep' }); C.step(1); st.mons.push({ id: 9998, k: 'slime', x: a.x + 1, y: a.y, hp: 50, maxHp: 50, cd: 9, anim: 0 }); C.person(a, 0.1); out.wake = !a.sleeping && a.restCD > 0; st.mons = []; a.hp = C.maxHp(a); a.restCD = 0;
+                // 🩹 自動で休憩: しない → 休まない・50% → 満タンまで休む
+                st.restPct = 0; C.order(b, null); b.restCD = 0; b.hp = C.maxHp(b) * 0.4; st.t = 10; C.step(2); out.off = !b.sleeping && !(b.job && b.job.k === 'sleep');
+                C.tab = 'ppl'; C.renderPanel(); C.el.panel.querySelector('[data-rest="50"]').click(); out.ui = st.restPct === 50 && !!C.el.panel.querySelector('[data-restall]');
+                b.job = null; b.think = 0; st.t = 10; C.step(2); out.autoRest = b.sleeping; st.t = 10; C.step(45); out.autoFull = !b.sleeping && b.hp >= C.maxHp(b);
+                C.sel = { p: a.id }; C.tab = 'sel'; C.renderPanel(); const rb = C.el.panel.querySelector('[data-cmd="sleep"]'); out.btn = !!rb && /休憩/.test(rb.textContent) && !rb.disabled;
+                C.close(); return JSON.stringify(out);
+            } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩 ' + r);
         }
         {   // 🏕 いなむ～（2026-12-04）: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる（サイト全体）
             const r = await A(`(async () => { try {
