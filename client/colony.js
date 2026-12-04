@@ -39,6 +39,7 @@
         [O_VCRYS]: { name: '魔石の鉱脈', ic: '⛰', res: 'crystal', hp: 40, tool: 'pick', tier: 4, rem: O_VEIN0, days: 5, vein: true }
     };
     const REMNANT = { [O_STUMP]: '切り株', [O_RUBBLE]: 'がれき', [O_BUSH0]: 'かれたしげみ', [O_VEIN0]: 'かれた鉱脈' };
+    const CLEARABLE = new Set([O_STUMP, O_RUBBLE, O_BUSH0]); // 🧹 押すと人がかたづける（かたづけると、もうもどらない）。かれた鉱脈はもどるので、かたづけない
     // 通れないのは 岩・鉱石・鉱脈だけ（木・しげみは通りぬけられる・水は泳げる・2026-12-03）
     const solidObj = o => o === O_ROCK || o === O_IRON || o === O_COAL || o === O_GOLD || o === O_CRYS || (o >= O_VSTONE && o <= O_VCRYS);
     const ROCKY = new Set([O_ROCK, O_IRON, O_COAL, O_GOLD, O_CRYS]);
@@ -590,6 +591,7 @@
             if (c) {
                 if (c.k === 'move' || c.k === 'hold') return { k: 'move', x: c.x, y: c.y };
                 if (c.k === 'sleep') return this.restJob(p);
+                if (c.k === 'clear') { if (!CLEARABLE.has(st.obj[c.i])) { p.cmd = null; return null; } return { k: 'clear', i: c.i, key: 'c' + c.i }; }
                 if (c.k === 'gather') { if (!NODE[st.obj[c.i]]) { p.cmd = null; return this.carried(p) ? { k: 'store' } : null; } if (this.room(p) <= 0) return { k: 'store' }; return { k: 'node', i: c.i, key: 'n' + c.i }; }
                 if (c.k === 'haul') {
                     if (c.n <= 0) { p.cmd = null; return null; }
@@ -791,6 +793,19 @@
                     if (moved) st.fx.push({ k: 'txt', x: p.x, y: p.y - 0.6, text: `📦+${moved}`, t: 0, dur: 0.8 });
                     if (!this.carried(p)) return done();
                     return; // まだ残っている → 次の箱へ
+                }
+                case 'clear': { // 🧹 切り株などをかたづける
+                    const i = j.i, x = i % N, y = (i - x) / N;
+                    if (!CLEARABLE.has(st.obj[i])) { if (p.cmd && p.cmd.k === 'clear') p.cmd = null; return done(); }
+                    const near = (ax, ay) => Math.abs(ax - x) <= 1 && Math.abs(ay - y) <= 1 && this.walk(ax, ay);
+                    if (!near(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, near, x, y)) return; }
+                    p.working = true; p.face = x + 0.5 < p.x ? -1 : 1; p.workT += dt;
+                    if (p.workT >= 1.2 / this.workMul()) {
+                        st.obj[i] = 0; st.amt[i] = 0; delete st.regrow[i]; this.tileDirty(i); this.accCache = new Map(); this.flowDirty = true;
+                        st.fx.push({ k: 'puff', x: x + 0.5, y: y + 0.5, t: 0, dur: 0.5 }); p.working = false;
+                        if (p.cmd && p.cmd.k === 'clear') p.cmd = null; return done();
+                    }
+                    return;
                 }
                 case 'node': {
                     const i = j.i, x = i % N, y = (i - x) / N, o = st.obj[i], D = NODE[o];
@@ -1137,18 +1152,18 @@
                 const gx = c.x !== undefined ? c.x + 0.5 : c.i !== undefined ? c.i % N + 0.5 : null, gy = c.x !== undefined ? c.y + 0.5 : c.i !== undefined ? Math.floor(c.i / N) + 0.5 : null;
                 if (gx === null || Math.hypot(gx - p.x, gy - p.y) < 0.8) continue;
                 const [ax, ay] = this.toScreen(p.x, p.y), [bx, by] = this.toScreen(gx, gy);
-                x.strokeStyle = c.k === 'gather' ? 'rgba(255,200,90,0.85)' : 'rgba(120,220,255,0.85)'; x.lineWidth = 2; x.setLineDash([6, 5]); x.lineDashOffset = -now * 18; x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke(); x.setLineDash([]); x.lineDashOffset = 0;
-                x.font = `${Math.max(12, S * 0.7)}px sans-serif`; x.textAlign = 'center'; x.fillText(c.k === 'gather' ? '⛏' : '📍', bx, by - S * 0.1);
+                x.strokeStyle = c.k === 'gather' || c.k === 'clear' ? 'rgba(255,200,90,0.85)' : 'rgba(120,220,255,0.85)'; x.lineWidth = 2; x.setLineDash([6, 5]); x.lineDashOffset = -now * 18; x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke(); x.setLineDash([]); x.lineDashOffset = 0;
+                x.font = `${Math.max(12, S * 0.7)}px sans-serif`; x.textAlign = 'center'; x.fillText(c.k === 'gather' ? '⛏' : c.k === 'clear' ? '🧹' : '📍', bx, by - S * 0.1);
             }
             if (list.length && !this.tool && this.hover) {
                 const [hx, hy] = this.hover; if (inb(hx, hy) && !this.bAt(hx, hy)) {
-                    const D = NODE[st.obj[idx(hx, hy)]], can = D || this.walk(hx, hy), [sx, sy] = this.toScreen(hx, hy);
-                    if (can) { x.strokeStyle = D ? '#ffc85a' : '#7fdcff'; x.lineWidth = 2; x.setLineDash([4, 3]); x.strokeRect(sx + 1, sy + 1, S - 2, S - 2); x.setLineDash([]); x.font = `${Math.max(10, S * 0.45)}px sans-serif`; x.textAlign = 'left'; x.fillText(D ? '⛏' : '📍', sx + S * 0.75, sy + S * 0.1); }
+                    const o = st.obj[idx(hx, hy)], D = NODE[o], cl = CLEARABLE.has(o), can = D || cl || this.walk(hx, hy), [sx, sy] = this.toScreen(hx, hy);
+                    if (can) { x.strokeStyle = D || cl ? '#ffc85a' : '#7fdcff'; x.lineWidth = 2; x.setLineDash([4, 3]); x.strokeRect(sx + 1, sy + 1, S - 2, S - 2); x.setLineDash([]); x.font = `${Math.max(10, S * 0.45)}px sans-serif`; x.textAlign = 'left'; x.fillText(D ? '⛏' : cl ? '🧹' : '📍', sx + S * 0.75, sy + S * 0.1); }
                 }
             }
             const m = this._mark; if (m) {
                 const k = (performance.now() - m.at) / 700; if (k >= 1) { this._mark = null; return; }
-                const [sx, sy] = this.toScreen(m.x, m.y); x.globalAlpha = 1 - k; x.strokeStyle = m.ic === '⛏' ? '#ffc85a' : '#7fdcff'; x.lineWidth = 3; x.beginPath(); x.arc(sx, sy, S * (0.25 + 0.6 * k), 0, Math.PI * 2); x.stroke(); x.globalAlpha = 1;
+                const [sx, sy] = this.toScreen(m.x, m.y); x.globalAlpha = 1 - k; x.strokeStyle = m.ic === '📍' ? '#7fdcff' : '#ffc85a'; x.lineWidth = 3; x.beginPath(); x.arc(sx, sy, S * (0.25 + 0.6 * k), 0, Math.PI * 2); x.stroke(); x.globalAlpha = 1;
             }
         },
         // 👾 画面の外にいる敵の方向を、画面のはしに矢印で出す（近い敵ほどこく）
@@ -1232,7 +1247,7 @@
             if (tool) { x.strokeStyle = tool === 'weapon' ? '#e6ecf3' : tool === 'hammer' ? '#b07d3a' : '#9aa3b2'; x.lineWidth = Math.max(1.5, S * 0.07); x.beginPath(); const hx = sx + (p.face || 1) * r * 0.85, hy = sy - r * 0.1 - bob; x.moveTo(hx, hy); x.lineTo(hx + (p.face || 1) * r * 0.5, hy - r * 0.6 + wk); x.stroke(); }
             const n = this.carried(p); if (n) { x.fillStyle = '#c8a46a'; x.beginPath(); x.arc(sx - (p.face || 1) * r * 0.8, sy + r * 0.2 - bob, r * (0.3 + 0.3 * n / this.capP(p)), 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1; x.stroke(); }
             const mh = this.maxHp(p); if (p.hp < mh) this.bar(x, sx - r, sy - r * 1.9, r * 2, p.hp / mh, '#7bed9f');
-            if (p.cmd && p.cmd.k !== 'sleep') { x.font = `${Math.max(9, r * 1.1)}px sans-serif`; x.textAlign = 'center'; x.fillText(p.cmd.k === 'gather' ? '⛏' : p.cmd.k === 'haul' ? '📦' : '📍', sx + r * 1.2, sy - r * 1.3); }
+            if (p.cmd && p.cmd.k !== 'sleep') { x.font = `${Math.max(9, r * 1.1)}px sans-serif`; x.textAlign = 'center'; x.fillText(p.cmd.k === 'gather' ? '⛏' : p.cmd.k === 'haul' ? '📦' : p.cmd.k === 'clear' ? '🧹' : '📍', sx + r * 1.2, sy - r * 1.3); }
             const selp = this.sel && (this.sel.p === p.id || (this.sel.ps && this.sel.ps.includes(p.id)));
             if (S >= 30 || selp) { x.font = `bold ${Math.max(10, Math.min(15, S * 0.3))}px sans-serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(p.name, sx, sy + r * 2.3); x.fillStyle = '#fff'; x.fillText(p.name, sx, sy + r * 2.3); }
         },
@@ -1345,13 +1360,14 @@
             if (b) { this.sel = { b: b.id }; this.tab = 'sel'; this.renderPanel(); return; }
             const q = st.piles.find(x => Math.hypot(x.x - wx, x.y - wy) < 0.6);
             if (q) { this.flash(`👜 おちているもの: ${Object.keys(q.inv).map(k => I[k].ic + q.inv[k]).join(' ')}（運搬・おまかせの人がひろう）`); return; }
-            if (inb(tx, ty)) { const o = st.obj[idx(tx, ty)]; if (NODE[o]) { const D = NODE[o]; this.flash(`${D.ic} ${D.name}: のこり ${st.amt[idx(tx, ty)]} / ${D.hp}（${D.tool === 'pick' ? '⛏ つるはし' + (D.tier ? `（${['', '', '石', '鉄', '鋼'][D.tier]}以上）` : '') : '🪓 斧'}でとる）`); return; } if (REMNANT[o]) { this.flash(`${REMNANT[o]}（何日かでもとにもどる）`); return; } }
+            if (inb(tx, ty)) { const o = st.obj[idx(tx, ty)]; if (NODE[o] || CLEARABLE.has(o)) { this.callHelper(tx, ty); return; } if (REMNANT[o]) { this.flash(`${REMNANT[o]}（何日かでもとにもどる）`); return; } }
             this.sel = null; if (this.tab === 'sel') this.tab = null; this.renderPanel();
         },
         // 👆 選んでいる人に、押したところで指示（道具のボタンを押さなくてよい）。指示できたら true
         quickOrder(tx, ty) {
             const st = this.st, list = this.selList().filter(p => !p.down); if (!list.length || !inb(tx, ty)) return false;
             const o = st.obj[idx(tx, ty)], D = NODE[o];
+            if (CLEARABLE.has(o)) { const p = this.callHelper(tx, ty, list); if (p) { this._pk = ''; this.renderPanel(); } return true; } // 🧹 選んでいる人のうち、いちばん近い人がかたづける
             let T = D ? 'cmd-gather' : this.walk(tx, ty) ? 'cmd-move' : null;
             if (!T) { this.flash('そこには立てない'); return true; }
             this.mark(tx, ty, T === 'cmd-gather' ? '⛏' : '📍');
@@ -1360,6 +1376,22 @@
             if (T === 'cmd-gather') { if (!this.canHit(p, o)) { this.flash(`${D.name}は、もっと強いつるはしがいる`); return true; } this.order(p, { k: 'gather', i: idx(tx, ty) }); this.flash(`⛏ ${p.name}: ${D.name}をとる`); }
             else { this.order(p, { k: 'move', x: tx, y: ty }); this.flash(`📍 ${p.name}: そこへ行く（着いたら仕事にもどる）`); }
             snd('click', { gap: 0 }); this._pk = ''; this.renderPanel(); return true;
+        },
+        // 👆 木・岩などを押した → 近くの、とれる人が来る／切り株などを押した → 近くの人がかたづけに来る（list: この中からえらぶ）
+        callHelper(tx, ty, list) {
+            const st = this.st, i = idx(tx, ty), o = st.obj[i], D = NODE[o], clear = CLEARABLE.has(o);
+            if (!D && !clear) return null;
+            const busy = q => q.job && (q.job.k === 'fight' || q.job.k === 'sleep');
+            const cand = (list || st.ppl).filter(q => !q.down && !q.sleeping && !busy(q) && (clear || this.canHit(q, o)));
+            const info = D ? `のこり ${st.amt[i]} / ${D.hp}・${D.tool === 'pick' ? '⛏ つるはし' + (D.tier ? `（${['', '', '石', '鉄', '鋼'][D.tier]}以上）` : '') : '🪓 斧'}でとる` : '';
+            if (!cand.length) { this.flash(D ? `${D.ic} ${D.name}（${info}）: とれる人がいない${D.tier ? '（もっと強いつるはしがいる）' : ''}` : '🧹 かたづけられる人がいない'); return null; }
+            // 近い人（指示を受けていない人をさきに）
+            const score = q => Math.hypot(q.x - tx - 0.5, q.y - ty - 0.5) + (q.cmd ? 30 : 0);
+            const p = cand.sort((a, b) => score(a) - score(b))[0];
+            this.mark(tx, ty, clear ? '🧹' : '⛏');
+            if (clear) { this.order(p, { k: 'clear', i }); this.flash(`🧹 ${p.name}が ${REMNANT[o]}を かたづけに来る（かたづけると、もうもどらない）`); }
+            else { this.order(p, { k: 'gather', i }); this.flash(`⛏ ${p.name}が ${D.ic}${D.name}を とりに来る（${info}）`); }
+            snd('click', { gap: 0 }); return p;
         },
         // 押したところに、少しの間しるしを出す
         mark(tx, ty, ic) { this._mark = { x: tx + 0.5, y: ty + 0.5, ic, at: performance.now() }; },
@@ -1620,7 +1652,7 @@
         eqCount() { const o = {}; for (const p of this.st.ppl) for (const [slot] of SLOTS) { const k = p.eq[slot]; if (k) o[k] = (o[k] || 0) + 1; } return o; },
         itemDesc(k) { const D = I[k]; if (!D.slot) return `売ると💰${D.p}`; return D.atk ? `攻撃 ${D.atk}${D.rng ? '・とおくから' : ''}` : D.pow ? `力 ${D.pow}${D.tier ? `・かたさ${D.tier}まで` : ''}` : D.bag ? `持てる数 +${D.bag}` : D.hp ? `HP +${D.hp}` : D.spd ? `速さ +${Math.round(D.spd * 100)}%` : ''; },
         statusOf(p) {
-            const jobJP = { node: '⛏ とっている', store: '📦 しまいに行く', fetch: '📦 材料を取りに行く', deliver: '🚚 運んでいる', build: '🔨 建てている', repair: '🔧 なおしている', craft: '🔧 作っている', research: '🧪 研究している', take: '📦 作ったものを取り出す', pickup: '👜 ひろっている', equip: '🎒 装備を取りに行く', sleep: '🛏 休憩しに行く', fight: '⚔ 戦っている', patrol: '👀 見回り', move: '📍 移動' };
+            const jobJP = { node: '⛏ とっている', store: '📦 しまいに行く', fetch: '📦 材料を取りに行く', deliver: '🚚 運んでいる', build: '🔨 建てている', repair: '🔧 なおしている', craft: '🔧 作っている', research: '🧪 研究している', take: '📦 作ったものを取り出す', pickup: '👜 ひろっている', equip: '🎒 装備を取りに行く', sleep: '🛏 休憩しに行く', clear: '🧹 かたづけている', fight: '⚔ 戦っている', patrol: '👀 見回り', move: '📍 移動' };
             return p.down ? '💫 たおれている' : p.sleeping ? '💤 休憩中' : p.cmd && p.cmd.k === 'hold' ? '📍 待っている' : p.job ? (jobJP[p.job.k] || '') : 'ひま';
         },
         personRow(p) {
@@ -1680,7 +1712,7 @@
         personPanel(P, p, head) {
             const T = this.total();
             head(`👤 ${p.name}`);
-            P.appendChild(mk('div', 'cl-note', `❤ ${Math.ceil(p.hp)} / ${this.maxHp(p)}・${p.bed ? '🛏 寝床あり' : '⚠ 寝床なし'}・${this.statusOf(p)}${p.cmd ? `（指示: ${{ move: '📍移動', hold: '📍待つ', gather: '⛏とる', haul: '📦運ぶ', sleep: '🛏休憩' }[p.cmd.k]}）` : ''}`));
+            P.appendChild(mk('div', 'cl-note', `❤ ${Math.ceil(p.hp)} / ${this.maxHp(p)}・${p.bed ? '🛏 寝床あり' : '⚠ 寝床なし'}・${this.statusOf(p)}${p.cmd ? `（指示: ${{ move: '📍移動', hold: '📍待つ', gather: '⛏とる', haul: '📦運ぶ', sleep: '🛏休憩', clear: '🧹かたづける' }[p.cmd.k]}）` : ''}`));
             P.appendChild(mk('div', 'cl-sub', '🔁 役わり（指示がないときの仕事。押した順に優先度・Shift か 🔗 で同じ優先度）')); P.appendChild(this.roleChips(p));
             P.appendChild(mk('div', 'cl-sub', '⚔ 戦い方')); P.appendChild(this.fightChips([p]));
             P.appendChild(mk('div', 'cl-sub', '📣 指示 … マップの 🌲木・🪨岩 を押すと とる・地面を押すと 行く（ボタンからでもよい）'));
@@ -1752,6 +1784,7 @@
             this.dialog(first ? '🏕 いなむ～へようこそ！' : '❓ 遊び方', (old ? '⚠ いなむ～が新しくなったので、新しいマップから始めます。\n\n' : '') + [
                 '💎 まん中のコアを、夜にやってくる 👾 モンスターから守ろう。',
                 '👥 人は自動で働く。人を押して選んだら、🌲木・🪨岩を押すと とりに行き、地面を押すと そこへ行く（もう一度その人を押すか ✕ で選ぶのをやめる）。',
+                '👆 だれも選んでいないときに 🌲木・🪨岩を押すと、近くの とれる人が とりに来る。切り株・かれたしげみを押すと、近くの人が かたづけに来る（かたづけると、もうもどらない）。',
                 '📣 下の欄には 指示（📍移動・⛏これをとる・📦運ぶ・🛏休憩）・装備・持ちもの が出る。「🔁 自動」で役わりの仕事にもどる。',
                 '🔁 役わりはいくつでも選べる。押した順に優先度 1・2・3…（Shift を押しながら・または 🔗 で同じ優先度）。⚔ 戦い方も人ごとに選べる。',
                 '⬚ 範囲選択（PCは Shift を押しながらドラッグ）で何人も選んで、まとめて指示できる。',

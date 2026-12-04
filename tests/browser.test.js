@@ -490,10 +490,20 @@ module.exports = async function browserTest() {
                 const card = P.querySelector('.cl-rc[data-rc="spick"]'); card.querySelector('[data-q="+"]').click(); C.el.panel.querySelector('.cl-rc[data-rc="spick"] [data-q="+10"]').click();
                 const card2 = C.el.panel.querySelector('.cl-rc[data-rc="spick"]'); out.qtyShow = /12こ/.test(card2.querySelector('[data-q="go"]').textContent) && /👤つけている/.test(card2.textContent);
                 card2.querySelector('[data-q="go"]').click(); const qq = bench.q.find(x => x.r === 'spick'); out.qty = !!qq && qq.n === 12; bench.q = []; C.tab = null; C.renderPanel();
+                // 👆 だれも選んでいないとき: 木を押す → 近くのとれる人が来る・切り株を押す → 近くの人がかたづけに来る（2026-12-04）
+                C.sel = null; C.tab = null; C.setTool(null); st.ppl.forEach(q => { C.order(q, null); q.hp = C.maxHp(q); });
+                const t2 = [...st.obj.keys()].filter(k => st.obj[k] === 1 && far(k)).sort((p, q) => Math.hypot(p % 96 - c.x, Math.floor(p / 96) - c.y) - Math.hypot(q % 96 - c.x, Math.floor(q / 96) - c.y))[0];
+                const near2 = st.ppl.slice().sort((p, q) => Math.hypot(p.x - t2 % 96, p.y - Math.floor(t2 / 96)) - Math.hypot(q.x - t2 % 96, q.y - Math.floor(t2 / 96)))[0];
+                C.tap(...scr(t2 % 96 + 0.5, Math.floor(t2 / 96) + 0.5)); out.call = near2.cmd && near2.cmd.k === 'gather' && near2.cmd.i === t2 && st.ppl.filter(q => q.cmd).length === 1;
+                const ore = [...st.obj.keys()].find(k => st.obj[k] === 15 && far(k)); if (ore !== undefined) { st.ppl.forEach(q => C.order(q, null)); C.tap(...scr(ore % 96 + 0.5, Math.floor(ore / 96) + 0.5)); out.noPick = st.ppl.every(q => !q.cmd); } // 魔石の鉱脈は木のつるはしではとれない
+                st.ppl.forEach(q => C.order(q, null));
+                const si = t2; st.obj[si] = 6; st.regrow[si] = { o: 1, d: 2 }; C.tap(...scr(si % 96 + 0.5, Math.floor(si / 96) + 0.5)); const cl = st.ppl.find(q => q.cmd && q.cmd.k === 'clear');
+                out.clearCmd = !!cl && cl.cmd.i === si; st.t = 10; C.step(25); out.cleared = st.obj[si] === 0 && !st.regrow[si] && !cl.cmd;
+                st.ppl.forEach(q => C.order(q, null));
                 C.sel = { p: a.id }; C.tab = 'sel'; C.renderPanel(); const rb = C.el.panel.querySelector('[data-cmd="sleep"]'); out.btn = !!rb && /休憩/.test(rb.textContent) && !rb.disabled;
                 C.close(); return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる・移動は着いたら自動にもどる・まとめてグレードアップ／こわす・製造でみんなの装備の数とつくる数 ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる・移動は着いたら自動にもどる・まとめてグレードアップ／こわす・製造でみんなの装備の数とつくる数・木を押すと近くのとれる人が来る・切り株を押すと人がかたづける ' + r);
         }
         {   // 🏕 いなむ～（2026-12-04）: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる（サイト全体）
             const r = await A(`(async () => { try {
