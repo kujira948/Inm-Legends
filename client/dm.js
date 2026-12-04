@@ -81,18 +81,30 @@
         addGlobal(m) { if (!m) return; const me = this.myName(); this.global.push({ name: m.name, text: m.text, time: m.time, id: m.id, rd: m.rd || 0, me: !!me && m.name === me }); setTimeout(() => this.seenGlobal(), 50); if (this.global.length > 200) this.global.shift(); if (this.cur === 'global' && this.isOpen()) this.render(); },
         delGlobal(ids) { this.global = this.global.filter(m => !ids.includes(m.id)); if (this.cur === 'global') this.render(); },
         inRoom() { return !!(window.Lobby && Lobby.room); },
+        // 👀 本当に見ているか（2026-12-05: 通知を見ただけ・ほかのタブにいる・💤 おやすみ中 は見ていない）
+        looking() { return !document.hidden && !(window.Afk && Afk.on); },
         // 👀 既読（2026-12-04）: 個人チャットを開いて見ている → 相手に「既読」を送る（届いた中でいちばん新しい時刻まで）
         sendRead() {
-            const id = this.cur, s = this.sock(); if (!s || !this.isOpen() || !id || !/^[0-9a-f]{16}$/.test(id)) return;
+            const id = this.cur, s = this.sock(); if (!s || !this.isOpen() || !this.looking() || !id || !/^[0-9a-f]{16}$/.test(id)) return;
             const c = this.convs.get(id); if (!c) return;
             const last = c.msgs.reduce((a, m) => !m.me && !m.sys && m.time > a ? m.time : a, 0);
             if (!last || last <= (c.sentRd || 0)) return;
             c.sentRd = last; s.send(JSON.stringify({ type: 'dm_read', with: id, upTo: last }));
         },
+        // 👀 タブ・おやすみからもどって、開いたままの個人チャットを見た → そこで既読
+        catchUp() {
+            if (!this.isOpen() || !this.looking() || !this.cur || this.cur === 'global' || this.cur === 'room') return;
+            const c = this.convs.get(this.cur); if (!c) return;
+            if (c.unread) { c.unread = 0; this.markRead(this.cur); this.render(); }
+            this.sendRead();
+        },
         // 全体チャットを見ている（ここの全体チャットか、ホームのチャット欄が見えている）→ どこまで見たかを送る
+        //   2026-12-05: ホームのチャット欄は、ほかの世界の画面がかぶっているとき（通知だけ見えている）は見ていない（lobbyChatVisible）。
+        //     ここで個人チャット・部屋のチャットを開いているときも、ホームのチャット欄は見ていないことにする
         seenGlobal() {
-            const s = this.sock(); if (!s || document.visibilityState === 'hidden') return;
-            const hb = document.getElementById('lobby-chat-messages'), home = !!(hb && hb.offsetParent !== null && hb.getClientRects().length);
+            const s = this.sock(); if (!s || !this.looking()) return;
+            const other = this.isOpen() && this.cur !== 'global';
+            const home = !other && (typeof lobbyChatVisible === 'function' ? lobbyChatVisible() : false);
             if (!home && !(this.isOpen() && this.cur === 'global')) return;
             const last = [...this.global].reverse().find(m => m.id && !m.me && !m.sys);
             if (!last || last.id === this._seenId) return;
@@ -104,7 +116,8 @@
                 const c = this.conv(d.from, d.name);
                 if (c.msgs.some(m => !m.me && m.time === d.time && m.text === d.text)) return; // 同じものが2回（タブが2つ）
                 c.msgs.push({ me: false, text: d.text, time: d.time });
-                if (this.isOpen() && this.cur === d.from) { this.markRead(d.from); this.render(); this.sendRead(); }
+                if (this.isOpen() && this.cur === d.from && this.looking()) { this.markRead(d.from); this.render(); this.sendRead(); }
+                else if (this.isOpen() && this.cur === d.from) { c.unread++; this.render(); this.renderFab(); } // 開いたまま、ほかのタブにいる → もどって見たら既読
                 else { c.unread++; this.toast('💌 ' + d.name, d.text, () => this.open(d.from)); this.renderFab(); if (this.isOpen() && !this.cur) this.render(); }
                 try { if (window.SoundManager) SoundManager.sfx('ui', 'open', { gap: 0 }); } catch (e) {}
             } else if (d.type === 'dm_sent') {
@@ -211,7 +224,8 @@
         }
     };
     window.DM = DM;
-    setInterval(() => { if (document.hidden || (window.Afk && Afk.on)) return; try { DM.seenGlobal(); } catch (e) {} }, 3000); // ホームに戻ったときなども、見た分を送る
+    setInterval(() => { if (document.hidden || (window.Afk && Afk.on)) return; try { DM.seenGlobal(); DM.catchUp(); } catch (e) {} }, 3000); // ホームに戻ったときなども、見た分を送る
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { try { DM.catchUp(); DM.seenGlobal(); } catch (e) {} }, 300); });
     // 💬 ボタンはいつも出す
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => DM.el || DM.init()); else setTimeout(() => DM.el || DM.init(), 0);
 

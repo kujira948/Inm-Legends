@@ -216,6 +216,22 @@ module.exports = async function browserTest() {
         await B(`DM.open([...DM.convs.keys()][0]); 1`); await sleep(600);
         ok(await A(`(() => { const k = DM.key(${JSON.stringify(bId)}); DM.open(k); const m = DM.convs.get(k).msgs[0]; return m.rd === true && !!DM.el.msgs.querySelector('.dm-msg.me .dm-msg-read'); })()`), '💬 既読: 相手が個人チャットを開くと、自分のメッセージに「既読」が出る');
         await A(`DM.close(); 1`); await B(`DM.close(); 1`);
+        // 👀 通知を見ただけでは既読にならない（2026-12-05）: ほかの世界を開いている（ホームのチャット欄がうしろにある）・ほかのタブ・個人チャットを開いたままほかのタブ
+        {
+            const r = await A(`(() => { const out = {}; const orig = socket.send; let seen = 0, read = 0; socket.send = function (m) { const o = JSON.parse(m); if (o.type === 'chat_seen') seen++; if (o.type === 'dm_read') read++; return orig.call(this, m); };
+                try {
+                    const fake = id => ({ name: 'だれか', text: 'こんにちは', time: Date.now(), id, rd: 0 });
+                    Colony.open(true); Colony.el.dialog.hidden = true; DM._seenId = null; DM.addGlobal(fake(9e8 + 1)); DM.seenGlobal(); out.world = seen === 0; Colony.close();
+                    DM.seenGlobal(); out.home = seen === 1; // ホームにもどって、チャット欄を見たら既読
+                    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); DM.addGlobal(fake(9e8 + 2)); DM.seenGlobal(); out.tab = seen === 1;
+                    const k = [...DM.convs.keys()].find(x => /^[0-9a-f]{16}$/.test(x)); DM.open(k); const c = DM.convs.get(k); c.sentRd = 0; read = 0;
+                    DM.onServer({ type: 'dm', from: k, name: 'Ren', text: 'おーい', time: Date.now() }); out.dmTab = read === 0 && c.unread === 1;
+                    delete document.hidden; DM.catchUp(); out.dmBack = read === 1 && c.unread === 0;
+                    DM.close();
+                } finally { socket.send = orig; delete document.hidden; }
+                return JSON.stringify(out); })()`);
+            ok(!/false/.test(r), '💬 既読: 通知を見ただけ（ほかの世界を開いている・ほかのタブ）では既読にならない・もどって見たら既読 ' + r);
+        }
         // 📱 スマホ: 名前をタップしても個人チャットは開かない（何をしているか・スコアが出る）。長くおすと開く
         {
             const tap = await A(`(async () => {

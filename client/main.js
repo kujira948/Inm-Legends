@@ -2759,6 +2759,7 @@ function lobbyChatVisible() {
     const lobby = document.getElementById('lobby-chat');
     if (!lobby || lobby.style.display === 'none') return false;
     if (anyGameOpen()) return false; // 将棋・チェス・麻雀・ほかの世界の画面がかぶっている
+    if (window.Afk && Afk.on) return false; // 💤 おやすみ中
     return lobby.offsetParent !== null && !document.hidden; // 親ごと隠れていれば見えていない
 }
 function notifyLobbyChat(m) {
