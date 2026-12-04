@@ -504,44 +504,44 @@ module.exports = async function browserTest() {
                 s.resCur = null; F.startResearch('tap'); s.resCur.end -= s.resCur.dur * 600; F.pauseResearch(); const f = s.resProg.tap; F.startResearch('tap'); out.pause = f > 0.55 && f < 0.65 && Math.abs((s.resCur.end - Date.now()) / 1000 / s.resCur.dur - (1 - f)) < 0.02; F.pauseResearch();
                 s.auto.buy = true; s.auto.skipW = { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true }; s.rice = 1e12; const before = s.owned.join(); F.tick(); out.skip = s.owned.join() === before; s.auto.buy = false; s.auto.skipW = {};
                 out.ach = F.ACH_LIST.length >= 124 && Meta.list('farm').some(a => a.id === 'x_rice9' && a.tier === 4);
-                Object.assign(s, { tenchis: 3, ears: 150, earsSpent: 50 }); F.tick(); const g = F.gemsAvailable(); F.doSousei(g); out.sousei = g >= 2 && F.s.gems === g && F.s.ears === 0 && F.s.souseis === 1 && F.s.res.prod === 1 && F.gemMult() === 1;
+                Object.assign(s, { tenchis: 3, ears: 150, earsSpent: 50 }); F.tick(); const g = F.gemsAvailable(); F.doSousei(g); out.sousei = g >= 2 && F.s.gems === g && F.s.ears === 0 && F.s.souseis === 1 && F.s.res.prod === 1;
                 F.spawnGolden(); out.gold = Math.abs(F.golden.v - 3.2 * Math.min(innerWidth - 16, 1000) / 11) < 0.01 && F.golden.y >= 70 && F.golden.y <= innerHeight; F.catchGolden();
-                // 種もみの木は何回でも・値段が上がる
-                s = F.s; s.seeds = 1000; const c1 = s.seeds; F.buyPerk('n_harvest'); const p1 = c1 - s.seeds; F.buyPerk('n_harvest'); const p2 = c1 - s.seeds - p1; out.perk = F.pl('n_harvest') === 2 && p1 === 50 && p2 > p1;
+                // 種もみの強化は何回でも・値段が上がる（20こ・どの段も20こ）
+                s = F.s; s.seeds = 1000; const c1 = s.seeds; F.buyLay('S:sd_harvest'); const p1 = c1 - s.seeds; F.buyLay('S:sd_harvest'); const p2 = c1 - s.seeds - p1; out.perk = F.lv('S', 'sd_harvest') === 2 && p1 === 100 && p2 === 155 && F.DATA.ORDER.every(T => F.DATA.LAYERS[T].items.length === 20);
                 // 天地返し・創世は、何回しても必要な量は同じ（種もみを合わせて1000から・900では0）
                 Object.assign(s, { seeds: 900, spent: 0, tenchis: 0 }); const e9 = F.earsRaw(); Object.assign(s, { seeds: 1600 }); const e0 = F.earsRaw(); s.tenchis = 5; const e1 = F.earsRaw(); out.expo = e9 === 0 && e0 === Math.floor(Math.pow(16, 0.7)) && e1 === e0 && F.soushiBase() === 50;
                 // チャレンジ中はキメラが来ない・追加のチャレンジ（タップできない）
                 F.askChallenge('c6'); document.querySelector('#if-dialog-body button').click(); F.spawnGolden(); F.update(0.016); const k0 = s.clicks; F._taps = []; F.tap(5, 5);
                 out.chal = !F.golden && F.s.chal === 'c6' && F.s.clicks === k0 && F.s.rice >= 500 && document.querySelectorAll('.if-chal').length >= 0; F.endChallenge(false); F.tab = 'chal'; F.renderPanel(true); out.chal = out.chal && document.querySelectorAll('.if-chal').length >= 15;
                 return out; })()`);
-            ok(r.perk, '農園: 種もみの木は何回でも覚えられ、そのたびに高くなる（種もみの大樹も）');
+            ok(r.perk, '農園: 転生の強化は6つの段に20こずつ・どれも何回でも買え、そのたびに高くなる');
             ok(r.expo, '農園: 天地返し・創世は、何回しても必要な量は同じ');
             ok(r.chal, '農園: チャレンジは15こ・チャレンジ中はシークレットキメラが来ない');
             const r2 = await A(`(() => { const F = IdleFarm, out = {};
                 // ツリーは95こ（スキルの道はなくなり、使ったスターは返る）
                 const w = Meta.wallet(); const st0 = w.stars; localStorage.setItem('inamu_idle_tree', JSON.stringify({ P0: 1, P1: 1 })); F.load();
                 out.tree = Meta.stars() - st0 === 9 && !JSON.parse(localStorage.getItem('inamu_idle_tree')).P0 && F.ACH_LIST.length >= 127;
-                let s = F.s; Object.assign(s, { tenchis: 3, souseis: 1, rebirths: 10, chal: null, seeds: 300, spent: 0, perks: {} });
-                // 種もみの木を自動で
-                s.auto.perk = true; s.auto.skipP = {}; F.tick(); out.autoPerk = s.seeds < 300 && Object.keys(s.perks).length >= 3; s.auto.perk = false;
+                let s = F.s; Object.assign(s, { tenchis: 3, souseis: 1, rebirths: 10, chal: null, seeds: 300, spent: 0, infS: {} }); F.bump();
+                // 種もみの強化を自動で
+                s.auto.perk = true; s.auto.skipP = { 'S:sd_pray': true }; F.tick(); out.autoPerk = s.seeds < 300 && Object.keys(s.infS).length >= 3 && !s.infS.sd_pray; s.auto.perk = false; s.auto.skipP = {};
                 // 転生の必要量は上がらない
                 s.rebRun = 2; out.reb = F.rebBase() === 1e10 && F.tenchiBase() === 100 && F.soushiBase() === 50;
                 // 天地返しのチャレンジ: 種もみも最初から・転生できる・終わるともどる
                 const keepSeeds = s.seeds; F.askChallenge('t1'); document.querySelector('#if-dialog-body button').click(); s = F.s;
-                out.tier = s.chal === 't1' && s.seeds === 0 && F.canReb() && !F.canTen() && F.pl('pray') === 0;
+                out.tier = s.chal === 't1' && s.seeds === 0 && F.canReb() && !F.canTen() && F.layerOff('S');
                 s.seeds = 30; F.tick(); s = F.s; out.tierWin = !s.chal && !!s.chals.t1 && s.seeds === keepSeeds && F.chalRw('seed') === 1.25; F.el.dialog.hidden = true; localStorage.setItem('inamu_idle_tree', '{}'); F._tree = null;
                 return out; })()`);
             ok(r2.tree, '農園: スキルの道はなくなり（使ったスターは返る）、ツリーが95こに');
-            ok(r2.autoPerk, '農園: 種もみの木を自動で覚えられる');
+            ok(r2.autoPerk, '農園: 種もみの強化を自動で買える（くわしい設定で選べる）');
             ok(r2.reb, '農園: 転生・天地返し・創世に必要な量は、するたびに上がらない（100億・100・50）');
             // 🎉 イベント・♾ 無制限の強化・自動化の数・確認なしの転生
             ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keepChal = s.chal; s.chal = null; F.nextEvent = Infinity; s.ev = null;
                 const m0 = F.allMultRaw(); F.startEvent('harvest'); out.ev = Math.abs(F.allMultRaw() / m0 - 3) < 0.01 && !!F.evNow(); s.ev = null;
                 const r0 = s.rice; F.startEvent('star'); out.star = s.rice >= r0; s.ev = null;
-                s.seeds = 1000; s.spent = s.spent || 0; s.infS = {}; const m1 = F.allMultRaw(); F.buyInf('S:prod'); out.inf = F.infLv('S', 'prod') === 1 && s.seeds === 950 && Math.abs(F.allMultRaw() / m1 * (1000 + 0) / 1000 - 1.1) < 0.2;
-                s.gems = 5; s.infG = {}; F.buyInf('G:all'); out.infG = F.infLv('G', 'all') === 1 && s.gems === 4;
-                delete s.auto.tenP; s.sperks.s_autoT = true; F.tab = 'auto'; F.renderPanel(true); const b = document.querySelector('[data-tenn="1"]'); if (b) b.click(); out.tenN = F.s.auto.tenP === 110;
-                s.chal = keepChal; return out; })()`).then(r => r.ev && r.star && r.inf && r.infG && r.tenN), '農園: イベント（大豊作で生産×3・流れ星）・無制限の強化（種もみ・宝石）・自動化の数が null にならない');
+                s.seeds = 1000; s.spent = s.spent || 0; s.infS = {}; F.bump(); const m1 = F.allMultRaw(); F.buyLay('S:sd_sun'); out.inf = F.lv('S', 'sd_sun') === 1 && s.seeds === 999 && Math.abs(F.allMultRaw() / m1 - 1.25) < 0.001;
+                s.gems = 5; s.infG = {}; F.bump(); F.buyLay('G:st_all'); out.infG = F.lv('G', 'st_all') === 1 && s.gems === 1;
+                delete s.auto.tenP; s.souseis = Math.max(1, s.souseis || 0); F.tab = 'auto'; F.renderPanel(true); const b = document.querySelector('[data-pct="tenP:1"]'); if (b) b.click(); out.tenN = F.s.auto.tenP === 110;
+                s.chal = keepChal; return out; })()`).then(r => r.ev && r.star && r.inf && r.infG && r.tenN), '農園: イベント（大豊作で生産×3・流れ星）・転生の強化（種もみ・宝石）・自動化の数が null にならない');
             // 🦄 キメラが同時に・🤖 自動の転生は前回の○%（1回目はしない）・🌟 特別なスキル（研究を2つ同時に・研究の予約）
             ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keep = JSON.stringify(s), keepT = localStorage.getItem('inamu_idle_tree'); s.chal = null; s.ev = null;
                 F.goldens.forEach(g => g.el.remove()); F.goldens = []; const gr = F.goldenRate; F.goldenRate = () => 6; F.spawnGolden(); out.multi = F.goldens.length === 3 && document.querySelectorAll('.if-goldx').length >= 3; F.catchGolden(F.goldens[1]); out.catch1 = F.goldens.length === 2; F.goldens.forEach(g => g.el.remove()); F.goldens = []; F.goldenRate = gr;
@@ -549,7 +549,7 @@ module.exports = async function browserTest() {
                 const t = JSON.parse(keepT || '{}'); t.sp_lab2 = 1; t.sp_labq = 1; localStorage.setItem('inamu_idle_tree', JSON.stringify(t)); F._tree = null;
                 s.resCur = null; s.resMore = []; s.res = {}; s.resProg = {}; F.startResearch('prod'); F.startResearch('tap'); F.startResearch('golden'); out.two = F.activeRes().length === 2 && F.resSlots() === 2;
                 s.resCur.end = Date.now() - 1; F.tick(); out.queue = F.activeRes().length === 2 && s.res.prod === 1 && F.activeRes().some(c => c.id === 'prod');
-                out.tree = IdleFarm.DATA.STREE.filter(n => n.sp).length >= 12;
+                out.tree = IdleFarm.DATA.STREE.length === 37 && IdleFarm.DATA.ROADS.length === 6 && IdleFarm.DATA.ROADS.every(R => R.nodes.length === 6);
                 if (keepT === null) localStorage.removeItem('inamu_idle_tree'); else localStorage.setItem('inamu_idle_tree', keepT); F._tree = null;
                 F.s = JSON.parse(keep); return JSON.stringify(out); })()`).then(r => !/false/.test(r) && /^\{/.test(r)), '農園: キメラがよく来ると同時に何体も・自動の転生は前回の○%（前回がないときは今持っている数の○%・0こでも動く）・特別なスキル（研究を2つ同時に・研究の予約）');
             // ⚙ 数字の書き方・🌙 閉じている間（種もみ なども増える・おかえりボーナス）・🌲 深い森（2026-12-03）
@@ -561,27 +561,57 @@ module.exports = async function browserTest() {
                 out.rate = Math.abs(F.rates()[0] - 1) < 1e-9; const sd = s.seeds, sa = s.seedsAll || 0; F.offline(3600);
                 out.off = s.seeds - sd === Math.floor(3600 * F.awayEff()) && (s.seedsAll || 0) - sa === s.seeds - sd && F.boost.mult === 3 && /おかえりボーナス/.test(F.el.dialogBody.textContent); F.el.dialog.hidden = true; F.boost = { mult: 1, until: 0 };
                 s.rh = [[t, 1, 0, 0, 0, 1], [t + 1000, 2, 0, 0, 0, 2]]; out.noRate = F.rates() === null;
-                const D = F.DATA.STREE, df = D.filter(n => n.df); out.forest = df.length === 33 && Math.abs(df.reduce((a, n) => a + n.cost, 0) - 5000) < 300 && D.length === 141;
+                const D = F.DATA.STREE, Dt = F.DATA, road = D.filter(n => n.road === 'K').reduce((a, n) => a + n.cost, 0); out.forest = Dt.ROOT_COST + 3 * road <= Dt.LEAF_ALL && Dt.ROOT_COST + 4 * road > Dt.LEAF_ALL && D.filter(n => n.fin).length === 6;
                 const tt = {}; D.forEach(n => { tt[n.id] = 1; }); localStorage.setItem('inamu_idle_tree', JSON.stringify(tt)); F._tree = null;
-                out.lab4 = F.resSlots() === 4 && F.awayCapH() >= 8 + 12 + 24 && F.awayEff() === F.pv('barn') * 4;
+                out.lab4 = F.resSlots() === 4 && F.awayCapH() >= 8 + 24 && Math.abs(F.awayEff() - Math.min(5, F.eff('offE') * (1 + 0.01 * F.rl('offE')))) < 1e-9;
                 if (keepT === null) localStorage.removeItem('inamu_idle_tree'); else localStorage.setItem('inamu_idle_tree', keepT); F._tree = null;
                 if (keepO === null) localStorage.removeItem('inamu_idle_opts'); else localStorage.setItem('inamu_idle_opts', keepO);
-                F.s = JSON.parse(keep); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`).then(r => { if (!/^\{/.test(r) || /false/.test(r)) console.log('    ', r); return !/false/.test(r) && /^\{/.test(r); }), '農園: ⚙ 数字の書き方（1.00e○○）・閉じている間に種もみなども増える（開いている間の速さ×50%）・おかえりボーナス・🌲 深い森（🍀およそ5000こ分）');
+                F.s = JSON.parse(keep); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`).then(r => { if (!/^\{/.test(r) || /false/.test(r)) console.log('    ', r); return !/false/.test(r) && /^\{/.test(r); }), '農園: ⚙ 数字の書き方（1.00e○○）・閉じている間に種もみなども増える（開いている間の速さ×50%）・おかえりボーナス・スキルの道は3つまでしか最後まで行けない値段');
             // 🪐 新宇宙（4段目）・使わない通貨では強くならない
             ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keep = JSON.stringify(s); F.nextEvent = Infinity; s.ev = null; s.chal = null;
                 const m0 = F.allMult(); s.seeds += 1000; s.ears = (s.ears || 0) + 100; s.gems = (s.gems || 0) + 50; out.noBonus = Math.abs(F.allMult() - m0) < 1e-9;
-                Object.assign(s, { souseis: 3, gems: 80, gemsSpent: 0, sperks: { s_prod: true }, infG: { all: 2 } }); F.tick();
+                Object.assign(s, { souseis: 3, gems: 80, gemsSpent: 0, infG: { st_all: 2 }, infU: {} }); F.bump(); F.tick();
                 const g = F.kakeraAvailable(); F.tab = 'cosmos'; F.renderPanel(true); document.getElementById('if-btn-cosmos').click(); const n = F.s;
-                out.cosmos = g === 2 && n.kakera === 2 && n.cosmos === 1 && n.gems === 0 && !n.sperks.s_prod && !(n.infG || {}).all && n.souseis === 3;
-                const m1 = F.allMultRaw(); F.buyUPerk('u_prod'); out.uperk = F.s.uperks.u_prod && F.s.kakera === 1 && Math.abs(F.allMultRaw() / m1 - 100) < 0.01;
-                localStorage.setItem('inamu_idle', keep); F.load(); return out; })()`).then(r => r.noBonus && r.cosmos && r.uperk), '農園: 使わない種もみ・稲穂・宝石では強くならない・新宇宙（4段目の転生）で宇宙のかけら・宇宙の木');
+                out.cosmos = g === 2 && n.kakera === 2 && n.cosmos === 1 && n.gems === 0 && !(n.infG || {}).st_all && n.souseis === 3;
+                const m1 = F.allMultRaw(); F.buyLay('U:co_prod'); out.uperk = F.lv('U', 'co_prod') === 1 && F.s.kakera === 1 && Math.abs(F.allMultRaw() / m1 - 11) < 0.01;
+                localStorage.setItem('inamu_idle', keep); F.load(); return out; })()`).then(r => r.noBonus && r.cosmos && r.uperk), '農園: 使わない種もみ・稲穂・宝石では強くならない・新宇宙（4段目の転生）で宇宙のかけら・宇宙の強化');
+            // 🍀 スキルの6つの道（2026-12-04）: 道の最後は3つまで・振り直し・特別な力。🌀 次元越え・🕳 特異点。研究20こ・Lv100。数字は単位で
+            ok(await A(`(() => { try { const F = IdleFarm, s = F.s, out = {}; const keep = JSON.stringify(s), keepT = localStorage.getItem('inamu_idle_tree'), keepL = localStorage.getItem('inamu_idle_leaf'); F.nextEvent = Infinity; s.ev = null; s.chal = null;
+                s.auto = Object.assign({}, s.auto, { reb: false, ten: false, sou: false, cos: false, perk: false, eup: false, sup: false, uup: false, buy: false, ups: false });
+                const D = F.DATA, fins = D.STREE.filter(n => n.fin);
+                const t = { root: 1 }; D.STREE.filter(n => n.road && 'KRA'.includes(n.road)).forEach(n => { t[n.id] = 1; }); D.STREE.filter(n => n.road === 'T' && !n.fin).forEach(n => { t[n.id] = 1; }); localStorage.setItem('inamu_idle_tree', JSON.stringify(t)); F._tree = null;
+                out.cap = !F.treeCan(fins.find(n => n.road === 'T')) && F.treeCan(D.STREE.find(n => n.road === 'F' && n.k === 0));
+                const w = JSON.parse(keepL || '{}'); w.n = 100; w.spent = 400; w.got = w.got || {}; localStorage.setItem('inamu_idle_leaf', JSON.stringify(w)); F.respec(true);
+                out.respec = F.leaves() === 500 && !JSON.parse(localStorage.getItem('inamu_idle_tree')).root && F.s.respecs >= 1;
+                const set = ids => { const o = {}; ids.forEach(i => { o[i] = 1; }); localStorage.setItem('inamu_idle_tree', JSON.stringify(o)); F._tree = null; };
+                set(['k_chal', 'k_gift', 'f_two', 'r_god', 'a_res', 't_sand', 'h_ups']);
+                s.chal = 'c1'; out.kchal = F.chimOk(); s.chal = null;
+                s.total = 1e14; s.seeds = 0; s.spent = 0; s.seedFree = 0; F.bump(); F.goldens.forEach(x => x.el.remove()); F.goldens = []; F.spawnGolden(); F.catchGolden(); F.goldens.forEach(x => x.el.remove()); F.goldens = [];
+                out.gift = s.seeds >= 1 && s.seedFree === s.seeds && F.seedRun() === 0;
+                s.ev = { id: 'harvest', until: Date.now() + 9999 }; out.two = F.evMul('prod') === 5; s.ev = { id: 'sale', until: Date.now() + 9999 }; out.two = out.two && F.evMul('price') === 0.25; s.ev = null;
+                s.res = { prod: 50 }; out.god = Math.abs(F.resTime(D.RESEARCH[0]) - D.RESEARCH[0].base * 0.7 / F.labSpeed()) < 1e-6 && D.RESEARCH.length === 20 && D.RESEARCH.every(r => r.max === 100);
+                s.resCur = null; s.resMore = []; s.resProg = {}; F.tick(); out.ares = F.activeRes().length === 1;
+                s.sand = 7200; F.useSand(); out.sand = s.sand === 3600 && s.sandUsed === 1;
+                s.rup = { r_prod: 3 }; s.clickUps = 4; s.total = 1e14; F.doRebirth(F.seedGain(), true); out.hups = F.s !== s && F.s.rup.r_prod === 3 && F.s.clickUps === 4;
+                set([]);
+                let n = F.s; Object.assign(n, { cosmos: 10, kakera: 1e4, kakeraSpent: 0, infU: { co_prod: 5 }, gems: 7, crys: 0, crysAll: 0, dims: 0, sings: 0 }); F.bump();
+                out.dimOpen = F.unlocked('dim') && !F.unlocked('sing') && F.crysAvailable() === 1;
+                F.tab = 'dim'; F.renderPanel(true); document.getElementById('if-btn-dim').click(); n = F.s;
+                out.dim = n.dims === 1 && n.crys === 1 && n.kakera === 0 && n.gems === 0 && !(n.infU || {}).co_prod && n.cosmos === 10;
+                Object.assign(n, { dims: 5, crys: 800, crysSpent: 0 }); F.bump(); out.sing = F.unlocked('sing') && F.lightAvailable() === 2; F.doSing(F.lightAvailable()); out.sing = out.sing && F.s.sings === 1 && F.s.light === 2 && F.s.crys === 0;
+                F.s.seeds = 123456789; F.tab = 'seeds'; F.renderPanel(true); out.fmt = /1\.23億/.test(document.querySelector('.if-seed-big').textContent);
+                out.ach = F.ACH_LIST.length === 200 && new Set(F.ACH_LIST.map(a => a[0])).size === 200;
+                if (keepT === null) localStorage.removeItem('inamu_idle_tree'); else localStorage.setItem('inamu_idle_tree', keepT); F._tree = null;
+                if (keepL === null) localStorage.removeItem('inamu_idle_leaf'); else localStorage.setItem('inamu_idle_leaf', keepL);
+                F.tab = 'workers'; localStorage.setItem('inamu_idle', keep); F.load(); F.renderPanel(true); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`).then(r => { if (!/^\{/.test(r) || /false/.test(r)) console.log('    ', r); return !/false/.test(r) && /^\{/.test(r); }), '農園: スキルの6つの道（最後は3つまで・振り直し・挑戦のキメラ・おみやげ・もりあがり・研究の神・自動の研究・時の砂・強化の記憶）・🌀 次元越え・🕳 特異点・研究20こLv100・数字は単位で・実績200');
             // ⬆ 強化を足した・転生以外の値段を下げた
             ok(await A(`(() => { const F = IdleFarm, s = F.s; F.nextEvent = Infinity; s.ev = null; const keep = JSON.stringify({ owned: s.owned, ups: s.ups, clickUps: s.clickUps, chal: s.chal });
                 s.chal = null; s.owned = s.owned.map(() => 0); s.owned[0] = 500; s.ups = {}; s.clickUps = 3;
                 const ids = F.upgrades(true).map(u => u.id); s.owned = s.owned.map(() => 0); const cp0 = F.clickPower(); s.ups.g_glove = true; const cp1 = F.clickPower();
                 const cheap = F.upgrades(true).find(u => u.id === 'click').cost === 25 * Math.pow(5, 3);
+                const rups = F.upgrades().filter(u => /^rup:/.test(u.id)).length === 6; s.rice = 1e4; const mr0 = F.allMultRaw(); F.buyUp('rup:r_prod'); const rup = rups && s.rup.r_prod === 1 && s.rice === 9000 && Math.abs(F.allMultRaw() / mr0 - 1.25) < 1e-9; s.rup = {};
                 const o = JSON.parse(keep); Object.assign(s, { owned: o.owned, ups: o.ups, clickUps: o.clickUps, chal: o.chal });
-                return ids.includes('0:500') && ids.includes('0:250') && ids.includes('g_rain') && ids.includes('g_glove') && Math.abs(cp1 / cp0 - 2) < 0.2 && cheap; })()`), '農園: 強化がふえた（働き手500人までの×2・生産・タップ・キメラ）・タップの力アップが安くなった');
+                return ids.includes('0:500') && ids.includes('0:250') && ids.includes('g_rain') && ids.includes('g_glove') && Math.abs(cp1 / cp0 - 2) < 0.2 && cheap && rup; })()`), '農園: 強化がふえた（働き手500人までの×2・生産・タップ・キメラ・♾ 何回でも買える強化）・タップの力アップが安くなった');
             ok(r2.tier && r2.tierWin, '農園: 天地返しのチャレンジ（種もみも最初から・転生できる・終わるともどる・ごほうび）');
             ok(r.cps === 20, `農園: タップは1秒に20回まで（${r.cps}回）`);
             ok(r.pause, '農園: 研究を中断でき、続きから進む');
@@ -601,7 +631,7 @@ module.exports = async function browserTest() {
                 Meta.claim(D.list[0].id); const s2 = Meta.stars();
                 const w = Meta.wallet(); w.stars += 1000; localStorage.setItem('inamu_stars', JSON.stringify(w));
                 const lw = JSON.parse(localStorage.getItem('inamu_idle_leaf') || '{}'); lw.n = (lw.n || 0) + 1000; lw.got = lw.got || {}; localStorage.setItem('inamu_idle_leaf', JSON.stringify(lw));
-                IdleFarm.open(); IdleFarm.tab = 'tree'; IdleFarm.renderPanel(true); const m0 = IdleFarm.allMultRaw(), st0 = Meta.stars(), lf0 = IdleFarm.leaves(); IdleFarm.buyTree('root'); const m1 = IdleFarm.allMultRaw(), treeCost = { star: st0 - Meta.stars(), leaf: lf0 - IdleFarm.leaves() }; IdleFarm.close();
+                IdleFarm.open(); IdleFarm.tab = 'tree'; IdleFarm.renderPanel(true); const m0 = IdleFarm.allMultRaw(), st0 = Meta.stars(), lf0 = IdleFarm.leaves(); IdleFarm.buyTree('root'); const m1 = IdleFarm.allMultRaw(), treeCost = { star: st0 - Meta.stars(), leaf: lf0 - IdleFarm.leaves(), root: IdleFarm.DATA.ROOT_COST }; IdleFarm.close();
                 // 農園の実績: スターは少なめ（★1で🌟1）・🍀実りの葉（★1で🍀5）
                 const F = IdleFarm, fs = F.s; F.grantLeaves(); Meta.scan(true); delete fs.ach.rice1; const w2 = Meta.wallet(); delete w2.got['farm:rice1']; localStorage.setItem('inamu_stars', JSON.stringify(w2));
                 const lw2 = JSON.parse(localStorage.getItem('inamu_idle_leaf')); delete lw2.got.rice1; localStorage.setItem('inamu_idle_leaf', JSON.stringify(lw2));
@@ -617,7 +647,7 @@ module.exports = async function browserTest() {
             })()`);
             ok(r.add1 >= 5 + 5 + 15 + 15 && /play1/.test(r.got) && /fc/.test(r.got) && /rankS/.test(r.got), 'スター: リズムの実績がとれて、★の数だけスターがもらえる (+' + r.add1 + ')');
             ok(r.claim > 0, 'デイリーミッション: 終わったミッションの報酬を受け取れる (+' + r.claim + ')');
-            ok(Math.abs(r.tree - 1.1) < 0.001 && r.treeCost.leaf === 1 && r.treeCost.star === 0, '農園のスキルツリー: 🍀実りの葉で覚えると強くなる（生産 ×1.1・スターは使わない）');
+            ok(Math.abs(r.tree - 1) < 1e-9 && r.treeCost.leaf === r.treeCost.root && r.treeCost.star === 0, '農園のスキル: 🍀実りの葉で覚える（スターは使わない・ふつうの生産の力はない）' + JSON.stringify(r.treeCost));
             ok(r.farmAch.star === 1 && r.farmAch.leaf === 5 && r.farmAch.leaf2 === 5 && r.farmAch.again === 0, '農園の実績: スターは少なめ（★1で🌟1）・🍀実りの葉がもらえる（★1で🍀5・1回だけ） ' + JSON.stringify(r.farmAch));
             ok(r.skin.okMono && r.skin.monoI === '#2f9bff' && r.skin.okWood && r.skin.chessAttr === 'wood' && !r.skin.noJewel && r.skin.cards === 5 && r.skin.pv === 5 && r.skin.myPiece && r.skin.foePlain && r.skin.chessOff && r.skin.noInamu && r.skin.all && r.skin.king && r.skin.spent === 1750 + 250 - 500, '🎨 スキン: スターで買って、つける・もどす（チェスは盤のスキン・キングはユニットごと・いなむーと農園にはない・高いものは買えない） ' + JSON.stringify(r.skin));
             ok(r.score > 0, 'ランキングの点が計算される (' + r.score + ')');
@@ -629,7 +659,7 @@ module.exports = async function browserTest() {
                 const s = TowerDefense.meta(); s.coins = 20000; TowerDefense.writeSave(s); TowerDefense.checkAch();
                 const k = Meta.list('king').find(a => a.id === 'coins10k'), f = Meta.list('farm').find(a => a.id === 'x_reb7');
                 return { n, king: !!(k && k.got && k.tier === 2), farm: !!(f && f.tier === 4), mj: Meta.list('mahjong').some(a => a.id === 'haitei' && a.tier === 3) }; })()`);
-            const want = { king: 32, farm: 152, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
+            const want = { king: 32, farm: 200, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
             ok(Object.keys(want).every(g => ac.n[g] === want[g]) && ac.king && ac.farm && ac.mj, '実績: どのゲームにも20こずつ増えた ' + JSON.stringify(ac.n));
             // 🎼 リズムの曲（2026-12-03 作り直し）: 楽譜に書きまちがいがない・12曲それぞれジャンルがある・難しいほどノーツが多い・長押し/同時押し/キメがある・譜面は毎回同じ
             ok(await A(`(() => { const ids = Object.keys(Music.SONGS); if (ids.length !== 12 || Music._warn.length) return 'warn ' + ids.length + ' ' + Music._warn.slice(0, 3);

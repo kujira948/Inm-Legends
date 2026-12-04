@@ -392,7 +392,7 @@
             }
         },
         king: { wave(G) { inc(G, 'waves'); }, clear(G) { inc(G, 'clears'); } },
-        farm: { tap(G, d) { inc(G, 'taps', d.n || 1); }, buy(G, d) { inc(G, 'bought', d.n || 1); }, golden(G) { inc(G, 'golden'); }, rebirth(G) { inc(G, 'rebirths'); }, tenchi(G) { inc(G, 'tenchi'); }, sousei(G) { inc(G, 'sousei'); }, cosmos(G) { inc(G, 'cosmos'); } }
+        farm: { tap(G, d) { inc(G, 'taps', d.n || 1); }, buy(G, d) { inc(G, 'bought', d.n || 1); }, golden(G) { inc(G, 'golden'); }, rebirth(G) { inc(G, 'rebirths'); }, tenchi(G) { inc(G, 'tenchi'); }, sousei(G) { inc(G, 'sousei'); }, cosmos(G) { inc(G, 'cosmos'); }, dim(G) { inc(G, 'dim'); }, sing(G) { inc(G, 'sing'); } }
     };
 
     // ---------------- 📅 デイリーミッション ----------------
