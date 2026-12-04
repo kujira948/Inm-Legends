@@ -513,6 +513,11 @@ module.exports = async function browserTest() {
                 const roles = st.ppl.map(q => [q.role, q.pri]); st.ppl.forEach(q => { q.role = 'auto'; q.pri = null; });
                 delete st.research.done.saw; st.research.cur = null; C.startResearch('saw'); st.research.got = { wood: 10 }; st.t = 10; C.step(40); out.autoRes = !!st.research.done.saw;
                 st.ppl.forEach((q, i) => { q.role = roles[i][0]; q.pri = roles[i][1]; });
+                // 🐛 下の案内の帯が消えない（2026-12-05）: 帯の ✕ を押す・道具を持って ✋ やめる → 消える
+                C.sel = null; C.tab = null; C.setTool(null); C.renderPanel(); C.tap(...scr(a.x, a.y)); out.hintShow = !C.el.tb.hidden && C.el.tb.classList.contains('cl-hint');
+                [...C.el.tb.querySelectorAll('button')].find(x => x.textContent === '✕').click(); out.hintGone = C.el.tb.hidden && !C.sel;
+                C.setTool('wall'); const quit = [...C.el.tb.querySelectorAll('button')].find(x => /やめる/.test(x.textContent)); out.toolShow = !C.el.tb.hidden && !!quit; quit.click(); out.toolGone = C.el.tb.hidden && !C.tool;
+                C.setTool('wall'); C.setTool(null); out.toolGone2 = C.el.tb.hidden;
                 C.sel = { p: a.id }; C.tab = 'sel'; C.renderPanel(); const rb = C.el.panel.querySelector('[data-cmd="sleep"]'); out.btn = !!rb && /休憩/.test(rb.textContent) && !rb.disabled;
                 // 💾 オートセーブ（2026-12-05）: マスは短い文字で保存・読みこむと同じ・前の形も読める・ページを離れるときも保存・アカウントにも入る
                 C.save(); const sv = JSON.parse(localStorage.getItem('inamu_colony')); out.b64 = typeof sv.ter === 'string' && typeof sv.obj === 'string' && typeof sv.amt === 'string' && localStorage.getItem('inamu_colony').length < 60000;
@@ -523,7 +528,7 @@ module.exports = async function browserTest() {
                 out.sync = !window.Account || Object.keys(Account.snapshot()).includes('inamu_colony');
                 C.close(); return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる・移動は着いたら自動にもどる・まとめてグレードアップ／こわす・製造でみんなの装備の数とつくる数・木を押すと近くのとれる人が来る・切り株を押すと人がかたづける・🔧 建物をなおす・おまかせの人も研究する・💾 オートセーブ ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる・移動は着いたら自動にもどる・まとめてグレードアップ／こわす・製造でみんなの装備の数とつくる数・木を押すと近くのとれる人が来る・切り株を押すと人がかたづける・🔧 建物をなおす・おまかせの人も研究する・💾 オートセーブ・下の案内の帯が消える ' + r);
         }
         {   // 🏕 いなむ～（2026-12-04）: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる（サイト全体）
             const r = await A(`(async () => { try {

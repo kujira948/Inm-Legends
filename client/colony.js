@@ -1526,7 +1526,7 @@
         setBoxMode(on) { this.boxMode = !!on; if (on) this.setTool(null); const b = this.el.root && this.el.root.querySelector('#cl-boxbtn'); if (b) { b.classList.toggle('on', this.boxMode); b.textContent = this.boxMode ? '⬚ なぞって囲む（✕ やめる）' : '⬚ 範囲選択'; } },
         setTool(t, arg) {
             this.tool = t; this.toolArg = arg || null; const tb = this.el.tb; if (!tb) return;
-            if (!t) { this._hk = ''; this.renderHint(); return; }
+            if (!t) { this._hk = null; this.renderHint(); return; } // null: かならず作り直す（'' だと「だれも選んでいない」と同じで、帯が消えなかった）
             this._hk = 'tool'; tb.hidden = false; tb.classList.remove('cl-hint'); tb.innerHTML = '';
             const txt = arg && arg.pids ? (t === 'cmd-move' ? `📍 ${arg.pids.length}人で行く場所を押してね` : `⛏ ${arg.pids.length}人でとるものを押してね（近くの同じものを分ける）`) : t === 'del' ? '🗑 こわす（押す・ドラッグで囲むと まとめて。材料の半分がその場に出る）' : t === 'up' ? '⬆ グレードアップ（押す・ドラッグで囲むと まとめて）' : t === 'cmd-move' ? (arg && arg.stay ? '📍 待つ場所を押してね（「🔁 自動」までそこにいる）' : '📍 行く場所を押してね（着いたら仕事にもどる）') : t === 'cmd-gather' ? '⛏ とる木・しげみ・岩を押してね' : t === 'cmd-haul' ? `📦 ${I[arg.item].ic}${I[arg.item].n}を運ぶ先（コア・収納箱）を押してね` : `${B[t].ic} ${B[t].name}（${fmtCost(B[t].cost)}）${B[t].paint ? '・なぞると続けて置ける' : ''}`;
             tb.append(mk('b', '', txt));
@@ -1541,7 +1541,7 @@
             if (!list.length) { tb.hidden = true; tb.innerHTML = ''; return; }
             tb.hidden = false; tb.innerHTML = ''; tb.classList.add('cl-hint');
             tb.append(mk('b', '', `${list.length > 1 ? `👥 ${list.length}人` : `👤 ${list[0].name}`}：🌲🪨を押す → とる・地面を押す → 行く`));
-            const btn = (txt, fn, cls, dis) => { const b = mk('button', cls || '', txt); b.disabled = !!dis; b.onclick = () => { fn(); snd('click', { gap: 0 }); this._hk = ''; this._pk = ''; this.renderPanel(); }; tb.appendChild(b); return b; };
+            const btn = (txt, fn, cls, dis) => { const b = mk('button', cls || '', txt); b.disabled = !!dis; b.onclick = () => { fn(); snd('click', { gap: 0 }); this._hk = null; this._pk = ''; this.renderPanel(); }; tb.appendChild(b); return b; };
             btn('🛏 休憩', () => this.restMany(list), 'cl-hb', list.every(p => p.sleeping || p.down)).dataset.hint = 'rest';
             btn('🔁 自動', () => { list.forEach(p => this.order(p, null)); this.flash(`${list.length > 1 ? `👥 ${list.length}人` : list[0].name}: 役わりの仕事にもどる`); }, 'cl-hb', !list.some(p => p.cmd)).dataset.hint = 'auto';
             btn('✕', () => { this.sel = null; if (this.tab === 'sel') this.tab = null; }, '').title = '選ぶのをやめる';

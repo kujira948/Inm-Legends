@@ -441,6 +441,7 @@ R8-main/
   - meta.js: `score_report { seq }` → サーバーが処理したら `score_ok { seq }`（受け取らなかったときは返さない）。`onScoreOk` で `_lastSent`。つないだら（`socket.onopen`）`Meta.onConnect()`（2.5秒後に送り直す）・`Presence.last = ''`（今いる場所も送り直す）。
 - **⏱ 遊んだ時間**（meta.js `tickPlay`）: タイマーの回数ではなく時計の差（`_tickAt`）で数える（1回に5秒まで・かくれている／90秒入力なし／おやすみ中は数えない）。保存は15秒ごと・`flushPlay()`（アカウントに送る前・いなむ～/農園のオートセーブ・ページを離れるとき）。
 - **軽量化**: サーバーの `score_report` は、点（total）が変わったときだけ `broadcastOnlinePlayers`（前は遊んだ時間が1分ふえるたびに全員へ一覧を送っていた）。アカウントの記録は変わったキーだけ送る。
+- **🐛 下の案内の帯が消えない（2026-12-05）**: `renderHint` は `_hk`（前の中身）が同じなら何もしない。`setTool(null)` と帯のボタンで `_hk = ''` にしていたので、だれも選んでいない（key も ''）ときに「同じ」になって帯が残った → `_hk = null`（かならず作り直す）。
 
 ### ③-66 農園の作り直し: 転生6段・強化20こずつ・スキル6つの道・実績200・研究20こ（2026-12-04）
 - **転生の強化**（idle.js の `LAYERS`・`ORDER = S E G U D L`）: 6つの段に20こずつ。どれも何回でも買える（値段 `ceil(base × gr^Lv)`・`buyLay('S:sd_sun')`）。前の 種もみの木・大樹・黄金の木・星の木・宇宙の木・無限強化（`perks` `eperks` `sperks` `uperks` と前の `infS`〜`infU`）はなくした。
