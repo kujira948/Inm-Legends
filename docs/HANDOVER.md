@@ -427,7 +427,7 @@ R8-main/
 - **建物をなおす**（2026-12-05・colony.js）: 指示 `{ k: 'repair', b, x, y }`（`callRepair(b, list)`: たおれていない・休憩/戦い中でない人のうち、建物に近い人。指示のない人をさきに）。`findJob` で建物がない・できていない・HPが満タン・となりに立てない → 指示を消す。仕事は今までの `repair`（HP +14/秒×はやさ）で、満タンになったら指示を消す。
   - 建物のパネル: HPバー（`.cl-bhp`）と「🔧 なおす（近くの人を呼ぶ）」（`data-cmd="repair"`・なおしている人がいると「もう1人呼ぶ」）。人を選んで、きずついた建物を押しても `callRepair`（選んだ人の中から）。材料はいらない。自動でなおすのは今までどおり建築・防衛の人（HP 90% より下）。
 - **おまかせの人も研究する**: `ORDER.auto` に `research`（craft のあと）。研究の材料は前から `deliver`（おまかせ）で運んでいた。研究のパネルの注意は「🧪 研究」か「おまかせ」の人がいないとき。
-- **いなむ～のオートセーブ**（colony.js）: `AUTOSAVE = 10` 秒ごと（ループの `_saveT`）・`close`・1日目のはじまり、に加えて、`visibilitychange`（かくれたとき）・`pagehide`・`beforeunload` でも `save()`（開いているときだけ）。account.js の `upload` より先に保存したいので、window に capture でつける。
+- **いなむ～のオートセーブ**（colony.js）: `AUTOSAVE = 15` 秒ごと（ループの `_saveT`）・`close`・1日目のはじまり、に加えて、`visibilitychange`（かくれたとき）・`pagehide`・`beforeunload` でも `save()`（開いているときだけ）。account.js の `upload` より先に保存したいので、window に capture でつける。
   - 保存の形: `ter`・`obj`・`amt` は base64 の文字（`b64`／`unb64`。60KB → 約40KB）。`load` は前の形（数のならび）も読める。保存すると `savedAt` と、地図の左上に「💾 保存した」（`#cl-saved`・2秒で消える）。
   - account.js の `SYNC` に `inamu_colony`（`inamu_colony_best` もいっしょ）→ アカウントにも保存される（記録の上限 `MAX_CLOUD` 512KB に注意）。
 
@@ -710,7 +710,7 @@ R8-main/
 - **サーバー** `server/accounts.js`（server.js で `Accounts.handle` / `onRegister` / `onClose`）。アカウントは token のデータにつける: `d.account = { name, key（NFKC・小文字）, salt, hash（scrypt）, created }`。遊びの記録は `d.cloud = { data: { inamu_…: 文字 }, at, by }`（512KBまで）。前の端末へのお知らせ（オフラインのとき）は `d.notices`。
 - ログイン `acct_login` が合うと、そのアカウントの token と cloud を返す → ブラウザは token を入れかえて記録を入れ、読みこみ直す。前からの端末へ `acct_notice`。パスワードは5回まちがえると5分ログインできない（1つの接続で1分に8回まで）。
 - **同じアカウントで2台**: `active`（token → 遊んでいる ws）。先につないだほうが active、あとの端末には `acct_state { active: false }` → 画面をおおって「この端末で遊ぶ／あっちで遊ぶ」。「この端末で遊ぶ」(`acct_take`) → 前の端末に `acct_yield` → 前の端末は最新の記録を `cloud_save final` で送る（3秒待つ）→ `acct_active { cloud }`。active の端末が閉じると、4秒たってもだれもつなぎ直さなければ、待っている端末に `acct_free`（自動で入れかわる）。記録の保存は active の端末だけ。
-- **ブラウザ** `client/account.js`（main.js より先に読む）。右上の `#btn-account`（ホームのときだけ）。受け継ぐのは `SYNC` で始まるキー（キング・農園・リズム・ブロック・記録・実績・ミッション・チュートリアル・デッキ・図鑑・名前など）。画質・音量・BGM・ゆれなどは受け継がない。この端末の情報は `inamu_account { name, syncAt }`。読みこみ直す前に `sessionStorage.inamu_pending_cloud` に入れ、起動したときに入れる（ほかのファイルが閉じるときに古いデータを書いても、あとから上書きする）。20秒ごと・画面をはなれたときに保存。ログアウトは新しいゲストの token になる。
+- **ブラウザ** `client/account.js`（main.js より先に読む）。右上の `#btn-account`（ホームのときだけ）。受け継ぐのは `SYNC` で始まるキー（キング・農園・リズム・ブロック・記録・実績・ミッション・チュートリアル・デッキ・図鑑・名前など）。画質・音量・BGM・ゆれなどは受け継がない。この端末の情報は `inamu_account { name, syncAt }`。読みこみ直す前に `sessionStorage.inamu_pending_cloud` に入れ、起動したときに入れる（ほかのファイルが閉じるときに古いデータを書いても、あとから上書きする）。1分ごと（`UPLOAD_MS`）・画面をはなれたときに保存。ログアウトは新しいゲストの token になる。
 - ついでの直し: スマホでホームの中身が左に消えていた（`#menu.home-layout` の4列の指定がスマホの指定より後ろにあった → PCだけに）。スマホでは右上・左上のボタンのぶん上を空ける。
 
 ### ③-28 音楽・BGM・リズムとブロックの音とエフェクト（2026-11-28）

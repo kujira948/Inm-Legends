@@ -3,7 +3,7 @@
 //   アカウント名とパスワード（名前とは別）で、ほかの端末でも同じ記録で遊べる
 //   受け継ぐもの: レート・デッキ・図鑑（サーバー）＋ 遊びの記録（この下の SYNC で始まるブラウザのデータ）
 //   画質・音量・BGM・ゆれなど端末ごとの設定は受け継がない
-//   遊んでいる端末だけが、20秒ごと・画面をはなれたときに記録を保存する
+//   遊んでいる端末だけが、1分ごと・画面をはなれたときに記録を保存する
 //   同じアカウントで2台オンライン: あとの端末で「どちらで遊ぶか」を選ぶ
 //   main.js より先に読み込む（受け取った記録を、ほかのファイルが読む前に入れるため）
 //   🔒 2026-11-29: アカウントがないと遊べない（アカウントの画面を閉じられないように出す。gateCheck）。
@@ -13,6 +13,7 @@
     'use strict';
     const SYNC = ['inamu_td_', 'inamu_idle', 'inamu_rhythm_', 'inamu_block_', 'inamu_records', 'inamu_stats', 'inamu_achievements', 'inamu_missions', 'inamu_tut', 'inamu_deck', 'inamu_discovered_chimeras', 'inamu_home_game', 'inamu_board_theme', 'inamu_player_name', 'inamu_sandbox', 'inamu_stars', 'inamu_gstats', 'inamu_daily', 'inamu_weekly', 'inamu_playtime', 'inamu_skins', 'inamu_colony'];  // inamu_colony: いなむ～の保存と、いちばんの記録（inamu_colony_best）  // inamu_daily_bonus・inamu_daily_reward は inamu_daily で始まるので、いっしょに保存される
     const isSync = k => SYNC.some(p => k.startsWith(p));
+    const UPLOAD_MS = 60 * 1000;               // ☁ 記録をサーバーに送る間かく
     const ACC_KEY = 'inamu_account';          // { name, syncAt }（この端末だけ）
     const PENDING = 'inamu_pending_cloud';    // 読みこみ直す前に入れておく（sessionStorage）
 
@@ -131,7 +132,7 @@
             document.body.appendChild(b);
             this.btn = b;
             this.renderButton();
-            setInterval(() => { this.renderButton(); this.upload(); }, 20000);
+            setInterval(() => this.upload(), UPLOAD_MS); // ☁ 1分ごとにサーバーへ送る（変わっていなければ送らない）
             setInterval(() => this.renderButton(), 600);
             document.addEventListener('visibilitychange', () => { if (document.hidden) this.upload(); });
             window.addEventListener('pagehide', () => { if (!this.reloading) this.upload(); });
