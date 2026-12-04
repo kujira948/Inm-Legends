@@ -488,7 +488,7 @@ module.exports = async function browserTest() {
                 bench.q = []; C.tab = 'prod'; C._qty = {}; C._pk = ''; C.renderPanel(); const P = C.el.panel;
                 out.eqsum = !!P.querySelector('.cl-eqrow[data-slot="weapon"] [data-item="wsword"]') && /👤2/.test(P.querySelector('.cl-eqrow[data-slot="weapon"] [data-item="wsword"]').textContent);
                 const card = P.querySelector('.cl-rc[data-rc="spick"]'); card.querySelector('[data-q="+"]').click(); C.el.panel.querySelector('.cl-rc[data-rc="spick"] [data-q="+10"]').click();
-                const card2 = C.el.panel.querySelector('.cl-rc[data-rc="spick"]'); out.qtyShow = /12こ/.test(card2.querySelector('[data-q="go"]').textContent) && /👤つけている/.test(card2.textContent);
+                const card2 = C.el.panel.querySelector('.cl-rc[data-rc="spick"]'); { const g = card2.querySelector('[data-q="go"]').getBoundingClientRect(); out.goWide = g.width > g.height * 2; } // 🔨 つくる が細い縦長にならない（2026-12-05） out.qtyShow = /12こ/.test(card2.querySelector('[data-q="go"]').textContent) && /👤つけている/.test(card2.textContent);
                 card2.querySelector('[data-q="go"]').click(); const qq = bench.q.find(x => x.r === 'spick'); out.qty = !!qq && qq.n === 12; bench.q = []; C.tab = null; C.renderPanel();
                 // 👆 だれも選んでいないとき: 木を押す → 近くのとれる人が来る・切り株を押す → 近くの人がかたづけに来る（2026-12-04）
                 C.sel = null; C.tab = null; C.setTool(null); st.ppl.forEach(q => { C.order(q, null); q.hp = C.maxHp(q); });
@@ -528,7 +528,7 @@ module.exports = async function browserTest() {
                 out.sync = !window.Account || Object.keys(Account.snapshot()).includes('inamu_colony');
                 C.close(); return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる・移動は着いたら自動にもどる・まとめてグレードアップ／こわす・製造でみんなの装備の数とつくる数・木を押すと近くのとれる人が来る・切り株を押すと人がかたづける・🔧 建物をなおす・おまかせの人も研究する・💾 オートセーブ・下の案内の帯が消える ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる・移動は着いたら自動にもどる・まとめてグレードアップ／こわす・製造でみんなの装備の数とつくる数・木を押すと近くのとれる人が来る・切り株を押すと人がかたづける・🔧 建物をなおす・おまかせの人も研究する・💾 オートセーブ・下の案内の帯が消える・製造の つくる ボタンが押せる形 ' + r);
         }
         {   // 🏕 いなむ～（2026-12-04）: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる（サイト全体）
             const r = await A(`(async () => { try {

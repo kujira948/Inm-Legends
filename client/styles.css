@@ -3157,7 +3157,8 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 .cl-qty { align-items: center; }
 .cl-qty .cl-qm { flex: 0 0 auto; min-width: 2.2em; padding: 3px 6px; background: #2a3a5a; border-color: #5a7ab0; }
 .cl-qty .cl-qn { min-width: 2em; text-align: center; color: #fff; font-size: 0.85rem; }
-.cl-qty .cl-qgo { flex: 1; }
+.cl-qty { flex-wrap: wrap; }
+.cl-qty .cl-qgo { flex: 1 1 100%; padding: 5px 4px; white-space: nowrap; } /* 🔨 つくる は下の行に、はばいっぱい（2026-12-05: 同じ行だと細い縦長になって押せなかった） */
 /* 🏕 いなむ～: 建物のHPバー（2026-12-05） */
 .cl-bhp { display: block; width: auto; margin: 4px 0; }
 /* 🏕 いなむ～: 💾 自動で保存したしるし（2026-12-05） */
