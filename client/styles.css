@@ -3134,3 +3134,6 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 .rank-diff.down { color: #ff7a8a; }
 .rank-diff.same { color: #8a94ad; }
 .rank-me .rank-diff { margin-left: 8px; display: inline-block; min-width: 0; }
+/* 👀 チャットの既読（2026-12-04） */
+.dm-msg-read { display: block; margin-top: 1px; font-size: 0.6rem; color: #9fe8ff; text-align: right; white-space: nowrap; user-select: none; }
+.lobby-chat-read { margin-left: 6px; font-size: 0.66rem; color: #7fc8e0; white-space: nowrap; }

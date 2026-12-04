@@ -222,6 +222,21 @@ module.exports = async function serverTest() {
                 ok(h && h.list.some(m => m.text === 'あとで見てね' && !m.me && m.name === 'Quu'), '💌 個人チャット: つないだときに、1日分が届く');
                 const hq = await client('Quu2', 'ci_Q2_' + Date.now()); await sleep(200);
                 ok(!(last(hq, 'dm_history') || { list: [] }).list.length, '💌 個人チャット: ほかの人の分は届かない');
+                // 👀 既読（2026-12-04）: 相手が見たら、送った人に dm_read が届く
+                const pidQ = ((last(P2, 'online_players_update') || { players: [] }).players.find(p => p.name === 'Quu') || {}).pid;
+                const tm = h.list.find(m => m.text === 'あとで見てね').time;
+                P2.send(JSON.stringify({ type: 'dm_read', with: pidQ, upTo: tm })); await sleep(250);
+                const rdq = last(Q, 'dm_read');
+                ok(!!pidQ && rdq && rdq.with === pidP && rdq.upTo === tm, '💬 既読: 個人チャットを相手が見ると「既読」が届く');
+                // 👀 全体チャット: 見た人の数（書いた人はのぞく・同じ人は1回）
+                Q.send(JSON.stringify({ type: 'lobby_chat', text: '既読のテスト' })); await sleep(250);
+                const cm = (last(P2, 'lobby_chat') || {}).message || {};
+                ok(cm.text === '既読のテスト' && cm.rd === 0 && !('ap' in cm) && !('sp' in cm), '💬 既読: 全体チャットのメッセージには人数だけがのる（だれが見たかは送らない）');
+                Q.send(JSON.stringify({ type: 'chat_seen', id: cm.id })); await sleep(150);
+                ok(!(Q.msgs || []).some(x => x.type === 'chat_seen' && x.counts && x.counts[cm.id]), '💬 既読: 書いた人が見ても数えない');
+                P2.send(JSON.stringify({ type: 'chat_seen', id: cm.id })); await sleep(200); P2.send(JSON.stringify({ type: 'chat_seen', id: cm.id })); await sleep(200);
+                const seen = (Q.msgs || []).filter(x => x.type === 'chat_seen' && x.counts && x.counts[cm.id] !== undefined);
+                ok(seen.length === 1 && seen[0].counts[cm.id] === 1, '💬 既読: 全体チャットは見た人の数（同じ人は1回）');
                 P2.close(); Q.close(); hq.close(); await sleep(100);
             }
             // 📱 同じ端末（端末の番号が同じ）では、2つ目のアカウントは作れない（ログアウトして新しい token になっても）

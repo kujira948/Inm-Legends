@@ -382,6 +382,18 @@ const CHAT_MAX_SAVED = 500;      // 保存する件数（古いものから消�
 const CHAT_SEND_ON_JOIN = 100;   // 接続したときに送る件数
 const CHAT_MAX_LENGTH = 50;      // 1回の文字数
 const CHAT_INTERVAL_MS = 2000;   // 同じ人が続けて送れる間隔
+// 👀 全体チャットの既読（2026-12-04）: 見た人の pid を m.sp に入れる（書いた人 m.ap はのぞく）。画面には人数（rd）だけを送る
+function pubChat(m) { const o = Object.assign({}, m); delete o.ap; delete o.sp; o.rd = m.sp ? m.sp.length : 0; return o; }
+function handleChatSeen(ws, data) {
+    const me = pidOf(ws.userToken); if (!me || typeof data.id !== 'string') return;
+    const list = Store.getChat(), i = list.findIndex(m => m.id === data.id); if (i < 0) return;
+    const counts = {};
+    for (let k = Math.max(0, i - 99); k <= i; k++) { const m = list[k]; if (!m.ap || m.ap === me) continue; const sp = m.sp || (m.sp = []); if (sp.includes(me)) continue; sp.push(me); counts[m.id] = sp.length; }
+    if (!Object.keys(counts).length) return;
+    Store.setChat(list);
+    const out = JSON.stringify({ type: 'chat_seen', counts });
+    wss.clients.forEach(c => { if (c.readyState === WebSocket.OPEN) c.send(out); });
+}
 function handleLobbyChat(ws, data) {
     const now = Date.now();
     if (typeof data.text !== 'string') return;
@@ -398,11 +410,11 @@ function handleLobbyChat(ws, data) {
         return;
     }
     ws.lastLobbyChat = now;
-    const msg = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), name: ws.playerName, text, time: now }; // レートは付けない（全体チャットに出さない）
+    const msg = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), name: ws.playerName, text, time: now, ap: pidOf(ws.userToken) }; // レートは付けない（全体チャットに出さない）・ap: 書いた人（既読に自分を数えない）
     const list = Store.getChat();
     list.push(msg);
     Store.setChat(list.length > CHAT_MAX_SAVED ? list.slice(-CHAT_MAX_SAVED) : list);
-    const out = JSON.stringify({ type: 'lobby_chat', message: msg });
+    const out = JSON.stringify({ type: 'lobby_chat', message: pubChat(msg) });
     wss.clients.forEach(client => {
         if (client.readyState === WebSocket.OPEN) client.send(out);
     });
@@ -514,8 +526,19 @@ function dmList() {
 }
 function sendDmHistory(ws) {
     const me = pidOf(ws.userToken); if (!me) return;
-    const list = dmList().filter(m => m.a === me || m.b === me).map(m => ({ with: m.a === me ? m.b : m.a, name: m.a === me ? m.bn : m.an, me: m.a === me, text: m.text, time: m.time }));
+    const list = dmList().filter(m => m.a === me || m.b === me).map(m => ({ with: m.a === me ? m.b : m.a, name: m.a === me ? m.bn : m.an, me: m.a === me, text: m.text, time: m.time, rd: m.a === me && !!m.rd }));
     ws.send(JSON.stringify({ type: 'dm_history', list, keep: DM_KEEP_MS }));
+}
+// 👀 個人チャットの既読（2026-12-04）: 相手が会話を開いて見たら dm_read { with: 相手, upTo: どこまで } → その時刻までのメッセージに rd をつけ、送った人に知らせる
+function handleDmRead(ws, data) {
+    const me = pidOf(ws.userToken), other = String(data.with || ''); if (!me || !/^[0-9a-f]{16}$/.test(other)) return;
+    const now = Date.now(), upTo = Math.min(now, Number(data.upTo) || now);
+    const list = dmList(); let n = 0;
+    for (const m of list) if (m.a === other && m.b === me && m.time <= upTo && !m.rd) { m.rd = now; n++; }
+    if (!n) return;
+    Store.setDMs(list);
+    const tt = tokenOfPid(other), out = JSON.stringify({ type: 'dm_read', with: me, upTo });
+    for (const c of connectedPlayers.keys()) if (c.readyState === WebSocket.OPEN && c.userToken === tt) c.send(out);
 }
 function handleDM(ws, data) {
     const now = Date.now();
@@ -563,7 +586,7 @@ wss.on('connection', (ws) => {
     // 自分のID（一覧で「あなた」を見分ける用）と、全体チャットの履歴を送る
     ws.send(JSON.stringify({ type: 'welcome', playerId, version: CLIENT_VERSION }));
     ws.send(JSON.stringify({ type: 'news_list', list: Store.getNews() }));
-    ws.send(JSON.stringify({ type: 'lobby_chat_history', messages: Store.getChat().slice(-CHAT_SEND_ON_JOIN) }));
+    ws.send(JSON.stringify({ type: 'lobby_chat_history', messages: Store.getChat().slice(-CHAT_SEND_ON_JOIN).map(pubChat) }));
 
     broadcastOnlinePlayers();
 
@@ -711,6 +734,12 @@ wss.on('connection', (ws) => {
 
                 case 'dm': // 💌 個人チャット（オンラインの人へ。サーバーは中継するだけで保存しない）
                     handleDM(ws, data);
+                    break;
+                case 'dm_read': // 👀 個人チャットを見た（既読）
+                    handleDmRead(ws, data);
+                    break;
+                case 'chat_seen': // 👀 全体チャットをここまで見た（既読 N）
+                    handleChatSeen(ws, data);
                     break;
 
                 case 'presence': // 今していること（ブラウザから）

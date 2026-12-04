@@ -3310,6 +3310,7 @@ function appendLobbyChatMessage(m) {
     name.textContent = String(m.name ?? '') + ':'; // レートは出さない（2026-11-30）
     if (!m.announce && m.name) { name.classList.add('clickable'); name.title = `${m.name} のプロフィール`; name.onclick = () => window.Home && Home.openProfile({ name: m.name }); }
     row.append(time, name, document.createTextNode(' ' + String(m.text ?? '')));
+    if (row.classList.contains('me') && !m.announce) { const rd = document.createElement('span'); rd.className = 'lobby-chat-read'; rd.textContent = m.rd ? `既読 ${m.rd}` : ''; row.appendChild(rd); } // 👀 既読の人数（2026-12-04）
     box.appendChild(row);
     while (box.children.length > 200) box.removeChild(box.firstChild); // 画面に出すのは200件まで
     if (atBottom) box.scrollTop = box.scrollHeight;
@@ -3649,7 +3650,11 @@ function handleServerMessage(data) {
             if (window.DM) DM.setGlobal(data.messages); // 💬 チャットの全体チャット
             break;
         }
-        case 'dm': case 'dm_sent': case 'dm_error': case 'dm_history': case 'dm_offline': case 'room_chat': case 'room_chat_error': case 'room_new':
+        case 'dm': case 'dm_sent': case 'dm_error': case 'dm_history': case 'dm_offline': case 'room_chat': case 'room_chat_error': case 'room_new': case 'dm_read':
+            if (window.DM) DM.onServer(data);
+            break;
+        case 'chat_seen': // 👀 全体チャットの既読の人数
+            for (const id in (data.counts || {})) document.querySelectorAll('#lobby-chat-messages .lobby-chat-msg').forEach(r => { const s = r.dataset.id === String(id) && r.querySelector('.lobby-chat-read'); if (s) s.textContent = `既読 ${data.counts[id]}`; });
             if (window.DM) DM.onServer(data);
             break;
         case 'fb_new': case 'fb_res': // 📮 意見箱（dm.js）

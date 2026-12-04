@@ -749,6 +749,8 @@
                 if ((p.hp >= mh && !keep) || foe) { p.sleeping = false; p.restBed = 0; if (p.cmd && p.cmd.k === 'sleep') p.cmd = null; p.job = null; p.think = 0; if (foe) p.restCD = 8; }
                 return;
             }
+            // 🩹 自動で休憩: 体力がへったら、今の仕事をやめて休む（指示があるとき・戦っているときはのぞく）
+            if (!p.cmd && p.job && p.job.k !== 'sleep' && p.job.k !== 'fight' && this.needRest(p)) { p.job = null; p.path = null; p.working = false; p.think = 0; }
             // 🧱 通れないマスにいる（足もとに建物ができた など）→ 近くの通れるマスへ出る
             { const tx = Math.floor(p.x), ty = Math.floor(p.y); if (!this.walk(tx, ty)) { const e = this.freeNear(tx, ty); if (e) { p.x = e[0] + 0.5; p.y = e[1] + 0.5; p.path = null; } } }
             // 近くにモンスター: 武器があれば戦う

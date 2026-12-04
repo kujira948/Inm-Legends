@@ -212,6 +212,9 @@ module.exports = async function browserTest() {
         const bId = await B(`myPlayerId`);
         await A(`DM.open(${JSON.stringify(bId)}, 'Ren'); DM.el.input.value = 'やあ'; DM.send(); 1`); await sleep(500);
         ok((await B(`[...DM.convs.values()].map(c => c.msgs.map(m => m.text).join()).join()`)) === 'やあ' && await A(`DM.convs.get(DM.key(${JSON.stringify(bId)})).msgs[0].me === true`), '個人チャット: 届く（相手は pid でさす）');
+        // 👀 既読: 相手が会話を開くと、送った人の画面に「既読」が出る（2026-12-04）
+        await B(`DM.open([...DM.convs.keys()][0]); 1`); await sleep(600);
+        ok(await A(`(() => { const k = DM.key(${JSON.stringify(bId)}); DM.open(k); const m = DM.convs.get(k).msgs[0]; return m.rd === true && !!DM.el.msgs.querySelector('.dm-msg.me .dm-msg-read'); })()`), '💬 既読: 相手が個人チャットを開くと、自分のメッセージに「既読」が出る');
         await A(`DM.close(); 1`); await B(`DM.close(); 1`);
         // 📱 スマホ: 名前をタップしても個人チャットは開かない（何をしているか・スコアが出る）。長くおすと開く
         {
@@ -553,8 +556,8 @@ module.exports = async function browserTest() {
                 F.spawnGolden(); out.gold = Math.abs(F.golden.v - 3.2 * Math.min(innerWidth - 16, 1000) / 11) < 0.01 && F.golden.y >= 70 && F.golden.y <= innerHeight; F.catchGolden();
                 // 種もみの強化は何回でも・値段が上がる（20こ・どの段も20こ）
                 s = F.s; s.seeds = 1000; const c1 = s.seeds; F.buyLay('S:sd_harvest'); const p1 = c1 - s.seeds; F.buyLay('S:sd_harvest'); const p2 = c1 - s.seeds - p1; out.perk = F.lv('S', 'sd_harvest') === 2 && p1 === 100 && p2 === 155 && F.DATA.ORDER.every(T => F.DATA.LAYERS[T].items.length === 20);
-                // 天地返し・創世は、何回しても必要な量は同じ（種もみを合わせて1000から・900では0）
-                Object.assign(s, { seeds: 900, spent: 0, tenchis: 0 }); const e9 = F.earsRaw(); Object.assign(s, { seeds: 1600 }); const e0 = F.earsRaw(); s.tenchis = 5; const e1 = F.earsRaw(); out.expo = e9 === 0 && e0 === Math.floor(Math.pow(16, 0.7)) && e1 === e0 && F.soushiBase() === 50;
+                // 天地返しは種もみを合わせて1000から（900では0）・📈 するたびに必要な量が 1 + 0.1×回数² 倍（放物線）
+                Object.assign(s, { seeds: 900, spent: 0, tenchis: 0 }); const e9 = F.earsRaw(); Object.assign(s, { seeds: 1600 }); const e0 = F.earsRaw(); s.tenchis = 5; const e1 = F.earsRaw(); out.expo = e9 === 0 && e0 === Math.floor(Math.pow(16, 0.7)) && e1 === Math.floor(Math.pow(1600 / (100 * 3.5), 0.7)) && F.soushiBase() === 50 * F.hardMul(2);
                 // チャレンジ中はキメラが来ない・追加のチャレンジ（タップできない）
                 F.askChallenge('c6'); document.querySelector('#if-dialog-body button').click(); F.spawnGolden(); F.update(0.016); const k0 = s.clicks; F._taps = []; F.tap(5, 5);
                 out.chal = !F.golden && F.s.chal === 'c6' && F.s.clicks === k0 && F.s.rice >= 500 && document.querySelectorAll('.if-chal').length >= 0; F.endChallenge(false); F.tab = 'chal'; F.renderPanel(true); out.chal = out.chal && document.querySelectorAll('.if-chal').length >= 15;
@@ -569,8 +572,8 @@ module.exports = async function browserTest() {
                 let s = F.s; Object.assign(s, { tenchis: 3, souseis: 1, rebirths: 10, chal: null, seeds: 300, spent: 0, infS: {} }); F.bump();
                 // 種もみの強化を自動で
                 s.auto.perk = true; s.auto.skipP = { 'S:sd_pray': true }; F.tick(); out.autoPerk = s.seeds < 300 && Object.keys(s.infS).length >= 3 && !s.infS.sd_pray; s.auto.perk = false; s.auto.skipP = {};
-                // 転生の必要量は上がらない
-                s.rebRun = 2; out.reb = F.rebBase() === 1e10 && F.tenchiBase() === 100 && F.soushiBase() === 50;
+                // 📈 転生の必要量は回数の2乗で上がる（放物線: 1 + 0.05×回数²）
+                { const r0 = s.rebirths; s.rebirths = 0; const b0 = F.rebBase(); s.rebirths = 10; const b10 = F.rebBase(); s.rebirths = 20; const b20 = F.rebBase(); s.rebirths = r0; out.reb = b0 === 1e10 && b10 === 6e10 && b20 === 21e10 && (b20 - b10) > (b10 - b0) && F.DATA.HARD.length === 6; }
                 // 天地返しのチャレンジ: 種もみも最初から・転生できる・終わるともどる
                 const keepSeeds = s.seeds; F.askChallenge('t1'); document.querySelector('#if-dialog-body button').click(); s = F.s;
                 out.tier = s.chal === 't1' && s.seeds === 0 && F.canReb() && !F.canTen() && F.layerOff('S');
