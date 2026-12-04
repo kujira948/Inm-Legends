@@ -483,11 +483,23 @@
             if (!this.isNight() && c.hp < c.maxHp) c.hp = Math.min(c.maxHp, c.hp + dt * 1.5); // 💎 昼はコアが少しずつなおる
         },
         // 👥 人どうしが重ならないように、少しずつはなす（止まっている人は、今のマスの中で動く）
+        //   歩いている人は、うしろへは押さない（正面からぶつかっても止まらない）。横へだけよけて（それぞれ自分の右へ）すれちがう
         separate() {
             const L = this.st.ppl.filter(p => !p.down && !this.safe(p)), R0 = 0.46;
+            const head = p => { if (!p.path || !p.path.length) return null; const [tx, ty] = p.path[0], hx = tx + 0.5 - p.x, hy = ty + 0.5 - p.y, h = Math.hypot(hx, hy); return h > 1e-3 ? [hx / h, hy / h] : null; };
             for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
                 const p = L[a], q = L[b]; let dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
                 if (d >= R0) continue;
+                const hp = head(p), hq = head(q);
+                if (hp || hq) {
+                    const push = (R0 - d) * 0.15, ux = d > 1e-4 ? dx / d : 0, uy = d > 1e-4 ? dy / d : 0;
+                    [[p, hp, -1], [q, hq, 1]].forEach(([w, h, sg]) => {
+                        if (!h) { if (d > 1e-4) this.nudge(w, sg * ux * push, sg * uy * push); return; } // 止まっている人は、はなれる
+                        const rx = -h[1], ry = h[0]; let s = sg * (ux * rx + uy * ry); s = Math.abs(s) < 0.25 ? 1 : Math.sign(s);
+                        this.nudge(w, rx * s * push, ry * s * push);
+                    });
+                    continue;
+                }
                 const push = (R0 - d) / 2 * 0.5;
                 if (d < 1e-4) { const ang = (p.id * 2.39996 + q.id) % (Math.PI * 2); dx = Math.cos(ang); dy = Math.sin(ang); d = 1; } // ぴったり同じ場所: 人ごとに決まった向きへ
                 this.nudge(p, -dx / d * push, -dy / d * push); this.nudge(q, dx / d * push, dy / d * push);
@@ -733,7 +745,8 @@
             if (p.path && p.path.length) {
                 const [tx, ty] = p.path[0], gx = tx + 0.5, gy = ty + 0.5, dx = gx - p.x, dy = gy - p.y, d = Math.hypot(dx, dy), sp = this.speedOf(p) * dt * (this.swim(p) ? 0.45 : 1);
                 if (!this.walk(tx, ty)) { p.path = null; return; }
-                if (d <= sp) { p.x = gx; p.y = gy; p.path.shift(); } else { p.x += dx / d * sp; p.y += dy / d * sp; }
+                // とちゅうのマスは、まん中の近く（0.3）まで来たら次へ（すれちがう人とまん中を取り合わない）
+                if (d <= sp) { p.x = gx; p.y = gy; p.path.shift(); } else if (d < 0.3 && p.path.length > 1) p.path.shift(); else { p.x += dx / d * sp; p.y += dy / d * sp; }
                 p.face = dx < 0 ? -1 : 1; p.walkT = (p.walkT || 0) + dt; p.working = false;
                 return;
             }
@@ -1390,7 +1403,7 @@
                 + (sb ? JSON.stringify([sb.type, sb.done, Math.ceil(sb.hp / 5), sb.got, sb.up && [sb.up.to, sb.up.got, Math.floor(sb.up.prog)], sb.inv, sb.q, sb.out, sb.batch && [sb.batch.r, sb.batch.got], Math.floor(sb.prog), this.access(sb).size]) : '')
                 + (tab === 'store' ? JSON.stringify(this.total()) + st.coin + this.stores().map(b => this.used(b) + ':' + this.access(b).size).join() : '') + (tab === 'prod' ? JSON.stringify(st.blds.filter(b => b.q).map(b => [b.q, b.batch && [b.batch.r, b.batch.got, Math.floor(b.batch.prog)], b.out, b.done])) + JSON.stringify(st.research.done) + JSON.stringify(this.total()) : '')
                 + (tab === 'lab' ? JSON.stringify([st.research.cur, st.research.got, Math.floor(st.research.prog), !!this.lab(), st.research.done]) + JSON.stringify(this.total()) : '') + (tab === 'build' ? Object.keys(st.research.done).join() + JSON.stringify(this.total()) : '') + (tab === 'info' ? st.day + ':' + (this.logs || []).length : '');
-            if (soft && key === this._pk) return; this._pk = key;
+            if (soft && (key === this._pk || (window.UIPress && UIPress.down))) return; this._pk = key; // 押している間は作り直さない（押したことが消えないように）
             const scroll = P.scrollTop;
             P.hidden = false; P.innerHTML = '';
             const head = (t) => { const h = mk('div', 'cl-ph'); h.append(mk('b', '', t)); const x = mk('button', 'cl-px', '✕'); x.onclick = () => { this.tab = null; this.sel = null; this.setTool(null); this._haulPick = null; this._eqSlot = null; this.renderPanel(); this.renderTop(); }; h.appendChild(x); P.appendChild(h); };

@@ -7808,3 +7808,32 @@ fireUnit = withPowerBuff(fireUnit);
 fireExtractionUnit = withPowerBuff(fireExtractionUnit);
 fireColaTarget = withPowerBuff(fireColaTarget);
 fireCola = withPowerBuff(fireCola);
+
+// 🖱 ボタンを押している間に画面が作り直されても、押したことが消えないようにする（サイト全体）
+//   押した（pointerdown）ボタンが、はなす前に作り直されて消えたら、同じ場所にある「同じボタン」（文字・data-○○ が同じ）を押したことにする
+//   UIPress.down: 押している間 true。くり返し作り直す画面は、この間は作り直さない（いなむ～ など）
+(function () {
+    const UP = window.UIPress = { down: false };
+    const sig = b => b.tagName + '|' + (b.textContent || '').replace(/[0-9０-９.,]+/g, '#').trim() + '|' + JSON.stringify(Object.assign({}, b.dataset));
+    let press = null, clicked = false;
+    document.addEventListener('pointerdown', e => {
+        UP.down = true; clicked = false;
+        const b = e.target && e.target.closest && e.target.closest('button, [role="button"]');
+        press = b ? { el: b, sig: sig(b), x: e.clientX, y: e.clientY, t: Date.now() } : null;
+    }, true);
+    document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('button, [role="button"]')) clicked = true; }, true); // まわりの箱に届いた click は数えない
+    const end = e => {
+        UP.down = false;
+        const p = press; press = null;
+        if (!p || e.type !== 'pointerup' || p.el.isConnected) return; // ふつうに押せた
+        if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12 || Date.now() - p.t > 2000) return; // ずらした・長すぎる
+        const x = e.clientX, y = e.clientY;
+        setTimeout(() => {
+            if (clicked) return; // ブラウザが新しいボタンを押したことにした
+            const at = document.elementFromPoint(x, y), b = at && at.closest && at.closest('button, [role="button"]');
+            if (b && !b.disabled && sig(b) === p.sig) b.click();
+        }, 0);
+    };
+    document.addEventListener('pointerup', end, true);
+    document.addEventListener('pointercancel', end, true);
+})();

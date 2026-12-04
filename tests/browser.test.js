@@ -423,7 +423,7 @@ module.exports = async function browserTest() {
                 const r1 = JSON.stringify(C.rolesOf(a)); C.setRole(a, 'build'); const r2 = JSON.stringify(C.rolesOf(a)); C.setRole(a, 'auto');
                 out.roles = r1 === '[["build"],["haul","mine"]]' && r2 === '[["haul","mine"]]' && a.role === 'auto' && JSON.stringify(C.rolesOf(a)) === '[["auto"]]';
                 // 戦い方: 一番近い敵をねらう（遠くても行く）・戦わない
-                C.order(a, null); a.fight = 'hunt'; st.t = D.DAY + 1; st.mons.push({ id: 9999, k: 'slime', x: a.x + 8, y: a.y, hp: 999, maxHp: 999, cd: 0, anim: 0 }); C.person(a, 0.1);
+                C.order(a, null); a.fight = 'hunt'; st.t = D.DAY + 1; const mk8 = [8, -8, 7, -7, 9, -9, 6, -6, 10, -10].find(k => C.walk(Math.floor(a.x + k), Math.floor(a.y))) || 8; st.mons.push({ id: 9999, k: 'slime', x: a.x + mk8, y: a.y, hp: 999, maxHp: 999, cd: 0, anim: 0 }); C.person(a, 0.1);
                 out.hunt = !!(a.job && a.job.k === 'fight' && a.job.hunt); a.fight = 'none'; a.job = null; st.mons[st.mons.length - 1].x = a.x + 0.5; C.person(a, 0.1); out.none = !(a.job && a.job.k === 'fight'); st.mons = []; st.t = 10; a.fight = 'near';
                 // ⬚ 範囲選択 → みんなに指示（ちらばって移動）
                 C.layout(); C.boxSelect([0, 0], [C.W, C.H]); const n = C.selList().length;
@@ -433,6 +433,26 @@ module.exports = async function browserTest() {
                 C.close(); return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 昼夜1.5倍・岩はとると消える・鉱脈（たくさん・もどる）・水は泳げる/木は通れる・人が重ならない・役わりの優先度（Shift で同じ）・戦い方・範囲選択でみんなに指示 ' + r);
+        }
+        {   // 🏕 いなむ～（2026-12-04）: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる（サイト全体）
+            const r = await A(`(async () => { try {
+                const C = Colony; C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}; st.mons = []; st.t = 10;
+                const free = (x, y) => { for (let k = 0; k < 7; k++) if (!C.walk(x + k, y) || st.ter[y * 96 + x + k] === 2) return false; return true; };
+                let s = null; for (let y = c.y - 14; y < c.y + 14 && !s; y++) for (let x = c.x - 14; x < c.x + 14 && !s; x++) if (free(x, y)) s = [x, y];
+                const [x, y] = s, [a, b] = st.ppl; a.x = x + 0.5; a.y = y + 0.5; b.x = x + 6.5; b.y = y + 0.5;
+                C.order(a, { k: 'move', x: x + 6, y }); C.order(b, { k: 'move', x, y }); C.step(15, 1 / 60);
+                out.pass = Math.floor(a.x) === x + 6 && Math.floor(b.x) === x;
+                // ボタン: 押す → 画面が作り直される → はなす
+                C.tab = 'ppl'; C.sel = null; C.renderPanel(); st.coin = 9999; const n0 = st.ppl.length;
+                const btn = () => C.el.panel.querySelector('.cl-hire'), ev = (t, el, r) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerType: 'mouse' }));
+                let b0 = btn(), rc = b0.getBoundingClientRect(); ev('pointerdown', b0, rc); st.coin += 7; C.renderPanel(true); out.hold = btn() === b0; // 押している間は作り直さない
+                C.renderPanel(); out.rebuilt = btn() !== b0; ev('pointerup', document.elementFromPoint(rc.left + rc.width / 2, rc.top + rc.height / 2), rc);
+                await new Promise(f => setTimeout(f, 50)); out.hired = st.ppl.length === n0 + 1 && !UIPress.down;
+                // ふつうに押せたときは、2回にならない
+                b0 = btn(); rc = b0.getBoundingClientRect(); ev('pointerdown', b0, rc); ev('pointerup', b0, rc); b0.click(); await new Promise(f => setTimeout(f, 50)); out.once = st.ppl.length === n0 + 2;
+                C.close(); return JSON.stringify(out);
+            } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる ' + r);
         }
         {   // 📖 ガイド: ホームの「📖 ガイド」で始まり、押して進む・次へで進む・最後まで行くと記録される
             const r = await A(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); BlockGame.close();
