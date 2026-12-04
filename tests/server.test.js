@@ -272,6 +272,7 @@ module.exports = async function serverTest() {
         {
             A.send(JSON.stringify({ type: 'score_report', total: 400 })); await sleep(250); // 前の版の計算（ver なし）は受け取らない
             ok(!(await (await fetch(base + '/api/score_ranking?kind=all')).json()).list.some(x => x.name === 'A'), 'ランキング: 前の版の計算の点は数えない');
+            ok(!last(A, 'score_ok'), 'ランキング: 受け取らなかった点には「受け取った」を返さない（ブラウザが送り直す）');
             A.send(JSON.stringify({ type: 'score_report', total: 500, ver: 2, parts: { inamu: 100, king: 50, shogi: 300, block: 50 } })); B2.send(JSON.stringify({ type: 'score_report', total: 300, ver: 2, parts: { block: 300 } })); await sleep(250);
             const rk = await (await fetch(base + '/api/score_ranking?kind=all', { headers: { 'x-user-token': tB } })).json();
             ok(rk.list.length >= 2 && rk.list[0].name === 'A' && rk.list[0].score === 500 && rk.me.rank === 2, 'ランキング: 点の高い順・自分の順位');
@@ -281,7 +282,8 @@ module.exports = async function serverTest() {
             const gi = await (await fetch(base + '/api/score_ranking?kind=g:inamu')).json(), gt = await (await fetch(base + '/api/score_ranking?kind=g:table')).json(), go = await (await fetch(base + '/api/score_ranking?kind=g:block')).json(), gr = await (await fetch(base + '/api/score_ranking?kind=g:rhythm')).json();
             ok(gi.list[0].name === 'A' && gi.list[0].score === 50 && gt.list[0].score === 300 && go.list[0].name === 'B' && go.list[0].score === 300 && go.list[1].score === 50 && gr.kind === 'g:rhythm' && !gr.list.length, 'ランキング: ジャンル別（いなむー系・テーブルゲーム・ブロック・リズム。いなむーレジェンズの点は入らない）');
             await sleep(2100);
-            A.send(JSON.stringify({ type: 'score_report', total: 999999, ver: 2, parts: {} })); await sleep(250);
+            A.send(JSON.stringify({ type: 'score_report', total: 999999, ver: 2, parts: {}, seq: 42 })); await sleep(250);
+            ok((last(A, 'score_ok') || {}).seq === 42, 'ランキング: 受け取った点には、送った番号（seq）を返す');
             const rk2 = await (await fetch(base + '/api/score_ranking?kind=all')).json();
             ok(rk2.list[0].score === 5500, 'ランキング: 1回に増える点には上限がある（ずる対策）');
             const N = await client('News', 'ci_N_' + Date.now()); await sleep(200);
@@ -294,6 +296,17 @@ module.exports = async function serverTest() {
             const D1 = await client('Dev1', t1), D2 = await client('Dev2', t2); await sleep(150);
             D1.send(JSON.stringify({ type: 'acct_create', name: 'ＣＩ太郎', pass: 'secret1' })); await sleep(250);
             ok((last(D1, 'acct_ok') || {}).mode === 'create', 'アカウント: 作れる');
+            // ☁ 2026-12-05: 受け取ったら seq を返す・変わったキーだけ（patch）・サーバーの記録が base とちがえば全部を送ってもらう
+            D1.send(JSON.stringify({ type: 'cloud_save', seq: 7, data: { inamu_idle: '{"rice":2}', inamu_stats: '{"a":1}', inamu_tut: 'x' }, dev: 'devA' })); await sleep(150);
+            const sv1 = last(D1, 'cloud_saved') || {};
+            ok(sv1.seq === 7 && sv1.at > 0, 'アカウント: 記録を受け取ると、送った番号（seq）を返す');
+            D1.send(JSON.stringify({ type: 'cloud_save', seq: 8, patch: { inamu_idle: '{"rice":3}', inamu_skins: 's' }, del: ['inamu_tut'], base: sv1.at, dev: 'devA' })); await sleep(150);
+            const sv2 = last(D1, 'cloud_saved') || {};
+            ok(sv2.seq === 8 && sv2.at > sv1.at && !sv2.need, 'アカウント: 変わったキーだけでも保存できる');
+            D1.send(JSON.stringify({ type: 'cloud_save', seq: 9, patch: { inamu_idle: '{"rice":4}' }, base: sv1.at, dev: 'devA' })); await sleep(150);
+            ok((last(D1, 'cloud_saved') || {}).need === 'full' && (last(D1, 'cloud_saved') || {}).seq === 9, 'アカウント: サーバーの記録が知っているものとちがうと、全部を送ってもらう');
+            D1.send(JSON.stringify({ type: 'cloud_get' })); await sleep(150);
+            { const c = ((last(D1, 'cloud_data') || {}).cloud || {}).data || {}; ok(c.inamu_idle === '{"rice":3}' && c.inamu_stats === '{"a":1}' && c.inamu_skins === 's' && !('inamu_tut' in c), 'アカウント: 変わったキーだけ送ると、前の記録に足し引きされる（ちがったときは変えない）'); }
             D1.send(JSON.stringify({ type: 'cloud_save', data: { inamu_idle: '{"rice":5}', bad_key: 'x' }, dev: 'devA' })); await sleep(150);
             D2.send(JSON.stringify({ type: 'acct_create', name: 'ci太郎', pass: 'xxxx' })); await sleep(250);
             ok(/もう使われて/.test((last(D2, 'acct_error') || {}).reason || ''), 'アカウント: 同じ名前（全角・半角・大文字も同じ）は作れない');

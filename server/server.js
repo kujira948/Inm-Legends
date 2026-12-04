@@ -233,7 +233,7 @@ app.use(compression());
 //   index.html の中の main.js などに ?v=番号 を付けて配る → 古いファイルと新しいファイルがまざらない
 //   sw.js（サービスワーカー）にも同じ番号を入れて配る → 更新すると、端末に覚えたファイルも入れかわる
 const CLIENT_DIR = path.join(__dirname, '../client');
-const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'colony.js', 'rhythm.js', 'rhythm-edit.js', 'hub.js', 'dm.js', 'coach.js', 'guide.js', 'music-scores.js', 'music.js', 'account.js', 'meta.js', 'home.js', 'icons.js', 'skins.js', 'debug.js'];
+const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'colony.js', 'rhythm.js', 'rhythm-edit.js', 'hub.js', 'dm.js', 'coach.js', 'guide.js', 'music-scores.js', 'music.js', 'account.js', 'meta.js', 'home.js', 'icons.js', 'skins.js', 'debug.js', 'afk.js'];
 const readClient = f => { try { return fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8'); } catch (e) { return ''; } };
 const CLIENT_VERSION = crypto.createHash('sha1')
     .update(VERSIONED_ASSETS.concat(['index.html', 'sw.js', 'manifest.webmanifest']).map(readClient).join('\n'))
@@ -728,7 +728,9 @@ wss.on('connection', (ws) => {
                         const prof = { ach: [int((p.ach || [])[0]), int((p.ach || [])[1])], stars: int(p.stars), play, title: String(p.title || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 12) };
                         if (JSON.stringify(prof) !== JSON.stringify(d.prof || null)) { d.prof = prof; changed = true; }
                     }
-                    if (changed) { Store.setUser(ws.userToken, d); broadcastOnlinePlayers(); }
+                    // 軽量化（2026-12-05）: オンラインの一覧に出るのは点だけなので、点が変わったときだけ全員に送る（遊んだ時間・実績だけなら送らない）
+                    if (changed) { Store.setUser(ws.userToken, d); if (sc.total !== prevT) broadcastOnlinePlayers(); }
+                    ws.send(JSON.stringify({ type: 'score_ok', seq: Number.isSafeInteger(data.seq) ? data.seq : undefined })); // 受け取った（返事がないとブラウザは送り直す）
                     break;
                 }
 

@@ -788,10 +788,54 @@ module.exports = async function browserTest() {
         }
         // ⏱ 遊んだ時間: 1秒ごとにちゃんと数える（前は10秒に1秒しか増えなかった）・ブロック/リバーシも数える・ホームにいる時間も
         ok(await A(`(() => { const M = Meta, cur = Presence.current; M.lastInput = Date.now();
-            Presence.current = () => 'home'; const h0 = M.playTime('home'), all0 = M.playTime(); for (let i = 0; i < 25; i++) M.tickPlay(); const home = M.playTime('home') - h0 === 25 && M.playTime() === all0;
-            Presence.current = () => 'block-solo'; const b0 = M.playTime('block'); for (let i = 0; i < 3; i++) M.tickPlay(); const blk = M.playTime('block') - b0 === 3;
+            Presence.current = () => 'home'; const h0 = M.playTime('home'), all0 = M.playTime(); for (let i = 0; i < 25; i++) { M._tickAt = Date.now() - 1000; M.tickPlay(); } const home = M.playTime('home') - h0 === 25 && M.playTime() === all0;
+            Presence.current = () => 'block-solo'; const b0 = M.playTime('block'); for (let i = 0; i < 3; i++) { M._tickAt = Date.now() - 1000; M.tickPlay(); } const blk = M.playTime('block') - b0 === 3;
             const rv = (Presence.current = () => 'reversi-cpu', M.activeGame()) === 'reversi';
             Presence.current = cur; return home && blk && rv && M.profile().play.home >= 0; })()`), '遊んだ時間: 1秒ずつ数える・ブロックとリバーシも・ホームにいる時間も');
+        // ⏱ 遊んだ時間は時計の差で数える（タイマーがおくれても少なくならない・1回に5秒まで）・オートセーブ（flushPlay）で保存（2026-12-05）
+        ok(await A(`(() => { const M = Meta, cur = Presence.current; M.lastInput = Date.now(); Presence.current = () => 'home'; M._acc = 0;
+            const h0 = M.playTime('home'); M._tickAt = Date.now() - 3000; M.tickPlay(); const clock = M.playTime('home') - h0 === 3;
+            M._tickAt = Date.now() - 60000; M.tickPlay(); const cap = M.playTime('home') - h0 === 8;
+            M._tickAt = Date.now() - 2000; M.flushPlay(); const saved = JSON.parse(localStorage.getItem('inamu_playtime')).total.home === M.playTime('home') && M.playTime('home') - h0 === 10;
+            Presence.current = cur; return clock && cap && saved; })()`), '遊んだ時間: 時計の差で数える（1回に5秒まで）・保存するときに計算する');
+        // ☁ アカウントの記録: 受け取ったと言われたときだけ「送れた」・2回目からは変わったキーだけ・返事がなければ送り直す（2026-12-05）
+        {
+            const r = await A(`(async () => { const out = {}, A = Account, sleep = ms => new Promise(r => setTimeout(r, ms)); out.active = A.state === 'active';
+                const orig = socket.send; let sent = null, drop = false; socket.send = function (m) { const o = JSON.parse(m); if (o.type === 'cloud_save') { sent = o; if (drop) return; } return orig.call(this, m); };
+                try {
+                    A.setAcked(null); A.inflight = null; A.upload(false, true); out.full = !!sent && !!sent.data && !sent.patch;
+                    for (let i = 0; i < 30 && A.inflight; i++) await sleep(100); out.acked = !A.inflight && !!A.acked && A.ackAt > 0;
+                    sent = null; out.same = A.upload() === false && !sent; // 変わっていなければ送らない
+                    localStorage.setItem('inamu_stats', JSON.stringify({ t: Date.now() })); A.upload(); out.patch = !!sent && !!sent.patch && 'inamu_stats' in sent.patch && !sent.data && sent.base === A.ackAt && Object.keys(sent.patch).length <= 3;
+                    for (let i = 0; i < 30 && A.inflight; i++) await sleep(100);
+                    drop = true; localStorage.setItem('inamu_stats', JSON.stringify({ t: Date.now() + 1 })); A.upload(); const s1 = sent && sent.seq; out.lost = !!A.inflight; drop = false;
+                    sent = null; A.upload(); out.wait = !sent; // 返事を待っている間は送らない
+                    A.inflight.t -= 11000; A.upload(); out.resend = !!sent && sent.seq > s1 && 'inamu_stats' in sent.patch;
+                    for (let i = 0; i < 30 && A.inflight; i++) await sleep(100); out.acked2 = !A.inflight && JSON.parse(A.acked.inamu_stats).t === JSON.parse(localStorage.getItem('inamu_stats')).t;
+                } finally { socket.send = orig; }
+                return JSON.stringify(out); })()`);
+            ok(!/false/.test(r), 'アカウント: 受け取ったと言われたときだけ送れたことにする・変わったキーだけ送る・届かなければ送り直す ' + r);
+        }
+        // 💤 おやすみ（AFK）: 5分なにもしないと専用の画面・通信を切る・画面の動きを止める・農園は計算だけ進む → 押すとすぐもどる・つなぎ直す（2026-12-05）
+        {
+            const r = await A(`(async () => { const out = {}, sleep = ms => new Promise(r => setTimeout(r, ms)); out.open = socket && socket.readyState === 1;
+                gameState.isMatching = true; Afk.lastInput = Date.now() - 6 * 60000; Afk.check(); out.busy = !Afk.on; gameState.isMatching = false;
+                let frames = 0, run = true; const cnt = () => { frames++; if (run) requestAnimationFrame(cnt); }; requestAnimationFrame(cnt); await sleep(200); out.raf = frames > 3;
+                IdleFarm.open(); IdleFarm.el.dialog.hidden = true;
+                Afk.lastInput = Date.now() - 6 * 60000; Afk.check(); for (let i = 0; i < 60 && socket.readyState === 1; i++) await sleep(100);
+                const scr = document.getElementById('afk-screen'); out.on = Afk.on && !!scr && !scr.hidden && document.body.classList.contains('afk');
+                out.closed = socket.readyState >= 2; connectToServer(); await sleep(50); out.stay = socket.readyState >= 2;
+                const f0 = frames; await sleep(300); out.frozen = frames === f0;
+                const p0 = IdleFarm.s.played; Afk.farmT = Date.now() - 60000; Afk.farmTick(); out.farm = IdleFarm.s.played - p0 > 59;
+                let clicked = 0; const b = document.createElement('button'); b.onclick = () => clicked++; document.body.appendChild(b);
+                scr.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); b.click();
+                out.back = !Afk.on && scr.hidden && !document.body.classList.contains('afk'); out.eat = clicked === 0; b.remove();
+                await sleep(300); out.resume = frames > f0; run = false;
+                for (let i = 0; i < 80 && socket.readyState !== 1; i++) await sleep(100); out.reconnect = socket.readyState === 1;
+                IdleFarm.close(); return JSON.stringify(out); })()`);
+            ok(!/false/.test(r), 'おやすみ: 5分で専用の画面・通信を切って、つなぎ直さない・画面の動きを止める・農園は進む・押すとすぐもどる（その1回は下に伝えない）・つなぎ直す・対戦をさがしているときはならない ' + r);
+            await sleep(1500);
+        }
         await A(`IdleFarm.close(); RhythmGame.open(); RhythmGame.songIdx = 0; RhythmGame.diff = 0; RhythmGame.start(); 1`);
         await A(`window.__rh = setInterval(() => { const R = RhythmGame, P = R.play; if (!P) return; const t = R.now(); for (const n of P.notes) if (!n.done && !n.holding && Math.abs(n.t - t) < 0.02) { R.hit(n.lane, n.type === 'flick'); if (n.type === 'hold') setTimeout(() => R.release(n.lane), (n.end - n.t) * 1000 + 30); } }, 8); 1`);
         await sleep(5000);

@@ -211,7 +211,7 @@
         }
     };
     window.DM = DM;
-    setInterval(() => { try { DM.seenGlobal(); } catch (e) {} }, 3000); // ホームに戻ったときなども、見た分を送る
+    setInterval(() => { if (document.hidden || (window.Afk && Afk.on)) return; try { DM.seenGlobal(); } catch (e) {} }, 3000); // ホームに戻ったときなども、見た分を送る
     // 💬 ボタンはいつも出す
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => DM.el || DM.init()); else setTimeout(() => DM.el || DM.init(), 0);
 

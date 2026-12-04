@@ -593,21 +593,29 @@
                 return a === 'home' ? 'home' : null;
             } catch (e) { return null; }
         },
+        // ⏱ 遊んだ時間（2026-12-05）: タイマーの回数ではなく、時計の差で数える（画面が重くてタイマーがおくれても、少なくならない）
+        //   かくれている・90秒なにもしていない・💤 おやすみ中 は数えない。1回に数えるのは5秒まで（スリープ明けなどを入れない）
+        //   保存は15秒ごと（オートセーブといっしょ）と、アカウントに送る前（flushPlay）・ページを離れるとき
         tickPlay() {
-            if (document.hidden || Date.now() - (this.lastInput || 0) > 90000) return;
+            const now = Date.now(), dt = this._tickAt ? (now - this._tickAt) / 1000 : 1; this._tickAt = now;
+            if (document.hidden || now - (this.lastInput || 0) > 90000 || (window.Afk && Afk.on)) return;
             const g = this.activeGame(); if (!g) return;
+            this._acc = (this._acc || 0) + Math.max(0, Math.min(5, dt));
+            const n = Math.floor(this._acc); if (n <= 0) return; this._acc -= n;
             const P = this._playBuf || load(K.play, { total: {}, week: {} }), wk = weekId(); // 2026-12-03: 毎秒読み直すと、まだ書いていない9秒ぶんが消えていた
             if (P.wk !== wk) { P.wk = wk; P.week = {}; }
-            P.total[g] = (P.total[g] || 0) + 1; P.week[g] = (P.week[g] || 0) + 1;
+            P.total[g] = (P.total[g] || 0) + n; P.week[g] = (P.week[g] || 0) + n;
             this._playBuf = P;
-            if (++this._pc % 10 === 0) save(K.play, P);
+            if (now - (this._playSavedAt || 0) >= 15000) { save(K.play, P); this._playSavedAt = now; }
             for (const kind of ['daily', 'weekly']) {
                 if (g === 'home') continue; // ホームにいる時間は、ミッションの「遊んだ」には入れない
-                const D = this.dailyState(kind); D.sec = (D.sec || 0) + 1; if (D.sec >= 120) D.games[g] = 1;
+                const D = this.dailyState(kind), before = D.sec || 0; D.sec = before + n; if (D.sec >= 120) D.games[g] = 1;
                 save(MSETS[kind].key, D);
-                if (D.sec % 30 === 0) this.daily(null, null, null, kind);
+                if (Math.floor(D.sec / 30) > Math.floor(before / 30)) this.daily(null, null, null, kind);
             }
         },
+        // 💾 いまの分まで計算して保存（オートセーブ・アカウントに送る前・おやすみの前）
+        flushPlay() { this.tickPlay(); if (this._playBuf) { save(K.play, this._playBuf); this._playSavedAt = Date.now(); } },
         playTime(g) { const P = this._playBuf || load(K.play, { total: {} }); return g ? (P.total[g] || 0) : Object.entries(P.total || {}).reduce((a, [k, b]) => a + (k === 'home' ? 0 : b), 0); }, // 全部の合計にホームは入れない
 
         // ---------------- 🏆 ランキングの点 ----------------
@@ -646,11 +654,21 @@
             let title = ''; try { title = window.Progress ? Progress.title() : ''; } catch (e) {}
             return { ach: [got, all], stars: this.wallet().earned || 0, play, title };
         },
+        // 🏆 点・プロフィールを送る。2026-12-05: サーバーの「受け取った」（score_ok）が来たときだけ「送れた」とする
+        //   （前は送っただけで送れたことにしていて、つないだ直後・2秒以内の2回目など、サーバーが受け取らなかった分が送り直されなかった）
         reportScore() {
             const sc = this.score(), prof = this.profile(), key = JSON.stringify([sc.parts, prof]);
             if (key === this._lastSent) return;
-            if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify({ type: 'score_report', total: sc.total, parts: sc.parts, ver: SCORE_VER, prof })); this._lastSent = key; }
+            const w = this._scoreWait; if (w && w.key === key && Date.now() - w.t < 10000) return; // 返事を待っている
+            if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) {
+                const seq = this._seq = (this._seq || 0) + 1;
+                socket.send(JSON.stringify({ type: 'score_report', total: sc.total, parts: sc.parts, ver: SCORE_VER, prof, seq }));
+                this._scoreWait = { seq, key, t: Date.now() };
+            }
         },
+        onScoreOk(d) { const w = this._scoreWait; if (w && (d.seq === undefined || d.seq === w.seq)) { this._lastSent = w.key; this._scoreWait = null; } },
+        // 🔌 つないだ（つなぎ直した）とき: サーバーが持っている分はわからないので、もう一度送る（名前を受けつけてから）
+        onConnect() { this._lastSent = null; this._scoreWait = null; clearTimeout(this._connT); this._connT = setTimeout(() => this.reportScore(), 2500); },
 
         // ---------------- 右上: 🌟 スター・🏅 実績（2026-11-29: ホームの上の欄をやめて、右上の 👤 のとなりに小さく） ----------------
         //   右上の 👤（account.js の #btn-account）といっしょに #top-right に入れる。👤 が出ているとき（ホーム）だけ出す
@@ -799,9 +817,9 @@
             setTimeout(() => { if (!tryLogin()) { const t = setInterval(() => { if (tryLogin()) clearInterval(t); }, 3000); } }, 4000);
             ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { this.lastInput = Date.now(); }, { passive: true, capture: true }));
             setInterval(() => this.tickPlay(), 1000);
-            setInterval(() => { this.scan(false); this.reportScore(); }, 30000);
-            window.addEventListener('pagehide', () => { if (this._playBuf) save(K.play, this._playBuf); });
-            document.addEventListener('visibilitychange', () => { if (document.hidden && this._playBuf) save(K.play, this._playBuf); });
+            setInterval(() => { if (window.Afk && Afk.on) return; this.scan(false); this.reportScore(); }, 30000);
+            window.addEventListener('pagehide', () => this.flushPlay(), true);
+            document.addEventListener('visibilitychange', () => { if (document.hidden) this.flushPlay(); else this._tickAt = Date.now(); });
             setTimeout(() => { this.scan(true); this.dailyState(); this.renderBar(); this.reportScore(); }, 2500);
         }
     };

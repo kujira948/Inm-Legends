@@ -14,7 +14,8 @@
 //     acct_create { name, pass }   この端末のデータにアカウントを作る
 //     acct_login  { name, pass }   ほかの端末で作ったアカウントに入る
 //     acct_take   {}               この端末で遊ぶ（ほかの端末から入れかわる）
-//     cloud_save  { data, final }  遊びの記録を保存（遊んでいる端末からだけ）
+//     cloud_save  { data, final, seq }  遊びの記録を保存（遊んでいる端末からだけ）
+//                 { patch, del, base, seq } 変わったキーだけ（サーバーの記録の時刻が base のときだけ。ちがえば cloud_saved { need: 'full' }）
 //     cloud_get   {}               保存してある記録をもらう
 //   サーバー → ブラウザ
 //     acct_ok     { mode: 'create'|'login', name, token?, cloud? }
@@ -24,7 +25,7 @@
 //     acct_active { cloud }         この端末で遊べるようになった
 //     acct_free   {}                遊んでいた端末が閉じた
 //     acct_notice { text }          お知らせ（ほかの端末がログインした など）
-//     cloud_data  { cloud }・cloud_saved { at }
+//     cloud_data  { cloud }・cloud_saved { at, seq }（seq: 受け取った送信の番号）
 // =====================================================================
 const crypto = require('crypto');
 const WebSocket = require('ws');
@@ -167,8 +168,16 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets, reti
         const isActive = d && active.get(token) === ws;
         const waiting = d && ws.acctWaitTake; // 入れかわり中の最後の保存
         if (!isActive && !waiting) return send(ws, { type: 'acct_error', reason: 'ほかの端末で遊んでいるので、この端末の記録は保存されません。', quiet: true });
-        const src = data.data;
-        if (!src || typeof src !== 'object' || Array.isArray(src)) return;
+        const seq = Number.isSafeInteger(data.seq) ? data.seq : undefined;
+        const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
+        let src;
+        if (isObj(data.patch)) { // ☁ 変わったキーだけ: サーバーの記録が、ブラウザが知っているもの（base）と同じときだけ
+            if (!d.cloud || d.cloud.at !== data.base) return send(ws, { type: 'cloud_saved', need: 'full', seq });
+            src = Object.assign({}, d.cloud.data || {});
+            if (Array.isArray(data.del)) data.del.forEach(k => { if (typeof k === 'string') delete src[k]; });
+            for (const k of Object.keys(data.patch)) src[k] = data.patch[k];
+        } else src = data.data;
+        if (!isObj(src)) return;
         const out = {}; let size = 0;
         for (const k of Object.keys(src)) {
             if (!KEY_RE.test(k) || typeof src[k] !== 'string') continue;
@@ -176,9 +185,10 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets, reti
             if (size > MAX_CLOUD) return send(ws, { type: 'acct_error', reason: '記録が大きすぎて保存できませんでした。' });
             out[k] = src[k];
         }
-        d.cloud = { data: out, at: now(), by: deviceOf(ws), dev: typeof data.dev === 'string' ? data.dev.slice(0, 40) : '' };
+        const at = Math.max(now(), ((d.cloud && d.cloud.at) || 0) + 1); // 同じ時刻にならないように（base で見分ける）
+        d.cloud = { data: out, at, by: deviceOf(ws), dev: typeof data.dev === 'string' ? data.dev.slice(0, 40) : '' };
         Store.setUser(token, d);
-        send(ws, { type: 'cloud_saved', at: d.cloud.at });
+        send(ws, { type: 'cloud_saved', at: d.cloud.at, seq });
         if (data.final && ws.acctWaitTake) { const f = ws.acctWaitTake; ws.acctWaitTake = null; f(); }
     }
 

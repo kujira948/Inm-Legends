@@ -430,6 +430,17 @@ R8-main/
 - **いなむ～のオートセーブ**（colony.js）: `AUTOSAVE = 15` 秒ごと（ループの `_saveT`）・`close`・1日目のはじまり、に加えて、`visibilitychange`（かくれたとき）・`pagehide`・`beforeunload` でも `save()`（開いているときだけ）。account.js の `upload` より先に保存したいので、window に capture でつける。
   - 保存の形: `ter`・`obj`・`amt` は base64 の文字（`b64`／`unb64`。60KB → 約40KB）。`load` は前の形（数のならび）も読める。保存すると `savedAt` と、地図の左上に「💾 保存した」（`#cl-saved`・2秒で消える）。
   - account.js の `SYNC` に `inamu_colony`（`inamu_colony_best` もいっしょ）→ アカウントにも保存される（記録の上限 `MAX_CLOUD` 512KB に注意）。
+- **💤 おやすみ（AFK・client/afk.js・2026-12-05）**: 5分（`AFK_MS`）入力がない（pointerdown・keydown・wheel・touchstart・pointermove）→ `Afk.enter()`:
+  いなむ～・農園を保存 → `Meta.flushPlay` → `Meta.reportScore` → `Account.flush(3000)`（送って返事を待つ）→ `socket.close()`。`#afk-screen`（`body.afk` でほかは visibility: hidden）。
+  - おやすみ中: `connectToServer` は何もしない（つなぎ直さない）。`window.requestAnimationFrame` を包んで、呼ばれたものを `Afk.held` にためる（画面の動きが止まる）。🌾 農園だけは `farmTick`（5秒ごと）で `IdleFarm.update` を1秒ずつ（絵は出さない・30秒ごとに保存）。
+  - もどる: 押す・キー → `leave()`（ためたものを再開・`connectToServer()`）。その1回の操作（と600ms の click・pointerup など）は元の画面に伝えない。
+  - おやすみにしない（`busy`）: オンライン対戦・つなぎ直し中（`Reconnect`）・相手さがし（`gameState.isMatching`）・部屋（`Lobby.room`）・将棋/チェス/麻雀/リバーシのオンライン・ブロックの対戦（`netTimer`）・キングの部屋（`TowerDefense.net`）・アカウントの入れかわり中。
+  - 30秒ごとの送信・点の送信・ランキングの取りなおし・Presence・既読・右上のボタンの描き直しなどは、おやすみ中（とかくれているとき）はしない。
+- **記録がずれるバグ（2026-12-05）**: アカウントの記録（`cloud_save`）も点（`score_report`）も、送っただけで「送れた」としていた → 切れかけ・つないだ直後（サーバーが token をまだ知らない）・2秒以内の2回目などで、サーバーが受け取らなかった分が二度と送られなかった。
+  - account.js: `cloud_save { seq }` → サーバーが `cloud_saved { at, seq }`。返事が来たら `acked`（サーバーが持っている記録）・`ackAt`。返事を待つ `inflight` は10秒で送り直す。2回目からは `patch`（変わったキー）・`del`・`base: ackAt`。サーバーの `d.cloud.at` が base とちがえば `cloud_saved { need: 'full' }` → 全部送る。`at` は前より必ず大きくする。つなぎ直し（`acct_state`）で `cloudAt !== ackAt` なら全部から。
+  - meta.js: `score_report { seq }` → サーバーが処理したら `score_ok { seq }`（受け取らなかったときは返さない）。`onScoreOk` で `_lastSent`。つないだら（`socket.onopen`）`Meta.onConnect()`（2.5秒後に送り直す）・`Presence.last = ''`（今いる場所も送り直す）。
+- **⏱ 遊んだ時間**（meta.js `tickPlay`）: タイマーの回数ではなく時計の差（`_tickAt`）で数える（1回に5秒まで・かくれている／90秒入力なし／おやすみ中は数えない）。保存は15秒ごと・`flushPlay()`（アカウントに送る前・いなむ～/農園のオートセーブ・ページを離れるとき）。
+- **軽量化**: サーバーの `score_report` は、点（total）が変わったときだけ `broadcastOnlinePlayers`（前は遊んだ時間が1分ふえるたびに全員へ一覧を送っていた）。アカウントの記録は変わったキーだけ送る。
 
 ### ③-66 農園の作り直し: 転生6段・強化20こずつ・スキル6つの道・実績200・研究20こ（2026-12-04）
 - **転生の強化**（idle.js の `LAYERS`・`ORDER = S E G U D L`）: 6つの段に20こずつ。どれも何回でも買える（値段 `ceil(base × gr^Lv)`・`buyLay('S:sd_sun')`）。前の 種もみの木・大樹・黄金の木・星の木・宇宙の木・無限強化（`perks` `eperks` `sperks` `uperks` と前の `infS`〜`infU`）はなくした。
@@ -710,7 +721,7 @@ R8-main/
 - **サーバー** `server/accounts.js`（server.js で `Accounts.handle` / `onRegister` / `onClose`）。アカウントは token のデータにつける: `d.account = { name, key（NFKC・小文字）, salt, hash（scrypt）, created }`。遊びの記録は `d.cloud = { data: { inamu_…: 文字 }, at, by }`（512KBまで）。前の端末へのお知らせ（オフラインのとき）は `d.notices`。
 - ログイン `acct_login` が合うと、そのアカウントの token と cloud を返す → ブラウザは token を入れかえて記録を入れ、読みこみ直す。前からの端末へ `acct_notice`。パスワードは5回まちがえると5分ログインできない（1つの接続で1分に8回まで）。
 - **同じアカウントで2台**: `active`（token → 遊んでいる ws）。先につないだほうが active、あとの端末には `acct_state { active: false }` → 画面をおおって「この端末で遊ぶ／あっちで遊ぶ」。「この端末で遊ぶ」(`acct_take`) → 前の端末に `acct_yield` → 前の端末は最新の記録を `cloud_save final` で送る（3秒待つ）→ `acct_active { cloud }`。active の端末が閉じると、4秒たってもだれもつなぎ直さなければ、待っている端末に `acct_free`（自動で入れかわる）。記録の保存は active の端末だけ。
-- **ブラウザ** `client/account.js`（main.js より先に読む）。右上の `#btn-account`（ホームのときだけ）。受け継ぐのは `SYNC` で始まるキー（キング・農園・リズム・ブロック・記録・実績・ミッション・チュートリアル・デッキ・図鑑・名前など）。画質・音量・BGM・ゆれなどは受け継がない。この端末の情報は `inamu_account { name, syncAt }`。読みこみ直す前に `sessionStorage.inamu_pending_cloud` に入れ、起動したときに入れる（ほかのファイルが閉じるときに古いデータを書いても、あとから上書きする）。1分ごと（`UPLOAD_MS`）・画面をはなれたときに保存。ログアウトは新しいゲストの token になる。
+- **ブラウザ** `client/account.js`（main.js より先に読む）。右上の `#btn-account`（ホームのときだけ）。受け継ぐのは `SYNC` で始まるキー（キング・農園・リズム・ブロック・記録・実績・ミッション・チュートリアル・デッキ・図鑑・名前など）。画質・音量・BGM・ゆれなどは受け継がない。この端末の情報は `inamu_account { name, syncAt }`。読みこみ直す前に `sessionStorage.inamu_pending_cloud` に入れ、起動したときに入れる（ほかのファイルが閉じるときに古いデータを書いても、あとから上書きする）。30秒ごと（`UPLOAD_MS`）・画面をはなれたときに保存（2026-12-05: 受け取りの返事 `seq`・変わったキーだけ `patch`。③-67）。ログアウトは新しいゲストの token になる。
 - ついでの直し: スマホでホームの中身が左に消えていた（`#menu.home-layout` の4列の指定がスマホの指定より後ろにあった → PCだけに）。スマホでは右上・左上のボタンのぶん上を空ける。
 
 ### ③-28 音楽・BGM・リズムとブロックの音とエフェクト（2026-11-28）

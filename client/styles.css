@@ -3164,3 +3164,13 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 #cl-saved { position: absolute; left: 8px; top: 46px; z-index: 3; font-size: 0.72rem; color: #c8f7c5; background: rgba(10, 20, 40, 0.75); border: 1px solid #3f7a4a; border-radius: 999px; padding: 2px 9px; opacity: 0; white-space: nowrap; pointer-events: none; }
 #cl-saved.on { animation: cl-saved 2.2s ease-out; }
 @keyframes cl-saved { 0% { opacity: 0; } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+/* 💤 おやすみ中（afk.js・2026-12-05）: 動きのない、軽い画面 */
+#afk-screen { position: fixed; inset: 0; z-index: 2147483000; background: #070b16; display: flex; align-items: center; justify-content: center; padding: 16px; cursor: pointer; }
+#afk-screen[hidden] { display: none; }
+#afk-screen .afk-box { text-align: center; color: #cfd8ee; max-width: 360px; }
+#afk-screen .afk-ic { font-size: 3.4rem; line-height: 1; margin-bottom: 8px; }
+#afk-screen h2 { margin: 0 0 8px; color: #ffe9a0; font-size: 1.5rem; }
+#afk-screen p { margin: 0 0 16px; font-size: 0.9rem; line-height: 1.6; color: #9fb0d0; }
+#afk-screen button { font: inherit; font-size: 1.05rem; font-weight: bold; padding: 10px 28px; border-radius: 12px; border: 2px solid #5fd8ff; background: #15305a; color: #fff; cursor: pointer; }
+#afk-screen small { display: block; margin-top: 12px; font-size: 0.75rem; color: #6f7f9f; }
+body.afk > *:not(#afk-screen) { visibility: hidden; }

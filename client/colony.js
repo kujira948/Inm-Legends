@@ -271,6 +271,7 @@
             const st = this.st; if (!st || st.over) return;
             const o = Object.assign({}, st, { ter: b64(st.ter), obj: b64(st.obj), amt: b64(st.amt), ppl: st.ppl.map(p => Object.assign({}, p, { job: null, path: null })), shots: [], fx: [] });
             try { localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) { return false; }
+            try { if (window.Meta && Meta.flushPlay) Meta.flushPlay(); } catch (e) {} // ⏱ オートセーブといっしょに、遊んだ時間も計算して保存
             this._saveT = 0; this.savedAt = Date.now(); this.showSaved(); return true;
         },
         load() {

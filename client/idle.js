@@ -455,7 +455,7 @@
             fix(this.s); fix(this.s.chalSave);
             this.s.auto.skipP = {}; this.s.v4 = 1;
         },
-        save() { if (!this.s) return; this.s.last = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.s)); } catch (e) {} },
+        save() { if (!this.s) return; this.s.last = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.s)); } catch (e) {} try { if (window.Meta && Meta.flushPlay) Meta.flushPlay(); } catch (e) {} }, // ⏱ 遊んだ時間もいっしょに
         homeRecords() {
             if (!this.s) this.load();
             const s = this.s;

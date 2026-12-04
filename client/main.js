@@ -2170,7 +2170,7 @@ function init() {
     // 🏠 ホーム画面: 自分のレート・ランキング・全体チャット
     updateMyEloDisplay();
     setInterval(() => {
-        if (!menuOverlay.classList.contains('hidden')) CloudSyncManager.updateRankingDisplay();
+        if (!menuOverlay.classList.contains('hidden') && !document.hidden && !(window.Afk && Afk.on)) CloudSyncManager.updateRankingDisplay();
     }, 30000);
     const lobbyInput = document.getElementById('lobby-chat-input');
     const lobbySend = document.getElementById('btn-lobby-chat-send');
@@ -2862,7 +2862,7 @@ const Presence = {
         socket.send(JSON.stringify({ type: 'presence', activity: a }));
     }
 };
-setInterval(() => Presence.tick(), 2000);
+setInterval(() => { if (!(window.Afk && Afk.on)) Presence.tick(); }, 2000);
 
 function updateUnitUI() {
     const selector = document.getElementById('unit-selector');
@@ -3503,6 +3503,7 @@ const ServerStatus = {
 };
 
 function connectToServer() {
+    if (window.Afk && Afk.on) return; // 💤 おやすみ中はつながない（afk.js。もどったらつなぐ）
     // すでにつないでいる・つなぎかけているときは、新しくつながない（同じ人が2人に見えていた）
     if (socket && (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN)) return;
     let host = window.location.host;
@@ -3521,6 +3522,9 @@ function connectToServer() {
             ServerStatus.connected();
             Reconnect.lastMsgAt = performance.now();
             sendRegisterPlayerName();
+            // 🔌 つなぎ直したとき: サーバーが知らないかもしれないので、今いる場所・点をもう一度送る
+            Presence.last = '';
+            if (window.Meta && Meta.onConnect) Meta.onConnect();
             // 試合の途中で切れていたら、同じ部屋に戻る
             if (Reconnect.inOnlineMatch()) Reconnect.rejoin();
             else if (gameState.isMatching) {
@@ -3578,6 +3582,7 @@ function handleServerMessage(data) {
     if (data.type === 'name_ok') { setPlayerNameLocal(data.name, false); return; }
     // 👤 プロフィール（home.js）
     if (data.type === 'profile') { if (window.Home) Home.onProfile(data); return; }
+    if (data.type === 'score_ok') { if (window.Meta && Meta.onScoreOk) Meta.onScoreOk(data); return; } // 🏆 点を受け取った（meta.js）
     // 🛠 開発者のツール（debug.js）
     if (typeof data.type === 'string' && data.type.startsWith('adm_')) { if (window.Debug) Debug.onServer(data); return; }
     if (typeof data.type === 'string' && (data.type.startsWith('acct_') || data.type.startsWith('cloud_'))) {

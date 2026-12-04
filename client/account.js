@@ -3,7 +3,9 @@
 //   アカウント名とパスワード（名前とは別）で、ほかの端末でも同じ記録で遊べる
 //   受け継ぐもの: レート・デッキ・図鑑（サーバー）＋ 遊びの記録（この下の SYNC で始まるブラウザのデータ）
 //   画質・音量・BGM・ゆれなど端末ごとの設定は受け継がない
-//   遊んでいる端末だけが、1分ごと・画面をはなれたときに記録を保存する
+//   遊んでいる端末だけが、30秒ごと・画面をはなれたときに記録を保存する
+//   2026-12-05: サーバーの「受け取った」（cloud_saved の seq）が来たときだけ「送れた」とする（前は送っただけで送れたことにしていて、
+//     切れかけ・つなぎ直しのときに送れなかった分が、二度と送られないことがあった）。2回目からは変わったキーだけ送る（patch・base）
 //   同じアカウントで2台オンライン: あとの端末で「どちらで遊ぶか」を選ぶ
 //   main.js より先に読み込む（受け取った記録を、ほかのファイルが読む前に入れるため）
 //   🔒 2026-11-29: アカウントがないと遊べない（アカウントの画面を閉じられないように出す。gateCheck）。
@@ -13,7 +15,8 @@
     'use strict';
     const SYNC = ['inamu_td_', 'inamu_idle', 'inamu_rhythm_', 'inamu_block_', 'inamu_records', 'inamu_stats', 'inamu_achievements', 'inamu_missions', 'inamu_tut', 'inamu_deck', 'inamu_discovered_chimeras', 'inamu_home_game', 'inamu_board_theme', 'inamu_player_name', 'inamu_sandbox', 'inamu_stars', 'inamu_gstats', 'inamu_daily', 'inamu_weekly', 'inamu_playtime', 'inamu_skins', 'inamu_colony'];  // inamu_colony: いなむ～の保存と、いちばんの記録（inamu_colony_best）  // inamu_daily_bonus・inamu_daily_reward は inamu_daily で始まるので、いっしょに保存される
     const isSync = k => SYNC.some(p => k.startsWith(p));
-    const UPLOAD_MS = 60 * 1000;               // ☁ 記録をサーバーに送る間かく
+    const UPLOAD_MS = 30 * 1000;               // ☁ 記録をサーバーに送る間かく
+    const RESEND_MS = 10 * 1000;               // ☁ 返事が来ないときに送り直すまで
     const ACC_KEY = 'inamu_account';          // { name, syncAt }（この端末だけ）
     const PENDING = 'inamu_pending_cloud';    // 読みこみ直す前に入れておく（sessionStorage）
 
@@ -45,7 +48,8 @@
 
     const A = {
         state: 'none',      // none: 連携していない / active: この端末で遊んでいる / choose・waiting・yielded・switching: ほかの端末で遊んでいる
-        other: '', lastSnap: null, note: '', busy: false,
+        other: '', note: '', busy: false,
+        acked: null, ackAt: 0, inflight: null, seq: 0, // ☁ サーバーが受け取ったと言った記録・その時刻／返事を待っている送信
         isAdmin() { const i = this.info(); return !!(i && i.admin); }, // サーバーが「管理者」のアカウントと言ったときだけ
         info() { try { return JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); } catch (e) { return null; } },
         setInfo(o) { try { if (o) localStorage.setItem(ACC_KEY, JSON.stringify(o)); else localStorage.removeItem(ACC_KEY); } catch (e) {} },
@@ -59,13 +63,34 @@
         snapshot() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && isSync(k)) o[k] = localStorage.getItem(k); } return o; },
         send(o) { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify(o)); return true; } if (typeof connectToServer === 'function') connectToServer(); return false; },
         // 遊んでいる端末だけ、変わっていたら保存する
-        upload(final) {
+        //   final: 入れかわり・ログアウトの前（全部送る）／force: 変わっていなくても送る（保存ボタン・おやすみの前）
+        upload(final, force) {
             if (!this.info() || (this.state !== 'active' && !final)) return false;
-            const snap = JSON.stringify(this.snapshot());
-            if (!final && snap === this.lastSnap) return false;
-            if (this.send({ type: 'cloud_save', data: JSON.parse(snap), final: !!final, dev: DEV })) { this.lastSnap = snap; return true; }
-            return false;
+            try { if (window.Meta && Meta.flushPlay) Meta.flushPlay(); } catch (e) {} // ⏱ 遊んだ時間を計算してから
+            const snap = this.snapshot();
+            if (!final && !force && this.acked && sameData(snap, this.acked)) return false;
+            if (!final && !force && this.inflight && Date.now() - this.inflight.t < RESEND_MS) return false; // 返事を待っている
+            const msg = { type: 'cloud_save', seq: ++this.seq, final: !!final, dev: DEV };
+            if (!final && this.acked && this.ackAt) { // 変わったキーだけ（サーバーの記録が ackAt のときだけ使われる。ちがえば全部を送り直す）
+                const patch = {}, del = [];
+                for (const k in snap) if (snap[k] !== this.acked[k]) patch[k] = snap[k];
+                for (const k in this.acked) if (!(k in snap)) del.push(k);
+                msg.patch = patch; msg.del = del; msg.base = this.ackAt;
+            } else msg.data = snap;
+            if (!this.send(msg)) return false;
+            this.inflight = { seq: msg.seq, snap, t: Date.now() };
+            return true;
         },
+        // 💤 おやすみの前など: 送って、受け取ったと言われるまで待つ（ms まで）
+        flush(ms) {
+            return new Promise(res => {
+                if (!this.upload(false, true)) { res(false); return; }
+                const seq = this.inflight.seq, end = Date.now() + (ms || 3000);
+                const t = setInterval(() => { const done = !this.inflight || this.inflight.seq !== seq; if (done || Date.now() > end) { clearInterval(t); res(done); } }, 100);
+            });
+        },
+        // ☁ サーバーが持っている記録がわかったとき（それとのちがいだけ送ればよい）
+        setAcked(cloud) { if (cloud && cloud.data && cloud.at) { this.acked = cloud.data; this.ackAt = cloud.at; } else { this.acked = null; this.ackAt = 0; } },
         // 受け取った記録が、この端末で保存したもの・今と同じものなら、読みこみ直さずに使う
         mine(cloud) { return !!cloud && ((DEV && cloud.dev === DEV) || sameData(cloud.data, this.snapshot())); },
         markSynced(at) { const info = this.info(); if (info && at) { info.syncAt = at; this.setInfo(info); } },
@@ -80,6 +105,7 @@
             const info = this.info();
             switch (d.type) {
                 case 'acct_state':
+                    this.inflight = null; if (d.cloudAt !== this.ackAt) this.setAcked(null); // つなぎ直したとき: 前の送信の返事は来ない
                     this.setInfo({ name: d.name, syncAt: (info && info.syncAt) || 0, admin: !!d.admin });
                     if (d.active) {
                         this.state = 'active'; this.hideOverlay();
@@ -89,14 +115,16 @@
                     break;
                 case 'cloud_data':
                     if (d.cloud && d.cloud.at > ((info && info.syncAt) || 0) && !this.mine(d.cloud)) this.reloadWith({ cloud: d.cloud, name: info && info.name, msg: '☁ ほかの端末で遊んだ記録を読みこみました' });
-                    else { if (d.cloud) this.markSynced(d.cloud.at); this.upload(); }
+                    else { if (d.cloud) { this.markSynced(d.cloud.at); this.setAcked(d.cloud); } this.upload(); }
                     break;
                 case 'cloud_saved':
+                    if (d.need === 'full') { this.setAcked(null); this.inflight = null; this.upload(false, true); break; } // サーバーの記録がちがった → 全部送る
+                    if (this.inflight && (d.seq === undefined || d.seq === this.inflight.seq)) { this.acked = this.inflight.snap; this.ackAt = d.at; this.inflight = null; }
                     if (info) { info.syncAt = d.at; this.setInfo(info); }
                     break;
                 case 'acct_ok':
                     this.busy = false;
-                    if (d.mode === 'create') { this.setInfo({ name: d.name, syncAt: 0, admin: !!d.admin }); this.state = 'active'; this.lastSnap = null; this.upload(); this.note = ''; this.toast(`✅ アカウント「${d.name}」を作りました`); this.renderPanel();
+                    if (d.mode === 'create') { this.setInfo({ name: d.name, syncAt: 0, admin: !!d.admin }); this.state = 'active'; this.setAcked(null); this.inflight = null; this.upload(); this.note = ''; this.toast(`✅ アカウント「${d.name}」を作りました`); this.renderPanel();
                         // ✏ 新しく作った人だけ、名前を聞く（アカウント名を入れておく）
                         try { if (typeof NameGate !== 'undefined' && NameGate.needed()) { const inp = document.getElementById('name-modal-input'); if (inp && !inp.value) inp.value = String(d.name).slice(0, 10); NameGate.open(); } } catch (e) {}
                         try { if (window.Guide) Guide.auto(); } catch (e) {} } // 📖 はじめての人にはガイド
@@ -113,7 +141,7 @@
                     break;
                 case 'acct_active':
                     if (d.cloud && d.cloud.at > ((info && info.syncAt) || 0) && !this.mine(d.cloud)) this.reloadWith({ cloud: d.cloud, name: info && info.name, msg: '📱 この端末で遊びます（最新の記録を読みこみました）' });
-                    else { if (d.cloud) this.markSynced(d.cloud.at); this.state = 'active'; this.hideOverlay(); this.toast('📱 この端末で遊びます'); }
+                    else { if (d.cloud) { this.markSynced(d.cloud.at); this.setAcked(d.cloud); } this.state = 'active'; this.hideOverlay(); this.toast('📱 この端末で遊びます'); }
                     break;
                 case 'acct_free':
                     if (this.state !== 'active') { this.state = 'switching'; this.showOverlay(); this.send({ type: 'acct_take' }); }
@@ -132,8 +160,8 @@
             document.body.appendChild(b);
             this.btn = b;
             this.renderButton();
-            setInterval(() => this.upload(), UPLOAD_MS); // ☁ 1分ごとにサーバーへ送る（変わっていなければ送らない）
-            setInterval(() => this.renderButton(), 600);
+            setInterval(() => { if (!(window.Afk && Afk.on)) this.upload(); }, UPLOAD_MS); // ☁ 30秒ごとにサーバーへ送る（変わっていなければ送らない・返事がなければ送り直す）
+            setInterval(() => { if (!document.hidden && !(window.Afk && Afk.on)) this.renderButton(); }, 600); // 軽量化: 見えていないときはしない
             document.addEventListener('visibilitychange', () => { if (document.hidden) this.upload(); });
             window.addEventListener('pagehide', () => { if (!this.reloading) this.upload(); });
             if (startMsg) setTimeout(() => this.toast(startMsg), 1200);
@@ -216,7 +244,7 @@
                 const row = mk('div', 'acct-btns');
                 if (!this.confirmOut) {
                     const sv = mk('button', 'acct-create', '☁ 今すぐ保存'); sv.disabled = this.state !== 'active';
-                    sv.onclick = () => { this.lastSnap = null; this.note = this.upload() ? '☁ 保存しました' : '保存できませんでした（つながっていない・ほかの端末で遊んでいる）'; setTimeout(() => this.renderPanel(), 600); this.renderPanel(); };
+                    sv.onclick = () => { this.note = this.upload(false, true) ? '☁ 保存しました' : '保存できませんでした（つながっていない・ほかの端末で遊んでいる）'; setTimeout(() => this.renderPanel(), 600); this.renderPanel(); };
                     const out = mk('button', 'acct-cancel', '🚪 ログアウト'); out.onclick = () => { this.confirmOut = true; this.renderPanel(); };
                     row.append(sv, out);
                 } else {

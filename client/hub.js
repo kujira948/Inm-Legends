@@ -166,7 +166,7 @@
             const saved = (() => { try { return localStorage.getItem('inamu_home_game'); } catch (e) { return null; } })();
             this.current = GAMES[saved] && !GAMES[saved].hidden ? saved : 'king';
             this.render();
-            setInterval(() => { if (!document.getElementById('menu').classList.contains('hidden')) { this.renderRecords(); if (window.Meta) Meta.renderBar(); } }, 5000);
+            setInterval(() => { if (!document.hidden && !(window.Afk && Afk.on) && !document.getElementById('menu').classList.contains('hidden')) { this.renderRecords(); if (window.Meta) Meta.renderBar(); } }, 5000);
         },
         select(id) {
             if (!GAMES[id] || GAMES[id].hidden) id = 'king';
