@@ -539,7 +539,7 @@ module.exports = async function browserTest() {
         await A(`TowerDefense.close(); localStorage.removeItem('inamu_idle'); IdleFarm.open(); 1`);
         await A(`(() => { const r = IdleFarm.el.scene.getBoundingClientRect(); for (let i = 0; i < 20; i++) IdleFarm.tap(r.left + 50, r.top + 50); IdleFarm.buy(0); })(); 1`);
         ok(await A(`IdleFarm.s.owned[0] === 1 && IdleFarm.rps() > 0`), '放置農園: タップしてお米をため、働き手を雇える');
-        ok(await A(`(() => { const F = IdleFarm; Object.assign(F.s, { rice: 5e9, total: 5e10, owned: [50, 40, 30, 20, 10, 5, 2, 0, 0, 0], seeds: 995, spent: 10, rebirths: 6 }); F.tick();
+        ok(await A(`(() => { const F = IdleFarm; Object.assign(F.s, { rice: 5e9, total: 5e10, owned: [50, 40, 30, 20, 10, 5, 2, 0, 0, 0], seeds: 4000, spent: 10, rebirths: 6 }); F.tick();
             F.startResearch('prod'); F.s.resCur.end = Date.now() - 1; F.tick(); const res = F.s.res.prod === 1;
             const keep = F.s.owned[0]; F.askChallenge('c4'); document.querySelector('#if-dialog-body button').click(); const fresh = F.s.chal === 'c4' && F.s.rice === 0;
             F.s.rice = 1e9; F.buyN = 0; F.buy(0); const cap = F.s.owned[0] === 10; F.s.total = 2e7; F.tick(); const won = !!F.s.chals.c4 && !F.s.chal && F.s.owned[0] === keep; F.el.dialog.hidden = true;
@@ -552,18 +552,18 @@ module.exports = async function browserTest() {
                 s.resCur = null; F.startResearch('tap'); s.resCur.end -= s.resCur.dur * 600; F.pauseResearch(); const f = s.resProg.tap; F.startResearch('tap'); out.pause = f > 0.55 && f < 0.65 && Math.abs((s.resCur.end - Date.now()) / 1000 / s.resCur.dur - (1 - f)) < 0.02; F.pauseResearch();
                 s.auto.buy = true; s.auto.skipW = { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true }; s.rice = 1e12; const before = s.owned.join(); F.tick(); out.skip = s.owned.join() === before; s.auto.buy = false; s.auto.skipW = {};
                 out.ach = F.ACH_LIST.length >= 124 && Meta.list('farm').some(a => a.id === 'x_rice9' && a.tier === 4);
-                Object.assign(s, { tenchis: 3, ears: 150, earsSpent: 50 }); F.tick(); const g = F.gemsAvailable(); F.doSousei(g); out.sousei = g >= 2 && F.s.gems === g && F.s.ears === 0 && F.s.souseis === 1 && F.s.res.prod === 1;
+                Object.assign(s, { tenchis: 3, ears: 1450, earsSpent: 50 }); F.tick(); const g = F.gemsAvailable(); F.doSousei(g); out.sousei = g >= 2 && F.s.gems === g && F.s.ears === 0 && F.s.souseis === 1 && F.s.res.prod === 1;
                 F.spawnGolden(); out.gold = Math.abs(F.golden.v - 3.2 * Math.min(innerWidth - 16, 1000) / 11) < 0.01 && F.golden.y >= 70 && F.golden.y <= innerHeight; F.catchGolden();
                 // 種もみの強化は何回でも・値段が上がる（20こ・どの段も20こ）
                 s = F.s; s.seeds = 1000; const c1 = s.seeds; F.buyLay('S:sd_harvest'); const p1 = c1 - s.seeds; F.buyLay('S:sd_harvest'); const p2 = c1 - s.seeds - p1; out.perk = F.lv('S', 'sd_harvest') === 2 && p1 === 100 && p2 === 155 && F.DATA.ORDER.every(T => F.DATA.LAYERS[T].items.length === 20);
-                // 天地返しは種もみを合わせて1000から（900では0）・📈 するたびに必要な量が 1 + 0.1×回数² 倍（放物線）
-                Object.assign(s, { seeds: 900, spent: 0, tenchis: 0 }); const e9 = F.earsRaw(); Object.assign(s, { seeds: 1600 }); const e0 = F.earsRaw(); s.tenchis = 5; const e1 = F.earsRaw(); out.expo = e9 === 0 && e0 === Math.floor(Math.pow(16, 0.7)) && e1 === Math.floor(Math.pow(1600 / (100 * 3.5), 0.7)) && F.soushiBase() === 50 * F.hardMul(2);
+                // 天地返しは種もみを合わせて1000から（900では0）・何回しても必要な量は同じ・📈 段ごとに 段の数² 倍（天地返し ×4・創世 ×9）
+                Object.assign(s, { seeds: 900, spent: 0, tenchis: 0 }); const e9 = F.earsRaw(); Object.assign(s, { seeds: 1600 }); const e0 = F.earsRaw(); s.tenchis = 5; const e1 = F.earsRaw(); out.expo = e9 === 0 && e0 === Math.floor(Math.pow(1600 / 400, 0.7)) && e1 === e0 && F.tenchiBase() === 400 && F.soushiBase() === 450;
                 // チャレンジ中はキメラが来ない・追加のチャレンジ（タップできない）
                 F.askChallenge('c6'); document.querySelector('#if-dialog-body button').click(); F.spawnGolden(); F.update(0.016); const k0 = s.clicks; F._taps = []; F.tap(5, 5);
                 out.chal = !F.golden && F.s.chal === 'c6' && F.s.clicks === k0 && F.s.rice >= 500 && document.querySelectorAll('.if-chal').length >= 0; F.endChallenge(false); F.tab = 'chal'; F.renderPanel(true); out.chal = out.chal && document.querySelectorAll('.if-chal').length >= 15;
                 return out; })()`);
             ok(r.perk, '農園: 転生の強化は6つの段に20こずつ・どれも何回でも買え、そのたびに高くなる');
-            ok(r.expo, '農園: 天地返し・創世は、何回しても必要な量は同じ');
+            ok(r.expo, '農園: 天地返し・創世は、何回しても必要な量は同じ・段が上がるほど 段の数² 倍（放物線）');
             ok(r.chal, '農園: チャレンジは15こ・チャレンジ中はシークレットキメラが来ない');
             const r2 = await A(`(() => { const F = IdleFarm, out = {};
                 // ツリーは95こ（スキルの道はなくなり、使ったスターは返る）
@@ -572,8 +572,8 @@ module.exports = async function browserTest() {
                 let s = F.s; Object.assign(s, { tenchis: 3, souseis: 1, rebirths: 10, chal: null, seeds: 300, spent: 0, infS: {} }); F.bump();
                 // 種もみの強化を自動で
                 s.auto.perk = true; s.auto.skipP = { 'S:sd_pray': true }; F.tick(); out.autoPerk = s.seeds < 300 && Object.keys(s.infS).length >= 3 && !s.infS.sd_pray; s.auto.perk = false; s.auto.skipP = {};
-                // 📈 転生の必要量は回数の2乗で上がる（放物線: 1 + 0.05×回数²）
-                { const r0 = s.rebirths; s.rebirths = 0; const b0 = F.rebBase(); s.rebirths = 10; const b10 = F.rebBase(); s.rebirths = 20; const b20 = F.rebBase(); s.rebirths = r0; out.reb = b0 === 1e10 && b10 === 6e10 && b20 === 21e10 && (b20 - b10) > (b10 - b0) && F.DATA.HARD.length === 6; }
+                // 📈 転生の必要量は何回しても同じ・段が上がるほど 段の数² 倍（放物線）
+                { const r0 = s.rebirths; s.rebirths = 0; const b0 = F.rebBase(); s.rebirths = 20; const b20 = F.rebBase(); s.rebirths = r0; out.reb = b0 === 1e10 && b20 === 1e10 && F.DATA.HARD.join() === '1,4,9,16,25,36'; }
                 // 天地返しのチャレンジ: 種もみも最初から・転生できる・終わるともどる
                 const keepSeeds = s.seeds; F.askChallenge('t1'); document.querySelector('#if-dialog-body button').click(); s = F.s;
                 out.tier = s.chal === 't1' && s.seeds === 0 && F.canReb() && !F.canTen() && F.layerOff('S');
@@ -581,7 +581,7 @@ module.exports = async function browserTest() {
                 return out; })()`);
             ok(r2.tree, '農園: スキルの道はなくなり（使ったスターは返る）、ツリーが95こに');
             ok(r2.autoPerk, '農園: 種もみの強化を自動で買える（くわしい設定で選べる）');
-            ok(r2.reb, '農園: 転生・天地返し・創世に必要な量は、するたびに上がらない（100億・100・50）');
+            ok(r2.reb, '農園: 転生などの必要な量は、するたびに上がらない・段ごとに ×1・×4・×9・×16・×25・×36（放物線）');
             // 🎉 イベント・♾ 無制限の強化・自動化の数・確認なしの転生
             ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keepChal = s.chal; s.chal = null; F.nextEvent = Infinity; s.ev = null;
                 const m0 = F.allMultRaw(); F.startEvent('harvest'); out.ev = Math.abs(F.allMultRaw() / m0 - 3) < 0.01 && !!F.evNow(); s.ev = null;
@@ -618,7 +618,7 @@ module.exports = async function browserTest() {
             // 🪐 新宇宙（4段目）・使わない通貨では強くならない
             ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keep = JSON.stringify(s); F.nextEvent = Infinity; s.ev = null; s.chal = null;
                 const m0 = F.allMult(); s.seeds += 1000; s.ears = (s.ears || 0) + 100; s.gems = (s.gems || 0) + 50; out.noBonus = Math.abs(F.allMult() - m0) < 1e-9;
-                Object.assign(s, { souseis: 3, gems: 80, gemsSpent: 0, infG: { st_all: 2 }, infU: {} }); F.bump(); F.tick();
+                Object.assign(s, { souseis: 3, gems: 1300, gemsSpent: 0, infG: { st_all: 2 }, infU: {} }); F.bump(); F.tick();
                 const g = F.kakeraAvailable(); F.tab = 'cosmos'; F.renderPanel(true); document.getElementById('if-btn-cosmos').click(); const n = F.s;
                 out.cosmos = g === 2 && n.kakera === 2 && n.cosmos === 1 && n.gems === 0 && !(n.infG || {}).st_all && n.souseis === 3;
                 const m1 = F.allMultRaw(); F.buyLay('U:co_prod'); out.uperk = F.lv('U', 'co_prod') === 1 && F.s.kakera === 1 && Math.abs(F.allMultRaw() / m1 - 11) < 0.01;
@@ -642,11 +642,11 @@ module.exports = async function browserTest() {
                 s.sand = 7200; F.useSand(); out.sand = s.sand === 3600 && s.sandUsed === 1;
                 s.rup = { r_prod: 3 }; s.clickUps = 4; s.total = 1e14; F.doRebirth(F.seedGain(), true); out.hups = F.s !== s && F.s.rup.r_prod === 3 && F.s.clickUps === 4;
                 set([]);
-                let n = F.s; Object.assign(n, { cosmos: 10, kakera: 1e4, kakeraSpent: 0, infU: { co_prod: 5 }, gems: 7, crys: 0, crysAll: 0, dims: 0, sings: 0 }); F.bump();
+                let n = F.s; Object.assign(n, { cosmos: 10, kakera: 3e5, kakeraSpent: 0, infU: { co_prod: 5 }, gems: 7, crys: 0, crysAll: 0, dims: 0, sings: 0 }); F.bump();
                 out.dimOpen = F.unlocked('dim') && !F.unlocked('sing') && F.crysAvailable() === 1;
                 F.tab = 'dim'; F.renderPanel(true); document.getElementById('if-btn-dim').click(); n = F.s;
                 out.dim = n.dims === 1 && n.crys === 1 && n.kakera === 0 && n.gems === 0 && !(n.infU || {}).co_prod && n.cosmos === 10;
-                Object.assign(n, { dims: 5, crys: 800, crysSpent: 0 }); F.bump(); out.sing = F.unlocked('sing') && F.lightAvailable() === 2; F.doSing(F.lightAvailable()); out.sing = out.sing && F.s.sings === 1 && F.s.light === 2 && F.s.crys === 0;
+                Object.assign(n, { dims: 5, crys: 30000, crysSpent: 0 }); F.bump(); out.sing = F.unlocked('sing') && F.lightAvailable() === 2; F.doSing(F.lightAvailable()); out.sing = out.sing && F.s.sings === 1 && F.s.light === 2 && F.s.crys === 0;
                 F.s.seeds = 123456789; F.tab = 'seeds'; F.renderPanel(true); out.fmt = /1\.23億/.test(document.querySelector('.if-seed-big').textContent);
                 out.ach = F.ACH_LIST.length === 200 && new Set(F.ACH_LIST.map(a => a[0])).size === 200;
                 if (keepT === null) localStorage.removeItem('inamu_idle_tree'); else localStorage.setItem('inamu_idle_tree', keepT); F._tree = null;

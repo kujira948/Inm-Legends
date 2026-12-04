@@ -417,7 +417,7 @@ R8-main/
   - 7日間 = 今 − 8日前の終わり（記録がない日はその前の記録・なければいちばん古い記録）。`diff` = 昨日の7日間からの差（home.js の `diffNode` で ▲▼＝）。`week` は前のまま。プロフィールの点は「これまでの点」。
 - **キングの中ボス・ボス**（td.js）: `BOSS_SK`（👻 ghost・🎲 shift・💥 smash・🏃 dash・💚 heal）。`bossSkills(t, w)` でウェーブごとに決まる（ボス: 10は2つ・20は3つ・30は5つ／親衛隊長は1つ・20から2つ）。`spawn` で `e.sk`・`e.skT`、`bossAct` で1回に1つ。
   - 👻 `e.ghostT` の間は `hit`・`damage`・ねらう（`canHit`）・毒が効かない。💥 は `e.smash = { tw, t }` でためてから `smashUnit`（★2以上は★が1つへる・★1はこわれる）。協力では `en` に flags 8・16・`sk`・`smash` をのせる。
-- **農園の転生のむずかしさ**（idle.js）: 必要な量 ×`hardMul(j)` = `1 + HARD[j] × 回数²`（`HARD = [0.05, 0.1, 0.2, 0.3, 0.5, 0.5]`・回数は `s[PRES[j].cnt]`）。`rebBase`・`tenchiBase`・`gainOf`・`nextNeed`・`earsRaw` に入っている。段の画面に「📈 むずかしさ ×○」。
+- **農園の転生のむずかしさ**（idle.js）: 段が上がるほど基礎の必要な量が ×`hardMul(j)` = `HARD[j]` = (段の数)²（`HARD = [1, 4, 9, 16, 25, 36]`・放物線）。何回しても変わらない。`rebBase`・`tenchiBase`・`soushiBase`・`gainOf`・`nextNeed`・`earsRaw` に入っている。段の画面に「📈 むずかしさ ×○」。
 
 ### ③-66 農園の作り直し: 転生6段・強化20こずつ・スキル6つの道・実績200・研究20こ（2026-12-04）
 - **転生の強化**（idle.js の `LAYERS`・`ORDER = S E G U D L`）: 6つの段に20こずつ。どれも何回でも買える（値段 `ceil(base × gr^Lv)`・`buyLay('S:sd_sun')`）。前の 種もみの木・大樹・黄金の木・星の木・宇宙の木・無限強化（`perks` `eperks` `sperks` `uperks` と前の `infS`〜`infU`）はなくした。

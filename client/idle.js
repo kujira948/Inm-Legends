@@ -308,8 +308,9 @@
     ];
     const RUN_KEYS = ['rice', 'total', 'owned', 'ups', 'clickUps', 'rup'];
     const REB_BASE = 1e10, TEN_BASE = 100, SOU_BASE = 50; // 転生・天地返し・創世に必要な量（1回目）
-    // 📈 むずかしさ（2026-12-04）: その段をした回数 n で、必要な量が ×(1 + HARD × n²) になる（放物線）。転生 → 特異点の順
-    const HARD = [0.05, 0.1, 0.2, 0.3, 0.5, 0.5];
+    // 📈 むずかしさ（2026-12-04）: 段が上がるほど、基礎の必要な量が ×(段の数)²（放物線）。転生 ×1・天地返し ×4・創世 ×9・新宇宙 ×16・次元越え ×25・特異点 ×36
+    //   何回しても必要な量は同じ（回数では上がらない）
+    const HARD = [1, 4, 9, 16, 25, 36];
     const TEN_NEED = 1000; // 🌌 天地返しは、種もみを合わせて1000から（2026-12-02: 前は100からで、転生からすぐだったので遠くした。1000で稲穂5つ）
     // 🪐 新宇宙: 宇宙のかけら = √(この回の星の宝石 ÷ COS_BASE)
     // 🌀 次元越え・🕳 特異点（2026-12-04）は とてもむずかしい: 3乗根・必要な量がとても多い。次元越えは新宇宙10回・特異点は次元越え5回から
@@ -481,7 +482,7 @@
         canReb() { return !this.s.chal || this.tierOf() !== 'r'; },
         canTen() { return !this.s.chal || this.tierOf() === 's'; },
         rebBase() { return REB_BASE * this.hardMul(0); },
-        hardMul(j) { const n = this.s[PRES[j].cnt] || 0; return 1 + HARD[j] * n * n; },
+        hardMul(j) { return HARD[j]; },
         leaves() { return leafW().n; },
         // 取った実績の分の葉をもらう（もらった数を返す）
         grantLeaves() {
@@ -1158,7 +1159,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                 txt = !can ? (s.chal ? 'チャレンジ中はできません' : '🔒 まだ使えません') : gain > 0 ? `${Pj.icon} ${Pj.name}（${D.name} +${fmt(gain)}）` : `${Pj.name}には、${F.name}をもっと集める（今 ${fmt(A)} / ${fmt(this.nextNeed(j))}）`;
             }
             head.appendChild(mk('div', 'if-ten-need', need));
-            { const n = s[Pj.cnt] || 0, hm = this.hardMul(j), nx = 1 + HARD[j] * (n + 1) * (n + 1); const e = mk('div', 'if-ten-need if-hard', `📈 むずかしさ ×${fmt(Math.round(hm * 100) / 100)}（${Pj.name}するたびに上がる: 1 + ${HARD[j]} × 回数²。次は ×${fmt(Math.round(nx * 100) / 100)}）`); e.dataset.hard = j; head.appendChild(e); }
+            { const e = mk('div', 'if-ten-need if-hard', `📈 むずかしさ ×${HARD[j]}（段が上がるほど むずかしい: 段の数²。${Pj.name}を何回しても変わらない）`); e.dataset.hard = j; head.appendChild(e); }
             const rb = mk('button', 'bg-big ' + ['if-rebirth', 'if-tenchi', 'if-sousei', 'if-cosmos', 'if-cosmos', 'if-cosmos'][j], txt); rb.id = Pj.btn; rb.dataset.pres = j; rb.disabled = !(gain > 0 && can);
             P.append(head, rb, mk('div', 'if-sub', D.title + (this.layerOff(T) ? '　⛔ チャレンジのしばりで、今は力がない' : '')));
             const g = mk('div', 'if-tree');
