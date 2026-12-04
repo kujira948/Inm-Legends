@@ -474,10 +474,26 @@ module.exports = async function browserTest() {
                 // 建てるものを持ったまま押しても同じ
                 C.place('box', spot[0], spot[1]); const site2 = C.bAt(spot[0], spot[1]); C.setTool('box'); C.tap(...scr(spot[0] + 0.5, spot[1] + 0.5)); out.askTool = !C.el.dialog.hidden && st.blds.includes(site2);
                 C.el.dbody.querySelectorAll('button')[1].click(); out.keep = st.blds.includes(site2); C.setTool(null);
+                // 📍 移動: 着いたら自動にもどる・「そこで待つ」は待つ（2026-12-04）
+                st.ppl.forEach(q => { q.hp = C.maxHp(q); }); C.order(a, { k: 'move', x: g[0], y: g[1] }); st.t = 10; C.step(25); out.release = !a.cmd;
+                C.order(a, { k: 'move', x: g[0], y: g[1], stay: true }); st.t = 10; C.step(25); out.stay = !!a.cmd && a.cmd.k === 'hold'; C.order(a, null);
+                // ⬆🗑 ドラッグで囲むと、まとめてグレードアップ・こわす
+                const walls = []; for (let r = 4; r < 16 && walls.length < 3; r++) for (let d = 0; d < 16 && walls.length < 3; d++) { const x = Math.floor(c.x + Math.cos(d * 0.4) * r), y = Math.floor(c.y + Math.sin(d * 0.4) * r); if (C.place('wall', x, y) === '') { const w = C.bAt(x, y); w.done = true; w.hp = w.maxHp; walls.push(w); } } C.rebuildOcc();
+                const xs = walls.map(w => w.x), ys = walls.map(w => w.y), A0 = scr(Math.min(...xs) + 0.1, Math.min(...ys) + 0.1), A1 = scr(Math.max(...xs) + 0.9, Math.max(...ys) + 0.9);
+                C.setTool('up'); C.areaTool(A0, A1); out.areaUp = walls.every(w => w.up && w.up.to === 'swall');
+                C.setTool('del'); C.areaTool(A0, A1); out.areaAsk = !C.el.dialog.hidden && /こわす/.test(C.el.dbody.textContent) && walls.every(w => st.blds.includes(w));
+                C.el.dbody.querySelector('button').click(); out.areaDel = walls.every(w => !st.blds.includes(w)); C.setTool(null);
+                // 🔧 製造: みんなの装備の数・つくる数を決める
+                let bench = st.blds.find(q => q.type === 'bench'); if (!bench) { for (let r = 3; r < 14 && !bench; r++) for (let d = 0; d < 12 && !bench; d++) { const x = Math.floor(c.x + Math.cos(d) * r), y = Math.floor(c.y + Math.sin(d) * r); if (C.place('bench', x, y) === '') bench = C.bAt(x, y); } bench.done = true; C.rebuildOcc(); }
+                bench.q = []; C.tab = 'prod'; C._qty = {}; C._pk = ''; C.renderPanel(); const P = C.el.panel;
+                out.eqsum = !!P.querySelector('.cl-eqrow[data-slot="weapon"] [data-item="wsword"]') && /👤2/.test(P.querySelector('.cl-eqrow[data-slot="weapon"] [data-item="wsword"]').textContent);
+                const card = P.querySelector('.cl-rc[data-rc="spick"]'); card.querySelector('[data-q="+"]').click(); C.el.panel.querySelector('.cl-rc[data-rc="spick"] [data-q="+10"]').click();
+                const card2 = C.el.panel.querySelector('.cl-rc[data-rc="spick"]'); out.qtyShow = /12こ/.test(card2.querySelector('[data-q="go"]').textContent) && /👤つけている/.test(card2.textContent);
+                card2.querySelector('[data-q="go"]').click(); const qq = bench.q.find(x => x.r === 'spick'); out.qty = !!qq && qq.n === 12; bench.q = []; C.tab = null; C.renderPanel();
                 C.sel = { p: a.id }; C.tab = 'sel'; C.renderPanel(); const rb = C.el.panel.querySelector('[data-cmd="sleep"]'); out.btn = !!rb && /休憩/.test(rb.textContent) && !rb.disabled;
                 C.close(); return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人を選んで押すだけで指示（木 → とる・地面 → 行く・みんなでも）・帯の 🔁 自動・もう一度押すと選ぶのをやめる・🛏 休憩はいつでも（その場でも・満タンで仕事へ・敵が来たら起きる）・🩹 自動で休憩・人の一覧の HPバーと持ちもの・建築予定地を押すと やめられる・移動は着いたら自動にもどる・まとめてグレードアップ／こわす・製造でみんなの装備の数とつくる数 ' + r);
         }
         {   // 🏕 いなむ～（2026-12-04）: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる（サイト全体）
             const r = await A(`(async () => { try {
@@ -485,7 +501,7 @@ module.exports = async function browserTest() {
                 const free = (x, y) => { for (let k = 0; k < 7; k++) if (!C.walk(x + k, y) || st.ter[y * 96 + x + k] === 2) return false; return true; };
                 let s = null; for (let y = c.y - 14; y < c.y + 14 && !s; y++) for (let x = c.x - 14; x < c.x + 14 && !s; x++) if (free(x, y)) s = [x, y];
                 const [x, y] = s, [a, b] = st.ppl; a.x = x + 0.5; a.y = y + 0.5; b.x = x + 6.5; b.y = y + 0.5;
-                C.order(a, { k: 'move', x: x + 6, y }); C.order(b, { k: 'move', x, y }); C.step(15, 1 / 60);
+                C.order(a, { k: 'move', x: x + 6, y, stay: true }); C.order(b, { k: 'move', x, y, stay: true }); C.step(15, 1 / 60);
                 out.pass = Math.floor(a.x) === x + 6 && Math.floor(b.x) === x;
                 // 6人が同じマスへ・十字にすれちがう → 最後はみんな止まる（まわりをぐるぐる回らない）
                 while (st.ppl.length < 6) { st.coin += 9999; C.hire(); }
@@ -493,8 +509,8 @@ module.exports = async function browserTest() {
                 let sq = null; for (let yy = c.y - 20; yy < c.y + 20 && !sq; yy++) for (let xx = c.x - 20; xx < c.x + 20 && !sq; xx++) if (ok9(xx, yy)) sq = [xx, yy];
                 const calm = () => { const P0 = st.ppl.map(q => [q.x, q.y]); let w = 0; for (let k = 0; k < 120; k++) { const P1 = st.ppl.map(q => [q.x, q.y]); C.update(1 / 60); st.ppl.forEach((q, i) => w = Math.max(w, Math.hypot(q.x - P1[i][0], q.y - P1[i][1]))); } return w < 0.01 && st.ppl.every(q => !q.path || !q.path.length); };
                 if (sq) { const [X, Y] = sq; st.ppl.forEach(q => { q.job = null; q.path = null; q.cmd = null; });
-                    st.ppl.forEach((q, i) => { q.x = X + (i % 3) * 4 + 0.5; q.y = Y + Math.floor(i / 3) * 8 + 0.5; C.order(q, { k: 'move', x: X + 4, y: Y + 4 }); }); C.step(12, 1 / 60); out.crowd = calm();
-                    const dirs = [[0, 4, 8, 4], [8, 4, 0, 4], [4, 0, 4, 8], [4, 8, 4, 0]]; st.ppl.slice(0, 4).forEach((q, i) => { const d = dirs[i]; q.x = X + d[0] + 0.5; q.y = Y + d[1] + 0.5; C.order(q, { k: 'move', x: X + d[2], y: Y + d[3] }); });
+                    st.ppl.forEach((q, i) => { q.x = X + (i % 3) * 4 + 0.5; q.y = Y + Math.floor(i / 3) * 8 + 0.5; C.order(q, { k: 'move', x: X + 4, y: Y + 4, stay: true }); }); C.step(12, 1 / 60); out.crowd = calm();
+                    const dirs = [[0, 4, 8, 4], [8, 4, 0, 4], [4, 0, 4, 8], [4, 8, 4, 0]]; st.ppl.slice(0, 4).forEach((q, i) => { const d = dirs[i]; q.x = X + d[0] + 0.5; q.y = Y + d[1] + 0.5; C.order(q, { k: 'move', x: X + d[2], y: Y + d[3], stay: true }); });
                     st.ppl.slice(4).forEach((q, i) => { q.x = X + 1.5 + i; q.y = Y + 1.5; C.order(q, null); q.job = { k: 'idle' }; q.path = null; }); C.step(12, 1 / 60);
                     out.cross = st.ppl.slice(0, 4).every((q, i) => Math.floor(q.x) === X + dirs[i][2] && Math.floor(q.y) === Y + dirs[i][3]); }
                 // ボタン: 押す → 画面が作り直される → はなす
