@@ -122,7 +122,7 @@ function weekId(t = Date.now()) { const d = new Date(t + 9 * 3600 * 1000); const
 //   2026-12-01: 「ほかのゲーム」をブロック・リズムに分けた（点はゲームごとに持っているので、計算は変わらない）
 //   🙈 ランキングに出さない人: 権限のある人（管理者・副管理者・モデレーター）・テストアカウント。管理者が人ごとに「出す・出さない」を決められる（d.rankShow）
 const SCORE_VER = 2;
-const SCORE_GENRES = { inamu: ['king', 'farm', 'colony'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'] }; // 🥤 いなむーレジェンズは遊べなくした（2026-12-02）。前の点は dropInamu で引く
+const SCORE_GENRES = { inamu: ['king', 'farm', 'colony'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'], deep: ['deep'] }; // 🥤 いなむーレジェンズは遊べなくした（2026-12-02）。前の点は dropInamu で引く
 const RANK_KINDS = ['all'].concat(Object.keys(SCORE_GENRES).map(g => 'g:' + g));
 function rankHidden(t, d) {
     if (!d) return true;
@@ -219,7 +219,7 @@ app.use(compression());
 //   index.html の中の main.js などに ?v=番号 を付けて配る → 古いファイルと新しいファイルがまざらない
 //   sw.js（サービスワーカー）にも同じ番号を入れて配る → 更新すると、端末に覚えたファイルも入れかわる
 const CLIENT_DIR = path.join(__dirname, '../client');
-const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'colony.js', 'rhythm.js', 'rhythm-edit.js', 'hub.js', 'dm.js', 'coach.js', 'guide.js', 'music-scores.js', 'music.js', 'account.js', 'meta.js', 'home.js', 'icons.js', 'skins.js', 'debug.js', 'afk.js'];
+const VERSIONED_ASSETS = ['styles.css', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'colony.js', 'deep.js', 'rhythm.js', 'rhythm-edit.js', 'hub.js', 'dm.js', 'coach.js', 'guide.js', 'music-scores.js', 'music.js', 'account.js', 'meta.js', 'home.js', 'icons.js', 'skins.js', 'debug.js', 'afk.js'];
 const readClient = f => { try { return fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8'); } catch (e) { return ''; } };
 const CLIENT_VERSION = crypto.createHash('sha1')
     .update(VERSIONED_ASSETS.concat(['index.html', 'sw.js', 'manifest.webmanifest']).map(readClient).join('\n'))
@@ -279,7 +279,7 @@ const ACTIVITY_JP = {
     'mahjong-menu': '麻雀の準備', 'mahjong-cpu': '麻雀（CPU）', 'mahjong-local': '麻雀（交代）',
     'reversi-menu': 'リバーシの準備', 'reversi-cpu': 'リバーシ（CPU）', 'reversi-local': 'リバーシ（交代）',
     'block-menu': '落ちものパズルの準備', 'block-solo': '落ちものパズル（ひとり）', 'block-cpu': '落ちものパズル（CPU）',
-    td: 'キングディフェンス', idle: 'いなむー農園', rhythm: 'リズム', colony: 'いなむ～'
+    td: 'キングディフェンス', idle: 'いなむー農園', rhythm: 'リズム', colony: 'いなむ～', deep: '灯の底'
 };
 function playerActivity(ws) {
     if (ws.roomId && rooms.has(ws.roomId)) return ws.inamuKind === 'room' ? 'いなむー 部屋の対戦' : ws.inamuKind === 'event' ? 'いなむー イベント戦' : 'いなむー レート戦';

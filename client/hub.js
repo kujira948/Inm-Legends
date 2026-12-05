@@ -46,7 +46,7 @@
         // 🥤 いなむーレジェンズは重いので遊べなくした（2026-12-02）。GAMES.inamu・記録・コードはデータとして残す（hidden）
         { name: '🏰 いなむー系', items: ['king', 'farm', 'colony'] },
         { name: '🎲 テーブルの世界', items: ['shogi', 'chess', 'mahjong', 'reversi'] },
-        { name: '🌍 ほかの世界', items: ['block', 'rhythm'] }
+        { name: '🌍 ほかの世界', items: ['block', 'rhythm', 'deep'] }
     ];
     const GAMES = {
         inamu: { hidden: true,
@@ -123,6 +123,14 @@
                 ['🎓 チュートリアル', 'btn-teal', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('チュートリアルは新しいマップで始めます（今のマップは消えます）。')) return; Colony.tutorial(true); }]],
             howto: '💎コアを守る世界。💰お金で人を雇い、木・繊維・石・石炭・鉄などを集めてもらう。アイテムはコア（100こ）と収納箱（50こ）にしまい、建てる・作る・研究するときは人が運んで使う。売ってお金にして、もっと人を雇おう。夜はモンスターが来る。人を押すと指示・装備・持ちものが見られる。',
             records: () => window.Colony && Colony.homeRecords ? Colony.homeRecords() : []
+        },
+        deep: {
+            icon: '🕯', name: '灯の底', sub: '暗い地下の国を細い剣で進む。パリィ・回避・ふいうちでたたかい、たましいで武器や力を集める', color: '#8fb4ff',
+            buttons: [['▶ 出発する', 'btn-gold', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.start(); } }],
+                ['🔓 ひらく', 'btn-purple', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openUnlock(); } }],
+                ['📖 たたかい方', 'btn-blue', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openHowto(); } }]],
+            howto: '← → で動く、↑/スペースでとぶ、Z さす、X パリィ（攻撃に合わせるとはじいてすきを作る・弾ははね返る）、C 回避（すりぬける・ぎりぎりで見切り）。敵の後ろからさすと ふいうち ×3。たおした敵のたましいで Lv が上がり、自動でたたかう武器や力を選べる。10分で来る底の主をたおすと夜明け。スマホは画面のボタン（横向きがおすすめ）。',
+            records: () => window.DeepWorld ? DeepWorld.homeRecords() : []
         },
         block: {
             icon: '🟦', name: 'ブロック', sub: 'ブロックを並べて消す、落ちものパズル', color: '#5fd8ff',

@@ -145,7 +145,7 @@ module.exports = async function browserTest() {
             const btns = [...document.querySelectorAll('#home-btns .home-big-btn')]; if (btns.length !== 4 || !document.querySelector('#home-btns .hb-guide') || !document.querySelector('#top-right .tr-fb') || document.querySelector('#top-right .tr-ach').textContent.includes('実績')) return false;
             const wait = () => new Promise(r => setTimeout(r, 400));
             btns[2].click(); await wait(); const pop = document.getElementById('hub-popup');
-            const rank = !pop.classList.contains('hidden') && pop.querySelectorAll('.rank-tabs button').length === 5 && !!pop.querySelector('.rank-list');
+            const rank = !pop.classList.contains('hidden') && pop.querySelectorAll('.rank-tabs button').length === 6 && !!pop.querySelector('.rank-list');
             pop.querySelector('.rank-tabs button:nth-child(3)').click(); await wait(); const genre = Home.rankKind === 'g:table' && !!Home.rankData['g:table'];
             Home.rankKind = 'all'; pop.classList.add('hidden');
             document.querySelector('#home-btns .hb-news').click(); await wait(); const news = !!pop.querySelector('.news-list') && !pop.querySelector('.news-guide') && !document.querySelector('#home-btns .hb-badge'); pop.classList.add('hidden');
@@ -239,7 +239,7 @@ module.exports = async function browserTest() {
                 const ev = (t, o) => li.dispatchEvent(new PointerEvent(t, Object.assign({ pointerType: 'touch', bubbles: true }, o || {})));
                 ev('pointerdown'); ev('pointerup'); li.click(); await new Promise(r => setTimeout(r, 500));
                 const pop = document.getElementById('hub-popup');
-                const out = { show: !pop.classList.contains('hidden') && pop.dataset.kind === 'profile' && !!pop.querySelector('.prof-name') && pop.querySelectorAll('.prof-game:not(.prof-home)').length === 9 && !!pop.querySelector('.prof-home') && !!pop.querySelector('.prof-dm'), dm: !DM.isOpen() };
+                const out = { show: !pop.classList.contains('hidden') && pop.dataset.kind === 'profile' && !!pop.querySelector('.prof-name') && pop.querySelectorAll('.prof-game:not(.prof-home)').length === 10 && !!pop.querySelector('.prof-home') && !!pop.querySelector('.prof-dm'), dm: !DM.isOpen() };
                 pop.classList.add('hidden');
                 ev('pointerdown'); await new Promise(r => setTimeout(r, 650)); ev('pointerup'); li.click();
                 out.longOpen = DM.isOpen() && !!DM.cur; DM.close();
@@ -812,6 +812,47 @@ module.exports = async function browserTest() {
             ok(r.ach, '農園: むずかしい実績が100個ふえ、★の数が決まっている');
             ok(r.sousei, '農園: 創世（3段目の転生）で星の宝石がもらえ、研究は残る');
             ok(r.gold, '農園: シークレットキメラは1.6倍の速さで、ランダムな高さを横切る');
+        }
+        // 🕯 灯の底（2026-12-05 その5）: ふいうち・パリィ・回避・たましいで Lv アップ・ひらく・記録
+        {
+            const r = await A(`(() => { try { const W = DeepWorld, out = {}; const keep = localStorage.getItem('inamu_deep'), prevHub = Hub.current; localStorage.removeItem('inamu_deep'); W._d = null;
+                W.open(); out.open = W.isOpen() && !document.getElementById('dp-menu').hidden && document.getElementById('dp-rec').textContent.includes('出発 0回');
+                W.start(); const g = W.g, p = g.p; W.stop(); g.spawnT = 1e9;
+                const hit = (e, face) => { e.hp = 9999; e.face = face; e.stun = e.stun || 0; p.atkHit = new Set(); W.thrust(); return 9999 - e.hp; };
+                const e1 = W.addFoe('crawl', p.x + 40); g.foes = [e1]; e1.x = p.x + 40; p.face = 1;
+                const front = hit(e1, -1), back = hit(e1, 1); out.back = front === 12 && back === 36 && g.backs === 1;
+                p.parryT = 0.2; const rp = W.incoming(e1, 1); out.parry = rp === 'parry' && e1.stun > 1 && p.hp === p.maxHp && g.parries === 1;
+                out.stun = hit(e1, -1) === 24 && hit(e1, 1) === 24; e1.stun = 0;
+                const o = { foe: true, x: p.x + 5, y: p.y - 20, vx: -200, vy: 0, r: 6, life: 3 }; g.orbs = [o]; p.parryT = 0.2; p.parryCD = 0; W.updateOrbs(0.001); out.reflect = !o.foe && o.vx > 0 && g.parries === 2;
+                p.inv = 0; p.parryT = 0; p.dodgeT = 0.2; p.mikiriShown = false; const hp0 = p.hp; out.dodge = W.incoming(e1, 1) === 'dodge' && p.hp === hp0 && p.mikiri > 0 && g.mikiris === 1;
+                out.mikiri = hit(e1, -1) === 24 && p.mikiri === 0;
+                p.dodgeT = 0; p.inv = 0; p.dodgeCD = 0; out.hurt = W.incoming(e1, 1) === 'hit' && p.hp === hp0 - 1;
+                const s1 = W.addFoe('shell', p.x + 40); g.foes = [s1]; s1.x = p.x + 40; out.shell = hit(s1, -1) <= 2 && hit(s1, 1) === 36;
+                g.foes = []; g.gems = [{ x: p.x, y: p.y - 30, v: 5 }]; W.updateGems(0.016); out.lv = g.lv === 2 && g.pending === 1;
+                const ids = new Set(); for (let i = 0; i < 60; i++) W.choices().forEach(c => ids.add(c.id)); out.free = [...ids].sort().join() === 'magnet,might,needle,orbit,vigor';
+                W.levelUp(); out.choose = !!g.choose && g.choose.length === 3 && document.querySelectorAll('#dp-dialog .dp-card').length === 3 && !document.getElementById('dp-dialog').hidden;
+                const c0 = g.choose[0]; document.querySelector('#dp-dialog .dp-card').click(); out.pick = !g.choose && document.getElementById('dp-dialog').hidden && ((c0.type === 'w' ? g.weapons : g.passives)[c0.id] === 1);
+                g.weapons = { orbit: 5, needle: 5 }; g.passives = { might: 5, vigor: 5, magnet: 5 }; out.full = W.choices().map(c => c.type).join() === 'heal,ember';
+                g.weapons = { needle: 1 }; g.wcd = {}; const e2 = W.addFoe('crawl', p.x + 200); g.foes = [e2]; e2.x = p.x + 200; e2.hp = e2.max = 9999; for (let i = 0; i < 60; i++) W.updateWeapons(0.016); out.weapon = e2.hp < 9999;
+                g.t = 200; g.kills = 12; W.finish(false); const d = JSON.parse(localStorage.getItem('inamu_deep')), G = Meta.G('deep');
+                out.finish = d.runs === 1 && d.ember > 0 && d.best === 200 && d.kills === 12 && G.played >= 1 && G.parries >= 2 && G.backs >= 1 && document.getElementById('dp-dialog').textContent.includes('灯が消えた');
+                const got = id => !!(Meta.list('deep').find(a => a.id === id) || {}).got; out.ach = Meta.list('deep').length === 20 && got('play1') && got('parry1') && got('back1') && Meta.GAME_ORDER.includes('deep');
+                W.toMenu(); d.ember = 100; localStorage.setItem('inamu_deep', JSON.stringify(d)); W._d = null; W.openUnlock();
+                const card = [...document.querySelectorAll('#dp-dialog .dp-card')].find(b => b.textContent.includes('地走り')); card.click();
+                out.unlock = W.unlocked('quake') && W.data().ember === 70 && JSON.parse(localStorage.getItem('inamu_deep')).unl.quake === 1 && !W.unlocked('star');
+                W.start(); W.stop(); const ids2 = new Set(); for (let i = 0; i < 80; i++) W.choices().forEach(c => ids2.add(c.id)); out.unlockPick = ids2.has('quake') && !ids2.has('star');
+                W.close(); out.close = !W.isOpen() && !W.g;
+                Hub.select('deep'); out.hub = [...document.querySelectorAll('#game-home .hub-btn')].map(b => b.textContent).join('|') === '▶ 出発する|🔓 ひらく|📖 たたかい方' && document.getElementById('hub-recbox').textContent.includes('灯のかけら');
+                document.querySelector('#game-home .hub-btn').click(); out.hubGo = W.isOpen() && !!W.g && !document.getElementById('dp-game').hidden; W.stop(); W.g.over = true; W.close();
+                if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null; Hub.select(prevHub);
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            const o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.open && o.back && o.shell, '灯の底: 後ろからさすと ふいうち ×3（こうらむしは前からほとんど効かない） ' + r);
+            ok(o.parry && o.stun && o.reflect, '灯の底: パリィで敵にすき（×2）・弾ははね返る ' + r);
+            ok(o.dodge && o.mikiri && o.hurt, '灯の底: 回避中は当たらず「見切り」（次のさす ×2）・ふつうは当たる ' + r);
+            ok(o.lv && o.free && o.choose && o.pick && o.full && o.weapon, '灯の底: たましいで Lv アップ → 3つから1つ選ぶ・武器が自動でたたかう ' + r);
+            ok(o.finish && o.ach && o.unlock && o.unlockPick, '灯の底: 終わると灯のかけら・記録・実績／🔓 ひらく と選べるものがふえる ' + r);
+            ok(o.close && o.hub && o.hubGo, '灯の底: ホームのボタンから出発できる ' + r);
         }
         // 🌟 スター: 実績（★で数がちがう）・デイリーミッション・農園のスキルツリー・キングのシークレットガチャ
         {

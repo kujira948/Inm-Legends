@@ -9,7 +9,7 @@
     const popup = () => document.getElementById('hub-popup');
     const popupOpen = kind => { const m = popup(); return !!(m && !m.classList.contains('hidden') && (!kind || m.dataset.kind === kind || (kind === 'daily' && m.querySelector('.daily-box')))); };
     const closePopup = () => { const m = popup(); if (m) m.classList.add('hidden'); };
-    const GAMES_OPEN = ['BoardGames', 'Mahjong', 'Reversi', 'BlockGame', 'TowerDefense', 'IdleFarm', 'RhythmGame', 'Colony'];
+    const GAMES_OPEN = ['BoardGames', 'Mahjong', 'Reversi', 'BlockGame', 'TowerDefense', 'IdleFarm', 'RhythmGame', 'Colony', 'DeepWorld'];
 
     const Guide = {
         // ホームにもどしてから始める（ゲームの画面・ポップアップ・チャットをとじる）

@@ -24,9 +24,9 @@
     const starOf = a => (/^farm:/.test(a.key) ? FARM_STARS : TIER_STARS)[a.tier];
     const TIER_SCORE = [0, 10, 30, 80, 200];
     const SCORE_VER = 2; // 点の計算を変えたら上げる（サーバーは前の版の点を0にもどす）
-    const GENRE_GAMES = { inamu: ['king', 'farm', 'colony'], table: ['shogi', 'chess', 'mahjong', 'reversi'], other: ['block', 'rhythm'] }; // 🥤 いなむーレジェンズは遊べなくした（2026-12-02・記録は残す）
-    const GAME_NAMES = { inamu: '🥤 いなむーレジェンズ', king: '🏰 キングディフェンス', farm: '🌾 いなむー農園', colony: '🏕 いなむ～', shogi: '☗ 将棋', chess: '♟ チェス', mahjong: '🀄 麻雀', reversi: '⚫ リバーシ', block: '🟦 ブロック', rhythm: '🎵 リズム' };
-    const GAME_ORDER = ['king', 'farm', 'colony', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'];
+    const GENRE_GAMES = { inamu: ['king', 'farm', 'colony'], table: ['shogi', 'chess', 'mahjong', 'reversi'], other: ['block', 'rhythm', 'deep'] }; // 🥤 いなむーレジェンズは遊べなくした（2026-12-02・記録は残す）
+    const GAME_NAMES = { inamu: '🥤 いなむーレジェンズ', king: '🏰 キングディフェンス', farm: '🌾 いなむー農園', colony: '🏕 いなむ～', shogi: '☗ 将棋', chess: '♟ チェス', mahjong: '🀄 麻雀', reversi: '⚫ リバーシ', block: '🟦 ブロック', rhythm: '🎵 リズム' , deep: '🕯 灯の底' };
+    const GAME_ORDER = ['king', 'farm', 'colony', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm', 'deep'];
     const jstDate = (t) => new Date((t || Date.now()) + 9 * 3600 * 1000);
     const today = () => jstDate().toISOString().slice(0, 10);
     // 週（月曜はじまり・日本時間）
@@ -87,6 +87,29 @@
     ];
     const SONG5 = ['march', 'cola', 'secret', 'matsuri', 'neon'];
     const ACH_NEW = {
+        // 🕯 灯の底（2026-12-05）
+        deep: [
+            ['play1', 'はじめての灯', '1回出発する', 1, G => G.played >= 1],
+            ['play10', '底へ通う', '10回出発する', 1, G => G.played >= 10],
+            ['play50', '灯もりの日々', '50回出発する', 3, G => G.played >= 50],
+            ['min3', '三分の灯', '1回で3分たえる', 1, G => G.bestSec >= 180],
+            ['min5', '番人の前', '1回で5分たえる', 2, G => G.bestSec >= 300],
+            ['boss1', '番人たおし', '大あごの番人をたおす', 2, G => G.bosses >= 1],
+            ['clear1', '夜明け', '底の主をたおして夜明けにたどりつく', 3, G => G.clears >= 1],
+            ['clear5', '夜明けの常連', '夜明けに5回たどりつく', 4, G => G.clears >= 5],
+            ['parry1', 'はじめてのパリィ', 'パリィを決める', 1, G => G.parries >= 1],
+            ['parry100', '受け流しの達人', 'パリィを合わせて100回', 2, G => G.parries >= 100],
+            ['parry1000', '受け流しの神', 'パリィを合わせて1000回', 4, G => G.parries >= 1000],
+            ['back1', 'ふいうち', '後ろからさす', 1, G => G.backs >= 1],
+            ['back300', '影の刃', 'ふいうちを合わせて300回', 3, G => G.backs >= 300],
+            ['mikiri50', '見切りの達人', '見切りを合わせて50回', 2, G => G.mikiri >= 50],
+            ['kill500', '地底の狩人', 'むしを合わせて500ひきたおす', 1, G => G.kills >= 500],
+            ['kill5000', '地底の掃除屋', 'むしを合わせて5000ひきたおす', 3, G => G.kills >= 5000],
+            ['lv20', 'Lv20', '1回で Lv20 になる', 2, G => G.bestLv >= 20],
+            ['lv40', 'Lv40', '1回で Lv40 になる', 3, G => G.bestLv >= 40],
+            ['parry20', '受け流しの夜', '1回で20回パリィする', 2, G => G.bestParry >= 20],
+            ['unlockAll', 'すべての灯', '🔓 ひらく の武器・力を全部ひらく', 4, G => G.unlockAll]
+        ],
         // 🏕 いなむ～（2026-12-02）: bestDays は1つのマップで守りきった夜の多さ。ほかは1つのマップでの数（いちばん多いとき）
         colony: [
             ['night1', 'はじめての夜', '夜を1回守りきる', 1, G => G.bestDays >= 1],
@@ -348,6 +371,10 @@
                 } else { G.streak = 0; if (!d.draw) inc(G, 'losses'); }
             }
         },
+        deep: {
+            result(G, d) { inc(G, 'played'); inc(G, 'totalSec', d.sec || 0); inc(G, 'kills', d.kills || 0); inc(G, 'parries', d.parries || 0); inc(G, 'backs', d.backs || 0); inc(G, 'mikiri', d.mikiri || 0); inc(G, 'bosses', d.boss || 0); if (d.clear) inc(G, 'clears'); mx(G, 'bestSec', d.sec || 0); mx(G, 'bestLv', d.lv || 0); mx(G, 'bestParry', d.parries || 0); },
+            unlock(G, d) { if (d.all) G.unlockAll = 1; }
+        },
         colony: {
             result(G, d) { if (d.night) { inc(G, 'nights'); mx(G, 'bestDays', d.days || 0); mx(G, 'maxPpl', d.ppl || 0); } if (d.over) { inc(G, 'games'); mx(G, 'bestDays', d.days || 0); } },
             stat(G, d) { ['ppl', 'built', 'kills', 'research', 'crafted', 'sold', 'boss'].forEach(k => mx(G, k === 'ppl' ? 'maxPpl' : k, d[k] || 0)); }
@@ -418,6 +445,8 @@
         { id: 'online', text: '🌐 オンラインでだれかと遊ぶ', target: 1, reward: 20, on: (g, t, d) => t === 'result' && d.mode === 'online' ? 1 : 0 },
         { id: 'ach', text: '🏅 実績を1つ解除する', target: 1, reward: 20, on: (g, t) => t === 'ach' ? 1 : 0 },
         { id: 'cl_night', text: '🏕 いなむ～で夜を1回守る', target: 1, reward: 20, on: (g, t, d) => g === 'colony' && t === 'result' && d.night ? 1 : 0 },
+        { id: 'dp_play', text: '🕯 灯の底に2回出発する', target: 2, reward: 10, on: (g, t) => g === 'deep' && t === 'result' ? 1 : 0 },
+        { id: 'dp_parry', text: '🕯 灯の底で合わせて10回パリィする', target: 10, reward: 20, on: (g, t, d) => g === 'deep' && t === 'result' ? d.parries || 0 : 0 },
         { id: 'bk_ultra', text: '🟦 ブロックのウルトラを最後まで遊ぶ', target: 1, reward: 15, on: (g, t, d) => g === 'block' && t === 'result' && d.mode === 'ultra' && d.done ? 1 : 0 }
     ];
     const DAILY_N = 12, DAILY_BONUS = 150, DAILY_BONUS_COINS = 400; // 2026-12-03: デイリー12＋ウィークリー8＝20こ
@@ -438,6 +467,7 @@
         { id: 'w_online', text: '🌐 オンラインでだれかと5回遊ぶ', target: 5, reward: 60, on: (g, t, d) => t === 'result' && d.mode === 'online' ? 1 : 0 },
         { id: 'w_ach', text: '🏅 実績を5つ解除する', target: 5, reward: 60, on: (g, t) => t === 'ach' ? 1 : 0 },
         { id: 'w_cl_night', text: '🏕 いなむ～で夜を5回守る', target: 5, reward: 60, on: (g, t, d) => g === 'colony' && t === 'result' && d.night ? 1 : 0 },
+        { id: 'w_dp_boss', text: '🕯 灯の底で大あごの番人をたおす', target: 1, reward: 60, on: (g, t, d) => g === 'deep' && t === 'result' ? d.boss || 0 : 0 },
         { id: 'w_daily3', text: '📅 デイリーミッションを3日、全部クリアする', target: 3, reward: 80, on: (g, t) => t === 'dailyBonus' ? 1 : 0 }
     ];
     const WEEKLY_N = 8, WEEKLY_BONUS = 1000, WEEKLY_BONUS_COINS = 4000; // ウィークリーを全部クリアのごほうびを大きく
@@ -588,7 +618,7 @@
                 const a = Presence.current();
                 if (a === 'cpu' || a === 'boss' || a === 'practice' || (a === 'home' && typeof gameState !== 'undefined' && gameState.isPlaying)) return 'inamu';
                 // 2026-12-03: ブロック（block-solo など）・リバーシ（reversi-cpu など）も数える。ホームにいる時間は 'home'
-                const m = /^(chess|shogi|mahjong|reversi|block|rhythm|colony)/.exec(a); if (m) return m[1];
+                const m = /^(chess|shogi|mahjong|reversi|block|rhythm|colony|deep)/.exec(a); if (m) return m[1];
                 if (/^td/.test(a)) return 'king'; if (/^idle/.test(a)) return 'farm';
                 return a === 'home' ? 'home' : null;
             } catch (e) { return null; }
@@ -637,6 +667,7 @@
             add('mahjong', n(G('mahjong').tops) * 10 + n(G('mahjong').agari));
             add('block', n(G('block').lines) / 10 + n(G('block').l40done) * 5 + (n(G('block').cpuWins) + n(G('block').onlineWins)) * 3 + Math.min(200, n(G('block').endlessBest) / 1000) + Math.min(100, n(G('block').ultraBest) / 2000));
             add('rhythm', n(G('rhythm').clears) * 3);
+            add('deep', n(G('deep').totalSec) / 60 + n(G('deep').clears) * 10 + n(G('deep').bosses) * 3); // 🕯 たえた時間（1分で1）・夜明け・ぬし
             try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; add('king', st * 5 + n(G('king').waves) / 10); } catch (e) {}
             add('colony', n(G('colony').bestDays) * 6 + n(G('colony').nights) + n(G('colony').maxPpl) * 2 + n(G('colony').kills) / 50);
             add('farm', 30 * log2(G('farm').rebirths) + 60 * log2(G('farm').tenchi) + 100 * log2(G('farm').sousei) + 150 * log2(G('farm').cosmos));

@@ -3178,3 +3178,36 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 #afk-screen button { font: inherit; font-size: 1.05rem; font-weight: bold; padding: 10px 28px; border-radius: 12px; border: 2px solid #5fd8ff; background: #15305a; color: #fff; cursor: pointer; }
 #afk-screen small { display: block; margin-top: 12px; font-size: 0.75rem; color: #6f7f9f; }
 body.afk > *:not(#afk-screen) { visibility: hidden; }
+
+/* 🕯 灯の底（2026-12-05） */
+#dp-root { background: radial-gradient(ellipse at 50% 30%, #18223a, #05070d 75%); }
+#dp-root .dp-panel { max-width: 560px; margin: 24px auto; background: rgba(12, 17, 30, 0.94); border: 1px solid #3d5478; }
+#dp-root h2 { font-family: serif; letter-spacing: 0.2em; color: #f0e6d0; text-shadow: 0 0 12px rgba(255, 190, 100, 0.4); }
+.dp-lead { color: #a9b8d6; font-size: 0.85rem; }
+.dp-rec { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; color: #cfe3ff; font-size: 0.8rem; margin: 8px 0 12px; }
+#dp-game { position: fixed; inset: 0; }
+#dp-canvas { display: block; position: absolute; inset: 0; touch-action: none; }
+.dp-top { position: absolute; top: 10px; right: 10px; z-index: 2; }
+.dp-top button { background: rgba(20, 28, 46, 0.8); color: #cfe3ff; border: 1px solid #3d5478; border-radius: 10px; padding: 6px 12px; font-size: 1rem; }
+#dp-pad { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); pointer-events: none; z-index: 2; user-select: none; -webkit-user-select: none; }
+#dp-pad button { pointer-events: auto; touch-action: none; width: 62px; height: 62px; border-radius: 50%; background: rgba(30, 42, 68, 0.55); border: 1px solid rgba(143, 180, 255, 0.5); color: #e8f1ff; font-size: 1.3rem; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+#dp-pad button small { font-size: 0.55rem; margin-top: 2px; color: #a9b8d6; }
+#dp-pad button.on { background: rgba(143, 180, 255, 0.45); }
+.dp-pad-l, .dp-pad-r { display: flex; gap: 10px; }
+.dp-pad-r { flex-wrap: wrap; justify-content: flex-end; max-width: 150px; }
+#dp-dialog { position: fixed; inset: 0; z-index: 5; background: rgba(0, 0, 6, 0.6); display: flex; align-items: center; justify-content: center; padding: 12px; }
+#dp-dialog .dp-panel { margin: 0; max-height: 92vh; overflow-y: auto; width: min(560px, 100%); }
+.dp-dtext p { text-align: left; font-size: 0.85rem; color: #cfdcf2; margin: 6px 0; }
+.dp-drow { margin-top: 10px; justify-content: center; }
+.dp-choices, .dp-unl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.dp-card { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 8px; border-radius: 12px; background: #141d31; border: 1px solid #3d5478; color: #e8f1ff; cursor: pointer; font-family: inherit; }
+.dp-card .dp-ic { font-size: 1.7rem; }
+.dp-card small { color: #a9b8d6; font-size: 0.72rem; }
+.dp-card em { font-style: normal; font-size: 0.75rem; color: #ffcf6b; }
+.dp-card.can { border-color: #8fb4ff; box-shadow: 0 0 10px rgba(143, 180, 255, 0.35); }
+.dp-card.poor { opacity: 0.6; }
+.dp-card.got { border-color: #ffcf6b; background: #241f12; }
+.dp-ember { color: #ffcf6b; font-weight: bold; text-align: center; }
+.dp-have { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; color: #cfe3ff; font-size: 0.85rem; }
+.dp-res p { text-align: center; }
+.dp-res-big { font-size: 1.2rem; font-weight: bold; color: #f0e6d0; }
