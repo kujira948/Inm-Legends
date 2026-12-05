@@ -2286,6 +2286,8 @@ button.bk-mode { cursor: pointer; }
 .if-tnode.can { border-color: #7bed9f; box-shadow: 0 0 8px rgba(123, 237, 159, 0.6); }
 .if-tnode.poor { border-color: #6a7a60; }
 .if-tnode.lock { opacity: 0.45; filter: grayscale(0.7); }
+.if-tnode.ext { border-style: dashed; } /* 🛤 道の先 */
+.if-tnode-n { font-size: 0.6rem; color: #ffe08a; }
 @media (max-width: 560px) { .if-tnode { min-width: 52px; padding: 3px 2px; } .if-tnode-d { display: none; } .if-tnode b { font-size: 0.58rem; } }
 
 /* ゲームのホームのボタン: 色ごと（.btn-big の赤より強く）・のびない */
