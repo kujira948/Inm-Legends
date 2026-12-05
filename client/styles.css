@@ -3260,3 +3260,4 @@ x-ic.ic-raw { filter: saturate(0.5) brightness(0.96); font-style: normal; }
 .dp-key { display: inline-block; padding: 0.05em 0.5em; border-radius: 6px; background: rgba(143, 180, 255, 0.16); border: 1px solid rgba(143, 180, 255, 0.35); color: #e8f1ff; font-size: 0.85em; white-space: nowrap; }
 .dp-evos { font-size: 0.78rem !important; color: #a9b8d6 !important; text-align: center !important; }
 #dp-pad button.dp-b-atk { width: 84px; height: 84px; font-size: 1.7rem; background: rgba(60, 70, 100, 0.6); }
+#dp-pad button.cd { background: conic-gradient(rgba(0, 0, 0, 0.6) calc(var(--cd, 0) * 360deg), rgba(30, 42, 68, 0.55) 0); color: #7f8aa0; } /* パリィの待ち時間 */

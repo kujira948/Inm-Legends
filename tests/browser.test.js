@@ -843,7 +843,7 @@ module.exports = async function browserTest() {
         }
         // 🕯 灯の底（2026-12-05 その5）: ふいうち・パリィ・回避・たましいで Lv アップ・ひらく・記録
         {
-            const r = await A(`(() => { try { const W = DeepWorld, out = {}; const keep = localStorage.getItem('inamu_deep'), prevHub = Hub.current; localStorage.removeItem('inamu_deep'); W._d = null;
+            const r = await A(`(() => { try { const W = DeepWorld, out = {}, D5 = W.DATA; const keep = localStorage.getItem('inamu_deep'), prevHub = Hub.current; localStorage.removeItem('inamu_deep'); W._d = null;
                 W.open(); out.open = W.isOpen() && !document.getElementById('dp-menu').hidden && document.getElementById('dp-rec').textContent.includes('出発 0回');
                 W.start(); const g = W.g, p = g.p; W.stop(); g.spawnT = 1e9;
                 const hit = (e, face) => { e.hp = 9999; e.face = face; e.stun = e.stun || 0; p.atkHit = new Set(); W.thrust(); return 9999 - e.hp; };
@@ -857,18 +857,18 @@ module.exports = async function browserTest() {
                 p.dodgeT = 0; p.inv = 0; p.dodgeCD = 0; out.hurt = W.incoming(e1, 1) === 'hit' && p.hp === hp0 - 1;
                 const s1 = W.addFoe('shell', p.x + 40); g.foes = [s1]; s1.x = p.x + 40; out.shell = hit(s1, -1) <= 2 && hit(s1, 1) === 36;
                 g.foes = []; g.gems = [{ x: p.x, y: p.y - 30, v: 5 }]; W.updateGems(0.016); out.lv = g.lv === 2 && g.pending === 1;
-                const ids = new Set(); for (let i = 0; i < 60; i++) W.choices().forEach(c => ids.add(c.id)); out.free = [...ids].sort().join() === 'magnet,might,needle,orbit,vigor';
+                const ids = new Set(); for (let i = 0; i < 60; i++) W.choices().forEach(c => ids.add(c.id)); out.free = [...ids].sort().join() === 'magnet,might,reach,vigor' && [...ids].every(id => D5.PASSIVES[id]) && !D5.WEAPONS && !D5.EVOS;
                 W.levelUp(); out.choose = !!g.choose && g.choose.length === 3 && document.querySelectorAll('#dp-dialog .dp-card').length === 3 && !document.getElementById('dp-dialog').hidden;
-                const c0 = g.choose[0]; document.querySelector('#dp-dialog .dp-card').click(); out.pick = !g.choose && document.getElementById('dp-dialog').hidden && ((c0.type === 'w' ? g.weapons : g.passives)[c0.id] === c0.lv) && g.weapons.needle >= 1;
-                g.weapons = { orbit: 5, needle: 5 }; g.passives = { might: 5, vigor: 5, magnet: 5 }; out.full = W.choices().map(c => c.type).join() === 'heal,ember';
-                g.weapons = { needle: 1 }; g.wcd = {}; const e2 = W.addFoe('crawl', p.x + 200); g.foes = [e2]; e2.x = p.x + 200; e2.hp = e2.max = 9999; for (let i = 0; i < 60; i++) W.updateWeapons(0.016); out.weapon = e2.hp < 9999;
+                const c0 = g.choose[0]; document.querySelector('#dp-dialog .dp-card').click(); out.pick = !g.choose && document.getElementById('dp-dialog').hidden && c0.type === 'p' && g.passives[c0.id] === c0.lv && !('weapons' in g);
+                g.passives = { might: 5, vigor: 5, magnet: 5, reach: 5 }; out.full = W.choices().map(c => c.type).join() === 'heal,ember';
+                g.passives = {}; p.face = 1; const B0 = W.thrustBox(); g.passives = { reach: 5, haste: 5 }; const B1 = W.thrustBox(); p.atkCD = 0; p.atkBuf = 0.1; p.dodgeT = 0; p.lungeT = 0; W.updatePlayer(0.001); out.stat = Math.abs((B1.x2 - p.x) - 92 * 1.6) < 0.5 && Math.abs((B0.x2 - p.x) - 92) < 0.5 && Math.abs(p.atkCD - 0.28 * Math.pow(0.9, 5)) < 0.01; g.passives = {};
                 g.t = 200; g.kills = 12; W.finish(false); const d = JSON.parse(localStorage.getItem('inamu_deep')), G = Meta.G('deep');
                 out.finish = d.runs === 1 && d.ember > 0 && d.best === 200 && d.kills === 12 && G.played >= 1 && G.parries >= 2 && G.backs >= 1 && document.getElementById('dp-dialog').textContent.includes('灯が消えた');
                 const got = id => !!(Meta.list('deep').find(a => a.id === id) || {}).got; out.ach = Meta.list('deep').length === 25 && got('play1') && got('parry1') && got('back1') && Meta.GAME_ORDER.includes('deep');
                 W.toMenu(); d.ember = 100; localStorage.setItem('inamu_deep', JSON.stringify(d)); W._d = null; W.openUnlock();
-                const card = [...document.querySelectorAll('#dp-dialog .dp-card')].find(b => b.textContent.includes('地走り')); card.click();
-                out.unlock = W.unlocked('quake') && W.data().ember === 70 && JSON.parse(localStorage.getItem('inamu_deep')).unl.quake === 1 && !W.unlocked('star');
-                W.start(); W.stop(); const ids2 = new Set(); for (let i = 0; i < 80; i++) W.choices().forEach(c => ids2.add(c.id)); out.unlockPick = ids2.has('quake') && !ids2.has('star');
+                const card = [...document.querySelectorAll('#dp-dialog .dp-card')].find(b => b.textContent.includes('風の羽')); card.click();
+                out.unlock = W.unlocked('swift') && W.data().ember === 80 && JSON.parse(localStorage.getItem('inamu_deep')).unl.swift === 1 && !W.unlocked('haste') && ![...document.querySelectorAll('#dp-dialog .dp-card')].some(b => b.textContent.includes('武器'));
+                W.start(); W.stop(); const ids2 = new Set(); for (let i = 0; i < 80; i++) W.choices().forEach(c => ids2.add(c.id)); out.unlockPick = ids2.has('swift') && !ids2.has('haste');
                 W.close(); out.close = !W.isOpen() && !W.g;
                 Hub.select('deep'); out.hub = [...document.querySelectorAll('#game-home .hub-btn')].map(b => b.textContent).join('|') === '▶ 出発する|📘 練習|🔓 ひらく|📖 たたかい方' && document.getElementById('hub-recbox').textContent.includes('灯のかけら');
                 document.querySelector('#game-home .hub-btn').click(); out.hubGo = W.isOpen() && !!W.g && !document.getElementById('dp-game').hidden; W.stop(); W.g.over = true; W.close();
@@ -878,7 +878,7 @@ module.exports = async function browserTest() {
             ok(o.open && o.back && o.shell, '灯の底: 後ろからさすと ふいうち ×3（こうらむしは前からほとんど効かない） ' + r);
             ok(o.parry && o.stun && o.reflect, '灯の底: パリィで敵にすき（×2）・弾ははね返る ' + r);
             ok(o.dodge && o.mikiri && o.hurt, '灯の底: 回避中は当たらず「見切り」（次のさす ×2）・ふつうは当たる ' + r);
-            ok(o.lv && o.free && o.choose && o.pick && o.full && o.weapon, '灯の底: たましいで Lv アップ → 3つから1つ選ぶ・武器が自動でたたかう ' + r);
+            ok(o.lv && o.free && o.choose && o.pick && o.full && o.stat, '灯の底: たましいで Lv アップ → 力を3つから1つ選ぶ・武器はない・長い剣と速い手が効く ' + r);
             ok(o.finish && o.ach && o.unlock && o.unlockPick, '灯の底: 終わると灯のかけら・記録・実績／🔓 ひらく と選べるものがふえる ' + r);
             ok(o.close && o.hub && o.hubGo, '灯の底: ホームのボタンから出発できる ' + r);
         }
@@ -886,14 +886,14 @@ module.exports = async function browserTest() {
         {
             const r = await A(`(() => { try { const W = DeepWorld, out = {}, D = W.DATA; const keep = localStorage.getItem('inamu_deep'); localStorage.removeItem('inamu_deep'); W._d = null;
                 W.open(); out.chars = document.querySelectorAll('#dp-chars .dp-pick').length === 3 && document.querySelectorAll('#dp-chars .dp-pick.lock').length === 2 && document.getElementById('dp-depths').hidden;
-                W.start(); let g = W.g, p = g.p; W.stop(); g.spawnT = 1e9; out.akari = g.char === 'akari' && g.weapons.needle === 1 && p.maxHp === 5;
-                // 🧬 進化: Lv5 + 合う力 → 宝箱で進化
-                g.weapons = { orbit: 5, needle: 5 }; g.passives = { vigor: 1 }; g.boxes = [{ x: p.x, y: p.y }]; W.updateGems(0.016);
-                out.evo = g.evo.orbit === 1 && g.evos === 1 && g.chestN === 1 && g.paused && document.getElementById('dp-dialog').textContent.includes('大いなる灯') && !g.evo.needle;
-                W.resume(); out.hint = !g.paused; g.boxes = [{ x: p.x, y: p.y }]; W.updateGems(0.016); out.chest2 = g.chestN === 2 && !g.evo.needle && document.getElementById('dp-dialog').textContent.includes('速い手'); W.resume();
-                const e1 = W.addFoe('crawl', p.x + 60); g.foes = [e1]; e1.hp = e1.max = 9999; g.orbA = 0; for (let i = 0; i < 40; i++) W.updateWeapons(0.016); out.evoHit = g.orbPts.length === 6 && g.orbBig;
+                W.start(); let g = W.g, p = g.p; W.stop(); g.spawnT = 1e9; out.akari = g.char === 'akari' && !Object.keys(g.passives).length && !('weapons' in g) && p.maxHp === 5;
+                // 🎁 宝箱: 力が 2つ 上がる・Lv5 で きわめた力・全部 Lv5 なら 灯のかけら
+                g.passives = {}; g.boxes = [{ x: p.x, y: p.y }]; W.updateGems(0.016);
+                out.chest = g.chestN === 1 && g.paused && Object.values(g.passives).reduce((a, b) => a + b, 0) === 2 && document.querySelectorAll('#dp-dialog .dp-chest p').length === 2;
+                W.resume(); g.passives = { might: 4 }; W.gainStat('might', 5); out.maxed = g.evos === 1 && g.passives.might === 5;
+                const all = {}; Object.keys(D.PASSIVES).forEach(id => { all[id] = 5; }); g.passives = all; g.boxes = [{ x: p.x, y: p.y }]; W.updateGems(0.016); out.chestFull = g.chestN === 2 && g.bonusEmber === 15 && document.getElementById('dp-dialog').textContent.includes('灯のかけら'); W.resume();
                 // 🫙 いやす: 油 33 で 灯 +1
-                g.foes = []; g.passives = {}; g.weapons = {}; p.hp = 2; p.oil = 50; W.keys = { heal: true }; for (let i = 0; i < 70; i++) W.updatePlayer(0.016); W.keys = {};
+                g.foes = []; g.passives = {}; p.hp = 2; p.oil = 50; W.keys = { heal: true }; for (let i = 0; i < 70; i++) W.updatePlayer(0.016); W.keys = {};
                 out.heal = p.hp === 3 && Math.abs(p.oil - 17) < 0.01; p.oil = 10; W.keys = { heal: true }; for (let i = 0; i < 70; i++) W.updatePlayer(0.016); W.keys = {}; out.healNo = p.hp === 3;
                 // ⚡ 溜め突き: おしつづけて はなす → とびこんで ×2.5
                 const e2 = W.addFoe('crawl', p.x + 90); g.foes = [e2]; e2.x = p.x + 90; e2.face = -1; e2.hp = e2.max = 9999; p.face = 1; p.atkCD = 0; p.atkT = 0;
@@ -915,15 +915,15 @@ module.exports = async function browserTest() {
                 d.ember = 500; W.saveData(); W.openUnlock(); [...document.querySelectorAll('#dp-dialog .dp-card')].find(b => b.textContent.includes('影ぬい')).click();
                 out.unlockChar = W.hasChar('kage') && W.data().ember === 380; document.getElementById('dp-dialog').hidden = true; W.renderRec();
                 document.querySelector('#dp-chars .dp-pick[data-char="kage"]').click(); document.querySelector('#dp-depths .dp-depth[data-depth="1"]').click();
-                W.start(); g = W.g; p = g.p; W.stop(); g.spawnT = 1e9; out.kage = g.char === 'kage' && g.weapons.blade === 1 && !g.weapons.needle && p.maxHp === 4 && g.depth === 1;
+                W.start(); g = W.g; p = g.p; W.stop(); g.spawnT = 1e9; out.kage = g.char === 'kage' && !Object.keys(g.passives).length && p.maxHp === 4 && g.depth === 1;
                 const e3 = W.addFoe('crawl', p.x + 40); out.depthHp = e3.max === Math.round(20 * 1.35); g.foes = [e3]; e3.x = p.x + 40; e3.hp = 9999; e3.face = 1; p.face = 1; p.atkHit = new Set(); W.thrust(); out.kageBack = 9999 - e3.hp === 48;
-                out.kageBlade = W.choices().length >= 0 && (() => { for (let i = 0; i < 60; i++) if (W.choices().some(c => c.id === 'blade' && c.lv === 2)) return true; return false; })();
+                out.kageStat = (() => { for (let i = 0; i < 60; i++) if (W.choices().some(c => c.type !== 'p')) return false; return true; })();
                 g.t = 30; g.kills = 0; g.xpAll = 0; W.finish(false); out.depthEmber = true; W.close();
                 if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             const o = /^\{/.test(r) ? JSON.parse(r) : {};
-            ok(o.chars && o.akari && o.unlockChar && o.kage && o.kageBack && o.kageBlade, '灯の底: 灯もりを選べる（影ぬい: ふいうち ×4・灯 −1・はね返る刃から） ' + r);
-            ok(o.evo && o.hint && o.chest2 && o.evoHit && o.eliteHp && o.eliteBox, '灯の底: 光るむしの宝箱 → Lv5 の武器と合う力で進化 ' + r);
+            ok(o.chars && o.akari && o.unlockChar && o.kage && o.kageBack && o.kageStat, '灯の底: 灯もりを選べる・影ぬいは ふいうち ×4・灯 −1・はじめの武器はない ' + r);
+            ok(o.chest && o.maxed && o.chestFull && o.eliteHp && o.eliteBox, '灯の底: 宝箱で力が 2つ 上がる・Lv5 で きわめた力・全部 Lv5 なら 灯のかけら ' + r);
             ok(o.heal && o.healNo && o.charge && o.lunge && o.oil, '灯の底: 灯の油でいやす・溜め突き ×2.5 ' + r);
             ok(o.area && o.area2 && o.cape && o.draw && o.depthOpen && o.depthRow && o.depthHp, '灯の底: 場所が変わる・体の動き・夜明けで深さがひらく ' + r);
         }
@@ -934,7 +934,7 @@ module.exports = async function browserTest() {
                 document.getElementById('dp-go').click(); out.first = document.getElementById('dp-dialog').textContent.includes('はじめてですか');
                 [...document.querySelectorAll('#dp-dialog button')].find(b => b.textContent.includes('練習する')).click();
                 let g = W.g, p = g.p; W.stop(); const tut = document.getElementById('dp-tut');
-                out.start = !!g.tut && g.tut.i === 0 && !tut.hidden && tut.textContent.includes('動く') && tut.textContent.includes('1 / 15') && !g.weapons.needle;
+                out.start = !!g.tut && g.tut.i === 0 && !tut.hidden && tut.textContent.includes('動く') && tut.textContent.includes('1 / 15') && !('weapons' in g);
                 const run = n => { for (let i = 0; i < n; i++) W.update(0.016); };
                 W.keys = { right: true }; run(100); W.keys = {}; out.move = g.tut.ok > 0 && tut.classList.contains('ok'); run(90); out.next = g.tut.i === 1 && tut.textContent.includes('とぶ');
                 const tg = W.tutSteps()[1].target(g); p.x = tg[0]; p.y = tg[1] + 10; p.vy = 0; run(3); out.jump = g.tut.ok > 0; run(90);
@@ -1066,6 +1066,58 @@ module.exports = async function browserTest() {
             ok(o.zoneWind && o.zoneAct && o.hit && o.miss, '灯の底: わざの赤い所（かまえで うすく → 攻撃で こく）と 当たる所が同じ ' + r);
             ok(o.perfect && o.counter && o.noCounter && o.kill, '灯の底: 回避中に よけると 見切り（ゆっくり）→ さすと 影返し（後ろへ・大きな一撃・すき）／たおすと 宝箱 ' + r);
             ok(o.robust && o.moves && o.tier && o.weakShot && o.noShotZone && o.parryDmg && o.sheath && o.tut11 && o.tut && o.tutDone && o.howto, '灯の底: 5しゅるいの強いむしが いくつもの わざで動く・出るたびに強く・同じのが つづかない／弾は弱い・パリィでもダメージ・数字だけ／さやから抜き打ち／練習に 影返し・弾は 両方できたら ' + r);
+        }
+        // 🕯 灯の底（2026-12-05 その12）: パリィは 当たった すぐあとでも まにあう・強いむしほど ひるみが短い・待ち時間の表示・先行入力・ざこの攻撃の動き
+        {
+            const r = await A(`(() => { try { const W = DeepWorld, out = {}; const keep = localStorage.getItem('inamu_deep'); localStorage.removeItem('inamu_deep'); W._d = null;
+                W.open(); W.start(); const g = W.g, p = g.p; W.stop(); g.spawnT = 1e9; W.press = {}; W.keys = {};
+                const now = () => performance.now(), reset = () => { p.inv = 0; p.parryT = 0; p.parryCD = 0; p.dodgeT = 0; p.dodgeCD = 0; p.atkT = 0; p.late = null; W.press = {}; };
+                // おそい パリィ: 当たって すぐ E → 灯は へらない・敵は ひるむ
+                const e1 = W.addFoe('lance', p.x + 60); g.foes = [e1]; reset(); const hp0 = p.hp;
+                out.hit = W.incoming(e1, 1) === 'hit' && p.hp === hp0 - 1 && !!p.late;
+                W.updatePlayer(0.05); W.press.parry = now(); W.updatePlayer(0.016);
+                out.late = p.hp === hp0 && e1.stun > 0 && g.parries === 1 && !p.late;
+                reset(); e1.stun = 0; const hp1 = p.hp; W.incoming(e1, 1); for (let i = 0; i < 12; i++) W.updatePlayer(0.016); W.press.parry = now(); W.updatePlayer(0.016);
+                out.tooLate = p.hp === hp1 - 1 && g.parries === 1;
+                // 灯が 0 になっても すぐ パリィすれば たおれない
+                reset(); e1.stun = 5; p.hp = 1; W.incoming(e1, 1); W.update(0.016); out.wait = !g.over && p.hp === 0;
+                W.press.parry = now(); W.update(0.016); out.saved = !g.over && p.hp === 1;
+                // 強いむしほど ひるみが短い
+                const mk = (t, tier) => { const e = W.addFoe(t, p.x + 500); e.tier = tier; return e; }, st = e => W.parryStun(e);
+                out.stun = st(mk('crawl')) === 1.4 && st(mk('mantis', 1)) === 1 && st(mk('mantis', 6)) < st(mk('mantis', 2)) && st(mk('boss1')) < st(mk('mantis', 1)) && st(mk('boss2')) < st(mk('boss1')) && st(mk('mantis', 40)) >= 0.45;
+                g.foes = [];
+                // 受けつけが長い・はずすと 待ち時間・ボタンにも 表示
+                reset(); W.press.parry = now(); W.updatePlayer(0.016); const t0 = p.parryT; for (let i = 0; i < 20; i++) W.updatePlayer(0.016);
+                out.window = t0 >= 0.25 && p.parryCD > 0.2 && Math.abs(p.parryCDMax - 0.35) < 0.01;
+                W.draw(); const pb = document.querySelector('#dp-pad [data-k="parry"]'); out.padCd = pb.classList.contains('cd') && +pb.style.getPropertyValue('--cd') > 0;
+                for (let i = 0; i < 30; i++) W.updatePlayer(0.016); W.draw(); out.padReady = p.parryCD === 0 && !pb.classList.contains('cd');
+                g.passives = { guard: 2 }; W.setParryCD(0.35); out.guard = Math.abs(p.parryCD - 0.35 * 0.85 * 0.85) < 1e-6; g.passives = {};
+                // さしている さいちゅうでも パリィ（さすは とりけし）
+                reset(); p.atkT = 0.15; W.press.parry = now(); W.updatePlayer(0.016); out.cancel = p.atkT === 0 && p.parryT > 0;
+                // 先行入力: 待ち時間中に おしても 少しの間 おぼえている
+                reset(); p.parryCD = 0.08; W.press.parry = now(); W.updatePlayer(0.016); out.bufWait = p.parryT <= 0 && W.press.parry > 0;
+                for (let i = 0; i < 8; i++) W.updatePlayer(0.016); out.buf = p.parryT > 0;
+                reset(); p.dodgeCD = 0.08; const d0 = g.dodges; W.press.dodge = now(); for (let i = 0; i < 8; i++) W.updatePlayer(0.016); out.dodgeBuf = g.dodges === d0 + 1;
+                // ざこの攻撃: はいむしは かむ・とびむしは とびかかる・はねむしは つっこむ（かまえ → 攻撃 → すき）
+                const run = (e, n) => { const seen = new Set(); let zone = false, kinds = new Set(); const h = p.hp; for (let i = 0; i < n; i++) { p.inv = 0; p.hp = 5; p.x = 300; p.y = 440; p.vx = 0; W.updateFoes(0.016); seen.add(e.st); const z = W.dangerZones(e); if (z.length) { zone = true; z.forEach(q => kinds.add(q.k)); } if (p.hp < 5) { seen.add('HIT'); } } return { seen, zone, kinds }; };
+                reset(); p.x = 300; let e = W.addFoe('crawl', 350); e.face = -1; e.cd = 0; g.foes = [e]; let R1 = run(e, 60);
+                out.crawl = R1.seen.has('wind') && R1.seen.has('act') && R1.seen.has('rec') && R1.seen.has('HIT') && R1.kinds.has('rect');
+                reset(); e = W.addFoe('hop', 500); e.face = -1; e.cd = 0; g.foes = [e]; R1 = run(e, 120);
+                out.hop = R1.seen.has('wind') && R1.seen.has('act') && R1.seen.has('rec') && R1.seen.has('HIT') && R1.kinds.has('land');
+                reset(); e = W.addFoe('wing', 450); e.y = 270; e.kind = 'dive'; e.st = 'wind'; e.stT = 0.55; g.foes = [e]; R1 = run(e, 120);
+                out.wing = R1.seen.has('act') && R1.seen.has('rec') && R1.seen.has('HIT') && R1.kinds.has('ray') && !e.kind;
+                const pose = (t, k) => Object.assign(W.addFoe(t, p.x + 80), k);
+                g.foes = [pose('crawl', { st: 'wind' }), pose('crawl', { st: 'act' }), pose('hop', { st: 'wind', lx: 300 }), pose('hop', { st: 'act', y: 380, lx: 300 }), pose('wing', { kind: 'dive', st: 'wind', dang: 2.2 }), pose('wing', { kind: 'dive', st: 'act', dang: 2.2, x0: 400, y0: 300, dlen: 200 })];
+                W.draw(); out.draw = true;
+                g.over = true; W.close();
+                if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            const o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.hit && o.late && o.tooLate && o.wait && o.saved, '灯の底: 当たった すぐあとの パリィも まにあう・おそすぎると だめ ' + r);
+            ok(o.stun, '灯の底: 強いむしほど パリィの ひるみが 短い ' + r);
+            ok(o.window && o.padCd && o.padReady && o.guard && o.cancel, '灯の底: パリィの待ち時間が 頭の上と ボタンに出る・さす さいちゅうでも パリィ ' + r);
+            ok(o.bufWait && o.buf && o.dodgeBuf, '灯の底: 先行入力 ' + r);
+            ok(o.crawl && o.hop && o.wing && o.draw, '灯の底: ざこにも かまえ → 攻撃 → すき の動き ' + r);
         }
         // 📖 読みやすく（2026-12-05 その10）: かっこは ふだにしない（メッセージにも効いてしまうので readable.js をやめた）・アイコンのない絵文字は おちついた色・改行は文節で
         {

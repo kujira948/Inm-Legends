@@ -125,12 +125,12 @@
             records: () => window.Colony && Colony.homeRecords ? Colony.homeRecords() : []
         },
         deep: {
-            icon: '🕯', name: '灯の底', sub: '暗い地下の国を細い剣で進む。パリィ・回避・ふいうちでたたかい、たましいで武器や力を集める', color: '#8fb4ff',
+            icon: '🕯', name: '灯の底', sub: '暗い地下の国を細い剣で進む。パリィ・回避・ふいうちでたたかい、たましいで 力を きたえる', color: '#8fb4ff',
             buttons: [['▶ 出発する', 'btn-gold', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.start(); } }],
                 ['📘 練習', 'btn-green', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.startTutorial(); } }],
                 ['🔓 ひらく', 'btn-purple', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openUnlock(); } }],
                 ['📖 たたかい方', 'btn-blue', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openHowto(); } }]],
-            howto: '← → で動く。スペースで とぶ。K か クリックで さす。E か 右クリックで パリィ。Shift で 回避。強いむしと ぬしが 1体ずつ じゅんばんに出てきて、だんだん 強くなる。わざを ぎりぎりで よけて すぐ さすと 影返し。たましいで Lv が上がり、武器や力を選べる。さいごの 底の主を たおすと 夜明け。スマホは 画面のボタンで、横向きが おすすめ。',
+            howto: '← → で動く。スペースで とぶ。K か クリックで さす。E か 右クリックで パリィ。Shift で 回避。強いむしと ぬしが 1体ずつ じゅんばんに出てきて、だんだん 強くなる。わざを ぎりぎりで よけて すぐ さすと 影返し。たましいで Lv が上がり、力を選べる。さいごの 底の主を たおすと 夜明け。スマホは 画面のボタンで、横向きが おすすめ。',
             records: () => window.DeepWorld ? DeepWorld.homeRecords() : []
         },
         block: {
