@@ -240,6 +240,17 @@ module.exports = async function browserTest() {
             const down = await H(`DeepWorld.g.mates[1].hp === 0 && !DeepWorld.g.over`) && await C(`!DeepWorld.g.over && DeepWorld.g.p.downed`);
             await H(`(() => { const W = DeepWorld, e = W.g.foes.find(f => f.id === ${fid}); W.killFoe(e); return 1; })()`); await sleep(1200);
             const revive = await C(`DeepWorld.g.p.hp > 0 && !DeepWorld.g.foes.some(f => f.id === ${fid})`);
+            // 👥 ねらわれていない なかまにも 範囲の わざが 当たる・強いむしの わざは なかまの画面で 見えているとおりに 当たる（2026-12-06）
+            await C(`(() => { const p = DeepWorld.g.p; p.x = 1000; p.y = DeepWorld.DATA.GROUND; p.vx = 0; p.inv = 0; p.parryT = 0; p.dodgeT = 0; p.hp = p.maxHp; return 1; })()`); await sleep(400);
+            const cHp0 = await C(`DeepWorld.g.p.hp`);
+            await H(`(() => { const W = DeepWorld, g = W.g, p = g.p; p.x = 860; p.y = W.DATA.GROUND; p.inv = 0; const e = W.addFoe('boss1', 900); e.st = 'qwind'; e.stT = 0.15; e.cd = 99; return 1; })()`); await sleep(900);
+            const aoeAll = await C(`DeepWorld.g.p.hp === ${cHp0} - 1`) && await H(`DeepWorld.g.p.hp === 98`);
+            await H(`(() => { DeepWorld.g.foes = []; return 1; })()`);
+            await C(`(() => { const p = DeepWorld.g.p; p.inv = 0; p.parryT = 0; p.dodgeT = 0; p.hp = p.maxHp; p.x = 1000; return 1; })()`); await sleep(400);
+            await H(`(() => { const W = DeepWorld, g = W.g; g.p.x = 300; const e = W.addFoe('mantis', 1070); e.face = -1; e.cd = 99; e.mv = { m: W.DATA.MOVES.mantis[0], i: -1 }; W.nextStep(e); return 1; })()`); await sleep(1600);
+            const duelGuest = await C(`DeepWorld.g.p.hp < DeepWorld.g.p.maxHp`);
+            await H(`(() => { DeepWorld.g.foes = []; return 1; })()`); await C(`(() => { const p = DeepWorld.g.p; p.hp = p.maxHp; return 1; })()`); await sleep(300);
+            ok(aoeAll && duelGuest, '灯の底 みんなで: ねらわれていない なかまにも わざが 当たる・強いむしの わざは なかまの画面で 当たる ' + JSON.stringify({ aoeAll, duelGuest }));
             // 👥 たおれた なかまの そばで 🫙 長おし 2秒 → おこせる（2026-12-06）
             await C(`(() => { const p = DeepWorld.g.p; p.hp = 0; return 1; })()`); await sleep(600);
             const hold = n => `(() => { const W = DeepWorld, g = W.g, p = g.p, m = g.mates[1]; for (let i = 0; i < ${n}; i++) { p.x = m.x + 30; p.y = m.y; p.vx = 0; p.vy = 0; p.onGround = true; p.atkT = 0; p.dodgeT = 0; W.keys = { heal: true }; W.updatePlayer(0.016); } W.keys = {}; return JSON.stringify({ t: p.raiseT || 0, down: !!W.downMate() || m.hp <= 0 }); })()`;
@@ -1197,9 +1208,9 @@ module.exports = async function browserTest() {
                 for (let i = 0; i < 6; i++) { g.foes = []; const d = W.spawnDuel(); tiers.push({ t: d.t, tier: d.tier, hp: d.hp, base: D.FOES[d.t].hp, name: d.name }); }
                 out.tier = tiers[1].tier === 2 && tiers[1].name.startsWith('赤目の') && tiers[5].hp > tiers[5].base * 1.6 && tiers.every((x, i) => i < 2 || (x.t !== tiers[i - 1].t && x.t !== tiers[i - 2].t));
                 g.areaI = 0;
-                // 弾は弱い: 灯は へらず 油が少し へって 少し おそくなる
+                // 弾: 灯 −1（2026-12-06「敵の弾に ダメージがない」）
                 g.foes = []; g.orbs = []; p.x = 500; p.y = D.GROUND; p.inv = 0; p.dodgeT = 0; p.parryT = 0; p.hp = 5; p.oil = 50; g.orbs.push({ x: 500, y: D.GROUND - 16, vx: 0, vy: 0, r: 8, foe: true, life: 2 }); W.updateOrbs(0.016);
-                out.weakShot = p.hp === 5 && p.oil === 38 && p.webT > 0 && g.orbs.length === 0;
+                out.weakShot = p.hp === 4 && g.orbs.length === 0; p.hp = 5; p.inv = 0;
                 // パリィでも ダメージ・ダメージは 数字だけ（細い字）
                 const ln = W.addFoe('lance', 560); ln.face = -1; const lhp = ln.hp; p.parryT = 0.2; g.texts = []; W.incoming(ln, 1);
                 out.parryDmg = ln.hp < lhp && ln.stun > 0 && g.texts.some(t => /^[0-9]+$/.test(t.text) && t.thin) && !g.texts.some(t => t.thin && !/^[0-9]+$/.test(t.text));
@@ -1231,13 +1242,13 @@ module.exports = async function browserTest() {
             ok(o.one && o.mobs && o.ladder && o.bossWait && o.bossCome && o.run === true, '灯の底: 強いむしと ぬしが じゅんばんに1体ずつ・みんな ちがう・底の主で 夜明け・ざこは ときどき（5ひきまで） ' + r);
             ok(o.zoneWind && o.zoneAct && o.hit && o.miss, '灯の底: わざの赤い所（かまえで うすく → 攻撃で こく）と 当たる所が同じ ' + r);
             ok(o.perfect && o.counter && o.noCounter && o.kill, '灯の底: 回避中に よけると 見切り（ゆっくり）→ さすと 影返し（後ろへ・大きな一撃・すき）／たおすと 宝箱 ' + r);
-            ok(o.robust && o.moves && o.tier && o.weakShot && o.noShotZone && o.parryDmg && o.sheath && o.tut11 && o.tut && o.tutDone && o.howto, '灯の底: 5しゅるいの強いむしが いくつもの わざで動く・出るたびに強く・同じのが つづかない／弾は弱い・パリィでもダメージ・数字だけ／さやから抜き打ち／練習に 影返し・弾は 両方できたら ' + r);
+            ok(o.robust && o.moves && o.tier && o.weakShot && o.noShotZone && o.parryDmg && o.sheath && o.tut11 && o.tut && o.tutDone && o.howto, '灯の底: 5しゅるいの強いむしが いくつもの わざで動く・出るたびに強く・同じのが つづかない／弾は 灯 −1・パリィでもダメージ・数字だけ／さやから抜き打ち／練習に 影返し・弾は 両方できたら ' + r);
         }
         // 🕯 灯の底（2026-12-05 その12・2026-12-06 当たったあとの パリィは なし）: 強いむしほど ひるみが短い・待ち時間の表示・先行入力・ざこの攻撃の動き
         {
             const r = await A(`(() => { try { const W = DeepWorld, out = {}; const keep = localStorage.getItem('inamu_deep'); localStorage.removeItem('inamu_deep'); W._d = null;
-                W.open(); W.start(); const g = W.g, p = g.p; W.stop(); g.spawnT = 1e9; W.press = {}; W.keys = {};
-                const now = () => performance.now(), reset = () => { p.inv = 0; p.parryT = 0; p.parryCD = 0; p.dodgeT = 0; p.dodgeCD = 0; p.atkT = 0; W.press = {}; };
+                W.open(); W.start(); const g = W.g, p = g.p, D12 = W.DATA; W.stop(); g.spawnT = 1e9; W.press = {}; W.keys = {};
+                const now = () => performance.now(), reset = () => { p.inv = 0; p.parryT = 0; p.parryCD = 0; p.dodgeT = 0; p.dodgeCD = 0; p.atkT = 0; p.sta = 100; p.staWait = 0; W.press = {}; };
                 // 当たったあとの パリィ: 当たって すぐ E を おしても もどらない（2026-12-06）
                 const e1 = W.addFoe('lance', p.x + 60); g.foes = [e1]; reset(); const hp0 = p.hp;
                 out.hit = W.incoming(e1, 1) === 'hit' && p.hp === hp0 - 1 && !('late' in p);
@@ -1253,12 +1264,20 @@ module.exports = async function browserTest() {
                 // ジャストな パリィほど ひるみが 長い（2026-12-06）
                 const pj = late => { reset(); const e = W.addFoe('mantis', p.x + 500); W.press.parry = now(); W.updatePlayer(0.016); if (late) for (let i = 0; i < 10; i++) W.updatePlayer(0.016); W.incoming(e, 1); return e.stun / W.parryStun(e); };
                 const sj = pj(false), sl = pj(true); out.justStun = sj > 1.25 && sl < 0.9 && sl > 0.55;
-                // 💨 見切り（2026-12-06）: 回避の はじめ〜まんなか・回避の あとに 出た わざだけ・見切ると ゆっくり
-                const mk2 = () => { const e = W.addFoe('mantis', p.x + 500); e.st = 'act'; e._pst = 'act'; return e; };
-                const mik = (dodgeLeft, atkAge) => { reset(); p.mikiriShown = false; p.mikiri = 0; g.slowT = 0; p.dodgeT = dodgeLeft; const e = mk2(); e.stAt = g.t - atkAge; const m0 = g.mikiris, r = W.incoming(e, 1); return { r, mik: g.mikiris === m0 + 1 && p.mikiri > 0 && g.slowT > 0 }; };
-                let M = mik(0.15, 0.02); out.mikiriOK = M.r === 'dodge' && M.mik;
-                M = mik(0.18, 0.3); out.noRush = M.r === 'dodge' && !M.mik;
-                M = mik(0.05, 0.0); out.lateDodge = M.r === 'dodge' && !M.mik;
+                // 💨 見切り（2026-12-06）: 回避の はじめ〜まんなか・回避を はじめた 所でも 当たっていた わざだけ（つっこんだだけは だめ）・見切ると ゆっくり
+                const mk2 = () => { const e = W.addFoe('mantis', p.x + 500); e.st = 'act'; return e; };
+                const mik = (dodgeLeft, x0, test) => { reset(); p.mikiriShown = false; p.mikiri = 0; g.slowT = 0; p.dodgeT = dodgeLeft; p.dx0 = x0; p.dy0 = p.y; const e = mk2(); const m0 = g.mikiris, r = W.incoming(e, 1, null, test); return { r, mik: g.mikiris === m0 + 1 && p.mikiri > 0 && g.slowT > 0 }; };
+                const zoneR = q => q.x > p.x - 80; // わざは 灯もりの 左 80 から 右
+                let M = mik(0.15, p.x - 20, zoneR); out.mikiriOK = M.r === 'dodge' && M.mik;
+                M = mik(0.15, p.x - 200, zoneR); out.noRush = M.r === 'dodge' && !M.mik;
+                M = mik(0.05, p.x, zoneR); out.lateDodge = M.r === 'dodge' && !M.mik;
+                // 長い わざ（ころがる）でも 見切り: もう 出ていても、回避を はじめた 所に 来たら 見切り
+                { reset(); const e = W.addFoe('rhino', p.x + 260); e.face = -1; g.foes = [e]; e.mv = { m: D12.MOVES.rhino[1], i: 0 }; W.nextStep(e); for (let i = 0; i < 10; i++) W.updateFoes(0.016);
+                  p.mikiriShown = false; p.mikiri = 0; g.slowT = 0; p.inv = 0; p.dodgeT = 0.17; p.dx0 = p.x; p.dy0 = p.y; const m0 = g.mikiris; let n = 0; while (!e.hitDone && n++ < 90) { p.dodgeT = 0.17; p.inv = 0.2; W.updateFoes(0.016); } out.rollMikiri = e.hitDone && g.mikiris === m0 + 1 && g.slowT > 0; g.foes = []; }
+                // 🟢 スタミナ: 回避で へる・たりないと 回避できない・まつと もどる
+                reset(); const dg = () => { p.dodgeT = 0; p.dodgeCD = 0; W.press.dodge = now(); W.updatePlayer(0.001); return p.dodgeT > 0; };
+                const d1 = dg(), d2 = dg(), s2 = p.sta, d3 = dg(), d4 = dg(); out.sta = D12.DODGE_STA * 3 <= 100 && d1 && d2 && d3 && !d4 && s2 === 100 - 2 * D12.DODGE_STA && p.staFlash > 0;
+                p.dodgeT = 0; for (let i = 0; i < 120; i++) W.updatePlayer(0.016); out.staBack = p.sta >= 80 && dg(); reset();
                 reset(); p.mikiriShown = false; p.mikiri = 0; p.lungeT = 0.1; const m1 = g.mikiris; out.lungeNo = W.incoming(mk2(), 1) === 'dodge' && g.mikiris === m1; p.lungeT = 0; g.slowT = 0;
                 // 強いむしほど ひるみが短い
                 const mk = (t, tier) => { const e = W.addFoe(t, p.x + 500); e.tier = tier; return e; }, st = e => W.parryStun(e);
@@ -1299,7 +1318,8 @@ module.exports = async function browserTest() {
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             const o = /^\{/.test(r) ? JSON.parse(r) : {};
             ok(o.hit && o.late && o.tooLate && o.wait && o.saved && o.before && o.justStun, '灯の底: 当たったあとの パリィでは もどらない・当たる前なら きく・ジャストほど ひるみが長い ' + r);
-            ok(o.mikiriOK && o.noRush && o.lateDodge && o.lungeNo, '灯の底: 見切りは 回避の はじめ〜まんなかで・わざに つっこんだだけでは 出ない・見切ると ゆっくり ' + r);
+            ok(o.mikiriOK && o.noRush && o.lateDodge && o.lungeNo && o.rollMikiri, '灯の底: 見切りは 回避の はじめ〜まんなかで・わざに つっこんだだけでは 出ない・長い わざでも 出る・見切ると ゆっくり ' + r);
+            ok(o.sta && o.staBack, '灯の底: 回避で スタミナが へる・たりないと 回避できない・まつと もどる ' + r);
             ok(o.stun, '灯の底: 強いむしほど パリィの ひるみが 短い ' + r);
             ok(o.window && o.padCd && o.padReady && o.guard && o.cancel, '灯の底: パリィの待ち時間が 頭の上と ボタンに出る・さす さいちゅうでも パリィ ' + r);
             ok(o.bufWait && o.buf && o.dodgeBuf, '灯の底: 先行入力 ' + r);

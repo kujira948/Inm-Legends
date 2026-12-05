@@ -3299,3 +3299,4 @@ x-ic.ic-raw { filter: saturate(0.5) brightness(0.96); font-style: normal; }
 #dp-menu .dp-depth:disabled { cursor: default; opacity: 0.45; }
 #dp-menu .dp-depth.on:disabled { opacity: 1; }
 #dp-menu #dp-go:disabled { filter: grayscale(0.6) brightness(0.8); cursor: default; }
+#dp-pad button.low { opacity: 0.4; } /* 🟢 スタミナが たりない 回避（2026-12-06） */
