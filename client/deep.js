@@ -86,8 +86,77 @@
         wing: { name: 'はねむし', hp: 18, spd: 110, r: 13, xp: 2, col: '#a991c4', turn: 0.2, fly: true, shoot: { cd: 2.8, wind: 0.5 } },
         shell: { name: 'こうらむし', hp: 70, spd: 40, r: 21, xp: 4, col: '#c8ad6a', turn: 0.8, shield: true, atk: { range: 85, wind: 0.75, act: 0.2, rec: 0.85, reach: 62 } },
         boss1: { name: '大あごの番人', hp: 1400, spd: 120, r: 46, xp: 60, col: '#c07465', turn: 0.7, boss: 1 },
-        boss2: { name: '底の主', hp: 3600, spd: 140, r: 40, xp: 150, col: '#93a2c8', turn: 0.35, boss: 2, fly: true }
+        boss2: { name: '底の主', hp: 3600, spd: 140, r: 40, xp: 150, col: '#93a2c8', turn: 0.35, boss: 2, fly: true },
+        // ⚔ 強いむし（1体ずつ・わざは MOVES）
+        mantis: { name: 'かまきり騎士', hp: 340, spd: 110, r: 22, xp: 40, col: '#a7b46f', turn: 0.3, duel: 1 },
+        rhino: { name: 'いわかぶと', hp: 480, spd: 80, r: 28, xp: 50, col: '#b08a64', turn: 0.5, duel: 1, shield: true },
+        spider: { name: 'かげぐも', hp: 300, spd: 150, r: 22, xp: 45, col: '#9a86b8', turn: 0.2, duel: 1, fly: true, hang: true }
     };
+
+    // ---------------- ⚔ 強いむし（2026-12-05: 「回避がメイン・しっかりした敵を1体ずつ」と言われた） ----------------
+    //   1体ずつ出てくる。わざ（MOVES）は「かまえ wind → 攻撃 act → すき rec」。act の zone が当たる所（かまえの間も 同じ所が 赤く光る）
+    //   hit があれば 当たりは hit（とっしんの体など）、なければ zone。land: 地面におりたら次へ。tick: 毎回よぶ。init: はじめに1回
+    const HANG = GROUND - 235; // かげぐもが ぶらさがる高さ（二段ジャンプで とどく）
+    const frontZ = (e, a, b, h) => ({ k: 'rect', x1: e.face > 0 ? e.x + a : e.x - b, x2: e.face > 0 ? e.x + b : e.x - a, y1: e.y - h, y2: e.y });
+    const bodyZ = (e, pad, h) => ({ k: 'rect', x1: e.x - e.r - pad, x2: e.x + e.r + pad, y1: e.y - h, y2: e.y });
+    const pathZ = (x0, face, len, h) => ({ k: 'rect', x1: clamp(face > 0 ? x0 : x0 - len, 0, WORLD_W), x2: clamp(face > 0 ? x0 + len : x0, 0, WORLD_W), y1: GROUND - h, y2: GROUND });
+    const CLIMB = { name: 'のぼる', steps: [{ st: 'move', d: 0.8, pose: 'climb', tick: (W, e, p, dt) => { e.vx = 0; e.y += (HANG - e.y) * Math.min(1, dt * 4.5); } }] };
+    const MOVES = {
+        mantis: [
+            { name: '二連斬り', w: 3, max: 200, steps: [
+                { st: 'wind', d: 0.5, pose: 'raise', track: 1 },
+                { st: 'act', d: 0.13, pose: 'slash', vx: 260, dmg: 1, arc: 1, zone: e => [frontZ(e, -12, e.r + 100, 84)] },
+                { st: 'wind', d: 0.24, pose: 'raise2', track: 1 },
+                { st: 'act', d: 0.15, pose: 'slash2', vx: 360, dmg: 1, arc: 2, zone: e => [frontZ(e, -12, e.r + 128, 84)] },
+                { st: 'rec', d: 0.7, pose: 'rec' }] },
+            { name: 'とびかかり', w: 2, min: 110, steps: [
+                { st: 'wind', d: 0.6, pose: 'crouch', track: 1, tick: (W, e, p) => { if (e.stT > 0.14) e.tx = clamp(p.x + p.vx * 0.15, 60, WORLD_W - 60); } },
+                { st: 'air', d: 1.4, pose: 'leap', land: 1, init: (W, e) => { const T = 2 * 820 / GRAV; e.vy = -820; e.vx = (e.tx - e.x) / T; e.face = e.tx >= e.x ? 1 : -1; } },
+                { st: 'act', d: 0.12, pose: 'slam', dmg: 1, init: (W, e) => { e.vx = 0; W.g.shake = Math.max(W.g.shake, 9); W.puff(e.x, GROUND - 4, 14, '#7d7058'); sfx('boom'); }, zone: e => [{ k: 'rect', x1: e.tx - 82, x2: e.tx + 82, y1: GROUND - 58, y2: GROUND }] },
+                { st: 'rec', d: 0.9, pose: 'stuck' }] },
+            { name: '突き進み', w: 2, min: 150, steps: [
+                { st: 'move', d: 0.22, pose: 'back', vx: -300 },
+                { st: 'wind', d: 0.5, pose: 'aim', track: 1, tick: (W, e) => { e.x0 = e.x; } },
+                { st: 'act', d: 0.34, pose: 'dash', vx: 1050, dmg: 1, zone: e => [pathZ(e.x0, e.face, e.r + 380, 60)], hit: e => [bodyZ(e, 12, 60)], tick: (W, e) => { if (Math.random() < 0.6) W.puff(e.x - e.face * e.r, GROUND - 4, 1, '#6d6450'); } },
+                { st: 'rec', d: 0.6, pose: 'rec' }] }
+        ],
+        rhino: [
+            { name: '角はね', w: 3, max: 180, steps: [
+                { st: 'wind', d: 0.65, pose: 'lower', track: 1 },
+                { st: 'act', d: 0.2, pose: 'toss', vx: 180, dmg: 1, zone: e => [frontZ(e, 0, e.r + 95, 118)] },
+                { st: 'rec', d: 0.65, pose: 'rec' }] },
+            { name: '転がり', w: 2, min: 90, steps: [
+                { st: 'wind', d: 0.85, pose: 'curl', track: 1, tick: (W, e) => { e.x0 = e.x; } },
+                { st: 'act', d: 1.15, pose: 'roll', vx: 700, dmg: 1, zone: e => [pathZ(e.x0, e.face, 810, e.r * 2)], hit: e => [bodyZ(e, 4, e.r * 2)], tick: (W, e) => { if (Math.random() < 0.5) W.puff(e.x - e.face * e.r, GROUND - 3, 1, '#6d5a4a'); if (e.x <= 40 || e.x >= WORLD_W - 40) { W.g.shake = Math.max(W.g.shake, 10); sfx('boom'); e.stT = 0; } } },
+                { st: 'rec', d: 1.0, pose: 'dizzy' }] },
+            { name: '地ならし', w: 2, steps: [
+                { st: 'wind', d: 0.75, pose: 'rear' },
+                { st: 'act', d: 0.12, pose: 'stomp', dmg: 1, init: (W, e) => { [-1, 1].forEach(dir => W.g.waves.push({ x: e.x + dir * (e.r + 6), dir, life: 1.2, hit: false, src: e })); W.g.shake = Math.max(W.g.shake, 11); sfx('boom'); W.puff(e.x, GROUND - 4, 16, '#7d7058'); }, zone: e => [{ k: 'rect', x1: e.x - e.r - 510, x2: e.x + e.r + 510, y1: GROUND - 26, y2: GROUND }, bodyZ(e, 34, 44)], hit: e => [bodyZ(e, 34, 44)] },
+                { st: 'rec', d: 0.65, pose: 'rec' }] }
+        ],
+        spider: [
+            { name: '落下', w: 3, steps: [
+                { st: 'wind', d: 0.7, pose: 'spread', tick: (W, e, p) => { e.vx = e.stT > 0.25 ? clamp(p.x - e.x, -1, 1) * Math.min(240, Math.abs(p.x - e.x) * 5) : 0; } },
+                { st: 'act', d: 1.2, pose: 'drop', land: 1, dmg: 1, init: (W, e) => { e.vy = 200; e.vx = 0; }, tick: (W, e, p, dt) => { e.vx = 0; e.vy += 3200 * dt; e.y = Math.min(GROUND, e.y + e.vy * dt); if (e.y >= GROUND && e.vy > 0) { W.g.shake = Math.max(W.g.shake, 8); W.puff(e.x, GROUND - 4, 12, '#6d6480'); sfx('boom'); e.vy = 0; e.sq = 0.3; } }, zone: e => [{ k: 'rect', x1: e.x - 36, x2: e.x + 36, y1: e.y - e.r * 2, y2: GROUND }], hit: e => [bodyZ(e, 6, e.r * 2)] },
+                { st: 'rec', d: 1.0, pose: 'land' },
+                CLIMB.steps[0]] },
+            { name: '糸うち', w: 2, steps: [
+                { st: 'wind', d: 0.55, pose: 'aimweb', tick: (W, e, p) => { e.aim = Math.atan2(p.y - 18 - (e.y - e.r), p.x - e.x); e.vx *= 0.9; } },
+                { st: 'act', d: 0.12, pose: 'shoot', init: (W, e) => { for (let i = -1; i <= 1; i++) { const a = e.aim + i * 0.28; W.g.orbs.push({ x: e.x, y: e.y - e.r, vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, r: 8, foe: true, life: 4, src: e }); } sfx('shoot'); }, zone: e => [-1, 0, 1].map(i => ({ k: 'ray', x: e.x, y: e.y - e.r, ang: e.aim + i * 0.28, len: 600 })) },
+                { st: 'rec', d: 0.5, pose: 'hang' }] },
+            { name: '子ぐも', w: 1, cond: W => W.g.foes.filter(f => !f.dead && !FOES[f.t].duel && !FOES[f.t].boss).length < 4, steps: [
+                { st: 'wind', d: 0.6, pose: 'brood' },
+                { st: 'act', d: 0.12, pose: 'brood', init: (W, e) => { for (const dx of [-50, 50]) { const m = W.addFoe('crawl', e.x + dx); m.y = e.y; } sfx('wind'); } },
+                { st: 'rec', d: 0.5, pose: 'hang' }] }
+        ]
+    };
+    // 体の形（ポーズごと）。animFoe で なめらかに近づける
+    const DPOSE = {
+        mantis: { walk: { a: 1.0, fold: -2.5, lean: 0.05, cr: 0 }, raise: { a: -2.1, fold: -0.5, lean: -0.15, cr: 3 }, slash: { a: 0.35, fold: 0.25, lean: 0.3, cr: 2 }, raise2: { a: -1.7, fold: -0.6, lean: -0.05, cr: 3 }, slash2: { a: 0.15, fold: 0.15, lean: 0.42, cr: 4 }, crouch: { a: -2.3, fold: -0.4, lean: 0.1, cr: 11 }, leap: { a: -2.0, fold: -0.9, lean: -0.2, cr: -4 }, slam: { a: 1.2, fold: 0.2, lean: 0.55, cr: 12 }, stuck: { a: 1.35, fold: 0.35, lean: 0.5, cr: 10 }, back: { a: 0.9, fold: -2.4, lean: -0.3, cr: 0 }, aim: { a: -0.05, fold: 0.05, lean: 0.05, cr: 6 }, dash: { a: -0.1, fold: 0.1, lean: 0.75, cr: 10 }, rec: { a: 1.2, fold: -0.4, lean: 0.25, cr: 4 }, stun: { a: 1.6, fold: 0.6, lean: -0.35, cr: 4 } },
+        rhino: { walk: { h: 0, lean: 0, cr: 0, c: 0 }, lower: { h: 0.45, lean: 0.12, cr: 6, c: 0 }, toss: { h: -0.8, lean: -0.25, cr: 0, c: 0 }, curl: { h: 0, lean: 0, cr: 0, c: 1 }, roll: { h: 0, lean: 0, cr: 0, c: 1 }, dizzy: { h: 0.3, lean: 0.05, cr: 3, c: 0 }, rear: { h: -0.3, lean: -0.5, cr: -4, c: 0 }, stomp: { h: 0.2, lean: 0.18, cr: 8, c: 0 }, rec: { h: 0.2, lean: 0.05, cr: 3, c: 0 }, stun: { h: 0.35, lean: 0.1, cr: 4, c: 0 } },
+        spider: { walk: { s: 0.4, tilt: 0, cr: 0, g: 0 }, hang: { s: 0.4, tilt: 0, cr: 0, g: 0 }, spread: { s: 1.1, tilt: 0.1, cr: -3, g: 0 }, drop: { s: -0.3, tilt: 0, cr: 0, g: 0 }, land: { s: 1.2, tilt: 0, cr: 8, g: 1 }, climb: { s: 0.6, tilt: 0, cr: 0, g: 0 }, aimweb: { s: 0.7, tilt: -0.5, cr: 0, g: 0 }, shoot: { s: 0.8, tilt: -0.6, cr: 0, g: 0 }, brood: { s: 0.5, tilt: 0.3, cr: 0, g: 0 }, stun: { s: 1.2, tilt: 0, cr: 6, g: 1 } }
+    };
+    const DUEL_POOL = [['mantis', 'spider'], ['mantis', 'rhino', 'spider'], ['mantis', 'rhino', 'spider']];
 
     const DW = {
         el: {}, raf: 0, g: null, keys: {}, press: {}, last: 0,
@@ -120,7 +189,7 @@
                 <div id="dp-menu" class="bg-panel dp-panel">
                     <canvas id="dp-hero" width="300" height="150"></canvas>
                     <h2>🕯 灯の底</h2>
-                    <p class="dp-lead">光のとどかない地下の国。小さな灯もりが、細い剣ひとつで底をめざす。</p>
+                    <p class="dp-lead">光のとどかない地下の国。灯もりは よけて、返して、底をめざす。</p>
                     <div class="dp-rec" id="dp-rec"></div>
                     <div class="dp-pickrow" id="dp-chars"></div>
                     <div class="dp-pickrow" id="dp-depths"></div>
@@ -244,21 +313,23 @@
             const L = this.keyLabel(), row = (ic, name, key, note) => `<div class="dp-hrow"><b>${ic} ${name}</b><span class="dp-key">${key}</span><small>${note}</small></div>`;
             this.dialog('📖 たたかい方', `
                 <div class="dp-howto">
+                ${row('💨', '回避', L.dodge, 'わざを すりぬける。ぎりぎりなら 見切り')}
+                ${row('⚔', '影返し', '見切り → ' + L.attack, '後ろへまわって 大きな一撃')}
                 ${row('🏃', '動く', L.move, '')}
                 ${row('⤒', 'とぶ', L.jump, '空中で もう1回 → 二段ジャンプ。' + L.down + ' で足場からおりる')}
                 ${row('🗡', 'さす', L.attack, '長おしして はなすと 溜め突き ×2.5')}
-                ${row('🛡', 'パリィ', L.parry, '当たる瞬間に。敵に すき ができる（×2）')}
-                ${row('💨', '回避', L.dodge, 'すりぬける。ぎりぎりなら 見切り（次 ×2）')}
+                ${row('🛡', 'パリィ', L.parry, '当たる瞬間に。敵に すき ができる')}
                 ${row('🫙', 'いやす', L.heal + ' 長おし', '灯の油を使って 灯 +1')}
                 </div>
                 <div class="dp-howto">
-                ${row('🌑', 'ふいうち', '後ろから さす', '×3。こうらむしは前から ほぼ効かない')}
-                ${row('🟥', '赤い所', '敵の攻撃が とどく', '赤が強いほど もうすぐ来る')}
+                ${row('🟥', '赤い所', 'わざが とどく所', '赤が強いほど もうすぐ来る')}
+                ${row('🪲', '強いむし', '1体ずつ 出てくる', 'ほかのむしは ときどき来るだけ')}
+                ${row('🌑', 'ふいうち', '後ろから さす', '×3。こうらは前から ほぼ効かない')}
                 ${row('✨', 'たましい', '集めて Lv アップ', '武器か力を 1つ選ぶ。武器は自動')}
-                ${row('🎁', '宝箱', '光るむし・ぬしが落とす', 'Lv5 の武器 ＋ 合う力 → 進化')}
+                ${row('🎁', '宝箱', '強いむし・ぬしが落とす', 'Lv5 の武器 ＋ 合う力 → 進化')}
                 </div>
                 <p class="dp-evos">🧬 ☀ 灯＋灯の器　🌧 針＋速い手　⛰ 地走り＋力の石　💫 輪＋引きよせ　🌪 刃＋風の羽　☄ 星＋影の心得</p>
-                <p>5分で 番人、10分で 底の主。底の主をたおすと 夜明け。</p>`, [['とじる', () => { this.el.dialog.hidden = true; }]]);
+                <p>5分で 番人、10分で 底の主。強いむしを たおしてから 出てくる。</p>`, [['とじる', () => { this.el.dialog.hidden = true; }]]);
         },
         openUnlock() {
             const d = this.data(), box = document.createElement('div');
@@ -293,7 +364,7 @@
         newPlayer(char) {
             const CH = CHARS[char] || CHARS.akari;
             return { x: 300, y: GROUND, vx: 0, vy: 0, face: 1, onGround: true, hp: 0, maxHp: 0, inv: 0, atkT: 0, atkCD: 0, atkHit: new Set(), parryT: 0, parryCD: 0, parryOK: false, parryFx: 0, dodgeT: 0, dodgeCD: 0, dodgeDir: 1, mikiri: 0, mikiriShown: false, jumpBuf: 0, coyote: 0, walk: 0,
-                oil: 0, healT: 0, charge: 0, hold: false, atkBuf: 0, airJ: 1, flipT: 0, lungeT: 0, lungeHit: new Set(), hurtT: 0, sq: 0, sqV: 0, lampA: 0, lampV: 0, cape: null, blinkT: 2, anim: 0, char, ch: CH, wasGround: true };
+                oil: 0, healT: 0, charge: 0, hold: false, atkBuf: 0, airJ: 1, flipT: 0, skidT: 0, ctrT: 0, landT: 0, atkVar: 0, mikiriSrc: null, lungeT: 0, lungeHit: new Set(), hurtT: 0, sq: 0, sqV: 0, lampA: 0, lampV: 0, cape: null, blinkT: 2, anim: 0, char, ch: CH, wasGround: true };
         },
         start() {
             const d = this.data(), perm = d.perm, CH = CHARS[d.char] || CHARS.akari;
@@ -302,7 +373,7 @@
                 t: 0, over: false, paused: false, choose: null, stop: 0, shake: 0, flash: 0, char: d.char in CHARS ? d.char : 'akari', depth: clamp(d.depth || 0, 0, d.maxDepth || 0),
                 p, foes: [], shots: [], orbs: [], gems: [], boxes: [], fx: [], texts: [], waves: [], dead: [],
                 xp: 0, lv: 1, need: this.needXp(1), xpAll: 0, kills: 0, parries: 0, backs: 0, mikiris: 0, dodges: 0, rerolls: 2, evo: {}, evos: 0, chestN: 0, eliteKills: 0, eliteAt: 60,
-                weapons: {}, passives: {}, wcd: {}, spawnT: 1, boss1: false, boss2: false, bossKills: 0, clear: false, pending: 0, swarm: {}, areaI: 0
+                weapons: {}, passives: {}, wcd: {}, spawnT: 1, boss1: false, boss2: false, bossKills: 0, clear: false, pending: 0, swarm: {}, areaI: 0, duelRest: 2, mobT: 14, cam: null, zoom: 0, slowT: 0, slowK: 1, tint: 0, counters: 0
             };
             if (CH.start) this.g.weapons[CH.start] = 1; // 灯もりの はじめの武器（ひらいていなくても持てる）
             this.keys = {}; this.press = {};
@@ -338,6 +409,7 @@
             const g = this.g; if (!g) return;
             let dt = clamp((now - this.last) / 1000, 0, 0.05); this.last = now;
             if (!g.paused && !g.choose && !g.over) {
+                if (g.slowT > 0) { g.slowT -= dt; dt *= g.slowK || 0.3; } // 🐢 見切り・とどめで ゆっくり
                 if (g.stop > 0) { g.stop -= dt; dt = 0; }
                 const n = dt > 1 / 50 ? 2 : 1;
                 for (let i = 0; i < n; i++) this.update(dt / n);
@@ -355,6 +427,7 @@
             if (g.tut) this.tutUpdate(dt); if (g.over) return;
             this.spawn(dt);
             this.updateFoes(dt);
+            this.updateCam(dt);
             this.updateOrbs(dt);
             this.updateWeapons(dt);
             this.updateGems(dt);
@@ -366,7 +439,7 @@
             g.dead = g.dead.filter(e => e.life > 0);
             g.shake = Math.max(0, g.shake - dt * 30); g.flash = Math.max(0, g.flash - dt * 3);
             if (p.hp <= 0) this.finish(false);
-            else if (g.pending > 0 && !g.choose && !g.paused) this.levelUp();
+            else if (g.pending > 0 && !g.choose && !g.paused && !(g.slowT > 0)) this.levelUp(); // とどめの ゆっくりが終わってから
         },
         pressed(k, win) { const t = this.press[k]; if (t && performance.now() - t <= (win || 130)) { this.press[k] = 0; return true; } return false; },
         updatePlayer(dt) {
@@ -391,9 +464,13 @@
                 if (Math.random() < 0.7) g.fx.push({ k: 'ghost', x: p.x, y: p.y, face: p.face, life: 0.22, max: 0.22, col: '#5f86c9' });
             } else if (p.healT > 0) { p.vx = 0; }
             else {
-                const dir = (K.right ? 1 : 0) - (K.left ? 1 : 0);
-                p.vx = dir * spd * (p.charge > 0.15 ? 0.45 : 1); if (dir && p.atkT <= 0) p.face = dir;
-                if (dir && p.onGround) p.walk += dt * 11 * CH.spd;
+                const dir = (K.right ? 1 : 0) - (K.left ? 1 : 0), tv = dir * spd * (p.charge > 0.15 ? 0.45 : 1);
+                if (p.hurtT < 0.2) {
+                    if (dir && p.onGround && Math.sign(p.vx) === -dir && Math.abs(p.vx) > 220 && p.skidT <= 0) { p.skidT = 0.16; this.puff(p.x + p.face * 6, p.y - 2, 5, '#6f84a8'); } // 切りかえし
+                    const A = p.onGround ? 8000 : 5000; p.vx += clamp(tv - p.vx, -A * dt, A * dt);
+                }
+                if (dir && p.atkT <= 0 && p.ctrT <= 0) p.face = dir;
+                if (p.onGround && Math.abs(p.vx) > 40) { const ph0 = Math.floor(p.walk / Math.PI); p.walk += dt * 11 * CH.spd * Math.min(1.2, Math.abs(p.vx) / spd); if (Math.floor(p.walk / Math.PI) !== ph0 && Math.abs(p.vx) > 180) g.fx.push({ k: 'dot', x: p.x - p.face * 6, y: p.y - 2, vx: -p.face * rnd(20, 70), vy: rnd(-60, -20), col: 'rgba(140,150,170,0.7)', life: 0.35, max: 0.7 }); }
             }
             // ⤒ ジャンプ（地面をはなれて少しの間・ボタンを少し早く押してもとべる）
             p.coyote = p.onGround ? 0.1 : p.coyote - dt;
@@ -414,11 +491,11 @@
                 if (K.attack && p.dodgeT <= 0 && p.lungeT <= 0) { const c0 = p.charge; p.charge += dt; if (c0 < CHARGE_SEC && p.charge >= CHARGE_SEC) { sfx('guard'); g.fx.push({ k: 'ring', x: p.x + p.face * 30, y: p.y - 20, life: 0.25, max: 0.25, col: '#ffe9a8' }); } }
                 else {
                     p.hold = false;
-                    if (p.dodgeT <= 0 && p.lungeT <= 0) { if (p.charge >= CHARGE_SEC) { p.lungeT = 0.17; p.lungeHit = new Set(); p.inv = Math.max(p.inv, 0.22); p.healT = 0; sfx('back'); g.shake = 4; } else p.atkBuf = 0.18; }
+                    if (p.lungeT <= 0) { if (p.charge >= CHARGE_SEC && p.dodgeT <= 0) { p.lungeT = 0.17; p.lungeHit = new Set(); p.inv = Math.max(p.inv, 0.22); p.healT = 0; sfx('back'); g.shake = 4; } else p.atkBuf = p.dodgeT > 0 ? 0.35 : 0.18; }
                     p.charge = 0;
                 }
             }
-            if (p.atkBuf > 0) { p.atkBuf -= dt; if (p.atkCD <= 0 && p.dodgeT <= 0 && p.lungeT <= 0) { p.atkBuf = 0; p.atkT = 0.2; p.atkCD = 0.28; p.atkHit = new Set(); p.healT = 0; sfx('slash'); } }
+            if (p.atkBuf > 0) { p.atkBuf -= dt; if (p.atkCD <= 0 && p.dodgeT <= 0 && p.lungeT <= 0) { p.atkBuf = 0; const src = p.mikiri > 0 ? p.mikiriSrc : null; if (src && !src.dead && !src.hide && g.foes.includes(src) && Math.abs(src.x - p.x) < 380) this.counter(src); else { p.atkT = 0.2; p.atkCD = 0.28; p.atkHit = new Set(); p.healT = 0; p.atkVar = 1 - (p.atkVar || 0); sfx('slash'); } } }
             // 🛡 パリィ
             if (this.pressed('parry') && p.parryCD <= 0 && p.parryT <= 0) { p.parryT = 0.2 + 0.04 * this.pl('parry') + CH.parry; p.parryOK = false; p.healT = 0; sfx('guard'); }
             // 🫙 いやす（立ち止まって おしつづける）
@@ -431,10 +508,10 @@
             const py0 = p.y;
             p.vy += GRAV * dt; p.x += p.vx * dt; p.y += p.vy * dt;
             p.x = clamp(p.x, 16, WORLD_W - 16);
-            p.onGround = false;
+            const vyPre = p.vy; p.onGround = false;
             if (p.y >= GROUND) { p.y = GROUND; p.vy = 0; p.onGround = true; }
             else if (p.vy >= 0 && !(K.down)) for (const [x, y, w] of PLATS) if (p.x > x - 4 && p.x < x + w + 4 && py0 <= y + 1 && p.y >= y) { p.y = y; p.vy = 0; p.onGround = true; }
-            if (p.onGround && !p.wasGround) { p.sqV = -9; this.puff(p.x, p.y, 5, '#6f84a8'); }
+            if (p.onGround && !p.wasGround) { p.sqV = -9; this.puff(p.x, p.y, 5, '#6f84a8'); if (vyPre > 450) p.landT = 0.12; }
             p.wasGround = p.onGround;
             this.stepCosmetic(p, dt, (p.vx - vx0) / Math.max(dt, 1e-3));
             // 🗡 さした先に当たる（0.04〜0.14秒のあいだ）
@@ -442,7 +519,7 @@
         },
         // 体の動き（見た目だけ）: つぶれ・のび・マント・腰の灯・まばたき
         stepCosmetic(p, dt, ax) {
-            p.anim = (p.anim || 0) + dt; p.flipT = Math.max(0, (p.flipT || 0) - dt);
+            p.anim = (p.anim || 0) + dt; p.flipT = Math.max(0, (p.flipT || 0) - dt); p.skidT = Math.max(0, (p.skidT || 0) - dt); p.ctrT = Math.max(0, (p.ctrT || 0) - dt); p.landT = Math.max(0, (p.landT || 0) - dt);
             p.sqV += (-p.sq * 180 - p.sqV * 14) * dt; p.sq += p.sqV * dt; p.sq = clamp(p.sq, -0.35, 0.35);
             p.lampV += (-Math.sin(p.lampA) * 40 - ax * 0.004 * p.face - p.lampV * 3) * dt; p.lampA = clamp(p.lampA + p.lampV * dt, -1.3, 1.3);
             p.blinkT -= dt; if (p.blinkT < -0.12) p.blinkT = rnd(2, 4.5);
@@ -458,20 +535,21 @@
         // さす: 前の細い四角
         thrustBox() { const p = this.g.p; return { x1: p.face > 0 ? p.x + 6 : p.x - 92, x2: p.face > 0 ? p.x + 92 : p.x - 6, y1: p.y - 30, y2: p.y - 8 }; },
         // ダメージの倍（ふいうち・すき・見切り・こうら）を決めて当てる
-        strike(e, base, lunge) {
-            const g = this.g, p = g.p, CH = this.ch();
+        strike(e, base, kind) {
+            const g = this.g, p = g.p, CH = this.ch(), F = FOES[e.t], lunge = kind === true || kind === 'lunge', ctr = kind === 'counter';
             const back = (p.x - e.x) * e.face < 0 && !e.stun;
-            let m = base, tag = lunge ? '溜め突き！' : '';
-            if (back) { m *= 3 + 0.6 * this.pl('shadow') + CH.back; tag = 'ふいうち！'; g.backs++; }
+            let m = base, tag = ctr ? '影返し！' : lunge ? '溜め突き！' : '';
+            if (back) { m *= 3 + 0.6 * this.pl('shadow') + CH.back; tag = ctr ? '影返し！' : 'ふいうち！'; g.backs++; }
             if (e.stun > 0) { m *= 2; tag = tag || 'すき！'; }
             if (p.mikiri > 0) { m *= 2; p.mikiri = 0; tag = tag || '見切り！'; }
-            if (FOES[e.t].shield && !back && !(e.stun > 0) && !lunge) { m *= 0.15; tag = 'カキン'; sfx('clank'); this.puff(e.x + e.face * e.r, e.y - e.r, 5, '#e0c574'); }
+            if (F.shield && !back && !(e.stun > 0) && !lunge && !ctr) { m *= 0.15; tag = 'カキン'; sfx('clank'); this.puff(e.x + e.face * e.r, e.y - e.r, 5, '#e0c574'); }
             if (g.tut) { g.tut.hits++; if (e.stun > 0) g.tut.stunHits++; if (lunge) g.tut.lunges++; }
-            this.hurtFoe(e, m, tag, back ? '#d9a6ff' : lunge ? '#ffe9a8' : '#fff');
+            this.hurtFoe(e, m, tag, ctr ? '#9fdcff' : back ? '#d9a6ff' : lunge ? '#ffe9a8' : '#fff');
+            for (let i = 0; i < (ctr || back || lunge ? 10 : 5); i++) g.fx.push({ k: 'ink', x: e.x - p.face * e.r * 0.2, y: e.y - e.r, vx: p.face * rnd(60, 280), vy: rnd(-280, -40), col: mix(F.col, '#000000', 0.45), life: rnd(0.35, 0.65), max: 0.65, r: rnd(1.4, 3.4) }); // しぶき
             p.oil = Math.min(100, p.oil + (back ? 18 : 10) * (1 + 0.2 * (this.data().perm.oil || 0)));
-            g.fx.push({ k: 'slash', x: e.x - p.face * e.r * 0.3, y: e.y - e.r, face: p.face, life: 0.16, max: 0.16, col: back ? '#e0b8ff' : '#ffffff', big: back || lunge });
-            if (back || e.stun > 0 || lunge) { g.stop = 0.07; g.shake = 5; }
-            e.vx += p.face * (FOES[e.t].boss ? 20 : 160); e.sq = 0.3;
+            g.fx.push({ k: 'slash', x: e.x - p.face * e.r * 0.3, y: e.y - e.r, face: p.face, life: 0.16, max: 0.16, col: back ? '#e0b8ff' : '#ffffff', big: back || lunge || ctr });
+            if (back || e.stun > 0 || lunge) { g.stop = Math.max(g.stop, 0.07); g.shake = Math.max(g.shake, 5); if (F.duel || F.boss) g.zoom = Math.max(g.zoom || 0, 0.05); }
+            e.vx += p.face * (F.boss || F.duel ? 30 : 160); e.sq = 0.3;
         },
         thrust() {
             const g = this.g, p = g.p, B = this.thrustBox();
@@ -504,8 +582,17 @@
             const g = this.g, F = FOES[e.t];
             e.dead = true; g.kills++;
             this.puff(e.x, e.y - e.r, F.boss ? 40 : e.elite ? 24 : 10, F.col);
-            g.dead.push({ t: e.t, x: e.x, y: e.y, r: e.r, face: e.face, elite: e.elite, life: F.boss ? 1.4 : 0.6, max: F.boss ? 1.4 : 0.6, vy: F.fly ? 0 : -220, vx: (e.x < g.p.x ? -1 : 1) * 60, rot: 0, spin: (e.x < g.p.x ? -1 : 1) * (F.boss ? 1 : 6) });
+            g.dead.push({ t: e.t, pa: e.pa, x: e.x, y: e.y, r: e.r, face: e.face, elite: e.elite, life: F.boss ? 1.4 : 0.6, max: F.boss ? 1.4 : 0.6, vy: F.fly ? 0 : -220, vx: (e.x < g.p.x ? -1 : 1) * 60, rot: 0, spin: (e.x < g.p.x ? -1 : 1) * (F.boss ? 1 : 6) });
             let xp = Math.round(F.xp * (1 + g.t / 400) * (e.elite ? 5 : 1));
+            if (F.duel) { // ⚔ 強いむしを たおした: ゆっくり・光・かけら・宝箱
+                g.eliteKills++; g.duelRest = 3.5; g.boxes.push({ x: e.x, y: Math.min(e.y, GROUND) - 20, vy: -320 });
+                g.slowT = 0.8; g.slowK = 0.25; g.zoom = 0.2; g.flash = 0.55; g.shake = 12; g.stop = 0.15; sfx('boss', { gap: 0 });
+                for (let i = 0; i < 18; i++) g.fx.push({ k: 'shard', x: e.x, y: e.y - e.r, vx: rnd(-320, 320), vy: rnd(-420, -60), rot: rnd(0, 6), spin: rnd(-12, 12), s: rnd(3, 7), col: mix(F.col, '#ffffff', rnd(0, 0.4)), life: rnd(0.6, 1.0), max: 1.0 });
+                g.fx.push({ k: 'ring', x: e.x, y: e.y - e.r, life: 0.45, max: 0.45, col: '#f0e6d0' });
+                for (let i = 0; i < 6; i++) g.gems.push({ x: e.x + rnd(-40, 40), y: e.y - rnd(10, 60), vy: -rnd(120, 320), v: Math.ceil(xp / 6), big: true });
+                g.bannerT = 1.8; g.bannerText = '⚔ たおした！';
+                return;
+            }
             if (e.elite || F.boss) { g.boxes.push({ x: e.x, y: e.y - 20, vy: -320 }); if (e.elite) g.eliteKills++; }
             if (F.boss) {
                 g.bossKills++; g.shake = 14; g.stop = 0.25; sfx('boss');
@@ -520,12 +607,12 @@
         hurtPlayer(n) {
             const g = this.g, p = g.p;
             if (p.inv > 0) return false;
-            p.hp -= n; if (g.tut) p.hp = Math.max(1, p.hp); p.inv = 1.0; p.hurtT = 0.35; p.healT = 0; p.charge = 0; g.shake = 9; g.flash = 0.6; g.stop = 0.08;
+            p.hp -= n; if (g.tut) p.hp = Math.max(1, p.hp); p.inv = 1.0; p.hurtT = 0.35; p.vx = -p.face * 300; p.vy = Math.min(p.vy, -220); p.hold = false; p.atkBuf = 0; p.healT = 0; p.charge = 0; g.shake = 9; g.flash = 0.6; g.stop = 0.08;
             sfx('hurt', { gap: 0 }); this.puff(p.x, p.y - 20, 10, '#ff6a6a');
             return true;
         },
         // 攻撃が来た: パリィ → はじく / 回避中 → 見切り / ほかは当たる。返すのは 'parry' | 'dodge' | 'hit' | ''
-        incoming(e, dmg) {
+        incoming(e, dmg, src) {
             const g = this.g, p = g.p;
             if (p.parryT > 0) {
                 p.parryOK = true; p.parryT = 0; p.parryCD = 0.15; p.inv = Math.max(p.inv, 0.35); p.parryFx = 0.3; g.parries++;
@@ -539,37 +626,36 @@
                 return 'parry';
             }
             if (p.dodgeT > 0 || p.lungeT > 0 || (p.inv > 0 && p.dodgeCD > 0.2)) {
-                if (!p.mikiriShown) { p.mikiriShown = true; p.mikiri = 1.5; g.mikiris++; g.texts.push({ x: p.x, y: p.y - 60, text: '見切り', col: '#b5ffcf', life: 0.7, size: 15 }); }
+                if (!p.mikiriShown) {
+                    p.mikiriShown = true; p.mikiri = 1.5; g.mikiris++; p.mikiriSrc = src || e || null;
+                    const perfect = p.dodgeT > 0; // 回避の さいちゅうに よけた → ゆっくりになって「影返し」のチャンス
+                    g.texts.push({ x: p.x, y: p.y - 60, text: perfect ? '見切り！' : '見切り', col: '#b5ffcf', life: perfect ? 0.9 : 0.7, size: perfect ? 21 : 15, pop: perfect ? 0.2 : 0 });
+                    if (perfect) { g.slowT = 0.5; g.slowK = 0.28; g.tint = 0.6; g.zoom = Math.max(g.zoom || 0, 0.07); g.fx.push({ k: 'ring', x: p.x, y: p.y - 18, life: 0.35, max: 0.35, col: '#9fdcff' }); sfx('parry', { gap: 0 }); }
+                }
                 return 'dodge';
             }
             return this.hurtPlayer(dmg) ? 'hit' : '';
         },
         // ---------------- むしが出てくる ----------------
+        // ---------------- むしが出てくる（2026-12-05 作り直し） ----------------
+        //   強いむし（duel）が 1体ずつ。たおすと 少し休んで 次。5分・10分の ぬしは、強いむしを たおしてから
+        //   ざこは 強いむし・ぬしと たたかっている間に たまに（15〜24秒ごと・5ひきまで）と、ぬしや かげぐもが よぶ
         spawn(dt) {
-            const g = this.g, v = this.view, cam = this.camX(); if (g.tut) return;
-            if (!g.boss1 && g.t >= BOSS1_AT) { g.boss1 = true; this.addFoe('boss1', this.edgeX(cam, v)); this.banner('大あごの番人'); }
-            if (!g.boss2 && g.t >= RUN_SEC) { g.boss2 = true; this.addFoe('boss2', this.edgeX(cam, v)); this.banner('底の主'); }
-            for (const at of [120, 240, 420, 540]) if (g.t >= at && !g.swarm[at]) { g.swarm[at] = 1; for (let i = 0; i < 12; i++) this.addFoe(at >= 400 ? 'hop' : 'crawl', this.edgeX(cam, v) + rnd(-60, 60)); }
-            // ✨ 光るむし（強いむし・🎁 宝箱を落とす）: 60秒から 75秒ごと
-            if (g.t >= g.eliteAt) {
-                g.eliteAt += 75;
-                const kinds = ['crawl', 'hop'].concat(g.t > 70 ? ['lance'] : [], g.t > 120 ? ['wing'] : [], g.t > 180 ? ['shell'] : []);
-                const e = this.addFoe(kinds[Math.floor(Math.random() * kinds.length)], this.edgeX(cam, v)); this.makeElite(e);
-                g.texts.push({ x: clamp(e.x, cam + 60, cam + v.w - 60), y: GROUND - 200, text: `✨ 光る${FOES[e.t].name}`, col: '#e0c574', life: 1.6, size: 18 });
-                sfx('alarm', { gap: 0 });
+            const g = this.g, v = this.view, cam = this.camX(); if (g.tut || g.spawnT > 1e8) return;
+            const alive = g.foes.filter(e => !e.dead), big = alive.find(e => FOES[e.t].duel || FOES[e.t].boss);
+            if (!big) {
+                if (!g.boss1 && g.t >= BOSS1_AT) { g.boss1 = true; this.addFoe('boss1', this.edgeX(cam, v)); this.banner('大あごの番人'); return; }
+                if (!g.boss2 && g.t >= RUN_SEC) { g.boss2 = true; this.addFoe('boss2', this.edgeX(cam, v)); this.banner('底の主'); return; }
+                if (g.boss2) return;
+                g.duelRest -= dt; if (g.duelRest <= 0) this.spawnDuel();
+                return;
             }
-            g.spawnT -= dt; if (g.spawnT > 0) return;
-            const bossOn = g.foes.some(e => FOES[e.t].boss && !e.dead);
-            g.spawnT = Math.max(0.3, 1.5 - g.t / 240) * (bossOn ? 2.2 : 1) * (1 - 0.06 * g.depth);
-            if (g.foes.length >= 70) return;
-            const t = g.t, pool = [['crawl', 10]];
-            if (t > 40) pool.push(['hop', 5]); if (t > 70) pool.push(['lance', 4 + t / 90]); if (t > 120) pool.push(['wing', 3 + t / 120]); if (t > 180) pool.push(['shell', 2 + t / 150]);
-            const n = t > 360 ? 2 : 1;
-            for (let i = 0; i < n; i++) {
-                let r = Math.random() * pool.reduce((a, x) => a + x[1], 0), type = 'crawl';
-                for (const [k, w] of pool) { r -= w; if (r <= 0) { type = k; break; } }
-                this.addFoe(type, this.edgeX(cam, v));
-            }
+            g.mobT -= dt; if (g.mobT > 0) return;
+            g.mobT = rnd(15, 24) * (1 - 0.05 * (g.depth || 0));
+            const room = 5 - (alive.length - 1); if (room <= 0) return;
+            const t = g.t, pool = ['crawl', 'crawl'].concat(t > 60 ? ['hop'] : [], t > 120 ? ['lance', 'wing'] : [], t > 240 ? ['shell'] : []);
+            const n = 1 + (Math.random() < 0.35 + 0.2 * (g.areaI || 0) ? 1 : 0) + ((g.areaI || 0) >= 2 && Math.random() < 0.3 ? 1 : 0);
+            for (let i = 0; i < Math.min(n, room); i++) this.addFoe(pool[Math.floor(Math.random() * pool.length)], this.edgeX(cam, v));
         },
         makeElite(e) { e.elite = true; e.hp = e.max = e.hp * 5; e.r = e.r * 1.35; return e; },
         edgeX(cam, v) {
@@ -577,7 +663,7 @@
             return (okL && (!okR || Math.random() < 0.5)) ? L : okR ? R : rnd(20, WORLD_W - 20);
         },
         addFoe(type, x) {
-            const F = FOES[type], g = this.g, hp = Math.round(F.hp * (F.boss ? 1 : 1 + g.t / 150) * (1 + 0.35 * (g.depth || 0)));
+            const F = FOES[type], g = this.g, hp = Math.round(F.hp * (F.boss ? 1 : F.duel ? 1 + g.t / 300 : 1 + g.t / 150) * (1 + 0.35 * (g.depth || 0)));
             const e = { t: type, r: F.r, x: clamp(x, 20, WORLD_W - 20), y: F.fly ? GROUND - rnd(120, 260) : GROUND, vx: 0, vy: 0, hp, max: hp, face: x < g.p.x ? 1 : -1, turnT: 0, st: 'walk', stT: 0, stun: 0, hit: {}, flash: 0, cd: rnd(0.5, 2), anim: Math.random() * 6, phase: 0, wp: Math.random() * 6, sq: 0, slowT: 0 };
             if (F.boss === 2) e.y = GROUND - 170;
             g.foes.push(e); return e;
@@ -589,13 +675,15 @@
                 if (e.dead) continue;
                 const F = FOES[e.t], slow = e.slowT > 0 ? 0.5 : 1; e.slowT = Math.max(0, e.slowT - dt);
                 e.flash = Math.max(0, e.flash - dt); e.anim += dt; e.sq = Math.max(0, (e.sq || 0) - dt * 1.8);
+                if (F.duel) this.animFoe(e, dt);
                 for (const k in e.hit) e.hit[k] -= dt;
                 const dx = p.x - e.x, want = dx >= 0 ? 1 : -1;
-                if (e.stun > 0) { e.stun -= dt; e.vx *= Math.pow(0.02, dt); e.x += e.vx * dt; if (e.stun <= 0) { e.st = 'walk'; e.stT = 0; } this.fall(e, dt); continue; }
+                if (e.stun > 0) { e.stun -= dt; e.mv = null; e.vx *= Math.pow(0.02, dt); e.x += e.vx * dt; if (e.stun <= 0) { e.st = 'walk'; e.stT = 0; } this.fall(e, dt); continue; }
                 if (e.dummy) { e.vx *= Math.pow(0.02, dt); e.x += e.vx * dt; this.fall(e, dt); continue; } // 練習の わらのむし（動かない）
                 // 🔄 ふり向くのはおそい（その間に後ろからさせる）
                 if (want !== e.face && (e.st === 'walk')) { e.turnT += dt; if (e.turnT >= F.turn) { e.face = want; e.turnT = 0; } } else e.turnT = 0;
-                if (F.boss === 1) this.boss1(e, dt);
+                if (F.duel) this.duel(e, dt, F);
+                else if (F.boss === 1) this.boss1(e, dt);
                 else if (F.boss === 2) this.boss2(e, dt);
                 else if (F.atk) this.melee(e, dt, F);
                 else if (F.shoot) this.flyer(e, dt, F);
@@ -606,7 +694,7 @@
                 e.wp += Math.abs(e.vx) * dt * slow * 0.12;
                 if (!F.fly) { this.fall(e, dt); if (wasAir && e.y >= GROUND) e.sq = 0.22; }
                 // 🩸 体に当たる（回避中は すりぬける）
-                if (!F.fly || F.boss) {
+                if ((!F.fly || F.boss) && !F.duel) { // 強いむしは 体に ふれても いたくない（わざだけ）
                     const hx = Math.abs(p.x - e.x) < e.r + 10, hy = p.y > e.y - e.r * 1.9 && p.y - 34 < e.y;
                     if (hx && hy && !e.tame && p.dodgeT <= 0 && p.lungeT <= 0 && p.inv <= 0) { if (this.hurtPlayer(F.boss ? 2 : 1)) p.vx = 0; }
                 }
@@ -616,6 +704,208 @@
             for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], d = b.x - a.x, m = (a.r + b.r) * 0.7; if (d < m) { const s = (m - d) / 2; a.x -= s * 0.5; b.x += s * 0.5; } }
             g.foes = g.foes.filter(e => !e.dead);
             if (g.bannerT > 0) g.bannerT -= dt;
+        },
+        // ---------------- ⚔ 強いむし: 動き ----------------
+        spawnDuel() {
+            const g = this.g, v = this.view, cam = this.camX(), pool = DUEL_POOL[g.areaI || 0].filter(t => t !== g.lastDuel);
+            const t = pool[Math.floor(Math.random() * pool.length)] || 'mantis';
+            const e = this.addFoe(t, this.edgeX(cam, v)); g.lastDuel = t; g.duelN = (g.duelN || 0) + 1;
+            if (FOES[t].hang) { e.y = HANG; e.x = clamp(g.p.x + (Math.random() < 0.5 ? -1 : 1) * 260, 60, WORLD_W - 60); }
+            e.cd = 1.2; this.banner('⚔ ' + FOES[t].name);
+            return e;
+        },
+        // 1つのわざを 1だんずつ すすめる
+        nextStep(e) {
+            const g = this.g; e.mv.i++;
+            const S = e.mv.m.steps[e.mv.i];
+            if (!S) { e.mv = null; e.st = 'walk'; e.pose = 'walk'; e.cd = rnd(0.45, 1.0) * (1 - 0.12 * (g.areaI || 0)); return; }
+            e.st = S.st; e.pose = S.pose; e.stT = e.stD = S.d * (S.st === 'wind' && g.areaI >= 2 ? 0.88 : 1); e.hitDone = false;
+            if (S.init) S.init(this, e, g.p);
+            if (S.st === 'wind') sfx('wind');
+            if (S.st === 'act') e.sq = 0.18;
+            if (S.arc) g.fx.push({ k: 'arc', x: e.x + e.face * (e.r + 34), y: e.y - 44, face: e.face, r: 72 + (S.arc - 1) * 18, life: 0.2, max: 0.2, col: '#efe6cf', two: S.arc === 2 });
+        },
+        duel(e, dt, F) {
+            const g = this.g, p = g.p, M = MOVES[e.t], dist = Math.abs(p.x - e.x), want = p.x >= e.x ? 1 : -1;
+            if (!e.mv) {
+                e.pose = 'walk';
+                if (F.hang) {
+                    if (e.y > HANG + 40) { e.mv = { m: CLIMB, i: -1 }; this.nextStep(e); return; }
+                    const tx = p.x + Math.sin(e.anim * 0.9) * 90; e.vx += (clamp(tx - e.x, -1, 1) * F.spd - e.vx) * Math.min(1, dt * 3);
+                    e.y += (HANG + Math.sin(e.anim * 2) * 6 - e.y) * Math.min(1, dt * 3); e.face = want;
+                } else e.vx = dist > 160 ? e.face * F.spd : dist < 70 ? -e.face * F.spd * 0.7 : 0;
+                e.cd -= dt;
+                if (e.cd <= 0 && (F.hang || e.face === want)) {
+                    const opts = M.filter(m => (m.min == null || dist >= m.min) && (m.max == null || dist <= m.max) && (!m.cond || m.cond(this, e)));
+                    if (!opts.length) { e.cd = 0.15; return; }
+                    let r = Math.random() * opts.reduce((a, m) => a + m.w * (m === e.lastMv ? 0.4 : 1), 0), pick = opts[0];
+                    for (const m of opts) { r -= m.w * (m === e.lastMv ? 0.4 : 1); if (r <= 0) { pick = m; break; } }
+                    e.mv = { m: pick, i: -1 }; e.lastMv = pick; this.nextStep(e);
+                }
+                return;
+            }
+            const S = e.mv.m.steps[e.mv.i];
+            e.stT -= dt;
+            if (S.track && e.stT > e.stD * 0.25) e.face = want;
+            if (S.vx != null) e.vx = S.vx * e.face; else if (S.st !== 'air') e.vx *= Math.pow(0.0004, dt);
+            if (S.tick) S.tick(this, e, p, dt);
+            if (S.dmg && !e.hitDone && (S.hit || S.zone)(e, p).some(z => this.zoneHit(z, p))) {
+                e.hitDone = true; this.incoming(e, S.dmg);
+                if (e.stun > 0 || !e.mv) { e.mv = null; return; }
+            }
+            const done = S.land ? (e.y >= GROUND - 0.5 && e.vy >= 0 && e.stD - e.stT > 0.08) || e.stT <= -1 : e.stT <= 0;
+            if (done && e.mv) this.nextStep(e);
+        },
+        zoneHit(z, p) {
+            if (z.k === 'rect') return p.x + 9 > z.x1 && p.x - 9 < z.x2 && p.y > z.y1 && p.y - 32 < z.y2;
+            if (z.k === 'ray') { const px = p.x - z.x, py = p.y - 16 - z.y, ca = Math.cos(z.ang), sa = Math.sin(z.ang), t = clamp(px * ca + py * sa, 0, z.len); return Math.hypot(px - ca * t, py - sa * t) < 16; }
+            if (z.k === 'land') return Math.abs(p.x - z.x) < z.w && p.y > GROUND - 40;
+            return false;
+        },
+        // 体の形を ポーズへ なめらかに（攻撃のときは すばやく）
+        animFoe(e, dt) {
+            const D = DPOSE[e.t]; if (!D) return;
+            const T = D[e.stun > 0 ? 'stun' : e.pose || 'walk'] || D.walk;
+            if (!e.pa) { e.pa = Object.assign({}, T); e.pa.b = T.a || 0; e.pa.fb = T.fold || 0; }
+            const k = Math.min(1, dt * (e.st === 'act' ? 32 : 11)), k2 = Math.min(1, dt * (e.st === 'act' ? 16 : 7));
+            for (const key in T) e.pa[key] += (T[key] - e.pa[key]) * k;
+            if (T.a != null) { e.pa.b += (e.pa.a - e.pa.b) * k2; e.pa.fb += (e.pa.fold - e.pa.fb) * k2; }
+            if (e.st === 'wind') { const tr = (1 - e.stT / (e.stD || 1)); e.pa.tr = Math.sin(e.anim * 50) * tr * 1.2; } else e.pa.tr = 0;
+            if (e.t === 'rhino') e.roll = (e.roll || 0) + (e.pose === 'roll' ? e.vx * dt / e.r : e.pose === 'curl' ? e.face * 16 * dt : 0);
+        },
+        // ⚔ 影返し: 見切りのあと すぐ さす → 敵の後ろへ とんで 大きな一撃（すきもつくる）
+        counter(e) {
+            const g = this.g, p = g.p, x0 = p.x, y0 = p.y;
+            p.x = clamp(e.x - e.face * (e.r + 26), 16, WORLD_W - 16); p.face = e.x >= p.x ? 1 : -1;
+            if (e.y < GROUND - 60) { p.y = Math.max(GROUND - 300, e.y + 6); p.vy = -150; p.onGround = false; }
+            p.vx = 0; p.ctrT = 0.32; p.inv = Math.max(p.inv, 0.45); p.atkT = 0; p.atkCD = 0.32; p.mikiriSrc = null; p.atkVar = 0;
+            g.fx.push({ k: 'streak', x: x0, y: y0 - 18, x2: p.x, y2: p.y - 18, life: 0.3, max: 0.3 });
+            for (let i = 1; i <= 4; i++) g.fx.push({ k: 'ghost', x: lerp(x0, p.x, i / 5), y: lerp(y0, p.y, i / 5), face: p.face, life: 0.25, max: 0.25, col: '#8fb8ff' });
+            this.puff(x0, y0 - 16, 10, '#5f86c9');
+            this.strike(e, 12 * 1.6 * (1 + 0.1 * (this.data().perm.atk || 0)) * this.might(), 'counter');
+            if (!e.dead) { e.stun = Math.max(e.stun, FOES[e.t].boss ? 0.6 : 1.0); e.st = 'stun'; e.mv = null; }
+            g.counters = (g.counters || 0) + 1; if (g.tut) g.tut.counter = (g.tut.counter || 0) + 1;
+            g.fx.push({ k: 'arc', x: e.x, y: e.y - e.r, face: p.face, r: 62, life: 0.26, max: 0.26, col: '#cfe0ff', two: true, big: true });
+            g.stop = 0.13; g.shake = 11; g.flash = Math.max(g.flash, 0.35); g.zoom = 0.16; g.slowT = Math.max(g.slowT || 0, 0.2); g.slowK = 0.35;
+            sfx('back', { gap: 0 });
+        },
+        // カメラ: 強いむしがいるときは 2人が入るように・ほかは 向いている方を少し多く見せる
+        updateCam(dt) {
+            const g = this.g, p = g.p, v = this.view; if (!v) return;
+            if (v.w >= WORLD_W) { g.cam = (WORLD_W - v.w) / 2; return; }
+            const big = g.foes.find(e => !e.dead && !e.hide && (FOES[e.t].duel || FOES[e.t].boss) && Math.abs(e.x - p.x) < v.w * 0.7);
+            const tgt = clamp((big ? p.x * 0.62 + big.x * 0.38 : p.x + p.face * 60) - v.w / 2, 0, WORLD_W - v.w);
+            g.cam = g.cam == null ? tgt : clamp(g.cam + (tgt - g.cam) * Math.min(1, dt * 4.5), 0, WORLD_W - v.w);
+            // 灯もりは かならず画面の中
+            g.cam = clamp(clamp(g.cam, p.x - v.w + 80, p.x - 80), 0, WORLD_W - v.w);
+            g.zoom = Math.max(0, (g.zoom || 0) - dt * (0.15 + (g.zoom || 0) * 4));
+            g.tint = Math.max(0, (g.tint || 0) - dt * 1.5);
+        },
+        // ---------------- ⚔ 強いむし: 絵 ----------------
+        drawDuel(c, e, F) {
+            const x = e.x, y = e.y, r = e.r, f = e.face || 1, t = e.anim || 0, dead = e.st === 'dead', P = e.pa || DPOSE[e.t].walk, fl = e.flash > 0, warn = e.st === 'wind';
+            // 地面の かげ
+            if (!dead) { const k = clamp(1 - (GROUND - y) / 400, 0.25, 1); c.fillStyle = `rgba(0,0,0,${0.35 * k})`; c.beginPath(); c.ellipse(x, GROUND + 1, r * 1.4 * k, 4, 0, 0, 7); c.fill(); }
+            // かげぐもの 糸
+            if (e.t === 'spider' && !dead && y < GROUND - 4) { c.strokeStyle = 'rgba(210,205,225,0.45)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, (this._top || 0) - 60); c.lineTo(x, y - r * 1.4); c.stroke(); }
+            c.save();
+            const sq = e.sq || 0;
+            c.translate(x + (P.tr || 0), y); c.scale(f * (1 + sq * 0.4), 1 - sq * 0.35);
+            if (warn) { c.shadowColor = 'rgba(255,80,60,0.9)'; c.shadowBlur = 6 + 12 * (1 - e.stT / (e.stD || 1)); }
+            if (e.t === 'mantis') this.drawMantis(c, e, P, fl, dead);
+            else if (e.t === 'rhino') this.drawRhino(c, e, P, fl, dead);
+            else this.drawSpider(c, e, P, fl, dead);
+            c.restore(); c.shadowBlur = 0;
+            if (dead) return;
+            const top = y - r * (e.t === 'mantis' ? 3 : e.t === 'rhino' ? 2.3 : 2.3);
+            if (e.stun > 0 || e.pose === 'dizzy') { c.strokeStyle = '#f0e6d0'; c.lineWidth = 1.5; for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; c.beginPath(); c.arc(x + Math.cos(a) * r * 0.8, top + Math.sin(a) * 4, 2.5, 0, 7); c.stroke(); } }
+            if (warn) { c.fillStyle = '#ff7a6a'; c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.fillText('!', x, top - 10 + Math.sin(t * 20) * 1.5); }
+        },
+        drawMantis(c, e, P, fl, dead) {
+            const r = e.r, wp = e.wp || 0, cr = P.cr || 0, t = e.anim || 0, warn = e.st === 'wind';
+            const B = fl ? '#e9eefc' : '#55603f', D = fl ? '#ffffff' : '#353b29', L = '#26291e', BL = fl ? '#ffffff' : '#cfc8a6';
+            const hipY = -r * 1.15 + cr, air = e.y < GROUND - 2;
+            // 足（4本・歩くと交互に）
+            c.strokeStyle = L; c.lineWidth = 2.2; c.lineCap = 'round';
+            for (let i = 0; i < 4; i++) {
+                const hx = -r * 0.5 + i * r * 0.3, ph = wp * 0.9 + i * 1.7, k = dead || air ? 0 : Math.sin(ph) * r * 0.35, lift = dead || air ? 0 : Math.max(0, Math.cos(ph)) * 4;
+                const fx = hx + (i < 2 ? -r * 0.5 : r * 0.45) + k, fy = air ? -r * 0.25 : -lift, kx = (hx + fx) / 2 + (i < 2 ? -5 : 5), ky = hipY - r * 0.3 - lift;
+                c.beginPath(); c.moveTo(hx, hipY + 2); c.lineTo(kx, ky); c.lineTo(fx, fy); c.stroke();
+            }
+            // おなか（うしろへ のびる・ふし）
+            c.save(); c.translate(-r * 0.25, hipY); c.rotate(-0.28 + (P.lean || 0) * 0.3 + (dead ? 0 : Math.sin(t * 2) * 0.03));
+            const ag = c.createLinearGradient(0, -r * 0.5, 0, r * 0.5); ag.addColorStop(0, fl ? '#ffffff' : '#6c7850'); ag.addColorStop(1, D); c.fillStyle = ag;
+            c.beginPath(); c.ellipse(-r * 0.75, 0, r * 0.95, r * 0.4, 0, 0, 7); c.fill();
+            c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 1; for (let i = 1; i < 5; i++) { const sx = -r * 1.7 + i * r * 0.38; c.beginPath(); c.moveTo(sx, -r * 0.34); c.lineTo(sx + 3, r * 0.34); c.stroke(); }
+            c.restore();
+            // むね・頭・うで（lean で前へ たおれる）
+            c.save(); c.translate(0, hipY); c.rotate(P.lean || 0);
+            const arm = back => {
+                const a = back ? P.b : P.a, fold = back ? P.fb : P.fold, sh = [r * 0.18, -r * 1.0], L1 = r * 0.85, L2 = r * 1.3;
+                const el = [sh[0] + Math.cos(a) * L1, sh[1] + Math.sin(a) * L1], ba = a + fold, tip = [el[0] + Math.cos(ba) * L2, el[1] + Math.sin(ba) * L2], nx = -Math.sin(ba), ny = Math.cos(ba);
+                c.strokeStyle = back ? L : B; c.lineWidth = back ? 3 : 3.6; c.beginPath(); c.moveTo(sh[0], sh[1]); c.lineTo(el[0], el[1]); c.stroke();
+                const mx = (el[0] + tip[0]) / 2, my = (el[1] + tip[1]) / 2;
+                c.fillStyle = back ? '#7f7a66' : BL; c.beginPath(); c.moveTo(el[0], el[1]); c.quadraticCurveTo(mx + nx * r * 0.34, my + ny * r * 0.34, tip[0], tip[1]); c.quadraticCurveTo(mx + nx * r * 0.1, my + ny * r * 0.1, el[0], el[1]); c.fill();
+                c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 1; c.stroke();
+                if (!back && e.st === 'act') { c.strokeStyle = 'rgba(255,250,235,0.7)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(el[0], el[1]); c.quadraticCurveTo(mx + nx * r * 0.34, my + ny * r * 0.34, tip[0], tip[1]); c.stroke(); }
+            };
+            arm(true);
+            c.fillStyle = B; c.beginPath(); c.moveTo(-r * 0.18, 0); c.quadraticCurveTo(-r * 0.25, -r * 0.6, r * 0.05, -r * 1.15); c.lineTo(r * 0.32, -r * 1.1); c.quadraticCurveTo(r * 0.15, -r * 0.55, r * 0.18, 0); c.closePath(); c.fill(); c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1; c.stroke();
+            const hy = -r * 1.3, hx = r * 0.28;
+            c.fillStyle = fl ? '#ffffff' : '#66724a'; c.beginPath(); c.moveTo(hx - r * 0.28, hy - r * 0.12); c.lineTo(hx + r * 0.42, hy - r * 0.05); c.lineTo(hx + r * 0.1, hy + r * 0.32); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = dead ? '#555' : e.stun > 0 ? '#ffffff' : warn ? '#e07a5f' : '#d9c27a'; c.beginPath(); c.ellipse(hx - r * 0.14, hy - r * 0.1, r * 0.12, r * 0.16, 0, 0, 7); c.ellipse(hx + r * 0.3, hy - r * 0.06, r * 0.1, r * 0.13, 0, 0, 7); c.fill();
+            c.strokeStyle = L; c.lineWidth = 1; const sw = dead ? 0 : Math.sin(t * 3) * 3; c.beginPath(); c.moveTo(hx, hy - r * 0.15); c.quadraticCurveTo(hx + r * 0.3, hy - r * 0.9, hx + r * 0.9 + sw, hy - r * 1.1); c.moveTo(hx - r * 0.05, hy - r * 0.15); c.quadraticCurveTo(hx + r * 0.1, hy - r * 0.9, hx + r * 0.5 - sw, hy - r * 1.25); c.stroke();
+            arm(false);
+            c.restore();
+        },
+        drawRhino(c, e, P, fl, dead) {
+            const r = e.r, wp = e.wp || 0, cr = P.cr || 0, t = e.anim || 0, warn = e.st === 'wind';
+            const SH = fl ? '#e9eefc' : '#4a3a2c', SH2 = fl ? '#ffffff' : '#74604a', LG = '#2a221a', HN = fl ? '#ffffff' : '#a8977a', eye = dead ? '#555' : e.stun > 0 ? '#ffffff' : warn ? '#e07a5f' : '#c9a35f';
+            if ((P.c || 0) > 0.5) { // まるまって ころがる
+                c.save(); c.translate(0, -r * 1.0); c.rotate(e.roll || 0);
+                const g2 = c.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r * 1.05); g2.addColorStop(0, SH2); g2.addColorStop(1, SH); c.fillStyle = g2; c.beginPath(); c.arc(0, 0, r * 1.02, 0, 7); c.fill();
+                c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 1.5; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(0, 0, r * 0.7, i * 1.57, i * 1.57 + 1.0); c.stroke(); c.beginPath(); c.moveTo(Math.cos(i * 1.57) * r * 0.3, Math.sin(i * 1.57) * r * 0.3); c.lineTo(Math.cos(i * 1.57) * r, Math.sin(i * 1.57) * r); c.stroke(); }
+                c.fillStyle = HN; c.beginPath(); c.moveTo(r * 0.85, -r * 0.25); c.lineTo(r * 1.35, -r * 0.05); c.lineTo(r * 0.85, r * 0.18); c.closePath(); c.fill();
+                c.restore(); return;
+            }
+            // 足（6本）
+            c.lineWidth = 3; c.lineCap = 'round';
+            for (let i = 0; i < 3; i++) for (const s of [0, 1]) {
+                const hx = -r * 0.55 + i * r * 0.55, ph = wp * 0.7 + i * 2.1 + s * Math.PI, k = dead ? 0 : Math.sin(ph) * r * 0.25, lift = dead ? 0 : Math.max(0, Math.cos(ph)) * 5;
+                c.strokeStyle = s ? LG : '#1a1510'; c.beginPath(); c.moveTo(hx, -r * 0.55 + cr); c.lineTo(hx + r * 0.25 + k * 0.5, -r * 0.42 - lift + cr * 0.5); c.lineTo(hx + r * 0.15 + k, -lift * 0.3); c.stroke();
+            }
+            c.save(); c.translate(0, -r * 0.6 + cr); c.rotate((P.lean || 0) + (e.pose === 'dizzy' ? Math.sin(t * 7) * 0.08 : 0));
+            const g2 = c.createLinearGradient(0, -r * 1.2, 0, r * 0.2); g2.addColorStop(0, SH2); g2.addColorStop(1, SH); c.fillStyle = g2;
+            c.beginPath(); c.moveTo(-r * 1.3, r * 0.1); c.quadraticCurveTo(-r * 1.35, -r * 0.95, -r * 0.2, -r * 1.0); c.quadraticCurveTo(r * 0.75, -r * 0.95, r * 0.85, -r * 0.15); c.lineTo(r * 0.8, r * 0.12); c.closePath(); c.fill();
+            c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = 1.2; c.stroke();
+            c.beginPath(); c.moveTo(-r * 1.2, -r * 0.35); c.quadraticCurveTo(-r * 0.3, -r * 0.55, r * 0.6, -r * 0.35); c.stroke();
+            c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-r * 0.9, -r * 0.75); c.quadraticCurveTo(-r * 0.3, -r * 0.95, r * 0.3, -r * 0.8); c.stroke();
+            c.save(); c.translate(r * 0.8, -r * 0.3); c.rotate(P.h || 0);
+            c.fillStyle = fl ? '#ffffff' : '#3a2e24'; c.beginPath(); c.ellipse(r * 0.25, 0, r * 0.38, r * 0.3, 0, 0, 7); c.fill();
+            c.fillStyle = HN; c.beginPath(); c.moveTo(r * 0.4, -r * 0.15); c.quadraticCurveTo(r * 1.3, -r * 0.25, r * 1.25, -r * 1.15); c.quadraticCurveTo(r * 1.1, -r * 0.4, r * 0.45, r * 0.12); c.closePath(); c.fill(); c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 1; c.stroke();
+            c.fillStyle = eye; c.beginPath(); c.arc(r * 0.33, -r * 0.08, 2.4, 0, 7); c.fill();
+            c.restore(); c.restore();
+        },
+        drawSpider(c, e, P, fl, dead) {
+            const r = e.r, t = e.anim || 0, s = P.s == null ? 0.4 : P.s, cr = P.cr || 0, gnd = P.g || 0, warn = e.st === 'wind';
+            const BD = fl ? '#e9eefc' : '#2c2834', MK = fl ? '#ffffff' : '#7d7392', LG = '#1a1720', cy = -r * 1.0 + cr;
+            c.lineCap = 'round';
+            for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+                const wig = dead ? 0 : Math.sin(t * (warn ? 18 : 5) + i * 1.3 + side) * (warn ? 0.12 : 0.05), sp = s + wig;
+                const hx = side * r * 0.1 + (i - 1.5) * r * 0.12, kx = side * (r * 0.55 + i * r * 0.22) * (0.75 + 0.45 * sp), ky = cy - r * (0.75 - i * 0.08) * (sp >= 0 ? 1 : -0.5) - (sp < 0 ? r * 0.6 : 0);
+                const fx = side * (r * 0.8 + i * r * 0.32) * (0.65 + 0.5 * Math.abs(sp)), fy = lerp(cy + r * (0.55 + 0.1 * i) * (sp < 0 ? -1.4 : 1), 0, gnd);
+                c.strokeStyle = side > 0 ? LG : '#120f17'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(hx, cy); c.lineTo(kx, ky); c.lineTo(fx, fy); c.stroke();
+            }
+            c.save(); c.translate(-r * 0.5, cy - r * 0.05); c.rotate(P.tilt || 0);
+            const ag = c.createRadialGradient(-r * 0.2, -r * 0.3, 2, 0, 0, r * 0.9); ag.addColorStop(0, fl ? '#ffffff' : '#433c52'); ag.addColorStop(1, BD); c.fillStyle = ag;
+            const pulse = e.pose === 'brood' ? 1 + Math.sin(t * 14) * 0.06 : 1;
+            c.beginPath(); c.ellipse(0, 0, r * 0.85 * pulse, r * 0.72 * pulse, 0, 0, 7); c.fill();
+            c.strokeStyle = MK; c.lineWidth = 1.6; c.globalAlpha *= 0.7; c.beginPath(); c.moveTo(-r * 0.55, -r * 0.2); c.quadraticCurveTo(-r * 0.1, -r * 0.5, r * 0.4, -r * 0.25); c.moveTo(-r * 0.5, r * 0.15); c.quadraticCurveTo(-r * 0.05, -r * 0.1, r * 0.45, r * 0.08); c.stroke(); c.globalAlpha /= 0.7;
+            if (e.pose === 'aimweb' || e.pose === 'shoot') { c.fillStyle = 'rgba(230,225,245,0.8)'; c.beginPath(); c.arc(-r * 0.8, r * 0.2, 3 + Math.sin(t * 20), 0, 7); c.fill(); }
+            c.restore();
+            c.fillStyle = fl ? '#ffffff' : '#36303f'; c.beginPath(); c.ellipse(r * 0.35, cy + r * 0.05, r * 0.5, r * 0.4, 0, 0, 7); c.fill();
+            c.fillStyle = dead ? '#555' : e.stun > 0 ? '#ffffff' : warn ? '#ff8a6a' : '#b8665a';
+            for (const [ex, ey, er] of [[0.7, -0.08, 2.2], [0.58, -0.2, 1.8], [0.78, 0.08, 1.6], [0.55, 0.02, 1.5]]) { c.beginPath(); c.arc(r * ex, cy + r * ey, er, 0, 7); c.fill(); }
         },
         fall(e, dt) { e.vy += GRAV * dt; e.y += e.vy * dt; if (e.y >= GROUND) { e.y = GROUND; e.vy = 0; } },
         // やりむし・こうらむし: 近づく → かまえる → 攻撃 → すき
@@ -656,12 +946,13 @@
                 e.vx = e.face * 90; e.cd -= dt;
                 if (e.cd <= 0) {
                     const r = Math.random();
-                    if (dist < 150 && r < 0.55) { e.st = 'swind'; e.stT = 0.7; }
+                    if (r < 0.16 && g.foes.filter(f => !f.dead && !FOES[f.t].boss && !FOES[f.t].duel).length < 3) { e.st = 'roar'; e.stT = 0.9; } else if (dist < 150 && r < 0.6) { e.st = 'swind'; e.stT = 0.7; }
                     else if (r < 0.75) { e.st = 'cwind'; e.stT = 0.8; e.face = p.x >= e.x ? 1 : -1; }
                     else { e.st = 'jwind'; e.stT = 0.5; }
                     e.vx = 0; sfx('wind');
                 }
-            } else if (e.st === 'swind') { e.vx = 0; if ((e.stT -= dt) <= 0) { e.st = 'sweep'; e.stT = 0.25; e.hitDone = false; } }
+            } else if (e.st === 'roar') { e.vx = 0; if ((e.stT -= dt) <= 0) { for (let i = 0; i < 3; i++) this.addFoe('crawl', e.x + (i - 1) * 70 - e.face * 40); g.shake = Math.max(g.shake, 6); e.st = 'walk'; e.cd = rnd(1, 1.6); } }
+            else if (e.st === 'swind') { e.vx = 0; if ((e.stT -= dt) <= 0) { e.st = 'sweep'; e.stT = 0.25; e.hitDone = false; } }
             else if (e.st === 'sweep') {
                 if (!e.hitDone) { const x1 = e.face > 0 ? e.x : e.x - e.r - 110, x2 = e.face > 0 ? e.x + e.r + 110 : e.x; if (p.x + 10 > x1 && p.x - 10 < x2 && p.y > e.y - 90) { e.hitDone = true; this.incoming(e, 2); } }
                 if (e.st === 'sweep' && (e.stT -= dt) <= 0) { e.st = 'walk'; e.cd = rnd(1, 1.8); }
@@ -706,7 +997,7 @@
                 if (o.life <= 0 || o.y > GROUND + 10 || o.x < -20 || o.x > WORLD_W + 20) { o.dead = true; continue; }
                 if (o.foe) {
                     if (Math.abs(o.x - p.x) < o.r + 10 && o.y > p.y - 38 - o.r && o.y < p.y + o.r) {
-                        const r = this.incoming(null, 1);
+                        const r = this.incoming(null, 1, o.src);
                         if (r === 'parry') { o.foe = false; o.vx = -o.vx * 1.6; o.vy = -o.vy * 1.2; o.life = 2; o.dmg = 30 * this.might(); }
                         else if (r !== 'dodge') o.dead = true;
                     }
@@ -715,7 +1006,7 @@
             g.orbs = g.orbs.filter(o => !o.dead);
             for (const w of g.waves) {
                 w.x += w.dir * 420 * dt; w.life -= dt;
-                if (!w.hit && Math.abs(w.x - p.x) < 22 && p.y > GROUND - 30) { const r = this.incoming(null, 1); if (r) w.hit = true; }
+                if (!w.hit && Math.abs(w.x - p.x) < 22 && p.y > GROUND - 30) { const r = this.incoming(null, 1, w.src); if (r) w.hit = true; }
             }
             g.waves = g.waves.filter(w => w.life > 0);
         },
@@ -870,7 +1161,7 @@
             g.choose = null; this.el.dialog.hidden = true; this.last = performance.now(); sfx('pickc', { gap: 0 });
         },
         // ---------------- 終わり ----------------
-        embersOf(g) { return Math.floor((Math.floor(g.xpAll / 4) + Math.floor(g.kills / 10) + g.bossKills * 20 + (g.clear ? 100 : 0) + (g.bonusEmber || 0) + g.eliteKills * 3) * (1 + 0.3 * (g.depth || 0))); },
+        embersOf(g) { return Math.floor((Math.floor(g.xpAll / 4) + Math.floor(g.kills / 10) + g.bossKills * 20 + (g.clear ? 100 : 0) + (g.bonusEmber || 0) + g.eliteKills * 6) * (1 + 0.3 * (g.depth || 0))); },
         finish(clear, quit) {
             const g = this.g; if (!g || g.over) return;
             if (g.tut) { g.over = true; return; } // 練習は記録しない
@@ -914,6 +1205,7 @@
                 { title: 'パリィ', keys: ['parry'], text: L => `<b class="dp-red">赤い所</b> = 攻撃が とどく所。いちばん赤くなったら <span class="dp-key">${L.parry}</span>`, setup: g => { g.foes = []; W.tutFoe('lance', 220); }, done: g => g.parries > g.tut.base.parries },
                 { title: 'すきをつく', keys: ['attack', 'parry'], text: L => `パリィで ふらふらの敵を さすと ×2`, setup: g => ensure(g, 'lance'), done: g => g.tut.stunHits >= 1 },
                 { title: '回避と見切り', keys: ['dodge'], text: L => `赤い所で <span class="dp-key">${L.dodge}</span>。ぎりぎりなら 見切り（次 ×2）`, setup: g => ensure(g, 'lance'), done: g => g.mikiris > g.tut.base.mikiris },
+                { title: '影返し', keys: ['dodge', 'attack'], text: L => `強いむしの わざを <span class="dp-key">${L.dodge}</span> で よける → すぐ <span class="dp-key">${L.attack}</span>`, setup: g => { g.foes = []; g.orbs = []; const e = W.tutFoe('mantis', 230); e.cd = 0.6; }, done: g => (g.tut.counter || 0) >= 1 },
                 { title: '弾', keys: ['attack', 'parry'], text: L => `赤い線 = ねらい。弾は さすと消え、パリィで はね返る`, setup: g => { g.foes = []; g.orbs = []; W.tutFoe('wing', 260); }, done: g => g.tut.reflect + g.tut.cut >= 1 },
                 { title: '溜め突き', keys: ['attack'], text: L => `<span class="dp-key">${L.attack}</span> を長おし → 光ったら はなす（×2.5・こうらも通る）`, setup: g => { g.foes = []; g.orbs = []; W.tutFoe('shell', 200, { dummy: true }); }, done: g => g.tut.lunges >= 1 },
                 { title: 'いやす', keys: ['heal'], text: L => `止まって <span class="dp-key">${L.heal}</span> を長おし。灯の油（黄色いぼう）で 灯 +1`, setup: g => { g.foes = []; g.p.hp = Math.min(2, g.p.maxHp); g.p.oil = 70; }, done: g => g.tut.healed >= 1 },
@@ -970,6 +1262,15 @@
         dangerZones(e) {
             const g = this.g, p = g.p, F = FOES[e.t], out = [], f = e.face, side = (x, len) => f > 0 ? [x, x + len] : [x - len, x];
             if (e.dead || e.hide || e.stun > 0) return out;
+            if (F.duel) { // ⚔ 強いむし: 攻撃中は その わざの zone（a=1）。かまえ・空中は 次の わざの zone（だんだん赤く）
+                if (!e.mv) return out;
+                const ST = e.mv.m.steps, S = ST[e.mv.i];
+                if (S.st === 'act') return S.zone && !e.hitDone ? S.zone(e, p).map(z => Object.assign(z, { a: 1 })) : out;
+                if (S.st !== 'wind' && S.st !== 'air') return out;
+                const N = ST.slice(e.mv.i + 1).find(q => q.zone); if (!N) return out;
+                const a = S.st === 'wind' ? 0.25 + 0.65 * clamp(1 - e.stT / (e.stD || 1), 0, 1) : 0.85;
+                return N.zone(e, p).map(z => Object.assign(z, { a }));
+            }
             if (F.atk && !F.boss) {
                 const A = F.atk, [x1, x2] = side(e.x, e.r + A.reach + (e.st === 'wind' ? 20 : 0));
                 if (e.st === 'wind') out.push({ k: 'rect', x1, x2, y1: e.y - 64, y2: e.y, a: 0.25 + 0.65 * clamp(1 - e.stT / A.wind, 0, 1) });
@@ -1013,7 +1314,7 @@
             }
         },
         // ---------------- 絵 ----------------
-        camX() { const v = this.view, p = this.g.p; return v.w >= WORLD_W ? (WORLD_W - v.w) / 2 : clamp(p.x - v.w / 2, 0, WORLD_W - v.w); },
+        camX() { const v = this.view, g = this.g, p = g.p; return v.w >= WORLD_W ? (WORLD_W - v.w) / 2 : clamp(g.cam != null ? g.cam : p.x - v.w / 2, 0, WORLD_W - v.w); },
         camY() { const v = this.view; return GROUND + v.pad - v.h; },
         puff(x, y, n, col) { const g = this.g; for (let i = 0; i < n; i++) g.fx.push({ k: 'dot', x, y, vx: rnd(-160, 160), vy: rnd(-220, 40), col, life: rnd(0.3, 0.7), max: 0.7 }); },
         // 場所ごとの景色（奥の岩・つらら・草・結晶・こわれた柱）を1回だけ作る
@@ -1030,8 +1331,11 @@
             return { far, mid, props, hang, tufts, fore, shafts };
         },
         draw() {
-            const g = this.g, c = this.ctx, v = this.view; if (!g || !v) return;
-            const W = this.el.canvas.width, H = this.el.canvas.height, cam = this.camX(), camY = this.camY();
+            const g = this.g, c = this.ctx, v0 = this.view; if (!g || !v0) return;
+            // 🔍 ズーム（強い一撃・見切りで 少し寄る）: 灯もりの方へ 寄る
+            const z = 1 + (g.zoom || 0), v = z === 1 ? v0 : Object.assign({}, v0, { s: v0.s * z, w: v0.w / z, h: v0.h / z, pad: v0.pad / z });
+            const cam0 = this.camX(), camY0 = this.camY(), W = this.el.canvas.width, H = this.el.canvas.height;
+            const cam = cam0 + (v0.w - v.w) * clamp((g.p.x - cam0) / v0.w, 0, 1), camY = camY0 + (v0.h - v.h) * 0.62; this._top = camY;
             const ai = areaAt(g.t), bk = clamp((g.t - AREAS[ai].at) / 8, 0, 1), from = ai > 0 && bk < 1 ? ai - 1 : -1;
             c.setTransform(1, 0, 0, 1, 0, 0);
             const sx = g.shake ? rnd(-g.shake, g.shake) : 0, sy = g.shake ? rnd(-g.shake, g.shake) : 0;
@@ -1053,7 +1357,7 @@
             if (g.tut && !g.over) { const S = this.tutSteps()[g.tut.i], tg = S && S.target && S.target(g); if (tg) { const by = Math.sin(g.t * 6) * 6; c.fillStyle = '#b5ffcf'; c.shadowColor = '#b5ffcf'; c.shadowBlur = 12; c.beginPath(); c.moveTo(tg[0] - 12, tg[1] - 30 + by); c.lineTo(tg[0] + 12, tg[1] - 30 + by); c.lineTo(tg[0], tg[1] - 12 + by); c.closePath(); c.fill(); c.shadowBlur = 0; } }
             for (const w of g.waves) { c.fillStyle = `rgba(255,140,110,${Math.min(1, w.life)})`; c.beginPath(); c.moveTo(w.x - 16, GROUND); c.lineTo(w.x, GROUND - 26); c.lineTo(w.x + 16, GROUND); c.fill(); }
             // たおれたむし
-            for (const e of g.dead) { c.save(); c.globalAlpha = clamp(e.life / e.max, 0, 1); c.translate(e.x, e.y - e.r); c.rotate(e.rot); c.translate(-e.x, -(e.y - e.r)); this.drawFoe(c, { t: e.t, x: e.x, y: e.y, r: e.r, face: e.face, anim: 0, wp: 0, st: 'dead', hp: 1, max: 1, flash: 0, stun: 0, sq: 0, elite: e.elite }); c.restore(); }
+            for (const e of g.dead) { c.save(); c.globalAlpha = clamp(e.life / e.max, 0, 1); c.translate(e.x, e.y - e.r); c.rotate(e.rot); c.translate(-e.x, -(e.y - e.r)); this.drawFoe(c, { t: e.t, x: e.x, y: e.y, r: e.r, face: e.face, anim: 0, wp: 0, st: 'dead', hp: 1, max: 1, flash: 0, stun: 0, sq: 0, elite: e.elite, pa: e.pa }); c.restore(); }
             // むし
             for (const e of g.foes) if (!e.hide && e.x > cam - 140 && e.x < cam + v.w + 140) this.drawFoe(c, e);
             // 光の輪
@@ -1085,6 +1389,10 @@
                 else if (f.k === 'ring') { c.globalAlpha = a; c.strokeStyle = f.col || '#8fd8ff'; c.lineWidth = 4; c.beginPath(); c.arc(f.x, f.y, 34 - a * 20, 0, 7); c.stroke(); }
                 else if (f.k === 'boom') { c.globalAlpha = a; c.strokeStyle = '#fff2a6'; c.lineWidth = 3; c.beginPath(); c.arc(f.x, f.y, (f.r || 45) * 1.1 - a * 30, 0, 7); c.stroke(); }
                 else if (f.k === 'spark') { const d = (1 - a) * 30; c.globalAlpha = a; c.strokeStyle = '#cfefff'; c.lineWidth = 2; c.beginPath(); c.moveTo(f.x + Math.cos(f.a) * d, f.y + Math.sin(f.a) * d); c.lineTo(f.x + Math.cos(f.a) * (d + 10), f.y + Math.sin(f.a) * (d + 10)); c.stroke(); }
+                else if (f.k === 'ink') { f.vy += 14; f.x += f.vx * 0.016; f.y = Math.min(GROUND - 1, f.y + f.vy * 0.016); c.globalAlpha = a; c.fillStyle = f.col; c.beginPath(); c.arc(f.x, f.y, f.r * (f.y >= GROUND - 1 ? 1.6 : 1), 0, 7); c.fill(); }
+                else if (f.k === 'shard') { f.vy += 12; f.x += f.vx * 0.016; f.y += f.vy * 0.016; f.rot += f.spin * 0.016; c.globalAlpha = a; c.save(); c.translate(f.x, f.y); c.rotate(f.rot); c.fillStyle = f.col; c.beginPath(); c.moveTo(-f.s, -f.s * 0.4); c.lineTo(f.s, 0); c.lineTo(-f.s * 0.3, f.s * 0.6); c.closePath(); c.fill(); c.restore(); }
+                else if (f.k === 'arc') { const u = 1 - a; c.save(); c.translate(f.x, f.y); c.scale(f.face || 1, 1); c.globalAlpha = a; c.lineCap = 'round'; c.strokeStyle = f.col; c.lineWidth = (f.big ? 9 : 6) * a + 1; c.beginPath(); c.arc(0, 0, f.r, -1.3 + u * 0.4, 1.1 + u * 0.3); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, f.r - 3, -1.15 + u * 0.4, 0.95 + u * 0.3); c.stroke(); if (f.two) { c.strokeStyle = f.col; c.lineWidth = (f.big ? 6 : 4) * a + 1; c.beginPath(); c.arc(0, 8, f.r * 0.8, 1.2, -0.9, true); c.stroke(); } c.restore(); c.lineCap = 'butt'; }
+                else if (f.k === 'streak') { c.globalAlpha = a; const gr = c.createLinearGradient(f.x, f.y, f.x2, f.y2); gr.addColorStop(0, 'rgba(143,184,255,0)'); gr.addColorStop(1, 'rgba(210,230,255,0.95)'); c.strokeStyle = gr; c.lineWidth = 7 * a + 1; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.x2, f.y2); c.stroke(); }
                 else if (f.k === 'slash') { // さした所に 白い すじ
                     c.globalAlpha = a; c.strokeStyle = f.col; c.lineWidth = f.big ? 4 : 2.5; const L = (f.big ? 46 : 30) * (1.2 - a * 0.4);
                     c.beginPath(); c.moveTo(f.x - f.face * L * 0.6, f.y - 3); c.lineTo(f.x + f.face * L * 0.6, f.y + 3); c.stroke();
@@ -1095,8 +1403,8 @@
             for (const t of g.texts) { const pop = t.pop && t.life > (t.pop ? 0.9 - t.pop : 0) ? 1.25 : 1; c.globalAlpha = Math.min(1, t.life * 2); c.font = `bold ${Math.round(t.size * pop)}px sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.7)'; c.strokeText(t.text, t.x, t.y); c.fillStyle = t.col; c.fillText(t.text, t.x, t.y); }
             c.globalAlpha = 1;
             // 手前の影（草・岩のかげ）
-            c.fillStyle = 'rgba(2,3,6,0.85)';
-            for (const [x, h, k] of this.bgs[ai].fore) { const X = x - cam * 0.25; if (X < cam - 200 || X > cam + v.w + 200) continue; c.beginPath(); c.moveTo(X - 70, GROUND + v.pad + 10); c.quadraticCurveTo(X - 40, GROUND + v.pad - h, X, GROUND + v.pad - h * 0.6); c.quadraticCurveTo(X + 30, GROUND + v.pad - h * 1.1, X + 80, GROUND + v.pad + 10); c.fill(); }
+            c.fillStyle = 'rgba(2,3,6,0.72)';
+            for (const [x, h0, k] of this.bgs[ai].fore) { const h = h0 * 0.4, X = x - cam * 0.25; if (X < cam - 200 || X > cam + v.w + 200) continue; c.beginPath(); c.moveTo(X - 70, GROUND + v.pad + 10); c.quadraticCurveTo(X - 40, GROUND + v.pad - h, X, GROUND + v.pad - h * 0.6); c.quadraticCurveTo(X + 30, GROUND + v.pad - h * 1.1, X + 80, GROUND + v.pad + 10); c.fill(); }
             // 🕯 灯もりのまわりだけ明るい
             c.setTransform(1, 0, 0, 1, 0, 0);
             const px = (p.x - cam) * v.s, py = (p.y - 30 - camY) * v.s, rad = Math.max(W, H) * 0.75;
@@ -1104,6 +1412,10 @@
             c.fillStyle = dk; c.fillRect(0, 0, W, H);
             if (g.flash) { c.fillStyle = `rgba(255,255,255,${g.flash * 0.25})`; c.fillRect(0, 0, W, H); }
             if (p.hurtT > 0) { c.fillStyle = `rgba(255,40,40,${p.hurtT * 0.35})`; c.fillRect(0, 0, W, H); }
+            if (g.tint > 0 || g.slowT > 0) { // 🐢 ゆっくりの間は 青く・まわりを暗く
+                const k = Math.max(g.tint || 0, g.slowT > 0 ? 0.5 : 0); c.fillStyle = `rgba(70,110,200,${0.15 * k})`; c.fillRect(0, 0, W, H);
+                const vg = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(10,20,50,${0.5 * k})`); c.fillStyle = vg; c.fillRect(0, 0, W, H);
+            }
             this.drawHud(c, W, H, A);
         },
         // 景色: 空 → 光のすじ → 遠くの岩 → つらら → 場所のもの → 地面・足場
@@ -1189,14 +1501,17 @@
         //   pose: idle（息）/ run（足を交互・剣はうしろ）/ jump・fall / atk（引いて→つく）/ charge（引いてふるえる）/ lunge（のびる）/ parry（剣を立てる）/ dodge（低く）/ heal（ひざをつく）/ hurt（のけぞる）
         drawKnight(c, p, CH, alpha) {
             const t = p.anim || 0, f = p.face || 1;
-            const pose = p.lungeT > 0 ? 'lunge' : p.dodgeT > 0 ? 'dodge' : p.hurtT > 0.12 ? 'hurt' : p.healT > 0 ? 'heal' : (p.parryT > 0 || p.parryFx > 0) ? 'parry' : p.atkT > 0 ? 'atk' : p.charge > 0.12 ? 'charge' : !p.onGround ? (p.vy < 0 ? 'jump' : 'fall') : Math.abs(p.vx) > 10 ? 'run' : 'idle';
+            const pose = p.ctrT > 0 ? 'counter' : p.lungeT > 0 ? 'lunge' : p.dodgeT > 0 ? 'dodge' : p.hurtT > 0.12 ? 'hurt' : p.healT > 0 ? 'heal' : (p.parryT > 0 || p.parryFx > 0) ? 'parry' : p.atkT > 0 ? 'atk' : p.charge > 0.12 ? 'charge' : !p.onGround ? (p.vy < 0 ? 'jump' : 'fall') : p.skidT > 0 ? 'skid' : Math.abs(p.vx) > 10 ? 'run' : p.landT > 0 ? 'land' : 'idle';
             const w = p.walk || 0, breath = Math.sin(t * 2.2) * 0.8;
             let lean = 0, crouch = 0, hx = 6, hy = -20, sa = 0.6, sl = 22, feet = [[-4, 0], [5, 0]], arm2 = 0.6;
             if (pose === 'idle') { crouch = breath * 0.6; hx = 7; hy = -17 + breath * 0.3; sa = 0.75; }
-            else if (pose === 'run') { lean = 0.14; crouch = Math.abs(Math.sin(w)) * -1.5; hx = 2; hy = -17; sa = 2.6; feet = [[Math.sin(w) * 9, -Math.max(0, Math.cos(w)) * 6], [Math.sin(w + Math.PI) * 9, -Math.max(0, Math.cos(w + Math.PI)) * 6]]; arm2 = 0.6 + Math.sin(w) * 0.6; }
+            else if (pose === 'run') { lean = 0.08 + 0.12 * Math.min(1, Math.abs(p.vx) / 300); crouch = Math.abs(Math.sin(w)) * -1.8; hx = 2 + Math.sin(w + Math.PI) * 4; hy = -17 + Math.cos(w) * 1.5; sa = 2.6; feet = [[Math.sin(w) * 9, -Math.max(0, Math.cos(w)) * 6], [Math.sin(w + Math.PI) * 9, -Math.max(0, Math.cos(w + Math.PI)) * 6]]; arm2 = 0.6 + Math.sin(w) * 0.6; }
             else if (pose === 'jump') { lean = -0.05; hx = 8; hy = -24; sa = -0.5; feet = [[-3, -7], [6, -9]]; }
             else if (pose === 'fall') { lean = 0.05; hx = 8; hy = -26; sa = -1.1; feet = [[-5, -1], [5, -3]]; }
-            else if (pose === 'atk') { const u = 1 - p.atkT / 0.2, ex = u < 0.15 ? -u / 0.15 : u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3; lean = 0.25 * Math.max(0, ex); hx = 2 + ex * 14; hy = -21; sa = 0; sl = 30; feet = [[-7, 0], [9, 0]]; }
+            else if (pose === 'atk') { const u = 1 - p.atkT / 0.2, ex = u < 0.15 ? -u / 0.15 : u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3; lean = 0.25 * Math.max(0, ex); hx = 2 + ex * 14; hy = p.atkVar ? -13 : -23; crouch = p.atkVar ? 4 : 0; sa = p.atkVar ? 0.08 : -0.05; sl = 30; feet = p.atkVar ? [[-10, 0], [11, 0]] : [[-7, 0], [9, 0]]; }
+            else if (pose === 'counter') { const u = 1 - p.ctrT / 0.32; lean = 0.45; crouch = 6; hx = 10; hy = -18; sa = lerp(-2.6, 0.5, Math.min(1, u * 2.5)); sl = 30; feet = [[-14, 0], [12, 0]]; }
+            else if (pose === 'skid') { lean = -0.3; crouch = 4; hx = -2; hy = -16; sa = 2.4; feet = [[8, 0], [-6, 0]]; }
+            else if (pose === 'land') { crouch = 7; lean = 0.1; hx = 6; hy = -14; sa = 0.9; feet = [[-7, 0], [7, 0]]; }
             else if (pose === 'charge') { const tr = p.charge >= CHARGE_SEC ? Math.sin(t * 60) * 0.8 : 0; crouch = 3; lean = -0.05; hx = -6 + tr; hy = -21; sa = 0; sl = 30; feet = [[-9, 0], [8, 0]]; }
             else if (pose === 'lunge') { lean = 0.4; crouch = 2; hx = 18; hy = -20; sa = 0; sl = 40; feet = [[-14, 0], [10, -2]]; }
             else if (pose === 'parry') { crouch = 2; hx = 10; hy = -22; sa = -1.25; sl = 26; feet = [[-6, 0], [7, 0]]; }
@@ -1275,6 +1590,7 @@
         // 🐛 むし（種類ごとの体と動き）。e.st === 'dead' はたおれたところ
         drawFoe(c, e) {
             const F = FOES[e.t], x = e.x, y = e.y, r = e.r, f = e.face || 1, t = e.anim || 0, wp = e.wp || 0;
+            if (F.duel) { this.drawDuel(c, e, F); return; }
             const warn = ['wind', 'swind', 'cwind', 'jwind', 'fwind', 'bwind'].includes(e.st), dead = e.st === 'dead';
             const body = e.flash > 0 ? '#e9eefc' : '#1d1f25', body2 = e.flash > 0 ? '#ffffff' : '#2b2e36', rim = F.col; // 2026-12-05 色をおちつかせた（前は青っぽい体に あざやかな ふち）
             const sq = e.sq || 0;
@@ -1330,7 +1646,7 @@
                 c.restore();
                 eyes(x + f * r * 0.9, y - r * 0.75 + up, Math.max(2, r * 0.11));
             } else if (F.boss === 1) { // 大あごの番人: 6本の足・大きなあごが開いて閉じる
-                const st = e.st, crouch = st === 'jwind' ? 10 : st === 'charge' ? 4 : 0, air = y < GROUND - 1, open = st === 'swind' ? 0.75 : st === 'sweep' ? 0.05 : st === 'charge' ? 0.45 : st === 'cwind' ? 0.6 : 0.22 + Math.sin(t * 3) * 0.06;
+                const st = e.st, crouch = st === 'jwind' ? 10 : st === 'charge' ? 4 : 0, air = y < GROUND - 1, open = st === 'roar' ? 0.95 : st === 'swind' ? 0.75 : st === 'sweep' ? 0.05 : st === 'charge' ? 0.45 : st === 'cwind' ? 0.6 : 0.22 + Math.sin(t * 3) * 0.06;
                 c.strokeStyle = '#3a3630'; c.lineWidth = 4;
                 for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const lx = x + (i - 1) * r * 0.6, ph = wp * 0.6 + i * 2 + (s > 0 ? Math.PI : 0), k = dead ? 0 : Math.sin(ph) * 10, lift = dead ? 0 : Math.max(0, Math.cos(ph)) * 6; c.beginPath(); c.moveTo(lx, y - r * 0.7 + crouch); c.lineTo(lx + s * 10 + k * 0.4, y - r * 0.9 - lift + crouch); c.lineTo(lx + k + s * 6, air ? y - 6 : y - lift * 0.5); c.stroke(); }
                 const by = y - r * 0.95 + crouch;
@@ -1397,7 +1713,7 @@
             c.font = '11px sans-serif'; c.fillStyle = '#8aa2c8'; c.fillText(`${A.name}${g.depth ? `・深さ ${g.depth}` : ''}　` + (g.t < BOSS1_AT ? `番人まで ${mmss(BOSS1_AT - g.t)}` : g.t < RUN_SEC ? `底の主まで ${mmss(RUN_SEC - g.t)}` : '底の主をたおすと夜明け'), w / 2, 48);
             }
             // ぬしの体力
-            const boss = g.foes.find(e => FOES[e.t].boss);
+            const boss = g.foes.find(e => !e.dead && (FOES[e.t].boss || FOES[e.t].duel));
             if (boss) { const bw = Math.min(420, w - 40); c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(w / 2 - bw / 2, 58, bw, 10); c.fillStyle = FOES[boss.t].col; c.fillRect(w / 2 - bw / 2, 58, bw * Math.max(0, boss.hp / boss.max), 10); c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.fillText(FOES[boss.t].name, w / 2, 82); }
             if (g.bannerT > 0) { c.globalAlpha = Math.min(1, g.bannerT); c.font = 'bold 30px serif'; c.fillStyle = '#f0e6d0'; c.fillText(g.bannerText, w / 2, (H / k) * 0.35); c.globalAlpha = 1; }
             // 場所が変わった（左右に線をひいて 名前）
@@ -1405,5 +1721,5 @@
         }
     };
     window.DeepWorld = DW;
-    DW.DATA = { WEAPONS, PASSIVES, PERMS, FOES, EVOS, CHARS, AREAS, GROUND, WORLD_W, RUN_SEC, BOSS1_AT, HEAL_COST, CHARGE_SEC }; // 🛠 テスト用
+    DW.DATA = { MOVES, DPOSE, HANG, WEAPONS, PASSIVES, PERMS, FOES, EVOS, CHARS, AREAS, GROUND, WORLD_W, RUN_SEC, BOSS1_AT, HEAL_COST, CHARGE_SEC }; // 🛠 テスト用
 })();

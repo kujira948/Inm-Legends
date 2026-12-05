@@ -927,7 +927,7 @@ module.exports = async function browserTest() {
                 document.getElementById('dp-go').click(); out.first = document.getElementById('dp-dialog').textContent.includes('はじめてですか');
                 [...document.querySelectorAll('#dp-dialog button')].find(b => b.textContent.includes('練習する')).click();
                 let g = W.g, p = g.p; W.stop(); const tut = document.getElementById('dp-tut');
-                out.start = !!g.tut && g.tut.i === 0 && !tut.hidden && tut.textContent.includes('動く') && tut.textContent.includes('1 / 14') && !g.weapons.needle;
+                out.start = !!g.tut && g.tut.i === 0 && !tut.hidden && tut.textContent.includes('動く') && tut.textContent.includes('1 / 15') && !g.weapons.needle;
                 const run = n => { for (let i = 0; i < n; i++) W.update(0.016); };
                 W.keys = { right: true }; run(100); W.keys = {}; out.move = g.tut.ok > 0 && tut.classList.contains('ok'); run(90); out.next = g.tut.i === 1 && tut.textContent.includes('とぶ');
                 const tg = W.tutSteps()[1].target(g); p.x = tg[0]; p.y = tg[1] + 10; p.vy = 0; run(3); out.jump = g.tut.ok > 0; run(90);
@@ -979,6 +979,58 @@ module.exports = async function browserTest() {
             ok(o.notOnPress && o.onRelease && o.tap && o.chargeNoTap, '灯の底: さすは はなしたときに出る（溜め突きの前に ふつうのさすが出ない） ' + r);
             ok(o.space && o.spaceUp && o.click && o.clickUp && o.rclick, '灯の底: スペース・クリックで さす・右クリックで パリィ ' + r);
             ok(o.dj && o.noTriple && o.reset && o.fast && o.draw, '灯の底: 二段ジャンプ（空中で1回）・速く走る ' + r);
+        }
+        // 🕯 灯の底（2026-12-05 その11）: 強いむしが1体ずつ・わざの赤い所と当たりが同じ・見切りで ゆっくり → 影返し・ざこは ときどき・ぬしは 強いむしの あと
+        {
+            const r = await A(`(() => { try { const W = DeepWorld, out = {}, D = W.DATA; const keep = localStorage.getItem('inamu_deep'); localStorage.removeItem('inamu_deep'); W._d = null;
+                W.open(); W.start(); const g = W.g, p = g.p; W.stop(); g.weapons = {};
+                const duels = () => g.foes.filter(e => !e.dead && D.FOES[e.t].duel);
+                g.t = 30; g.duelRest = 0; for (let i = 0; i < 10; i++) W.spawn(0.5);
+                out.one = duels().length === 1 && g.foes.length === 1;
+                let most = 0; for (let i = 0; i < 400; i++) { W.spawn(0.5); most = Math.max(most, g.foes.length - 1); }
+                out.mobs = most >= 1 && most <= 5 && duels().length === 1;
+                // 赤い所と 当たり
+                g.foes = []; p.x = 700; p.y = D.GROUND; p.vx = 0; p.vy = 0; p.onGround = true; p.inv = 0; p.dodgeT = 0; p.hp = p.maxHp = 9;
+                const e = W.addFoe('mantis', 620); e.face = 1; e.pa = null; W.animFoe(e, 0.016);
+                const go = (m, i) => { e.mv = { m, i: i - 1 }; W.nextStep(e); };
+                go(D.MOVES.mantis[0], 0); const zw = W.dangerZones(e); out.zoneWind = zw.length === 1 && zw[0].a < 1 && zw[0].x1 < 700 && zw[0].x2 > 700;
+                go(D.MOVES.mantis[0], 1); const za = W.dangerZones(e); out.zoneAct = za.length === 1 && za[0].a === 1;
+                let hp0 = p.hp; W.duel(e, 0.016, D.FOES.mantis); out.hit = p.hp === hp0 - 1 && e.hitDone && W.dangerZones(e).length === 0;
+                p.x = 860; p.inv = 0; p.hurtT = 0; go(D.MOVES.mantis[0], 1); hp0 = p.hp; W.duel(e, 0.016, D.FOES.mantis); out.miss = p.hp === hp0 && !e.hitDone;
+                // 回避の さいちゅうに よける → 見切り（ゆっくり）→ さすと 影返し
+                p.x = 700; p.inv = 0; p.dodgeT = 0.1; p.mikiriShown = false; p.mikiri = 0; g.slowT = 0; go(D.MOVES.mantis[0], 1); hp0 = p.hp; W.duel(e, 0.016, D.FOES.mantis);
+                out.perfect = p.hp === hp0 && g.slowT > 0 && p.mikiriSrc === e && p.mikiri > 0;
+                p.dodgeT = 0; p.atkCD = 0; p.lungeT = 0; p.atkBuf = 0.2; W.keys = {}; const ehp = e.hp; W.updatePlayer(0.016);
+                out.counter = (p.x - e.x) * e.face < 0 && ehp - e.hp >= 100 && e.stun > 0 && !e.mv && g.counters === 1 && p.ctrT > 0 && g.fx.some(f => f.k === 'streak');
+                p.atkBuf = 0.2; p.atkCD = 0; p.mikiri = 0; W.updatePlayer(0.016); out.noCounter = g.counters === 1 && p.atkT > 0;
+                // たおすと 宝箱・ゆっくり・次まで少し休む
+                const bx = g.boxes.length; e.hp = 1; e.stun = 0; W.strike(e, 50); out.kill = e.dead && g.boxes.length === bx + 1 && g.eliteKills === 1 && g.slowT > 0 && g.duelRest === 3.5 && g.fx.some(f => f.k === 'shard');
+                W.updateFoes(0.016); W.draw();
+                // ぬしは 強いむしを たおしてから
+                g.foes = []; g.t = D.BOSS1_AT + 1; g.boss1 = false; W.spawnDuel(); W.spawn(0.1); out.bossWait = !g.boss1 && !g.foes.some(f => f.t === 'boss1');
+                g.foes = []; W.spawn(0.1); out.bossCome = g.boss1 && g.foes.some(f => f.t === 'boss1');
+                // 3しゅるいが こわれずに動く（わざを いくつも出す）
+                const seen = {}; out.robust = true;
+                for (const t of ['mantis', 'rhino', 'spider']) {
+                    g.foes = []; g.orbs = []; g.waves = []; g.boxes = []; g.t = 60; g.spawnT = 1e9; g.over = false; p.x = 600; p.y = D.GROUND; p.hp = p.maxHp = 999; seen[t] = new Set();
+                    const f = W.addFoe(t, 860); if (D.FOES[t].hang) f.y = D.HANG; f.cd = 0.3; f.hp = 1e6;
+                    for (let i = 0; i < 900; i++) { W.update(0.016); if (f.mv) seen[t].add(f.mv.m.name); if (i % 30 === 0) W.draw(); if (!isFinite(f.x) || !isFinite(f.y) || f.y > D.GROUND + 1 || f.y < D.HANG - 60 || f.x < 0 || f.x > D.WORLD_W) out.robust = false; }
+                    seen[t] = seen[t].size;
+                }
+                out.seen = seen; out.moves = seen.mantis >= 2 && seen.rhino >= 2 && seen.spider >= 2;
+                // 練習: 影返し
+                W.startTutorial(); for (let i = 0; i < 9; i++) W.tutNext(); const tut = document.getElementById('dp-tut'), m = W.g.foes.find(f => f.t === 'mantis');
+                out.tut = W.g.tut.i === 9 && !!m && tut.textContent.includes('影返し') && tut.textContent.includes('/ 15');
+                const q = W.g.p; q.mikiri = 1; q.mikiriSrc = m; q.atkBuf = 0.2; q.atkCD = 0; q.dodgeT = 0; W.keys = {}; W.updatePlayer(0.016); W.tutUpdate(0.016); out.tutDone = W.g.tut.ok > 0 && !m.dead;
+                out.howto = (W.openHowto(), document.querySelector('.dp-howto').textContent.indexOf('影返し') < document.querySelector('.dp-howto').textContent.indexOf('さす')); W.el.dialog.hidden = true;
+                W.stop(); W.g.over = true; W.close();
+                if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            const o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.one && o.mobs && o.bossWait && o.bossCome, '灯の底: 強いむしが1体ずつ・ざこは ときどき（5ひきまで）・ぬしは 強いむしを たおしてから ' + r);
+            ok(o.zoneWind && o.zoneAct && o.hit && o.miss, '灯の底: わざの赤い所（かまえで うすく → 攻撃で こく）と 当たる所が同じ ' + r);
+            ok(o.perfect && o.counter && o.noCounter && o.kill, '灯の底: 回避中に よけると 見切り（ゆっくり）→ さすと 影返し（後ろへ・大きな一撃・すき）／たおすと 宝箱 ' + r);
+            ok(o.robust && o.moves && o.tut && o.tutDone && o.howto, '灯の底: かまきり騎士・いわかぶと・かげぐもが いくつもの わざで動く／練習に 影返し ' + r);
         }
         // 📖 読みやすく（2026-12-05 その10）: かっこの中身は ふだ（x-pr）に・かっこの字はかくす・textContent は変わらない・アイコンのない絵文字も おちついた色
         {
