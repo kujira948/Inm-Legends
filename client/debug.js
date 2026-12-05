@@ -244,7 +244,7 @@
                 ['🔄 読みこみ直す', () => location.reload()]
             ]);
             sec('🌾 農園', [
-                ['🌾 お米 ×1000', () => this.farm((F, s) => F.earn(Math.max(1e6, s.rice * 999)), 'お米 ×1000')],
+                ['🌾 お米 ×1000', () => this.farm((F, s) => F.earn(F.B.isBig(s.rice) ? F.B.mul(s.rice, 999) : Math.max(1e6, s.rice * 999)), 'お米 ×1000')],
                 ['🌱 種もみ +100', () => this.farm((F, s) => { s.seeds += 100; s.seedsAll = (s.seedsAll || 0) + 100; }, '種もみ +100')],
                 ['🌾 黄金の稲穂 +10', () => this.farm((F, s) => { s.ears = (s.ears || 0) + 10; s.earsAll = (s.earsAll || 0) + 10; }, '黄金の稲穂 +10')],
                 ['🍀 実りの葉 +500', () => { const F = window.IdleFarm; if (!F) return; const w = JSON.parse(localStorage.getItem('inamu_idle_leaf') || '{}'); w.n = (w.n || 0) + 500; w.earned = (w.earned || 0) + 500; w.got = w.got || {}; localStorage.setItem('inamu_idle_leaf', JSON.stringify(w)); if (F.isOpen()) F.renderPanel(true); this.say('🍀 実りの葉 +500'); }],

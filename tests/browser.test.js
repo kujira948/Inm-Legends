@@ -739,7 +739,7 @@ module.exports = async function browserTest() {
                 out.dim = n.dims === 1 && n.crys === 1 && n.kakera === 0 && n.gems === 0 && !(n.infU || {}).co_prod && n.cosmos === 10;
                 Object.assign(n, { dims: 5, crys: 30000, crysSpent: 0 }); F.bump(); out.sing = F.unlocked('sing') && F.lightAvailable() === 2; F.doSing(F.lightAvailable()); out.sing = out.sing && F.s.sings === 1 && F.s.light === 2 && F.s.crys === 0;
                 F.s.seeds = 123456789; F.tab = 'seeds'; F.renderPanel(true); out.fmt = /1\.23億/.test(document.querySelector('.if-seed-big').textContent);
-                out.ach = F.ACH_LIST.length === 200 && new Set(F.ACH_LIST.map(a => a[0])).size === 200;
+                out.ach = F.ACH_LIST.length === 210 && new Set(F.ACH_LIST.map(a => a[0])).size === 210;
                 if (keepT === null) localStorage.removeItem('inamu_idle_tree'); else localStorage.setItem('inamu_idle_tree', keepT); F._tree = null;
                 if (keepL === null) localStorage.removeItem('inamu_idle_leaf'); else localStorage.setItem('inamu_idle_leaf', keepL);
                 F.tab = 'workers'; localStorage.setItem('inamu_idle', keep); F.load(); F.renderPanel(true); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`).then(r => { if (!/^\{/.test(r) || /false/.test(r)) console.log('    ', r); return !/false/.test(r) && /^\{/.test(r); }), '農園: スキルの6つの道（最後は3つまで・振り直し・挑戦のキメラ・おみやげ・もりあがり・研究の神・自動の研究・時の砂・強化の記憶）・🌀 次元越え・🕳 特異点・研究20こLv100・数字は単位で・実績200');
@@ -751,6 +751,35 @@ module.exports = async function browserTest() {
                 const rups = F.upgrades().filter(u => /^rup:/.test(u.id)).length === 6; s.rice = 1e4; const mr0 = F.allMultRaw(); F.buyUp('rup:r_prod'); const rup = rups && s.rup.r_prod === 1 && s.rice === 9000 && Math.abs(F.allMultRaw() / mr0 - 1.25) < 1e-9; s.rup = {};
                 const o = JSON.parse(keep); Object.assign(s, { owned: o.owned, ups: o.ups, clickUps: o.clickUps, chal: o.chal });
                 return ids.includes('0:500') && ids.includes('0:250') && ids.includes('g_rain') && ids.includes('g_glove') && Math.abs(cp1 / cp0 - 2) < 0.2 && cheap && rup; })()`), '農園: 強化がふえた（働き手500人までの×2・生産・タップ・キメラ・♾ 何回でも買える強化）・タップの力アップが安くなった');
+            // 🔢 農園: e300 より先（2026-12-05 その3）・🗼 米の塔・お知らせは実績だけ
+            {
+                const r = await A(`(() => { try { const F = IdleFarm, B = F.B, out = {}; if (!F.isOpen()) F.open(); const keep = localStorage.getItem('inamu_idle'), keepL = localStorage.getItem('inamu_idle_leaf'); F.nextEvent = Infinity; F.s.ev = null;
+                    const a = B.fromL(500), b = B.add(a, B.fromL(499)); out.add = B.isBig(b) && Math.abs(b.l - (500 + Math.log10(1.1))) < 1e-9 && B.add(1, 2) === 3 && B.cmp(a, 1e300) > 0 && a >= 1e52;
+                    out.sub = B.sub(a, a) === 0 && B.cmp(B.sub(a, B.fromL(499)), B.fromL(499)) > 0 && B.sub(5, 9) === 0;
+                    out.fmt = B.fmt(B.fromL(1234.5)) === '3.16e1234';
+                    const s = F.s; s.chal = null; s.infS = Object.assign({}, s.infS, { sd_start: 400 }); F.bump(); s.rice = 0; F.applyStart(0);
+                    out.start = B.isBig(s.rice) && s.rice.l >= 402 && /e40[0-9]/.test(F.DATA.KIND.startExp(400));
+                    F.tick(); F.checkAch(); out.tower = F.towerLv() >= 11 && F.towerMult() >= 2.1 && !!s.ach.x_tw0 && !!s.ach.x_tw2;
+                    const o0 = s.owned[0]; F.buyN = 0; F.buy(0); out.buy = s.owned[0] === o0 + 1000 && B.isBig(s.rice);
+                    const lv0 = (s.rup || {}).r_prod || 0; F.buyUp('rup:r_prod'); out.rup = s.rup.r_prod === lv0 + 1;
+                    s.rup.r_prod = 600; const u = F.upgrades(true).find(x => x.id === 'rup:r_prod'); out.rupCost = B.isBig(u.cost) && Math.abs(u.cost.l - (3 + 600 * Math.log10(4))) < 1;
+                    const r0 = s.rice.l; F.earn(1e20); out.earn = B.isBig(s.rice) && s.rice.l === r0 && !B.isBig(s.total);
+                    F.save(); const raw = JSON.parse(localStorage.getItem('inamu_idle')); out.saved = typeof raw.rice === 'string' && /^e4/.test(raw.rice) && typeof raw.bestL === 'number';
+                    F.load(); out.load = B.isBig(F.s.rice) && F.s.rice.l > 400 && F.towerLv() >= 11;
+                    F.tab = 'ups'; F.renderPanel(true); out.ups = /米の塔 [0-9]+段/.test(F.el.root.textContent) && !/NaN|Infinity|∞/.test(F.el.root.textContent);
+                    F.tab = 'workers'; F.renderPanel(true); out.workers = !/NaN|Infinity|∞/.test(F.el.root.textContent);
+                    F.tab = 'stats'; F.renderPanel(true); out.stats = /🗼 米の塔/.test(F.el.root.textContent);
+                    F._tq = []; F.startEvent('fest'); F.s.ev = null; F.useSand && F.useSand(); out.quiet = F._tq.length === 0;
+                    F.s.ach = Object.assign({}, F.s.ach); delete F.s.ach.rice1; F.s.allTime = Math.max(F.s.allTime, 1e4); F.checkAch(); out.achToast = F._tq.some(x => /実績/.test(x));
+                    localStorage.setItem('inamu_idle', keep); if (keepL === null) localStorage.removeItem('inamu_idle_leaf'); else localStorage.setItem('inamu_idle_leaf', keepL); F.load(); F.s.ev = null; F.tab = 'workers'; F.renderPanel(true);
+                    return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+                const o = /^\{/.test(r) ? JSON.parse(r) : {};
+                ok(o.add && o.sub && o.fmt, '農園: 大きな数（e300 より先）のたし算・ひき算・表示 ' + r);
+                ok(o.start && o.load && o.saved && o.earn, '農園: 「はじめのお米」が e300 をこえる（保存・読みこみもできる） ' + r);
+                ok(o.buy && o.rup && o.rupCost && o.ups && o.workers, '農園: 大きな数のお米で働き手・強化が買える（表示がこわれない） ' + r);
+                ok(o.tower && o.stats, '農園: 🗼 米の塔（一度に持ったお米で段が上がる・実績） ' + r);
+                ok(o.quiet && o.achToast, '農園: お知らせは実績だけ ' + r);
+            }
             ok(r2.tier && r2.tierWin, '農園: 天地返しのチャレンジ（種もみも最初から・転生できる・終わるともどる・ごほうび）');
             ok(r.cps === 20, `農園: タップは1秒に20回まで（${r.cps}回）`);
             ok(r.pause, '農園: 研究を中断でき、続きから進む');
@@ -798,7 +827,7 @@ module.exports = async function browserTest() {
                 const s = TowerDefense.meta(); s.coins = 20000; TowerDefense.writeSave(s); TowerDefense.checkAch();
                 const k = Meta.list('king').find(a => a.id === 'coins10k'), f = Meta.list('farm').find(a => a.id === 'x_reb7');
                 return { n, king: !!(k && k.got && k.tier === 2), farm: !!(f && f.tier === 4), mj: Meta.list('mahjong').some(a => a.id === 'haitei' && a.tier === 3) }; })()`);
-            const want = { king: 32, farm: 200, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
+            const want = { king: 32, farm: 210, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
             ok(Object.keys(want).every(g => ac.n[g] === want[g]) && ac.king && ac.farm && ac.mj, '実績: どのゲームにも20こずつ増えた ' + JSON.stringify(ac.n));
             // 🎼 リズムの曲（2026-12-03 作り直し）: 楽譜に書きまちがいがない・12曲それぞれジャンルがある・難しいほどノーツが多い・長押し/同時押し/キメがある・譜面は毎回同じ
             ok(await A(`(() => { const ids = Object.keys(Music.SONGS); if (ids.length !== 12 || Music._warn.length) return 'warn ' + ids.length + ' ' + Music._warn.slice(0, 3);
