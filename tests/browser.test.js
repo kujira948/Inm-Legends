@@ -861,7 +861,7 @@ module.exports = async function browserTest() {
                 W.levelUp(); out.choose = !!g.choose && g.choose.length === 3 && document.querySelectorAll('#dp-dialog .dp-card').length === 3 && !document.getElementById('dp-dialog').hidden;
                 const c0 = g.choose[0]; document.querySelector('#dp-dialog .dp-card').click(); out.pick = !g.choose && document.getElementById('dp-dialog').hidden && c0.type === 'p' && g.passives[c0.id] === c0.lv && !('weapons' in g);
                 g.passives = { might: 5, vigor: 5, magnet: 5, reach: 5 }; out.full = W.choices().map(c => c.type).join() === 'heal,ember';
-                g.passives = {}; p.face = 1; const B0 = W.thrustBox(); g.passives = { reach: 5, haste: 5 }; const B1 = W.thrustBox(); p.atkCD = 0; p.atkBuf = 0.1; p.dodgeT = 0; p.lungeT = 0; W.updatePlayer(0.001); out.stat = Math.abs((B1.x2 - p.x) - 92 * 1.6) < 0.5 && Math.abs((B0.x2 - p.x) - 92) < 0.5 && Math.abs(p.atkCD - 0.28 * Math.pow(0.9, 5)) < 0.01; g.passives = {};
+                g.passives = {}; p.face = 1; const B0 = W.thrustBox(); g.passives = { reach: 5, haste: 5 }; const B1 = W.thrustBox(); p.atkCD = 0; p.atkBuf = 0.1; p.dodgeT = 0; p.lungeT = 0; W.updatePlayer(0.001); out.stat = Math.abs((B1.x2 - p.x) - 112 * 1.6) < 0.5 && Math.abs((B0.x2 - p.x) - 112) < 0.5 && Math.abs(p.atkCD - 0.28 * Math.pow(0.9, 5)) < 0.01; g.passives = {};
                 g.t = 200; g.kills = 12; W.finish(false); const d = JSON.parse(localStorage.getItem('inamu_deep')), G = Meta.G('deep');
                 out.finish = d.runs === 1 && d.ember > 0 && d.best === 200 && d.kills === 12 && G.played >= 1 && G.parries >= 2 && G.backs >= 1 && document.getElementById('dp-dialog').textContent.includes('灯が消えた');
                 const got = id => !!(Meta.list('deep').find(a => a.id === id) || {}).got; out.ach = Meta.list('deep').length === 25 && got('play1') && got('parry1') && got('back1') && Meta.GAME_ORDER.includes('deep');
@@ -1094,6 +1094,13 @@ module.exports = async function browserTest() {
                 g.passives = { guard: 2 }; W.setParryCD(0.35); out.guard = Math.abs(p.parryCD - 0.35 * 0.85 * 0.85) < 1e-6; g.passives = {};
                 // さしている さいちゅうでも パリィ（さすは とりけし）
                 reset(); p.atkT = 0.15; W.press.parry = now(); W.updatePlayer(0.016); out.cancel = p.atkT === 0 && p.parryT > 0;
+                // どの操作も ほかの操作で とりけせる（同じ操作は とりけさない）
+                reset(); p.dodgeT = 0.15; p.atkBuf = 0.1; p.atkCD = 0; p.mikiri = 0; W.updatePlayer(0.016); out.atkCancelsDodge = p.dodgeT === 0 && p.atkT > 0;
+                reset(); p.atkCD = 1; p.lungeT = 0.1; p.dodgeCD = 0; W.press.dodge = now(); W.updatePlayer(0.016); out.dodgeCancelsLunge = p.lungeT === 0 && p.dodgeT > 0;
+                reset(); p.parryT = 0.2; p.parryOK = false; W.press.dodge = now(); W.updatePlayer(0.016); out.dodgeCancelsParry = p.parryT === 0 && p.dodgeT > 0 && p.parryCD > 0;
+                reset(); p.dodgeT = 0.15; p.dodgeCD = 0; W.press.dodge = now(); W.updatePlayer(0.016); out.sameKeeps = p.dodgeT > 0 && p.dodgeT < 0.15;
+                reset(); p.onGround = true; p.y = 440; p.healT = 0.4; p.atkT = 0; W.press.jump = now(); W.updatePlayer(0.016); out.jumpCancelsHeal = p.healT === 0 && p.vy < 0;
+                reset(); p.onGround = true; p.y = 440; p.vy = 0; for (let i = 0; i < 40; i++) W.updatePlayer(0.016); p.atkT = 0.15; p.hp = 2; p.oil = 60; W.keys = { heal: true }; W.press.heal = now(); W.updatePlayer(0.016); W.keys = {}; out.healCancelsAtk = p.atkT === 0 && p.healT > 0;
                 // 先行入力: 待ち時間中に おしても 少しの間 おぼえている
                 reset(); p.parryCD = 0.08; W.press.parry = now(); W.updatePlayer(0.016); out.bufWait = p.parryT <= 0 && W.press.parry > 0;
                 for (let i = 0; i < 8; i++) W.updatePlayer(0.016); out.buf = p.parryT > 0;
@@ -1117,6 +1124,7 @@ module.exports = async function browserTest() {
             ok(o.stun, '灯の底: 強いむしほど パリィの ひるみが 短い ' + r);
             ok(o.window && o.padCd && o.padReady && o.guard && o.cancel, '灯の底: パリィの待ち時間が 頭の上と ボタンに出る・さす さいちゅうでも パリィ ' + r);
             ok(o.bufWait && o.buf && o.dodgeBuf, '灯の底: 先行入力 ' + r);
+            ok(o.atkCancelsDodge && o.dodgeCancelsLunge && o.dodgeCancelsParry && o.sameKeeps && o.jumpCancelsHeal && o.healCancelsAtk, '灯の底: どの操作も ほかの操作で とりけして 次を出す ' + r);
             ok(o.crawl && o.hop && o.wing && o.draw, '灯の底: ざこにも かまえ → 攻撃 → すき の動き ' + r);
         }
         // 📖 読みやすく（2026-12-05 その10）: かっこは ふだにしない（メッセージにも効いてしまうので readable.js をやめた）・アイコンのない絵文字は おちついた色・改行は文節で

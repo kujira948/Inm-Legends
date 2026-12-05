@@ -55,8 +55,8 @@
         { id: 'oil', icon: '🫙', name: '油つぼ', desc: '灯の油のたまり +20%', max: 3, cost: lv => 50 * (lv + 1) }
     ];
     const KS = 0.8; // 灯もりの大きさ（2026-12-05 背を小さく）
-    const SHEATH_A = Math.PI - 0.8; // 腰の さやの向き（うしろ下）
-    const MAXLV = 5, LATE_PARRY = 0.15, BUF = 220, HEAL_COST = 33, HEAL_SEC = 0.9, CHARGE_SEC = 0.45, MAX_DEPTH = 5; // LATE_PARRY: 当たった すぐあとの パリィも まにあう秒・BUF: 先行入力のミリ秒
+    const SHEATH_A = Math.PI - 0.62; // 腰の さやの向き（うしろ下）
+    const MAXLV = 5, LATE_PARRY = 0.15, BUF = 220, REACH = 112, HEAL_COST = 33, HEAL_SEC = 0.9, CHARGE_SEC = 0.45, MAX_DEPTH = 5; // LATE_PARRY: 当たった すぐあとの パリィも まにあう秒・BUF: 先行入力のミリ秒
     // 🗺 場所（時間で変わる）
     const AREAS = [
         { at: 0, name: '苔の洞', sky: ['#050d0c', '#0b1f1c', '#11322b'], far: '#0e2622', mid: '#153530', ground: '#08120f', edge: '#4fa57c', glow: '#86ffc8', prop: 'moss' },
@@ -554,7 +554,9 @@
             if (p.atkT > 0) p.atkT -= dt;
             const vx0 = p.vx;
             // 💨 回避
-            if (p.dodgeCD <= 0 && p.dodgeT <= 0 && p.lungeT <= 0 && this.pressed('dodge', BUF)) {
+            //   2026-12-05: 「どの操作も、ほかの操作をしたら とりけして 次を出す」→ cancelActs。同じ操作は とりけさない
+            if (p.dodgeCD <= 0 && p.dodgeT <= 0 && this.pressed('dodge', BUF)) {
+                this.cancelActs('dodge');
                 p.dodgeDir = K.left && !K.right ? -1 : K.right && !K.left ? 1 : p.face; p.face = p.dodgeDir;
                 p.dodgeT = 0.2; p.inv = Math.max(p.inv, 0.28); p.dodgeCD = 0.42 * Math.pow(0.88, this.pl('step')); p.mikiriShown = false; g.dodges++; p.healT = 0; p.charge = 0;
                 sfx('dodge'); this.puff(p.x, p.y - 4, 8, '#9fc3ff');
@@ -580,7 +582,8 @@
             p.coyote = p.onGround ? 0.1 : p.coyote - dt;
             if (this.pressed('jump', BUF)) p.jumpBuf = BUF / 1000; else p.jumpBuf -= dt;
             if (p.onGround) p.airJ = 1;
-            if (p.jumpBuf > 0 && p.healT <= 0) {
+            if (p.jumpBuf > 0 && (p.coyote > 0 || p.airJ > 0)) {
+                this.cancelActs('jump');
                 if (p.coyote > 0) { p.vy = -720; p.onGround = false; p.coyote = 0; p.jumpBuf = 0; p.sqV = 7; sfx('jump'); this.puff(p.x, p.y, 4, '#8aa2c8'); }
                 else if (p.airJ > 0) { // ⤒⤒ 二段ジャンプ（空中で1回）
                     p.airJ--; p.vy = -640; p.jumpBuf = 0; p.flipT = 0.32; p.sqV = 6; sfx('jump');
@@ -595,19 +598,20 @@
                 if (K.attack && p.dodgeT <= 0 && p.lungeT <= 0) { const c0 = p.charge; p.charge += dt; if (c0 < CHARGE_SEC && p.charge >= CHARGE_SEC) { sfx('guard'); g.fx.push({ k: 'ring', x: p.x + p.face * 30, y: p.y - 20, life: 0.25, max: 0.25, col: '#ffe9a8' }); } }
                 else {
                     p.hold = false;
-                    if (p.lungeT <= 0) { if (p.charge >= CHARGE_SEC && p.dodgeT <= 0) { p.lungeT = 0.17; p.lungeHit = new Set(); p.inv = Math.max(p.inv, 0.22); p.healT = 0; sfx('back'); g.shake = 4; } else p.atkBuf = p.dodgeT > 0 ? 0.35 : BUF / 1000; }
+                    if (p.lungeT <= 0) { if (p.charge >= CHARGE_SEC) { this.cancelActs('attack'); p.lungeT = 0.17; p.lungeHit = new Set(); p.inv = Math.max(p.inv, 0.22); p.healT = 0; sfx('back'); g.shake = 4; } else p.atkBuf = p.dodgeT > 0 ? 0.35 : BUF / 1000; }
                     p.charge = 0;
                 }
             }
-            if (p.atkBuf > 0) { p.atkBuf -= dt; if (p.atkCD <= 0 && p.dodgeT <= 0 && p.lungeT <= 0) { p.atkBuf = 0; const src = p.mikiri > 0 ? p.mikiriSrc : null; if (src && !src.dead && !src.hide && g.foes.includes(src) && Math.abs(src.x - p.x) < 380) this.counter(src); else { p.atkT = 0.2; p.atkCD = 0.28 * Math.pow(0.9, this.pl('haste')); p.atkHit = new Set(); p.healT = 0; p.atkVar = 1 - (p.atkVar || 0); sfx('slash'); g.fx.push({ k: 'arc', x: p.x + p.face * 30, y: p.y - 20, face: p.face, r: 38, life: 0.15, max: 0.15, col: 'rgba(225,235,255,0.75)' }); } } }
+            if (p.atkBuf > 0) { p.atkBuf -= dt; if (p.atkCD <= 0 && p.lungeT <= 0) { this.cancelActs('attack'); p.atkBuf = 0; const src = p.mikiri > 0 ? p.mikiriSrc : null; if (src && !src.dead && !src.hide && g.foes.includes(src) && Math.abs(src.x - p.x) < 380) this.counter(src); else { p.atkT = 0.2; p.atkCD = 0.28 * Math.pow(0.9, this.pl('haste')); p.atkHit = new Set(); p.healT = 0; p.atkVar = 1 - (p.atkVar || 0); sfx('slash'); g.fx.push({ k: 'arc', x: p.x + p.face * 34, y: p.y - 22, face: p.face, r: 40, life: 0.17, max: 0.17, col: 'rgba(225,235,255,0.75)', ell: true }); } } }
             // 🛡 パリィ
             //   2026-12-05: 「発動が遅い・攻撃と同時でも パリィできるように」→ 受けつけを長く・さすを とりけす・当たった すぐあと LATE_PARRY 秒までなら まにあう
             if (p.parryCD <= 0 && p.parryT <= 0 && this.pressed('parry', BUF)) { // 先に 待ち時間を見る（待ちの間に おしても BUF 秒は おぼえておく）
-                p.parryT = 0.26 + 0.04 * this.pl('parry') + CH.parry; p.parryOK = false; p.healT = 0; p.atkT = 0; p.atkBuf = 0; p.hold = false; p.charge = 0; sfx('guard');
+                this.cancelActs('parry'); p.parryT = 0.26 + 0.04 * this.pl('parry') + CH.parry; p.parryOK = false; sfx('guard');
                 const L = p.late; p.late = null;
                 if (L && L.e && !L.e.dead && g.foes.includes(L.e)) { p.hp = L.hp; p.inv = 0; p.hurtT = 0; p.vx = 0; g.flash = 0; this.incoming(L.e, 1); }
             }
             // 🫙 いやす（立ち止まって おしつづける）
+            if (this.pressed('heal')) this.cancelActs('heal');
             const canHeal = K.heal && p.onGround && p.oil >= HEAL_COST && p.hp < p.maxHp && p.dodgeT <= 0 && p.lungeT <= 0 && p.atkT <= 0 && !K.left && !K.right;
             if (canHeal) {
                 p.healT += dt; if (Math.random() < 0.5) g.fx.push({ k: 'rise', x: p.x + rnd(-14, 14), y: p.y - rnd(0, 20), life: 0.7, max: 0.7, col: CH.lamp });
@@ -625,6 +629,14 @@
             this.stepCosmetic(p, dt, (p.vx - vx0) / Math.max(dt, 1e-3));
             // 🗡 さした先に当たる（0.04〜0.14秒のあいだ）
             if (p.atkT > 0.06 && p.atkT < 0.17) this.thrust();
+        },
+        // ほかの操作を とりけす（keep の操作だけ のこす）。回避と溜め突きの とびこみは 止めて、のこりの むてきも けす
+        cancelActs(keep) {
+            const p = this.g.p;
+            if (keep !== 'dodge' && p.dodgeT > 0) { p.dodgeT = 0; p.vx = clamp(p.vx, -300, 300); p.inv = Math.min(p.inv, 0.06); }
+            if (keep !== 'parry' && p.parryT > 0) { p.parryT = 0; if (!p.parryOK) this.setParryCD(0.35); }
+            if (keep !== 'attack') { p.atkT = 0; p.atkBuf = 0; p.hold = false; p.charge = 0; if (p.lungeT > 0) { p.lungeT = 0; p.vx = clamp(p.vx, -300, 300); p.inv = Math.min(p.inv, 0.06); } }
+            if (keep !== 'heal') p.healT = 0;
         },
         // 体の動き（見た目だけ）: つぶれ・のび・マント・腰の灯・まばたき
         stepCosmetic(p, dt, ax) {
@@ -654,7 +666,7 @@
             }
         },
         // さす: 前の細い四角
-        thrustBox() { const p = this.g.p, L = 92 * (1 + 0.12 * this.pl('reach')); return { x1: p.face > 0 ? p.x + 6 : p.x - L, x2: p.face > 0 ? p.x + L : p.x - 6, y1: p.y - 30, y2: p.y - 8 }; },
+        thrustBox() { const p = this.g.p, L = REACH * (1 + 0.12 * this.pl('reach')); return { x1: p.face > 0 ? p.x + 6 : p.x - L, x2: p.face > 0 ? p.x + L : p.x - 6, y1: p.y - 30, y2: p.y - 8 }; },
         // ダメージの倍（ふいうち・すき・見切り・こうら）を決めて当てる
         strike(e, base, kind) {
             const g = this.g, p = g.p, CH = this.ch(), F = FOES[e.t], lunge = kind === true || kind === 'lunge', ctr = kind === 'counter';
@@ -932,7 +944,7 @@
             this.strike(e, 12 * 1.6 * (1 + 0.1 * (this.data().perm.atk || 0)) * this.might(), 'counter');
             if (!e.dead) { e.stun = Math.max(e.stun, FOES[e.t].boss ? 0.6 : 1.0); e.st = 'stun'; e.mv = null; }
             g.counters = (g.counters || 0) + 1; if (g.tut) g.tut.counter = (g.tut.counter || 0) + 1;
-            g.fx.push({ k: 'arc', x: e.x, y: e.y - e.r, face: p.face, r: 62, life: 0.26, max: 0.26, col: '#cfe0ff', two: true, big: true });
+            g.fx.push({ k: 'arc', x: e.x, y: e.y - e.r, face: p.face, r: 62, life: 0.26, max: 0.26, col: '#cfe0ff', two: true, big: true, ell: true });
             g.stop = 0.13; g.shake = 11; g.flash = Math.max(g.flash, 0.35); g.zoom = 0.16; g.slowT = Math.max(g.slowT || 0, 0.2); g.slowK = 0.35;
             sfx('back', { gap: 0 });
         },
@@ -1568,6 +1580,13 @@
                 else if (f.k === 'spark') { const d = (1 - a) * 30; c.globalAlpha = a; c.strokeStyle = '#cfefff'; c.lineWidth = 2; c.beginPath(); c.moveTo(f.x + Math.cos(f.a) * d, f.y + Math.sin(f.a) * d); c.lineTo(f.x + Math.cos(f.a) * (d + 10), f.y + Math.sin(f.a) * (d + 10)); c.stroke(); }
                 else if (f.k === 'ink') { f.vy += 14; f.x += f.vx * 0.016; f.y = Math.min(GROUND - 1, f.y + f.vy * 0.016); c.globalAlpha = a; c.fillStyle = f.col; c.beginPath(); c.arc(f.x, f.y, f.r * (f.y >= GROUND - 1 ? 1.6 : 1), 0, 7); c.fill(); }
                 else if (f.k === 'shard') { f.vy += 12; f.x += f.vx * 0.016; f.y += f.vy * 0.016; f.rot += f.spin * 0.016; c.globalAlpha = a; c.save(); c.translate(f.x, f.y); c.rotate(f.rot); c.fillStyle = f.col; c.beginPath(); c.moveTo(-f.s, -f.s * 0.4); c.lineTo(f.s, 0); c.lineTo(-f.s * 0.3, f.s * 0.6); c.closePath(); c.fill(); c.restore(); }
+                else if (f.k === 'arc' && f.ell) { // 灯もりの 切りあと: 横に長い 楕円（上 → 前 → 下へ）
+                    const u = 1 - a, rx = f.r * 1.9, ry = f.r * 0.5, a1 = -2.5 + u * 0.5, a2 = 0.7 + u * 0.5; c.save(); c.translate(f.x, f.y); c.scale(f.face || 1, 1); c.globalAlpha = a; c.lineCap = 'round';
+                    c.strokeStyle = f.col; c.lineWidth = (f.big ? 8 : 5) * a + 1; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, a1, a2); c.stroke();
+                    c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1.3; c.beginPath(); c.ellipse(0, 0, rx - 3, ry - 2, 0, a1 + 0.15, a2); c.stroke();
+                    if (f.two) { c.strokeStyle = f.col; c.lineWidth = 5 * a + 1; c.beginPath(); c.ellipse(0, 6, rx * 0.85, ry * 0.8, 0, 0.6, -2.4, true); c.stroke(); }
+                    c.restore(); c.lineCap = 'butt';
+                }
                 else if (f.k === 'arc') { const u = 1 - a; c.save(); c.translate(f.x, f.y); c.scale(f.face || 1, 1); c.globalAlpha = a; c.lineCap = 'round'; c.strokeStyle = f.col; c.lineWidth = (f.big ? 9 : 6) * a + 1; c.beginPath(); c.arc(0, 0, f.r, -1.3 + u * 0.4, 1.1 + u * 0.3); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, f.r - 3, -1.15 + u * 0.4, 0.95 + u * 0.3); c.stroke(); if (f.two) { c.strokeStyle = f.col; c.lineWidth = (f.big ? 6 : 4) * a + 1; c.beginPath(); c.arc(0, 8, f.r * 0.8, 1.2, -0.9, true); c.stroke(); } c.restore(); c.lineCap = 'butt'; }
                 else if (f.k === 'streak') { c.globalAlpha = a; const gr = c.createLinearGradient(f.x, f.y, f.x2, f.y2); gr.addColorStop(0, 'rgba(143,184,255,0)'); gr.addColorStop(1, 'rgba(210,230,255,0.95)'); c.strokeStyle = gr; c.lineWidth = 7 * a + 1; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.x2, f.y2); c.stroke(); }
                 else if (f.k === 'slash') { // さした所に 白い すじ
@@ -1682,26 +1701,27 @@
             const S = { down: [-2.15, 0.95, 1.12], up: [2.0, -1.1, 1.1], draw: [1.75, -0.75, 1] }[kind] || [-2.15, 0.95, 1.12];
             const k = u < 0.15 ? 0 : u > 0.5 ? 1 : 1 - Math.pow(1 - (u - 0.15) / 0.35, 3);
             const wind = u < 0.15 ? u / 0.15 : 1, th = lerp(lerp(kind === 'draw' ? 1.6 : 0.6, S[0], wind), S[1], k);
-            const sa = kind === 'draw' && k < 0.25 ? lerp(SHEATH_A, th, k / 0.25) : th * S[2];
-            return [3 + Math.cos(th) * 12, -26 + Math.sin(th) * 12, sa, k];
+            const a0 = th * S[2], flat = Math.atan2(Math.sin(a0) * 0.5, Math.cos(a0)); // 2026-12-05 「横に長い楕円をえがく」: 剣先が 横長の 楕円を 通る
+            const sa = kind === 'draw' && k < 0.25 ? lerp(SHEATH_A, flat, k / 0.25) : flat;
+            return [3 + Math.cos(th) * 15, -26 + Math.sin(th) * 7, sa, k];
         },
         drawKnight(c, p, CH, alpha) {
             const t = p.anim || 0, f = p.face || 1;
             const pose = p.ctrT > 0 ? 'counter' : p.lungeT > 0 ? 'lunge' : p.dodgeT > 0 ? 'dodge' : p.hurtT > 0.12 ? 'hurt' : p.healT > 0 ? 'heal' : (p.parryT > 0 || p.parryFx > 0) ? 'parry' : p.atkT > 0 ? 'atk' : p.charge > 0.12 ? 'charge' : !p.onGround ? (p.vy < 0 ? 'jump' : 'fall') : p.skidT > 0 ? 'skid' : Math.abs(p.vx) > 10 ? 'run' : p.landT > 0 ? 'land' : 'idle';
             const w = p.walk || 0, breath = Math.sin(t * 2.2), sh = p.sheath || 0, sheathed = sh >= 1;
             const idleT = p.idleT || 0, look = pose === 'idle' && idleT > 3 && (idleT % 7) > 4 && (idleT % 7) < 5.4; // ときどき うしろを見る
-            let lean = 0, crouch = 0, hx = 7, hy = -19, sa = 0.6, sl = 22, feet = [[-4, 0], [4, 0]], arm2 = 0.6, swing = null;
+            let lean = 0, crouch = 0, hx = 7, hy = -19, sa = 0.6, sl = 32, feet = [[-4, 0], [4, 0]], arm2 = 0.6, swing = null;
             if (pose === 'idle') { crouch = breath * 0.9; lean = Math.sin(t * 0.9) * 0.025; hx = 7; hy = -17 + breath * 0.5; sa = 0.75; feet = [[-4 + Math.sin(t * 0.9) * 0.6, 0], [4, 0]]; arm2 = 0.9 + breath * 0.1; }
             else if (pose === 'run') { lean = 0.08 + 0.12 * Math.min(1, Math.abs(p.vx) / 300); crouch = Math.abs(Math.sin(w)) * -1.8; hx = 2 + Math.sin(w + Math.PI) * 4; hy = -17 + Math.cos(w) * 1.5; sa = 2.6; feet = [[Math.sin(w) * 9, -Math.max(0, Math.cos(w)) * 6], [Math.sin(w + Math.PI) * 9, -Math.max(0, Math.cos(w + Math.PI)) * 6]]; arm2 = 0.6 + Math.sin(w) * 0.6; }
             else if (pose === 'jump') { lean = -0.05; hx = 8; hy = -24; sa = -0.5; feet = p.flipT > 0 ? [[-2, -11], [6, -13]] : [[-3, -7], [6, -9]]; if (p.flipT > 0) crouch = 3; }
             else if (pose === 'fall') { lean = 0.05; hx = 8; hy = -26; sa = -1.1; feet = [[-5, -1], [5, -3]]; }
-            else if (pose === 'atk') { const u = 1 - p.atkT / 0.2, kind = p.drawCut ? 'draw' : p.atkVar ? 'up' : 'down'; const S = this.swingAt(kind, u); swing = { kind, u }; hx = S[0]; hy = S[1]; sa = S[2]; sl = 28; lean = 0.22 * S[3] - (u < 0.15 ? 0.08 : 0); crouch = kind === 'up' ? 3 : 1 + S[3] * 2; feet = [[-9, 0], [10, 0]]; }
-            else if (pose === 'counter') { const u = clamp((1 - p.ctrT / 0.32) * 1.3, 0, 1), S = this.swingAt('down', u); swing = { kind: 'down', u, big: true }; hx = S[0]; hy = S[1]; sa = S[2]; sl = 30; lean = 0.4; crouch = 6; feet = [[-14, 0], [12, 0]]; }
+            else if (pose === 'atk') { const u = 1 - p.atkT / 0.2, kind = p.drawCut ? 'draw' : p.atkVar ? 'up' : 'down'; const S = this.swingAt(kind, u); swing = { kind, u }; hx = S[0]; hy = S[1]; sa = S[2]; sl = 41; lean = 0.22 * S[3] - (u < 0.15 ? 0.08 : 0); crouch = kind === 'up' ? 3 : 1 + S[3] * 2; feet = [[-9, 0], [10, 0]]; }
+            else if (pose === 'counter') { const u = clamp((1 - p.ctrT / 0.32) * 1.3, 0, 1), S = this.swingAt('down', u); swing = { kind: 'down', u, big: true }; hx = S[0]; hy = S[1]; sa = S[2]; sl = 44; lean = 0.4; crouch = 6; feet = [[-14, 0], [12, 0]]; }
             else if (pose === 'skid') { lean = -0.3; crouch = 4; hx = -2; hy = -16; sa = 2.4; feet = [[8, 0], [-6, 0]]; }
             else if (pose === 'land') { crouch = 7; lean = 0.1; hx = 6; hy = -14; sa = 0.9; feet = [[-7, 0], [7, 0]]; }
-            else if (pose === 'charge') { const tr = p.charge >= CHARGE_SEC ? Math.sin(t * 60) * 0.8 : 0; crouch = 3; lean = -0.05; hx = -6 + tr; hy = -21; sa = 0; sl = 30; feet = [[-9, 0], [8, 0]]; }
-            else if (pose === 'lunge') { lean = 0.4; crouch = 2; hx = 18; hy = -20; sa = 0; sl = 40; feet = [[-14, 0], [10, -2]]; }
-            else if (pose === 'parry') { crouch = 2; hx = 10; hy = -22; sa = -1.25; sl = 26; feet = [[-6, 0], [7, 0]]; }
+            else if (pose === 'charge') { const tr = p.charge >= CHARGE_SEC ? Math.sin(t * 60) * 0.8 : 0; crouch = 3; lean = -0.05; hx = -6 + tr; hy = -21; sa = 0; sl = 44; feet = [[-9, 0], [8, 0]]; }
+            else if (pose === 'lunge') { lean = 0.4; crouch = 2; hx = 18; hy = -20; sa = 0; sl = 58; feet = [[-14, 0], [10, -2]]; }
+            else if (pose === 'parry') { crouch = 2; hx = 10; hy = -22; sa = -1.25; sl = 38; feet = [[-6, 0], [7, 0]]; }
             else if (pose === 'dodge') { lean = 0.55; crouch = 10; hx = -2; hy = -12; sa = 2.9; feet = [[-13, 0], [11, -1]]; }
             else if (pose === 'heal') { crouch = 8; lean = -0.04; hx = 9; hy = -14; sa = 1.3; feet = [[-7, 0], [6, 0]]; }
             else if (pose === 'hurt') { lean = -0.35; hx = 4; hy = -30; sa = -2.2; feet = [[-6, -2], [6, 0]]; }
@@ -1749,9 +1769,9 @@
                 c.strokeStyle = '#5b4a3a'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(ax, ay); c.lineTo(lx, ly - 3); c.stroke();
                 this.lantern(c, lx, ly, CH, 0.9);
             }
-            c.lineCap = 'round'; c.strokeStyle = '#2e2620'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(M[0], M[1]); c.lineTo(M[0] + Math.cos(SA) * 20, M[1] + Math.sin(SA) * 20); c.stroke();
-            c.strokeStyle = '#7d6c4f'; c.lineWidth = 2.8; c.beginPath(); c.moveTo(M[0] + Math.cos(SA) * 17.5, M[1] + Math.sin(SA) * 17.5); c.lineTo(M[0] + Math.cos(SA) * 20.5, M[1] + Math.sin(SA) * 20.5); c.stroke(); // こじり
-            c.lineWidth = 0.8; c.strokeStyle = rgba(CH.trim, 0.3); c.beginPath(); c.moveTo(M[0], M[1]); c.lineTo(M[0] + Math.cos(SA) * 17, M[1] + Math.sin(SA) * 17); c.stroke();
+            c.lineCap = 'round'; c.strokeStyle = '#2e2620'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(M[0], M[1]); c.lineTo(M[0] + Math.cos(SA) * 28, M[1] + Math.sin(SA) * 28); c.stroke();
+            c.strokeStyle = '#7d6c4f'; c.lineWidth = 2.8; c.beginPath(); c.moveTo(M[0] + Math.cos(SA) * 25.5, M[1] + Math.sin(SA) * 25.5); c.lineTo(M[0] + Math.cos(SA) * 28.5, M[1] + Math.sin(SA) * 28.5); c.stroke(); // こじり
+            c.lineWidth = 0.8; c.strokeStyle = rgba(CH.trim, 0.3); c.beginPath(); c.moveTo(M[0], M[1]); c.lineTo(M[0] + Math.cos(SA) * 25, M[1] + Math.sin(SA) * 25); c.stroke();
             // 頭（フード: 先が うごきに おくれて なびく）
             const hdy = -39 + by + (pose === 'idle' ? breath * 0.6 : 0) + (pose === 'run' ? Math.abs(Math.sin(w)) * -1 : 0);
             const tx = -15 + (p.hoodX || 0) + (pose === 'idle' ? Math.sin(t * 1.4) * 0.8 : 0), ty = hdy - 7 + (p.hoodY || 0);
@@ -1766,8 +1786,8 @@
             // 🗡 ふった あとの 残像（剣先の通り道を うすい三日月に）
             if (swing && swing.u > 0.15 && swing.u < 0.8) {
                 const fade = swing.u > 0.5 ? 1 - (swing.u - 0.5) / 0.3 : 1, pts = [];
-                for (let k = 0; k <= 6; k++) { const uu = Math.max(0.15, swing.u - k * 0.035), S = this.swingAt(swing.kind, uu); pts.push([S[0], S[1] + by, S[2]]); }
-                const L = swing.big ? 34 : 30;
+                for (let k = 0; k <= 12; k++) { const uu = Math.max(0.15, swing.u - k * 0.018), S = this.swingAt(swing.kind, uu); pts.push([S[0], S[1] + by, S[2]]); }
+                const L = swing.big ? 48 : 43;
                 c.beginPath(); pts.forEach(([x, y, a], i) => { const X = x + Math.cos(a) * L, Y = y + Math.sin(a) * L; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); });
                 for (let i = pts.length - 1; i >= 0; i--) { const [x, y, a] = pts[i], kk = 0.72 + 0.2 * (i / (pts.length - 1)); c.lineTo(x + Math.cos(a) * L * kk, y + Math.sin(a) * L * kk); }
                 c.closePath(); c.fillStyle = swing.big ? `rgba(170,210,255,${0.3 * fade})` : `rgba(220,232,255,${0.2 * fade})`; c.fill();
