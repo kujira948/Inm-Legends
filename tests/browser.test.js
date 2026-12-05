@@ -700,7 +700,7 @@ module.exports = async function browserTest() {
                 out.rate = Math.abs(F.rates()[0] - 1) < 1e-9; const sd = s.seeds, sa = s.seedsAll || 0; F.offline(3600);
                 out.off = s.seeds - sd === Math.floor(3600 * F.awayEff()) && (s.seedsAll || 0) - sa === s.seeds - sd && F.boost.mult === 3 && /おかえりボーナス/.test(F.el.dialogBody.textContent); F.el.dialog.hidden = true; F.boost = { mult: 1, until: 0 };
                 s.rh = [[t, 1, 0, 0, 0, 1], [t + 1000, 2, 0, 0, 0, 2]]; out.noRate = F.rates() === null;
-                const D = F.DATA.STREE, Dt = F.DATA, road = D.filter(n => n.road === 'K' && !n.ext).reduce((a, n) => a + n.cost, 0); out.forest = Dt.ROOT_COST + 3 * road <= Dt.LEAF_ALL && Dt.ROOT_COST + 4 * road > Dt.LEAF_ALL && D.filter(n => n.fin).length === 6;
+                const D = F.DATA.STREE, Dt = F.DATA, road = D.filter(n => n.road === 'K').reduce((a, n) => a + n.cost, 0); out.forest = Dt.ROOT_COST + 3 * road <= Dt.LEAF_ALL && Dt.ROOT_COST + 4 * road > Dt.LEAF_ALL && D.filter(n => n.fin).length === 6;
                 const tt = {}; D.forEach(n => { tt[n.id] = 1; }); localStorage.setItem('inamu_idle_tree', JSON.stringify(tt)); F._tree = null;
                 out.lab4 = F.resSlots() === 4 && F.awayCapH() >= 8 + 24 && Math.abs(F.awayEff() - Math.min(5, F.eff('offE') * (1 + 0.01 * F.rl('offE')))) < 1e-9;
                 if (keepT === null) localStorage.removeItem('inamu_idle_tree'); else localStorage.setItem('inamu_idle_tree', keepT); F._tree = null;
@@ -780,7 +780,7 @@ module.exports = async function browserTest() {
                 ok(o.tower && o.stats, '農園: 🗼 米の塔（一度に持ったお米で段が上がる・実績） ' + r);
                 ok(o.quiet && o.achToast, '農園: お知らせは実績だけ ' + r);
             }
-            // 🛤 農園: スキルの道を30こまで（2026-12-05 その4）・🗼 米の塔で 🍀
+            // 🛤 農園: スキルの道を30こまで（2026-12-05 その4）・🍀 は実績だけ
             {
                 const r = await A(`(() => { try { const F = IdleFarm, D = F.DATA, out = {}; if (!F.isOpen()) F.open(); const keep = localStorage.getItem('inamu_idle'), keepT = localStorage.getItem('inamu_idle_tree'), keepL = localStorage.getItem('inamu_idle_leaf'); F.nextEvent = Infinity; F.s.ev = null; F.s.chal = null;
                     out.shape = D.ROADS.every(R => D.STREE.filter(n => n.road === R.id).length === 30 && D.STREE.filter(n => n.road === R.id && n.fin).length === 1 && D.STREE.find(n => n.road === R.id && n.k === 29).sp) && D.EXT_NODES.length === 144 && new Set(D.STREE.map(n => n.id)).size === 181 && D.EXT_NODES.every(n => n.cost > 0 && n.desc && !/undefined|NaN/.test(n.desc));
@@ -791,16 +791,19 @@ module.exports = async function browserTest() {
                     const w = JSON.parse(keepL || '{}'); w.n = 1e9; w.got = w.got || {}; localStorage.setItem('inamu_idle_leaf', JSON.stringify(w));
                     set(['root'].concat(core('K'))); const g0 = F.eff('gold'), l0 = F.leaves(); F.buyTree(K[6].id); out.buy = F.tree(K[6].id) && Math.abs(F.eff('gold') / g0 - 1.5) < 1e-9 && l0 - F.leaves() === K[6].cost;
                     const H = D.STREE.filter(n => n.road === 'H'); set(['root'].concat(H.map(n => n.id))); out.start = F.eff('startExp') >= 42 + 16;
-                    F.tab = 'tree'; F.renderPanel(true); const nodes = document.querySelectorAll('.if-tnode'); out.render = nodes.length === 1 + 36 + 6 && document.querySelectorAll('.if-tnode.ext').length === 6 && document.querySelector('[data-tree="hx30"]').textContent.includes('30/30');
-                    const w2 = JSON.parse(localStorage.getItem('inamu_idle_leaf')); w2.tw = 0; localStorage.setItem('inamu_idle_leaf', JSON.stringify(w2)); F.s.bestL = 325; const lf = F.leaves(); out.towerLeaf = F.grantTowerLeaves() === 3 * D.TOWER_LEAF && F.leaves() - lf === 3 * D.TOWER_LEAF && F.grantTowerLeaves() === 0;
+                    F.tab = 'tree'; F.renderPanel(true); const nodes = document.querySelectorAll('.if-tnode'); const tops = [...document.querySelectorAll('[data-tree^="kx"]')].map(b => b.getBoundingClientRect().top); out.render = nodes.length === 181 && document.querySelectorAll('.if-tnode.ext').length === 144 && tops.every((y, i) => !i || y > tops[i - 1] + 20) && document.querySelector('[data-tree="hx30"]').textContent.includes('30/30');
+                    F.s.bestL = 325; const lf = F.leaves(); F.checkAch(); out.noTowerLeaf = F.leaves() >= lf && typeof F.grantTowerLeaves === 'undefined';
+                    out.budget = D.ROOT_COST + 3 * D.STREE.filter(n => n.road === 'K').reduce((a, n) => a + n.cost, 0) <= D.LEAF_ALL;
+                    localStorage.setItem('inamu_idle_leaf', JSON.stringify({ n: 0, earned: 20000, spent: 99999, tw: 5, got: {}, v4: 1 })); localStorage.setItem('inamu_idle_tree', JSON.stringify({ root: 1 })); F.load(); const lw = JSON.parse(localStorage.getItem('inamu_idle_leaf'));
+                    out.refit = lw.v5 === 1 && !lw.tw && lw.earned === 20000 - 5 * 609 && lw.spent === D.ROOT_COST && lw.n === lw.earned - D.ROOT_COST;
                     if (keepT === null) localStorage.removeItem('inamu_idle_tree'); else localStorage.setItem('inamu_idle_tree', keepT); F._tree = null;
                     if (keepL === null) localStorage.removeItem('inamu_idle_leaf'); else localStorage.setItem('inamu_idle_leaf', keepL);
                     localStorage.setItem('inamu_idle', keep); F.load(); F.s.ev = null; F.tab = 'workers'; F.renderPanel(true);
                     return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
                 const o = /^\{/.test(r) ? JSON.parse(r) : {};
-                ok(o.shape && o.render, '農園: スキルの道が6本とも30こ（👑 の先に24こ・木には次の1つを出す） ' + r);
+                ok(o.shape && o.render, '農園: スキルの道が6本とも30こ（👑 の先に24こ・道ごとに1列で下へ） ' + r);
                 ok(o.need && o.lock && o.buy && o.start, '農園: 道の先は 👑 を覚えた道だけ・覚えると力がつく ' + r);
-                ok(o.towerLeaf, '農園: 🗼 米の塔 1段ごとに 🍀 がもらえる（1回だけ） ' + r);
+                ok(o.noTowerLeaf && o.budget && o.refit, '農園: 🍀 は実績だけ（実績を全部とると3本を30こまで）・使った 🍀 を今の値段で数え直す ' + r);
             }
             ok(r2.tier && r2.tierWin, '農園: 天地返しのチャレンジ（種もみも最初から・転生できる・終わるともどる・ごほうび）');
             ok(r.cps === 20, `農園: タップは1秒に20回まで（${r.cps}回）`);

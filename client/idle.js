@@ -424,12 +424,12 @@
             ['h_deep', '🌌', 'どこでもふるさと', '天地返し・創世・新宇宙・次元越え・特異点でも、ふるさとの道の力が効く'],
             ['h_king', '👑', 'ふるさとの王', '転生しなくても、今の転生でもらえる種もみの1%が、1秒ごとにもらえる']] }
     ];
-    // 値段: 心得は葉の1%・道1本は（葉の88% − 心得）÷ 3（4本目には足りない）。道の中は 2:3:4:5:7:10
+    // 値段: 心得は葉の1%・道1本（30こ全部）は（葉の88% − 心得）÷ 3（4本目には足りない）。道の中は 2:3:4:5:7:10、7こ目からは 3 + 0.4×j（2026-12-05: 30こにしたので、全体を下げた）
     const ROOT_COST = Math.max(1, Math.round(LEAF_ALL * 0.01)), ROAD_COST = Math.round((LEAF_ALL * 0.88 - ROOT_COST) / 3), ROAD_W = [2, 3, 4, 5, 7, 10];
     const ROAD_MAX = 3; // 道の最後（👑・6つ目）まで行けるのは3つまで
     // 🛤 道の先（2026-12-05）: どの道も 👑 のあとに24こ続いて、全部で30こ。7〜29こ目は4種類の力を順番に（Ⅰ〜Ⅵ・あとほど強い）、30こ目は「〜の極み」（4種類ぜんぶ ×8）
-    //   👑 を覚えた道だけ先へ進める（👑 は3つまでなので、先へ進めるのも3本）。値段は 1こ目の単位（ROAD_COST ÷ 31）× (3 + 0.4×j)
-    //   🍀 は実績だけでは足りないので、🗼 米の塔 1段ごとに 🍀 TOWER_LEAF がもらえる（grantTowerLeaves）
+    //   👑 を覚えた道だけ先へ進める（👑 は3つまでなので、先へ進めるのも3本）。🍀 は実績だけ（実績を全部とると、3本を30こ目まで行ける）
+    //   木は道ごとに1列で、上から下へ30こ並ぶ
     //   力は effT で ♾ 強化と同じように合わせる（たし算の種類は足す・ほかは ×(1 + v)）
     const EXT_KINDS = {
         K: [['gold', 0.5, '🍙', 'キメラのごちそう'], ['rate', 0.1, '📯', 'キメラの呼び笛'], ['tap', 1, '🐾', 'キメラの爪'], ['all', 0.25, '🌈', 'キメラの加護']],
@@ -449,11 +449,11 @@
         R.nodes.push([R.id.toLowerCase() + 'x' + ROAD_LEN, '🌟', `${R.name.replace('の道', '')}の極み`, effDesc(eff), eff]);
     });
     const STREE = [{ id: 'root', icon: '🌱', name: '農園の心得', cost: ROOT_COST, desc: 'スキルの道が開く（6つの道に分かれる）', x: 2.5, y: 0, req: [] }];
-    const UNIT = ROAD_COST / 31, TOWER_LEAF = Math.round(UNIT * 4);
+    const RW = k => k < 6 ? ROAD_W[k] : 3 + 0.4 * (k - 6), RW_ALL = [...Array(ROAD_LEN).keys()].reduce((a, k) => a + RW(k), 0);
     ROADS.forEach((R, c) => R.nodes.forEach(([id, icon, name, desc, eff], k) => STREE.push({ id, icon, name, desc, eff: eff || null, road: R.id, k, fin: k === 5, ext: k >= 6, sp: k === 5 || k === ROAD_LEN - 1,
-        cost: k < 6 ? Math.max(1, Math.round(ROAD_COST * ROAD_W[k] / 31)) : Math.round(UNIT * (3 + 0.4 * (k - 6))), x: c, y: k < 6 ? 1 + k : 7, req: [k ? R.nodes[k - 1][0] : 'root'] })));
+        cost: Math.max(1, Math.round(ROAD_COST * RW(k) / RW_ALL)), x: c, y: 1 + k, req: [k ? R.nodes[k - 1][0] : 'root'] })));
     const EXT_NODES = STREE.filter(n => n.ext);
-    const TREE_H = 8, TREE_W = 6; // 木の大きさ（段・列）。8段目は「道の先」（次に覚えるものを1つずつ出す）
+    const TREE_H = 1 + ROAD_LEN, TREE_W = 6; // 木の大きさ（段・列）
     const nodeOf = id => STREE.find(x => x.id === id) || null;
     const treeObj = () => { try { return JSON.parse(localStorage.getItem(TREE_KEY) || '{}') || {}; } catch (e) { return {}; } };
     const roadsDone = () => { const t = treeObj(); return STREE.filter(n => n.fin && t[n.id]).length; };
@@ -472,6 +472,17 @@
         const w = leafW(); if (w.v4) return;
         w.n = w.earned; w.spent = 0; w.v4 = 1; leafSave(w);
         try { localStorage.setItem(TREE_KEY, '{}'); } catch (e) {}
+    }
+    // 2026-12-05: 道を30こにして値段を下げた・🗼 米の塔でもらえた 🍀 をやめた → 覚えているスキルの今の値段で、使った 🍀 を数え直す（1回だけ）
+    //   米の塔でもらった分（tw 段 × 609）は消す。足りなくなったら、スキルを全部わすれて 🍀 をもどす
+    function refitLeaves() {
+        const w = leafW(); if (w.v5) return;
+        if (w.tw) { w.earned = Math.max(0, w.earned - w.tw * 609); delete w.tw; }
+        let t; try { t = JSON.parse(localStorage.getItem(TREE_KEY) || '{}') || {}; } catch (e) { t = {}; }
+        let spent = 0; for (const id of Object.keys(t)) { const n = STREE.find(x => x.id === id); if (n) spent += n.cost; else delete t[id]; }
+        if (spent > w.earned) { t = {}; spent = 0; }
+        try { localStorage.setItem(TREE_KEY, JSON.stringify(t)); } catch (e) {}
+        w.spent = spent; w.n = w.earned - spent; w.v5 = 1; leafSave(w);
     }
     // 1.23e15 の形（+ はつけない）
     function sci(n) { let e = Math.floor(Math.log10(n)), m = n / Math.pow(10, e); if (m >= 9.995) { m /= 10; e++; } return m.toFixed(2) + 'e' + e; }
@@ -494,7 +505,7 @@
         isOpen() { return !!(this.el.root && !this.el.root.hidden); },
         activityKey() { return 'idle'; },
         load() {
-            refundLanes(); remakeTree(); this._tree = null;
+            refundLanes(); remakeTree(); refitLeaves(); this._tree = null;
             try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && Array.isArray(d.owned)) { const old = !d.v4, f = fresh(); this.s = Object.assign(f, d); ['rice', 'total', 'allTime'].forEach(k => { this.s[k] = bRevive(this.s[k]); }); while (this.s.owned.length < PRODUCERS.length) this.s.owned.push(0); this.s.ach = this.s.ach || {}; this.s.auto = Object.assign(f.auto, d.auto || {}); if (!(this.s.auto.rebN >= 1)) this.s.auto.rebN = 10; if (!(this.s.auto.tenN >= 1)) this.s.auto.tenN = 5; if (!(this.s.auto.souN >= 1)) this.s.auto.souN = 3; if (old) this.remake(); this.migrate(); this.bump(); return; } } catch (e) {}
             this.s = fresh(); this.bump();
         },
@@ -813,14 +824,6 @@
         towerLv() { const b = this.s.bestL || 0; return b < 300 ? 0 : Math.floor((b - 300) / 10 + 1e-9) + 1; },
         towerMult() { return 1 + 0.1 * this.towerLv(); },
         towerNext() { return fromL(300 + 10 * this.towerLv()); },
-        // 🗼 米の塔の段の分の 🍀（もらった段は w.tw。もらった数を返す）
-        grantTowerLeaves() {
-            if (!this.s) return 0;
-            const lv = this.towerLv(), w = leafW(), got = w.tw || 0; if (lv <= got) return 0;
-            const add = (lv - got) * TOWER_LEAF; w.tw = lv; w.n += add; w.earned += add; leafSave(w);
-            if (this.tab === 'tree') this._treeKey = null;
-            return add;
-        },
         earn(v) { if (typeof v === 'number' && !(v > 0 && isFinite(v))) return; const s = this.s; s.rice = bAdd(s.rice, v); s.total = bAdd(s.total, v); s.allTime = bAdd(s.allTime, v); },
         // キメラのよく来る度（1 = ふつう）。よく来るほど、間をあけて「同時に何体も」来る（2026-12-02）
         goldenRate() { return this.evMul('gold') * this.eff('rate') * this.seasonVal('golden') * (1 + 0.03 * this.rl('rate')) * (1 + 0.05 * this.rupLv('r_rate')); },
@@ -1154,7 +1157,6 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
         doCosmos(g, a) { this.doUp(3, g, a); }, doDim(g, a) { this.doUp(4, g, a); }, doSing(g, a) { this.doUp(5, g, a); },
         checkAch() {
             const s = this.s;
-            this.grantTowerLeaves();
             if (!this._leafOld) { this._leafOld = true; const a = this.grantLeaves(); if (a) this.toast(`🍀 今まで取った実績の分の「実りの葉」 +${fmt(a)}`); }
             for (const [id, name, , test] of ACH) if (!s.ach[id] && test(s, this)) { s.ach[id] = Date.now(); this.toast(`🏅 実績「${name}」（生産+1%・🍀+${this.grantLeaves()}）`); }
         },
@@ -1293,7 +1295,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                 const ups = this.upgrades(), key = ups.map(u => u.id + '@' + String(u.cost)).join(',') + NUMF + this.towerLv();
                 if (full || key !== this._upKey) {
                     this._upKey = key; P.innerHTML = '';
-                    if ((s.bestL || 0) >= 250) P.appendChild(mk('div', 'if-sub', `🗼 米の塔 ${this.towerLv()}段: 生産・タップ ×${fmt(Math.round(this.towerMult() * 10) / 10)}（お米を一度に 🌾${fmt(this.towerNext())} 持つと、次の段・1段ごとに 🍀+${fmt(TOWER_LEAF)}）`));
+                    if ((s.bestL || 0) >= 250) P.appendChild(mk('div', 'if-sub', `🗼 米の塔 ${this.towerLv()}段: 生産・タップ ×${fmt(Math.round(this.towerMult() * 10) / 10)}（お米を一度に 🌾${fmt(this.towerNext())} 持つと、次の段）`));
                     const g = mk('div', 'if-ups');
                     ups.forEach(u => { const b = mk('button', 'if-up' + (u.ic ? ' if-rup' : '')); b.dataset.up = u.id; const ic = u.icon && this.iconURL(u.icon); if (ic) { const im = document.createElement('img'); im.src = ic; b.appendChild(im); } else b.appendChild(mk('span', 'if-up-ic', u.ic || (u.id === 'click' ? '👆' : '🏗'))); const tx = mk('div', 'if-up-text'); tx.append(mk('b', '', u.name), mk('span', '', u.desc), mk('span', 'if-item-cost', `🌾${fmt(u.cost)}`)); b.appendChild(tx); g.appendChild(b); });
                     P.appendChild(g);
@@ -1304,7 +1306,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                 if (full || key !== this._treeKey) {
                     this._treeKey = key; P.innerHTML = '';
                     const fins = roadsDone(), w = leafW();
-                    P.appendChild(mk('div', 'if-sub', `🍀 スキル（今 🍀${fmt(stars)}・これまで 🍀${fmt(w.earned)}・実績を全部とると 🍀${fmt(LEAF_ALL)}）。6つの道のうち、👑 まで行けるのは ${ROAD_MAX}つだけ（今 ${fins}/${ROAD_MAX}）。👑 の先は、どの道も30こ目まで続く（🗼 米の塔 1段ごとに 🍀+${fmt(TOWER_LEAF)}）`));
+                    P.appendChild(mk('div', 'if-sub', `🍀 スキル（今 🍀${fmt(stars)}・これまで 🍀${fmt(w.earned)}・実績を全部とると 🍀${fmt(LEAF_ALL)}）。6つの道のうち、👑 まで行けるのは ${ROAD_MAX}つだけ（今 ${fins}/${ROAD_MAX}）。👑 の先は、どの道も30こ目まで続く`));
                     const bar = mk('div', 'if-chips');
                     const rs = mk('button', 'if-chip on', '🔄 振り直す（🍀を全部もどす）'); rs.id = 'if-btn-respec'; bar.appendChild(rs);
                     if (this.tree('t_sand')) { const sb = mk('button', 'if-chip' + ((s.sand || 0) >= 3600 ? ' on' : ''), `⏳ 時の砂 ${this.dur(s.sand || 0)}（1時間分を使う）`); sb.id = 'if-btn-sand'; bar.appendChild(sb); }
@@ -1316,12 +1318,9 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
                     }
                     const wrap = mk('div', 'if-tree-wrap'), cols = TREE_W, rows = TREE_H; wrap.style.aspectRatio = `${cols} / ${rows * (window.innerWidth < 560 ? 1.75 : 1.3)}`;
                     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'if-tree-lines'); svg.setAttribute('viewBox', `0 0 ${cols * 100} ${rows * 100}`); svg.setAttribute('preserveAspectRatio', 'none');
-                    // 🛤 道の先: 道ごとに、次に覚えるもの（全部覚えたら最後のもの）を8段目に1つだけ出す
-                    const shown = new Set(ROADS.map(R => { const list = EXT_NODES.filter(n => n.road === R.id); return (list.find(n => !this.tree(n.id)) || list[list.length - 1]).id; }));
-                    STREE.forEach(n => (!n.ext || shown.has(n.id)) && n.req.forEach(r => { const a = n.ext ? STREE.find(q => q.fin && q.road === n.road) : nodeOf(r); const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('x1', (a.x + 0.5) * 100); l.setAttribute('y1', (a.y + 0.5) * 100); l.setAttribute('x2', (n.x + 0.5) * 100); l.setAttribute('y2', (n.y + 0.5) * 100); l.setAttribute('class', this.tree(a.id) && this.tree(n.id) ? 'on' : this.tree(a.id) ? 'next' : ''); svg.appendChild(l); }));
+                    STREE.forEach(n => n.req.forEach(r => { const a = nodeOf(r); const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('x1', (a.x + 0.5) * 100); l.setAttribute('y1', (a.y + 0.5) * 100); l.setAttribute('x2', (n.x + 0.5) * 100); l.setAttribute('y2', (n.y + 0.5) * 100); l.setAttribute('class', this.tree(a.id) && this.tree(n.id) ? 'on' : this.tree(a.id) ? 'next' : ''); svg.appendChild(l); }));
                     wrap.appendChild(svg);
                     STREE.forEach(n => {
-                        if (n.ext && !shown.has(n.id)) return;
                         const got = this.tree(n.id), can = this.treeCan(n), capped = n.fin && !got && fins >= ROAD_MAX;
                         const R = n.road && ROADS.find(r => r.id === n.road);
                         const b = mk('button', 'if-tnode' + (n.sp ? ' sp' : '') + (got ? ' got' : can ? (stars >= n.cost ? ' can' : ' poor') : ' lock'));
@@ -1516,7 +1515,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
     IF.ACH_LIST = ACH;
     IF.B = { Big, isBig, lg, fromL, add: bAdd, sub: bSub, mul: bMul, cmp: bCmp, revive: bRevive, fmt }; // 🔢 大きな数（テスト・debug 用）
     IF.LEAF_TIER = LEAF_TIER;
-    IF.DATA = { TOWER_LEAF, EXT_NODES, ROAD_LEN, HARD, PRODUCERS, STREE, ROADS, LAYERS, INF: LAYERS, ORDER, PRES, RESEARCH, RUPS, LEAF_ALL, ROOT_COST, ROAD_COST, ROAD_MAX, CHALLENGES, EVENTS, KIND }; // 🛠 テスト・バランス調べ用
+    IF.DATA = { EXT_NODES, ROAD_LEN, HARD, PRODUCERS, STREE, ROADS, LAYERS, INF: LAYERS, ORDER, PRES, RESEARCH, RUPS, LEAF_ALL, ROOT_COST, ROAD_COST, ROAD_MAX, CHALLENGES, EVENTS, KIND }; // 🛠 テスト・バランス調べ用
     IF.achUnlocked = function () { if (!this.s) this.load(); return this.s.ach || {}; };
     window.IdleFarm = IF;
 })();
