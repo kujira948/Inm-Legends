@@ -697,7 +697,6 @@ wss.on('connection', (ws) => {
                     if (!d.score || d.score.ver !== SCORE_VER) d.score = { total: 0, base: 0, wk: weekId(), ver: SCORE_VER, parts: {} }; // 計算が変わったら0から
                     const sc = d.score; dropInamu(sc);
                     const prevT = sc.total, prevP = Object.assign({}, sc.parts || {});
-                    if (sc.wk !== weekId()) { sc.wk = weekId(); sc.base = sc.total; }
                     const next = Math.min(v, sc.total + 5000);
                     let changed = false;
                     if (next > sc.total) { sc.total = next; changed = true; }
@@ -706,7 +705,8 @@ wss.on('connection', (ws) => {
                     let sum = 0; for (const g of SCORE_GAMES) { const p = Math.max(0, Math.floor(Number(src[g]) || 0)); parts[g] = p; sum += p; }
                     if (sum > sc.total && sum > 0) { const k = sc.total / sum; for (const g of SCORE_GAMES) parts[g] = Math.floor(parts[g] * k); }
                     if (JSON.stringify(parts) !== JSON.stringify(sc.parts || {})) { sc.parts = parts; changed = true; }
-                    if (snapToday(sc, prevT, prevP)) changed = true; // 📅 7日間の点のための記録
+                    if (snapToday(sc, prevT, prevP)) changed = true; // 📅 7日間の点のための記録（前の週の base も使うので、週を切りかえる前に）
+                    if (sc.wk !== weekId()) { sc.wk = weekId(); sc.base = prevT; changed = true; }
                     // 👤 プロフィールに出す記録（実績の数・もらったスター・ゲームごとの遊んだ分・称号）
                     if (data.prof && typeof data.prof === 'object') {
                         const p = data.prof, int = v => Math.max(0, Math.min(1e9, Math.floor(Number(v) || 0))), play = {};

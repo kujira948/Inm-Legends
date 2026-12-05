@@ -6,6 +6,10 @@
 //   記録は KEEP 日分とっておく。それより古いものは消すが、いちばん新しい1つは「くらべる元」として残す
 //     （2026-12-05: 前は全部消していて、11日以上来なかった人がもどると、そのあと1週間ずっと0点になっていた）
 //   now を入れられるのはテストのため
+//   🔙 backfill（2026-12-05）: 毎日の記録は 12/4 からなので、それより前の日の分がなかった（今日の分しか入らなかった）。
+//     前からある「今週（月曜から）はじめて来たときの点」（sc.base・sc.wk）を「その週の月曜の前の日の終わり」の記録として足す（1回だけ・sc.hb）。
+//     世界ごとの点は残っていないので、その記録の世界ごとの点は いちばん古い記録と同じにする（ジャンル別は取りもどせない）
+//     その日が7日間より前なら足さない（7日間の外で獲得した点まで数えてしまうので）
 // =====================================================================
 const DAYS = 7, KEEP = 10;
 
@@ -24,8 +28,19 @@ function snapVal(s, kind, genres) {
     if (kind === 'all') return s.t || 0;
     return ((genres || {})[kind.slice(2)] || []).reduce((a, g) => a + ((s.p || {})[g] || 0), 0);
 }
+function backfill(sc, now) {
+    if (!sc || !sc.h || sc.hb || !sc.wk || typeof sc.base !== 'number') return false;
+    sc.hb = 1;
+    const keys = Object.keys(sc.h).sort(), day = dayAdd(sc.wk, -1);
+    if (!keys.length || keys[0] <= day) return true; // もっと前の記録がある
+    if (day < dayAdd(dayId(now), -DAYS)) return true; // 7日間より前
+    const first = sc.h[keys[0]];
+    if (sc.base < (first.t || 0)) sc.h[day] = { t: sc.base, p: Object.assign({}, first.p || {}) };
+    return true;
+}
 function week(sc, kind, genres, now) {
     if (!sc || !sc.h) return { v: 0, diff: 0 };
+    backfill(sc, now);
     const today = dayId(now), cur = snapVal({ t: sc.total, p: sc.parts }, kind, genres);
     const v = Math.max(0, cur - snapVal(snapAt(sc, dayAdd(today, -DAYS)), kind, genres));
     const y = Math.max(0, snapVal(snapAt(sc, dayAdd(today, -1)), kind, genres) - snapVal(snapAt(sc, dayAdd(today, -DAYS - 1)), kind, genres));
@@ -38,8 +53,9 @@ function snapToday(sc, prevT, prevP, now) {
     if (!Object.keys(sc.h).some(k => k < day)) { sc.h[dayAdd(day, -1)] = { t: prevT, p: Object.assign({}, prevP || {}) }; ch = true; }
     const cur = { t: sc.total, p: Object.assign({}, sc.parts || {}) };
     if (JSON.stringify(sc.h[day] || null) !== JSON.stringify(cur)) { sc.h[day] = cur; ch = true; }
+    if (backfill(sc, now)) ch = true;
     const old = dayAdd(day, -KEEP), olds = Object.keys(sc.h).filter(k => k < old).sort();
     olds.slice(0, -1).forEach(k => { delete sc.h[k]; ch = true; }); // いちばん新しい古い記録は残す
     return ch;
 }
-module.exports = { DAYS, KEEP, dayId, dayAdd, snapAt, snapVal, week, snapToday };
+module.exports = { DAYS, KEEP, dayId, dayAdd, snapAt, snapVal, week, snapToday, backfill };
