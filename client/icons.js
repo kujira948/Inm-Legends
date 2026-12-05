@@ -1,6 +1,6 @@
 // =====================================================================
 // 🎨 アイコン（2026-11-28）: 絵文字のかわりに、このサイト用にデザインしたアイコンを使う
-//   - どれも 24×24 の SVG。こい紺のふちどり＋平らな色（ステッカー風）でそろえる
+//   - どれも 24×24 の SVG。細いふちどり＋おちついた色でそろえる（2026-12-05 までは こいふちどりの ステッカー風）
 //   - 画面の文字の中の絵文字は、自動でアイコンに置きかえる（あとから出た文字も MutationObserver で）
 //     置きかえたところは <x-ic class="ic"> の中に、もとの絵文字をかくして残す（textContent は変わらない）
 //     （span にしないのは「.なにか span { 背景… }」のような CSS がかからないようにするため）
@@ -230,16 +230,35 @@
     };
     const keys = Object.keys(E).sort((a, b) => b.length - a.length).map(k => k.replace(/[*]/g, '\\$&'));
     const RE = new RegExp('(?:' + keys.join('|') + ')\\uFE0F?', 'gu');
-    const TEST = new RegExp(RE.source, 'u');
+    // アイコンのない絵文字（🕯 🗡 🧬 など）も、色を おちつかせて出す（x-ic.ic-raw・字はそのまま見える）
+    const RAW_SRC = '[BSu{1F000}-BSu{1FAFF}]BSuFE0F?(?:BSu200D[BSu{1F000}-BSu{1FAFF}BSu2600-BSu27BF]BSuFE0F?)*'.replace(/BS/g, String.fromCharCode(92));
+    const ALL = new RegExp(RE.source + '|' + RAW_SRC, 'gu');
+    const TEST = new RegExp(ALL.source, 'u');
+    const KNOWN = new RegExp('^(?:' + RE.source + ')$', 'u');
     const nameOf = s => E[s.replace(/️/g, '')] || E[s];
 
-    const svgOf = (name, attrs = '') => `<svg viewBox="0 0 24 24" ${attrs} stroke="${OL}" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${D[name] || ''}</svg>`;
+    // 🎨 2026-12-05: 「絵文字っぽすぎる（色とデフォルメ）」と言われたので、色をおちつかせて（あざやかさ −45%・明るさのはばをせまく・少しあたたかく）、
+    //   ふちどりを細く・うすくした。絵（D）は そのままで、出すときに色だけ変える（muted）。白い光（つや）も弱く
+    const HX = h => { h = h.slice(1); if (h.length === 3) h = h.replace(/./g, c => c + c); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); };
+    function tone(hex) {
+        const [r, g, b] = HX(hex), mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0, l = (mx + mn) / 2;
+        if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; }
+        s *= 0.55; l = 0.13 + l * 0.74;
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p2 = 2 * l - q, f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p2 + (q - p2) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p2 + (q - p2) * (2 / 3 - t) * 6 : p2; };
+        const out = [f(h + 1 / 3), f(h), f(h - 1 / 3)].map((v, i) => Math.round(Math.min(1, v * [1.03, 1, 0.94][i]) * 255)); // 少しあたたかく
+        return '#' + out.map(v => v.toString(16).padStart(2, '0')).join('');
+    }
+    const MUTED = {};
+    const muted = name => MUTED[name] || (MUTED[name] = (D[name] || '').replace(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g, c => c.toLowerCase() === OL ? c : tone(c)).replace(/fill-opacity="\.[4-9]\d*"/g, 'fill-opacity=".28"'));
+    const svgOf = (name, attrs = '') => `<svg viewBox="0 0 24 24" ${attrs} stroke="${OL}" stroke-opacity=".55" stroke-width=".9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${muted(name)}</svg>`;
 
     // ---------- 画面の文字 ----------
     const tpl = {};
     const PICS = {}; // 駒の絵（名前 → 画像のURL）
     const picHTML = name => `<img class="ic-pic" src="${PICS[name]}" alt="" draggable="false">`;
+    function rawEl(emoji) { const s = document.createElement('x-ic'); s.className = 'ic-raw'; s.textContent = emoji; return s; }
     function iconEl(emoji) {
+        if (!KNOWN.test(emoji)) return rawEl(emoji);
         const name = nameOf(emoji);
         if (!tpl[name]) {
             const s = document.createElement('x-ic');
@@ -251,17 +270,17 @@
         el.lastChild.textContent = emoji; // もとの絵文字（見えない）。textContent は変わらない
         return el;
     }
-    const SKIP = 'script,style,textarea,input,svg,canvas,.ic,.bg-piece,.no-ic';
+    const SKIP = 'script,style,textarea,input,svg,canvas,.ic,.ic-raw,.bg-piece,.no-ic';
     const NOPIC = 'option,select,title'; // 絵を入れられない → 消す
-    const STRIP = new RegExp(RE.source + ' ?', 'gu');
+    const STRIP = new RegExp(RE.source + ' ?', 'gu'), TEST_KNOWN = new RegExp(RE.source, 'u');
     const strip = s => s.replace(STRIP, '').replace(/^ +/, '');
     function doText(t) {
         const v = t.nodeValue;
         if (!v || !TEST.test(v)) return;
         const p = t.parentElement;
         if (!p || p.closest(SKIP)) return;
-        if (p.closest(NOPIC)) { t.nodeValue = strip(v); return; }
-        RE.lastIndex = 0;
+        if (p.closest(NOPIC)) { if (TEST_KNOWN.test(v)) t.nodeValue = strip(v); return; }
+        const RE = ALL; RE.lastIndex = 0;
         const frag = document.createDocumentFragment();
         let last = 0, m;
         while ((m = RE.exec(v))) {
@@ -274,7 +293,7 @@
     }
     const ATTRS = ['title', 'placeholder', 'aria-label'];
     function doAttrs(el) {
-        for (const a of ATTRS) { const v = el.getAttribute && el.getAttribute(a); if (v && TEST.test(v)) el.setAttribute(a, strip(v).trim()); }
+        for (const a of ATTRS) { const v = el.getAttribute && el.getAttribute(a); if (v && TEST_KNOWN.test(v)) el.setAttribute(a, strip(v).trim()); }
     }
     function scan(root) {
         if (!root) return;
@@ -293,7 +312,7 @@
         // CSS の ::after などで使う
         ['letter'].forEach(n => document.documentElement.style.setProperty('--ic-' + n, `url("${img(n).src}")`));
         scan(document.body);
-        if (document.title && TEST.test(document.title)) document.title = strip(document.title);
+        if (document.title && TEST_KNOWN.test(document.title)) document.title = strip(document.title);
         new MutationObserver(list => {
             for (const r of list) {
                 if (r.type === 'characterData') doText(r.target);
@@ -330,8 +349,8 @@
             const s = String(text);
             if (!TEST.test(s)) return isStroke ? stroke.apply(ctx, Array.prototype.slice.call(arguments, 1, maxW === undefined ? 4 : 5)) : fill.apply(ctx, Array.prototype.slice.call(arguments, 1, maxW === undefined ? 4 : 5));
             const fs = sizeOf(ctx), isz = fs * 1.05, gap = fs * 0.06;
-            const parts = []; let last = 0, m; RE.lastIndex = 0;
-            while ((m = RE.exec(s))) { if (m.index > last) parts.push({ t: s.slice(last, m.index) }); parts.push({ e: nameOf(m[0]) }); last = m.index + m[0].length; }
+            const parts = []; let last = 0, m; const RE = ALL; RE.lastIndex = 0;
+            while ((m = RE.exec(s))) { if (m.index > last) parts.push({ t: s.slice(last, m.index) }); parts.push(KNOWN.test(m[0]) ? { e: nameOf(m[0]) } : { t: m[0], raw: true }); last = m.index + m[0].length; }
             if (last < s.length) parts.push({ t: s.slice(last) });
             let total = 0;
             for (const p of parts) { p.w = p.t !== undefined ? measure.call(ctx, p.t).width : isz + gap; total += p.w; }
@@ -346,7 +365,8 @@
             if (sc !== 1) { ctx.translate(x0, 0); ctx.scale(sc, 1); ctx.translate(-x0, 0); }
             let cx = x0;
             for (const p of parts) {
-                if (p.t !== undefined) (isStroke ? stroke : fill).call(ctx, p.t, cx, y);
+                if (p.raw) { if (!isStroke) { ctx.save(); ctx.filter = 'saturate(0.5) brightness(0.95)'; fill.call(ctx, p.t, cx, y); ctx.restore(); } }
+                else if (p.t !== undefined) (isStroke ? stroke : fill).call(ctx, p.t, cx, y);
                 else if (!isStroke) {
                     const im = img(p.e);
                     if (im.complete && im.naturalWidth) { const r = im.naturalWidth / im.naturalHeight, w = r < 1 ? isz * r : isz, h = r > 1 ? isz / r : isz; ctx.drawImage(im, cx + gap / 2 + (isz - w) / 2, top + (isz - h) / 2, w, h); } // 麻雀の牌のような縦長の絵も、形をかえずに

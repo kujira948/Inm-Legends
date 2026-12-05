@@ -890,7 +890,7 @@ module.exports = async function browserTest() {
                 out.heal = p.hp === 3 && Math.abs(p.oil - 17) < 0.01; p.oil = 10; W.keys = { heal: true }; for (let i = 0; i < 70; i++) W.updatePlayer(0.016); W.keys = {}; out.healNo = p.hp === 3;
                 // ⚡ 溜め突き: おしつづけて はなす → とびこんで ×2.5
                 const e2 = W.addFoe('crawl', p.x + 90); g.foes = [e2]; e2.x = p.x + 90; e2.face = -1; e2.hp = e2.max = 9999; p.face = 1; p.atkCD = 0; p.atkT = 0;
-                W.keys = { attack: true }; for (let i = 0; i < 35; i++) W.updatePlayer(0.016); out.charge = p.charge >= D.CHARGE_SEC;
+                W.press.attack = performance.now(); W.keys = { attack: true }; let early = false; for (let i = 0; i < 35; i++) { W.updatePlayer(0.016); if (p.atkT > 0) early = true; } out.charge = p.charge >= D.CHARGE_SEC && !early;
                 W.keys = {}; const x0 = p.x; for (let i = 0; i < 12; i++) W.updatePlayer(0.016); out.lunge = p.x > x0 + 60 && 9999 - e2.hp === 30;
                 // 🔪 油は さすとたまる
                 out.oil = p.oil > 10;
@@ -927,16 +927,17 @@ module.exports = async function browserTest() {
                 document.getElementById('dp-go').click(); out.first = document.getElementById('dp-dialog').textContent.includes('はじめてですか');
                 [...document.querySelectorAll('#dp-dialog button')].find(b => b.textContent.includes('練習する')).click();
                 let g = W.g, p = g.p; W.stop(); const tut = document.getElementById('dp-tut');
-                out.start = !!g.tut && g.tut.i === 0 && !tut.hidden && tut.textContent.includes('動く') && tut.textContent.includes('1 / 13') && !g.weapons.needle;
+                out.start = !!g.tut && g.tut.i === 0 && !tut.hidden && tut.textContent.includes('動く') && tut.textContent.includes('1 / 14') && !g.weapons.needle;
                 const run = n => { for (let i = 0; i < n; i++) W.update(0.016); };
                 W.keys = { right: true }; run(100); W.keys = {}; out.move = g.tut.ok > 0 && tut.classList.contains('ok'); run(90); out.next = g.tut.i === 1 && tut.textContent.includes('とぶ');
                 const tg = W.tutSteps()[1].target(g); p.x = tg[0]; p.y = tg[1] + 10; p.vy = 0; run(3); out.jump = g.tut.ok > 0; run(90);
+                W.press.jump = performance.now(); W.keys = { jump: true }; run(2); W.keys = {}; for (let i = 0; i < 40 && !(g.tut.dj >= 1); i++) { run(1); if (!p.onGround && p.airJ > 0 && !(g.tut.dj >= 1) && i % 5 === 0) W.press.jump = performance.now(); } out.dj = g.tut.dj >= 1 && g.tut.ok > 0; run(90); const P0 = W.tutSteps()[1].target(g); p.x = P0[0]; p.y = P0[1] + 10; p.vy = 0; run(3);
                 W.keys = { down: true }; run(60); W.keys = {}; out.drop = g.tut.ok > 0 || g.tut.i === 3; run(90);
-                const dm = g.foes[0]; out.dummy = g.tut.i === 3 && dm && dm.dummy && dm.tut;
+                const dm = g.foes[0]; out.dummy = g.tut.i === 4 && dm && dm.dummy && dm.tut;
                 for (let i = 0; i < 3; i++) { dm.x = p.x + p.face * 40; dm.y = 440; p.atkHit = new Set(); W.thrust(); } run(2); out.atk = g.tut.ok > 0;
                 dm.hp = 1; p.atkHit = new Set(); dm.x = p.x + p.face * 40; W.thrust(); out.undying = !dm.dead && dm.hp === dm.max && g.foes.includes(dm);
-                run(90); out.back = g.tut.i === 4 && g.foes.length === 1 && !g.foes[0].dummy && g.foes[0].tame; W.tutNext();
-                const ln = g.foes.find(e => e.t === 'lance'); out.lance = g.tut.i === 5 && !!ln && tut.textContent.includes('赤く光る所');
+                run(90); out.back = g.tut.i === 5 && g.foes.length === 1 && !g.foes[0].dummy && g.foes[0].tame; W.tutNext();
+                const ln = g.foes.find(e => e.t === 'lance'); out.lance = g.tut.i === 6 && !!ln && tut.textContent.includes('赤い所');
                 ln.face = 1; ln.x = 500; ln.st = 'wind'; ln.stT = 0.3; let z = W.dangerZones(ln); out.zone = z.length === 1 && z[0].k === 'rect' && z[0].x1 === 500 && z[0].x2 >= 500 + 17 + 78 && z[0].a > 0.25 && z[0].a < 1;
                 ln.st = 'act'; ln.hitDone = false; z = W.dangerZones(ln); out.zoneAct = z[0].a === 1; ln.hitDone = true; out.zoneDone = W.dangerZones(ln).length === 0; ln.st = 'walk'; out.zoneWalk = W.dangerZones(ln).length === 0;
                 p.parryT = 0.2; W.incoming(ln, 1); run(2); out.parry = g.tut.ok > 0;
@@ -945,7 +946,7 @@ module.exports = async function browserTest() {
                 const wg = W.addFoe('wing', p.x + 200); wg.st = 'wind'; wg.stT = 0.2; z = W.dangerZones(wg); out.wing = z.length === 1 && z[0].k === 'ray';
                 const b2 = W.addFoe('boss2', p.x + 200); b2.st = 'fwind'; b2.stT = 0.3; out.boss2 = W.dangerZones(b2).filter(q => q.k === 'ray').length === 5;
                 W.draw(); out.draw = true;
-                document.getElementById('dp-tut-skip').click(); out.skip = g.tut.i === 6;
+                document.getElementById('dp-tut-skip').click(); out.skip = g.tut.i === 7;
                 for (let i = 0; i < 20 && !g.over; i++) W.tutNext();
                 const d = W.data(); out.end = g.over && document.getElementById('dp-dialog').textContent.includes('練習おわり') && d.tut === 1 && d.ember === 30 && d.runs === 0 && tut.hidden;
                 W.toMenu(); out.menuDone = !document.getElementById('dp-tutgo').classList.contains('dp-new');
@@ -954,9 +955,45 @@ module.exports = async function browserTest() {
                 if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             const o = /^\{/.test(r) ? JSON.parse(r) : {};
-            ok(o.menuNew && o.first && o.start && o.move && o.next && o.jump && o.drop && o.dummy && o.atk && o.undying && o.back, '灯の底 📘 練習: はじめての人にすすめる・1つずつできたら次へ・わらのむしはたおれない ' + r);
+            ok(o.menuNew && o.first && o.start && o.move && o.next && o.jump && o.dj && o.drop && o.dummy && o.atk && o.undying && o.back, '灯の底 📘 練習: はじめての人にすすめる・1つずつできたら次へ・わらのむしはたおれない ' + r);
             ok(o.lance && o.parry && o.noDie && o.skip && o.end && o.menuDone && o.noAsk && o.closeNoRec, '灯の底 📘 練習: パリィ・とばす・おわると灯のかけら +30（記録はしない） ' + r);
             ok(o.zone && o.zoneAct && o.zoneDone && o.zoneWalk && o.boss1 && o.wing && o.boss2 && o.draw, '灯の底 🟥 攻撃のとどく所が赤く光る（かまえ → 当たる瞬間に強く） ' + r);
+        }
+        // 🕯 灯の底（2026-12-05 その9）: さすは はなしたときに出る（溜めのとき先に出ない）・スペース / クリックで さす・二段ジャンプ・小さく速く
+        {
+            const r = await A(`(() => { try { const W = DeepWorld, out = {}; const keep = localStorage.getItem('inamu_deep'); W._d = null;
+                W.open(); W.start(); const g = W.g, p = g.p; W.stop(); g.spawnT = 1e9; g.weapons = {};
+                const step = n => { for (let i = 0; i < n; i++) W.updatePlayer(0.016); };
+                W.press.attack = performance.now(); W.keys = { attack: true }; step(3); out.notOnPress = p.atkT <= 0 && p.hold; W.keys = {}; step(1); out.onRelease = p.atkT > 0 && !p.hold;
+                p.atkT = 0; p.atkCD = 0; W.press.attack = performance.now(); W.keys = {}; step(1); out.tap = p.atkT > 0;
+                p.atkT = 0; p.atkCD = 0; W.press.attack = performance.now(); W.keys = { attack: true }; let early = false; for (let i = 0; i < 40; i++) { step(1); if (p.atkT > 0) early = true; } W.keys = {}; step(1); out.chargeNoTap = !early && p.lungeT > 0 && p.atkT <= 0; step(20);
+                W.keys = {}; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); out.space = W.keys.attack === true && !W.keys.jump; window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); out.spaceUp = !W.keys.attack;
+                const cv = document.getElementById('dp-canvas'); cv.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 7, bubbles: true })); out.click = W.keys.attack === true; cv.dispatchEvent(new PointerEvent('pointerup', { button: 0, pointerId: 7, bubbles: true })); out.clickUp = !W.keys.attack;
+                cv.dispatchEvent(new PointerEvent('pointerdown', { button: 2, pointerId: 8, bubbles: true })); out.rclick = W.keys.parry === true && !W.keys.attack; cv.dispatchEvent(new PointerEvent('pointerup', { button: 2, pointerId: 8, bubbles: true })); W.keys = {};
+                p.y = 440; p.vy = 0; p.onGround = true; step(2); W.press.jump = performance.now(); W.keys = { jump: true }; step(10); const y1 = p.y, a0 = p.airJ; W.press.jump = performance.now(); step(1); out.dj = a0 === 1 && p.airJ === 0 && p.vy < -500 && p.flipT > 0; W.press.jump = performance.now(); step(1); out.noTriple = p.airJ === 0 && p.vy > -640; W.keys = {}; step(120); out.reset = p.onGround && p.airJ === 1;
+                W.keys = { right: true }; const x0 = p.x; step(30); out.fast = (p.x - x0) / 0.48 > 280; W.keys = {};
+                W.draw(); out.draw = true; W.stop(); W.g.over = true; W.close();
+                if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            const o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.notOnPress && o.onRelease && o.tap && o.chargeNoTap, '灯の底: さすは はなしたときに出る（溜め突きの前に ふつうのさすが出ない） ' + r);
+            ok(o.space && o.spaceUp && o.click && o.clickUp && o.rclick, '灯の底: スペース・クリックで さす・右クリックで パリィ ' + r);
+            ok(o.dj && o.noTriple && o.reset && o.fast && o.draw, '灯の底: 二段ジャンプ（空中で1回）・速く走る ' + r);
+        }
+        // 📖 読みやすく（2026-12-05 その10）: かっこの中身は ふだ（x-pr）に・かっこの字はかくす・textContent は変わらない・アイコンのない絵文字も おちついた色
+        {
+            const r = await A(`new Promise(res => { try { const d = document.createElement('div'); d.innerHTML = '<p id="rd1">あ（いう）え</p><p id="rd2">ひらく（🔒 120）だよ</p><p id="rd3">そと（なか（入れ子）だ）おわり</p><p id="rd4">とじない（だけ</p><p id="rd5">灯 🕯 です</p>'; document.body.appendChild(d);
+                setTimeout(() => { const out = {}, q = id => document.getElementById(id);
+                    out.p1 = q('rd1').querySelectorAll('x-pr').length === 1 && q('rd1').textContent === 'あ（いう）え' && q('rd1').querySelector('x-pr').textContent === '（いう）' && getComputedStyle(q('rd1').querySelector('x-prb')).display === 'none';
+                    out.p2 = q('rd2').querySelectorAll('x-pr').length === 1 && q('rd2').textContent === 'ひらく（🔒 120）だよ' && !!q('rd2').querySelector('x-pr x-ic');
+                    out.p3 = q('rd3').querySelectorAll(':scope > x-pr').length === 1 && q('rd3').textContent === 'そと（なか（入れ子）だ）おわり';
+                    out.p4 = !q('rd4').querySelector('x-pr') && q('rd4').textContent === 'とじない（だけ';
+                    out.raw = !!q('rd5').querySelector('x-ic.ic-raw') && q('rd5').textContent === '灯 🕯 です' && getComputedStyle(q('rd5').querySelector('x-ic.ic-raw')).filter.includes('saturate');
+                    out.wb = getComputedStyle(document.body).wordBreak === 'auto-phrase' || CSS.supports('word-break', 'auto-phrase') === false;
+                    d.remove(); res(JSON.stringify(out)); }, 50);
+            } catch (e) { res('ERR ' + e.stack); } })`);
+            const o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.p1 && o.p2 && o.p3 && o.p4 && o.raw && o.wb, '📖 読みやすく: かっこの中身は ふだに（字はかくす・textContent はそのまま）・改行は文節で・アイコンのない絵文字も おちついた色 ' + r);
         }
         // 🌟 スター: 実績（★で数がちがう）・デイリーミッション・農園のスキルツリー・キングのシークレットガチャ
         {

@@ -3246,3 +3246,19 @@ body.afk > *:not(#afk-screen) { visibility: hidden; }
 @keyframes dp-hint { from { transform: scale(1); } to { transform: scale(1.1); } }
 #dp-root button.dp-new { border-color: #6fd3a0; box-shadow: 0 0 12px rgba(111, 211, 160, 0.6); }
 @media (max-height: 460px) { #dp-tut { top: 44px; padding: 5px 10px 6px; } .dp-tut-title { font-size: 0.95rem; } .dp-tut-text { font-size: 0.78rem; } }
+/* 📖 読みやすく（2026-12-05・readable.js）: 改行は文節で・かっこの中身は小さめの色ちがいの ふだ（かっこの字はかくす）・アイコンのない絵文字も色をおちつかせる */
+html:lang(ja) body { word-break: auto-phrase; line-break: strict; overflow-wrap: break-word; }
+p, li, small, dd, td, .hint, [class*="lead"], [class*="desc"], [class*="note"] { text-wrap: pretty; }
+h1, h2, h3, h4, button, label, summary { text-wrap: balance; }
+x-pr { display: inline; font-size: 0.84em; font-weight: normal; color: color-mix(in srgb, currentColor 68%, #86b4e6); background: color-mix(in srgb, currentColor 11%, transparent); border-radius: 0.45em; padding: 0.04em 0.42em; margin: 0 0.18em; -webkit-box-decoration-break: clone; box-decoration-break: clone; white-space: normal; }
+x-prb { display: none; }
+x-ic.ic-raw { filter: saturate(0.5) brightness(0.96); font-style: normal; }
+/* 🕯 灯の底 読みやすく（2026-12-05）: たたかい方は 表に・キーは ふだ・さすボタンは大きく */
+.dp-howto { display: grid; gap: 4px; margin: 4px 0 10px; }
+.dp-hrow { display: grid; grid-template-columns: 6.2em auto 1fr; gap: 2px 10px; align-items: center; text-align: left; padding: 5px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); font-size: 0.85rem; color: #cfdcf2; }
+.dp-hrow b { color: #f0e6d0; white-space: nowrap; }
+.dp-hrow small { color: #a9b8d6; font-size: 0.75rem; }
+@media (max-width: 520px) { .dp-hrow { grid-template-columns: 6em 1fr; } .dp-hrow small { grid-column: 1 / -1; } }
+.dp-key { display: inline-block; padding: 0.05em 0.5em; border-radius: 6px; background: rgba(143, 180, 255, 0.16); border: 1px solid rgba(143, 180, 255, 0.35); color: #e8f1ff; font-size: 0.85em; white-space: nowrap; }
+.dp-evos { font-size: 0.78rem !important; color: #a9b8d6 !important; text-align: center !important; }
+#dp-pad button.dp-b-atk { width: 84px; height: 84px; font-size: 1.7rem; background: rgba(60, 70, 100, 0.6); }
