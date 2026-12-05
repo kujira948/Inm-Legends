@@ -133,29 +133,15 @@ function rankHidden(t, d) {
 const SCORE_GAMES = [].concat(...Object.values(SCORE_GENRES));
 // 🥤 いなむーレジェンズの点をランキングから引く（1回だけ。parts.inamu を消すので2回は引かない）
 function dropInamu(sc) { const p = sc && sc.parts && sc.parts.inamu; if (p) { sc.total = Math.max(0, sc.total - p); sc.base = Math.max(0, (sc.base || 0) - p); delete sc.parts.inamu; } }
-// 📅 ランキングは「今日をふくめた7日間」にふえた点（2026-12-04）。sc.h = { 日本時間の日付: { t: その日の終わりの合計, p: 世界ごとの点 } }（11日分とっておく）
-//   7日間の点 = 今の点 − 8日前の終わりの点（記録がない日は、その前の記録・それもなければ いちばん古い記録）。diff = 昨日の7日間の点からの差（▲▼）
-function dayId(t = Date.now()) { return new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10); }
-function dayAdd(id, n) { const d = new Date(id + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-function snapAt(sc, day) { const h = sc.h; if (!h) return null; let best = null, first = null; for (const k of Object.keys(h).sort()) { if (!first) first = h[k]; if (k <= day) best = h[k]; } return best || first; }
-function snapVal(s, kind) { if (!s) return 0; if (kind === 'all') return s.t || 0; return (SCORE_GENRES[kind.slice(2)] || []).reduce((a, g) => a + ((s.p || {})[g] || 0), 0); }
+// 📅 ランキングは「今日をふくめた7日間」（今日と、その前の6日間）に獲得した点の合計。計算は server/rank7.js
+const Rank7 = require('./rank7');
 function score7(d, kind) {
     const sc = d && d.score; if (!sc || sc.ver !== SCORE_VER || !sc.h) return { v: 0, diff: 0 };
     dropInamu(sc);
-    const today = dayId(), cur = snapVal({ t: sc.total, p: sc.parts }, kind);
-    const v = Math.max(0, cur - snapVal(snapAt(sc, dayAdd(today, -7)), kind));
-    const y = Math.max(0, snapVal(snapAt(sc, dayAdd(today, -1)), kind) - snapVal(snapAt(sc, dayAdd(today, -8)), kind));
-    return { v, diff: v - y };
+    return Rank7.week(sc, kind, SCORE_GENRES);
 }
-// 今日の点を記録する（はじめての人は、前の点を「昨日」として入れる＝これからふえた点だけを数える）
-function snapToday(sc, prevT, prevP) {
-    const day = dayId(); let ch = false;
-    if (!sc.h) { sc.h = {}; sc.h[dayAdd(day, -1)] = { t: prevT, p: prevP }; ch = true; }
-    const now = { t: sc.total, p: Object.assign({}, sc.parts || {}) };
-    if (JSON.stringify(sc.h[day] || null) !== JSON.stringify(now)) { sc.h[day] = now; ch = true; }
-    const old = dayAdd(day, -10); for (const k of Object.keys(sc.h)) if (k < old) { delete sc.h[k]; ch = true; }
-    return ch;
-}
+// 今日の点を記録する（はじめての人・長く来ていなかった人は、前の点を「昨日」として入れる＝これからふえた点だけを数える）
+function snapToday(sc, prevT, prevP) { return Rank7.snapToday(sc, prevT, prevP); }
 function scoreOf(d, kind) {
     const sc = d && d.score; if (!sc || sc.ver !== SCORE_VER) return 0;
     dropInamu(sc);

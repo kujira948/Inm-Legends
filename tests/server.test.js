@@ -268,6 +268,24 @@ module.exports = async function serverTest() {
             A.send(JSON.stringify({ type: 'lobby_chat', text: '/admin test-admin-key 消去 B' })); await sleep(200);
             ok(/オンライン/.test((last(A, 'admin_result') || {}).text || ''), '開発者用コマンド: オンラインの人は消せない');
         }
+        // 📅 ランキングの点 = 今日をふくめた7日間（今日と、その前の6日間）に獲得した点の合計（server/rank7.js・2026-12-05）
+        {
+            const R7 = require('../server/rank7'), G = { inamu: ['king', 'farm'], block: ['block'] };
+            const at = (day, h = 12) => Date.parse(day + 'T00:00:00Z') + (h - 9) * 3600 * 1000; // 日本時間のその日の h 時
+            const sc = { total: 100, parts: { king: 100 } };
+            const play = (day, add, game = 'king') => { const prevT = sc.total, prevP = Object.assign({}, sc.parts); sc.total += add; sc.parts[game] = (sc.parts[game] || 0) + add; R7.snapToday(sc, prevT, prevP, at(day)); };
+            const wk = (day, kind = 'all') => R7.week(sc, kind, G, at(day));
+            play('2026-12-10', 50);
+            ok(wk('2026-12-10').v === 50, 'ランキングの点: はじめての日は、その日に獲得した点だけ（前からの点は入れない）');
+            const seen = {}; for (let d = 11; d <= 20; d++) { play('2026-12-' + d, 10); seen[d] = wk('2026-12-' + d); }
+            ok(seen[16].v === 50 + 60 && seen[17].v === 70 && seen[20].v === 70, 'ランキングの点: 今日と、その前の6日間（7日分）の合計。7日前に獲得した点は入らない');
+            ok(seen[17].diff === -40 && seen[18].diff === 0, 'ランキングの点: ▲▼ は昨日の7日間の点からの差（毎日同じだけ獲得すると 0）');
+            play('2026-12-20', 5, 'block'); ok(wk('2026-12-20', 'g:block').v === 5 && wk('2026-12-20', 'g:inamu').v === 70, 'ランキングの点: ジャンル別も7日間');
+            ok(wk('2026-12-27').v === 0 && wk('2026-12-26').v === 15, 'ランキングの点: 遊ばない日が続くと、7日たった分から消えていく');
+            play('2027-01-05', 30); // 15日ぶり（前は古い記録を全部消していて、このあと1週間ずっと0点だった）
+            ok(wk('2027-01-05').v === 30 && wk('2027-01-08').v === 30 && wk('2027-01-11').v === 30 && wk('2027-01-12').v === 0, 'ランキングの点: 長く来なかった人がもどっても、もどってから獲得した点が7日間数えられる');
+            play('2027-01-06', 20); ok(wk('2027-01-06').v === 50 && Object.keys(sc.h).length <= R7.KEEP + 3, 'ランキングの点: 記録は10日分ほどだけ残す');
+        }
         // 🏆 ランキング（全部のゲームの点）
         {
             A.send(JSON.stringify({ type: 'score_report', total: 400 })); await sleep(250); // 前の版の計算（ver なし）は受け取らない
