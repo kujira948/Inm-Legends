@@ -485,55 +485,55 @@
             for (const p of P.parts) { x.globalAlpha = Math.min(1, p.life / p.max * 2); x.fillStyle = p.c; if (p.conf) { x.save(); x.translate(p.x, p.y); x.rotate(p.x * 0.05 + now / 300); x.fillRect(-p.s, -p.s / 2, p.s * 2, p.s); x.restore(); } else x.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
             x.globalAlpha = 1;
             // キーの文字
-            x.font = 'bold 14px sans-serif'; x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,0.45)';
+            x.font = 'bold 14px "DotGothic16", sans-serif'; x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,0.45)';
             for (let l = 0; l < LANES; l++) x.fillText(KEYS[l].toUpperCase(), laneX(l, h - 10, 0.5), h - 10);
             // コンボ・判定・スコア
             const score = Math.round(1000000 * P.points / Math.max(1, P.total));
             if (!P.calib) {
-                x.textAlign = 'right'; x.fillStyle = '#9aa7c7'; x.font = `bold ${Math.round(Math.max(12, h * 0.022))}px sans-serif`; x.fillText('SCORE', w - 14, 26);
-                x.fillStyle = '#fff'; x.font = `bold ${Math.round(Math.max(26, h * 0.06))}px sans-serif`; x.shadowColor = '#c08bff'; x.shadowBlur = 10; x.fillText(score.toLocaleString(), w - 14, 26 + Math.max(26, h * 0.06)); x.shadowBlur = 0;
-                const ac = this.acc(P); x.font = `bold ${Math.round(Math.max(15, h * 0.03))}px sans-serif`; x.fillStyle = ac >= 95 ? '#ffe36e' : ac >= 85 ? '#ff8ae2' : '#9fd0ff'; x.fillText(`精度 ${ac.toFixed(2)}%`, w - 14, 26 + Math.max(26, h * 0.06) + Math.max(20, h * 0.04));
+                x.textAlign = 'right'; x.fillStyle = '#9aa7c7'; x.font = `bold ${Math.round(Math.max(12, h * 0.022))}px "DotGothic16", sans-serif`; x.fillText('SCORE', w - 14, 26);
+                x.fillStyle = '#fff'; x.font = `bold ${Math.round(Math.max(26, h * 0.06))}px "DotGothic16", sans-serif`; x.shadowColor = '#c08bff'; x.shadowBlur = 10; x.fillText(score.toLocaleString(), w - 14, 26 + Math.max(26, h * 0.06)); x.shadowBlur = 0;
+                const ac = this.acc(P); x.font = `bold ${Math.round(Math.max(15, h * 0.03))}px "DotGothic16", sans-serif`; x.fillStyle = ac >= 95 ? '#ffe36e' : ac >= 85 ? '#ff8ae2' : '#9fd0ff'; x.fillText(`精度 ${ac.toFixed(2)}%`, w - 14, 26 + Math.max(26, h * 0.06) + Math.max(20, h * 0.04));
                 // HP
                 const bw = Math.min(240, w * 0.34), bx = 14, by = 16, hpf = Math.max(0, P.hp) / 100, shake = P.hpHit && now - P.hpHit < 250 ? (Math.random() - 0.5) * 6 : 0;
                 x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(bx + shake, by, bw, 14);
                 x.fillStyle = hpf > 0.5 ? '#5fe08a' : hpf > 0.25 ? '#ffd166' : '#ff5f6d'; x.fillRect(bx + shake + 2, by + 2, (bw - 4) * hpf, 10);
                 x.strokeStyle = 'rgba(255,255,255,0.5)'; x.lineWidth = 1; x.strokeRect(bx + shake, by, bw, 14);
-                x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = 'bold 12px sans-serif'; x.fillText(`HP ${Math.ceil(Math.max(0, P.hp))}`, bx, by + 30);
+                x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = 'bold 12px "DotGothic16", sans-serif'; x.fillText(`HP ${Math.ceil(Math.max(0, P.hp))}`, bx, by + 30);
             } else {
                 const d = P.diffs, mean = d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0;
-                x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = `bold ${Math.round(Math.max(18, h * 0.035))}px sans-serif`;
+                x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = `bold ${Math.round(Math.max(18, h * 0.035))}px "DotGothic16", sans-serif`;
                 x.fillText(d.length ? `平均のずれ ${mean >= 0 ? '+' : ''}${Math.round(mean * 1000)}ms（${d.length}回）` : '音に合わせて、線に重なったら押す', w / 2, h * 0.2);
-                if (d.length) { x.font = '14px sans-serif'; x.fillStyle = '#9aa7c7'; x.fillText(`さっき: ${d[d.length - 1] >= 0 ? '+' : ''}${Math.round(d[d.length - 1] * 1000)}ms（＋はおそい・－ははやい）`, w / 2, h * 0.2 + 24); }
+                if (d.length) { x.font = '14px "DotGothic16", sans-serif'; x.fillStyle = '#9aa7c7'; x.fillText(`さっき: ${d[d.length - 1] >= 0 ? '+' : ''}${Math.round(d[d.length - 1] * 1000)}ms（＋はおそい・－ははやい）`, w / 2, h * 0.2 + 24); }
             }
             if (P.combo >= 3 && !P.calib) {
                 const pop = P.last && P.last.g !== 'miss' ? Math.max(0, 1 - (now - P.last.at) / 120) : 0;
                 // 2026-12-01: 右に寄せる（まん中のノーツが見やすいように）。スコアの下
                 const fs = Math.round(Math.min(h * 0.1, w * 0.15) * (1 + pop * 0.18)), cx = w - 16, cy = h * 0.4;
-                x.textAlign = 'right'; x.font = `bold ${fs}px sans-serif`;
+                x.textAlign = 'right'; x.font = `bold ${fs}px "DotGothic16", sans-serif`;
                 const cg = x.createLinearGradient(0, cy - fs, 0, cy); cg.addColorStop(0, '#ffffff'); cg.addColorStop(1, P.combo >= 100 ? '#ffd27e' : P.combo >= 50 ? '#ff8ae2' : '#c08bff');
-                x.fillStyle = cg; x.globalAlpha = 0.92; x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 8; x.fillText(String(P.combo), cx, cy); x.font = `bold ${Math.round(Math.max(13, fs * 0.24))}px sans-serif`; x.fillText('COMBO', cx, cy + Math.max(18, fs * 0.32)); x.globalAlpha = 1; x.shadowBlur = 0;
+                x.fillStyle = cg; x.globalAlpha = 0.92; x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 8; x.fillText(String(P.combo), cx, cy); x.font = `bold ${Math.round(Math.max(13, fs * 0.24))}px "DotGothic16", sans-serif`; x.fillText('COMBO', cx, cy + Math.max(18, fs * 0.32)); x.globalAlpha = 1; x.shadowBlur = 0;
             }
             if (P.last && now - P.last.at < 500) {
                 const age = now - P.last.at, sc = age < 90 ? 1.35 - age / 90 * 0.35 : 1;
                 x.save(); x.translate(w / 2, h * 0.55); x.scale(sc, sc);
-                x.textAlign = 'center'; x.font = `bold ${Math.round(h * 0.055)}px sans-serif`; x.fillStyle = JCOL[P.last.g];
+                x.textAlign = 'center'; x.font = `bold ${Math.round(h * 0.055)}px "DotGothic16", sans-serif`; x.fillStyle = JCOL[P.last.g];
                 x.shadowColor = JCOL[P.last.g]; x.shadowBlur = P.last.g === 'perfect' ? 16 : 6;
                 x.globalAlpha = 1 - age / 500; x.fillText(P.last.g.toUpperCase(), 0, 0); x.restore(); x.globalAlpha = 1; x.shadowBlur = 0;
             }
             if (P.mile && now - P.mile.at < 1200) {
                 const k = (now - P.mile.at) / 1200;
                 x.save(); x.translate(w / 2, h * 0.22); x.scale(1 + (1 - k) * 0.3, 1 + (1 - k) * 0.3); x.globalAlpha = 1 - k;
-                x.textAlign = 'center'; x.font = `bold ${Math.round(h * 0.06)}px sans-serif`; x.fillStyle = '#ffd27e'; x.shadowColor = '#ff8ae2'; x.shadowBlur = 20;
+                x.textAlign = 'center'; x.font = `bold ${Math.round(h * 0.06)}px "DotGothic16", sans-serif`; x.fillStyle = '#ffd27e'; x.shadowColor = '#ff8ae2'; x.shadowBlur = 20;
                 x.fillText(`${P.mile.n} COMBO!`, 0, 0); x.restore(); x.globalAlpha = 1; x.shadowBlur = 0;
             }
             if (P.ended && P.endTag) {
                 const k = Math.min(1, (now - P.endAt) / 400);
                 x.save(); x.translate(w / 2, h * 0.45); x.scale(0.5 + k * 0.5, 0.5 + k * 0.5);
-                x.textAlign = 'center'; x.font = `bold ${Math.round(Math.min(w * 0.1, h * 0.09))}px sans-serif`;
+                x.textAlign = 'center'; x.font = `bold ${Math.round(Math.min(w * 0.1, h * 0.09))}px "DotGothic16", sans-serif`;
                 const rg = x.createLinearGradient(-w * 0.4, 0, w * 0.4, 0); ['#ff7eb6', '#ffd27e', '#7effc2', '#7ec8ff', '#c08bff'].forEach((c, i) => rg.addColorStop(((i / 4) + now / 1500) % 1, c));
                 x.fillStyle = rg; x.shadowColor = '#fff'; x.shadowBlur = 18; x.fillText(P.endTag + '!', 0, 0); x.restore(); x.shadowBlur = 0;
             }
-            if (t < 0) { x.textAlign = 'center'; x.font = 'bold 28px sans-serif'; x.fillStyle = '#fff'; x.fillText('READY', w / 2, h * 0.5); }
+            if (t < 0) { x.textAlign = 'center'; x.font = 'bold 28px "DotGothic16", sans-serif'; x.fillStyle = '#fff'; x.fillText('READY', w / 2, h * 0.5); }
             // 進み具合
             x.fillStyle = 'rgba(255,255,255,0.15)'; x.fillRect(0, 0, w, 4); x.fillStyle = '#c08bff'; x.fillRect(0, 0, w * Math.max(0, Math.min(1, t / P.chart.len)), 4);
         },

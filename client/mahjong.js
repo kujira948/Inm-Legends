@@ -126,7 +126,7 @@
             }
             if (red) { x.fillStyle = RED; x.beginPath(); x.arc(W - 20, 20, 6, 0, Math.PI * 2); x.fill(); }
             if (labelOn()) { // 🔤 右上に英数字（白い札に黒い字）
-                const s = labelOf(k), fs = 30; x.font = `bold ${fs}px Arial, sans-serif`; const tw = x.measureText(s).width + 12;
+                const s = labelOf(k), fs = 30; x.font = `bold ${fs}px "DotGothic16", sans-serif`; const tw = x.measureText(s).width + 12;
                 x.fillStyle = 'rgba(255,255,255,0.92)'; rr(W - tw - 5, 5, tw, fs + 6, 8); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 2; rr(W - tw - 5, 5, tw, fs + 6, 8); x.stroke();
                 x.fillStyle = red ? RED : '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, W - 5 - tw / 2, 5 + (fs + 6) / 2 + 1);
             }

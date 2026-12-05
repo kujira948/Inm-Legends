@@ -1389,7 +1389,7 @@
             for (const s of st.shots) { const k = s.t / s.dur, [ax, ay] = this.toScreen(s.x0, s.y0), [bx, by] = this.toScreen(s.x1, s.y1); x.strokeStyle = s.col; x.lineWidth = Math.max(1.5, S * 0.08); x.globalAlpha = 1 - k * 0.5; x.beginPath(); x.moveTo(ax + (bx - ax) * Math.max(0, k - 0.35), ay + (by - ay) * Math.max(0, k - 0.35)); x.lineTo(ax + (bx - ax) * k, ay + (by - ay) * k); x.stroke(); x.globalAlpha = 1; }
             for (const f of st.fx) {
                 const k = f.t / f.dur, [sx, sy] = this.toScreen(f.x, f.y);
-                if (f.k === 'txt') { x.globalAlpha = 1 - k; x.font = `bold ${Math.max(10, S * 0.45)}px sans-serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(f.text, sx, sy - k * S * 0.6); x.fillStyle = '#fff3b0'; x.fillText(f.text, sx, sy - k * S * 0.6); x.globalAlpha = 1; }
+                if (f.k === 'txt') { x.globalAlpha = 1 - k; x.font = `bold ${Math.max(10, S * 0.45)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.fillStyle = '#fff3b0'; x.fillText(f.text, sx, sy - k * S * 0.6); x.globalAlpha = 1; }
                 else if (f.k === 'puff') { x.globalAlpha = 1 - k; x.fillStyle = '#e8e2f0'; for (let i = 0; i < 5; i++) { const a = i * 1.26; x.beginPath(); x.arc(sx + Math.cos(a) * S * 0.4 * k, sy + Math.sin(a) * S * 0.4 * k, S * 0.16 * (1 - k * 0.5), 0, Math.PI * 2); x.fill(); } x.globalAlpha = 1; }
                 else if (f.k === 'boom') { x.globalAlpha = 1 - k; x.fillStyle = '#ffb347'; x.beginPath(); x.arc(sx, sy, S * 1.4 * (0.3 + k), 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
                 else if (f.k === 'spark') { x.strokeStyle = `rgba(255,240,180,${1 - k})`; x.lineWidth = 2; for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + Math.cos(a) * S * 0.5 * (0.4 + k), sy + Math.sin(a) * S * 0.5 * (0.4 + k)); x.stroke(); } }
@@ -1424,12 +1424,12 @@
                 if (gx === null || Math.hypot(gx - p.x, gy - p.y) < 0.8) continue;
                 const [ax, ay] = this.toScreen(p.x, p.y), [bx, by] = this.toScreen(gx, gy);
                 x.strokeStyle = c.k === 'gather' || c.k === 'clear' || c.k === 'repair' ? 'rgba(255,200,90,0.85)' : 'rgba(120,220,255,0.85)'; x.lineWidth = 2; x.setLineDash([6, 5]); x.lineDashOffset = -now * 18; x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke(); x.setLineDash([]); x.lineDashOffset = 0;
-                x.font = `${Math.max(12, S * 0.7)}px sans-serif`; x.textAlign = 'center'; x.fillText(c.k === 'gather' ? '⛏' : c.k === 'clear' ? '🧹' : c.k === 'repair' ? '🔧' : '📍', bx, by - S * 0.1);
+                x.font = `${Math.max(12, S * 0.7)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText(c.k === 'gather' ? '⛏' : c.k === 'clear' ? '🧹' : c.k === 'repair' ? '🔧' : '📍', bx, by - S * 0.1);
             }
             if (list.length && !this.tool && this.hover) {
                 const [hx, hy] = this.hover; if (inb(hx, hy) && !this.bAt(hx, hy)) {
                     const o = st.obj[idx(hx, hy)], D = NODE[o], cl = CLEARABLE.has(o), can = D || cl || this.walk(hx, hy), [sx, sy] = this.toScreen(hx, hy);
-                    if (can) { x.strokeStyle = D || cl ? '#ffc85a' : '#7fdcff'; x.lineWidth = 2; x.setLineDash([4, 3]); x.strokeRect(sx + 1, sy + 1, S - 2, S - 2); x.setLineDash([]); x.font = `${Math.max(10, S * 0.45)}px sans-serif`; x.textAlign = 'left'; x.fillText(D ? '⛏' : cl ? '🧹' : '📍', sx + S * 0.75, sy + S * 0.1); }
+                    if (can) { x.strokeStyle = D || cl ? '#ffc85a' : '#7fdcff'; x.lineWidth = 2; x.setLineDash([4, 3]); x.strokeRect(sx + 1, sy + 1, S - 2, S - 2); x.setLineDash([]); x.font = `${Math.max(10, S * 0.45)}px "DotGothic16", sans-serif`; x.textAlign = 'left'; x.fillText(D ? '⛏' : cl ? '🧹' : '📍', sx + S * 0.75, sy + S * 0.1); }
                 }
             }
             const m = this._mark; if (m) {
@@ -1460,7 +1460,7 @@
             const D = B[b.type], [sx, sy] = this.toScreen(b.x, b.y), [W1, H1] = this.dims(b), w = W1 * S, h = H1 * S, t = b.type, lw = Math.max(1, S * 0.07);
             x.globalAlpha = b.done ? 1 : 0.45;
             const box = (fill, line) => { x.fillStyle = fill; x.fillRect(sx + 1, sy + 1, w - 2, h - 2); x.strokeStyle = line; x.lineWidth = lw; x.strokeRect(sx + 1, sy + 1, w - 2, h - 2); };
-            const icon = (s) => { x.font = `${Math.round(Math.min(w, h) * 0.6)}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, sx + w / 2, sy + h / 2 + 1); x.textBaseline = 'alphabetic'; };
+            const icon = (s) => { x.font = `${Math.round(Math.min(w, h) * 0.6)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, sx + w / 2, sy + h / 2 + 1); x.textBaseline = 'alphabetic'; };
             if (ART.has(t)) x.drawImage(this.bSpr(t), sx, sy, w, h); // 🎨 1回だけ描いておいた絵（paintB）
             if (t === 'core') { // 💎 台の上にうかぶ石（光る・面がある）
                 const pul = 0.5 + 0.5 * Math.sin(now * 3), cx = sx + S / 2, cy = sy + S * 0.34 + Math.sin(now * 2) * S * 0.03, top = cy - S * 0.46, bot = cy + S * 0.4, L = sx + S * 0.2, R2 = sx + S * 0.8;
@@ -1474,18 +1474,18 @@
                 if (this.coreHit > 0) { dia(); x.fillStyle = 'rgba(255,60,60,0.5)'; x.fill(); }
                 this.bar(x, sx - S * 0.2, sy - S * 0.42, S * 1.4, b.hp / b.maxHp, '#7fe3ff');
                 const f = this.used(b) / B.core.cap; x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(sx - S * 0.2, sy + S * 1.05, S * 1.4, 3); x.fillStyle = f >= 1 ? '#ff6b81' : '#ffd94a'; x.fillRect(sx - S * 0.2, sy + S * 1.05, S * 1.4 * Math.min(1, f), 3);
-                if (!this.access(b).size) { x.font = `${Math.round(S * 0.6)}px sans-serif`; x.textAlign = 'center'; x.fillText('⚠', sx + S / 2, sy - S * 0.5); }
+                if (!this.access(b).size) { x.font = `${Math.round(S * 0.6)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText('⚠', sx + S / 2, sy - S * 0.5); }
             }
             else if (t === 'torch' && b.done) { const fl = 0.85 + 0.15 * Math.sin(now * 12 + b.id), fx = sx + S / 2, fy = sy + S * 0.3; x.fillStyle = '#ff8a2a'; x.beginPath(); x.ellipse(fx, fy, S * 0.17 * fl, S * 0.22 * fl, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = '#ffe27a'; x.beginPath(); x.ellipse(fx, fy + S * 0.05, S * 0.09 * fl, S * 0.13 * fl, 0, 0, Math.PI * 2); x.fill(); }
             else if (t === 'lamp' && b.done) { const g = x.createRadialGradient(sx + S / 2, sy + S * 0.26, 0, sx + S / 2, sy + S * 0.26, S * 0.5); g.addColorStop(0, `rgba(255,243,160,${0.5 + 0.1 * Math.sin(now * 3 + b.id)})`); g.addColorStop(1, 'rgba(255,243,160,0)'); x.fillStyle = g; x.fillRect(sx, sy - S * 0.25, S, S); }
             else if (t === 'spring' && b.done) { x.fillStyle = `rgba(150,230,255,${0.25 + 0.2 * Math.sin(now * 3)})`; x.beginPath(); x.ellipse(sx + S / 2 + Math.sin(now * 1.3) * S * 0.06, sy + S * 0.5, S * 0.16, S * 0.07, 0, 0, Math.PI * 2); x.fill(); }
             else if ((t === 'kiln' || t === 'furn') && b.done) { const ox = sx + w / 2, oy = sy + h * (t === 'kiln' ? 0.82 : 0.86), g = x.createRadialGradient(ox, oy, 0, ox, oy, S * 0.45); g.addColorStop(0, `rgba(255,150,50,${0.35 + 0.15 * Math.sin(now * 8 + b.id)})`); g.addColorStop(1, 'rgba(255,120,40,0)'); x.fillStyle = g; x.fillRect(ox - S / 2, oy - S / 2, S, S); }
-            else if (t === 'box' || t === 'ibox' || t === 'ware') { if (b.done) { const f = this.used(b) / B[t].cap; x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(sx + 2, sy + h - 4, w - 4, 3); x.fillStyle = f >= 1 ? '#ff6b81' : '#7bed9f'; x.fillRect(sx + 2, sy + h - 4, (w - 4) * Math.min(1, f), 3); if (!this.access(b).size) { x.font = `${Math.round(S * 0.6)}px sans-serif`; x.textAlign = 'center'; x.fillText('⚠', sx + w / 2, sy - 2); } } }
+            else if (t === 'box' || t === 'ibox' || t === 'ware') { if (b.done) { const f = this.used(b) / B[t].cap; x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(sx + 2, sy + h - 4, w - 4, 3); x.fillStyle = f >= 1 ? '#ff6b81' : '#7bed9f'; x.fillRect(sx + 2, sy + h - 4, (w - 4) * Math.min(1, f), 3); if (!this.access(b).size) { x.font = `${Math.round(S * 0.6)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText('⚠', sx + w / 2, sy - 2); } } }
             if (!ART.has(t)) { box('#777', 'rgba(0,0,0,0.5)'); icon(D.ic); }
-            if (D.prod || t === 'lab' || t === 'market') { const busy = this.st.ppl.some(p => p.working && p.job && p.job.b === b.id && (p.job.k === 'craft' || p.job.k === 'research')); if (busy) { x.fillStyle = 'rgba(255,255,255,0.8)'; x.beginPath(); x.arc(sx + w * 0.85, sy + h * 0.15, S * 0.08 + Math.sin(now * 6) * S * 0.03, 0, Math.PI * 2); x.fill(); } if (b.out && sum(b.out)) { x.font = `bold ${Math.max(9, S * 0.4)}px sans-serif`; x.textAlign = 'right'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText('📦' + sum(b.out), sx + w - 1, sy + h - 2); x.fillStyle = '#fff3b0'; x.fillText('📦' + sum(b.out), sx + w - 1, sy + h - 2); } }
+            if (D.prod || t === 'lab' || t === 'market') { const busy = this.st.ppl.some(p => p.working && p.job && p.job.b === b.id && (p.job.k === 'craft' || p.job.k === 'research')); if (busy) { x.fillStyle = 'rgba(255,255,255,0.8)'; x.beginPath(); x.arc(sx + w * 0.85, sy + h * 0.15, S * 0.08 + Math.sin(now * 6) * S * 0.03, 0, Math.PI * 2); x.fill(); } if (b.out && sum(b.out)) { x.font = `bold ${Math.max(9, S * 0.4)}px "DotGothic16", sans-serif`; x.textAlign = 'right'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.fillStyle = '#fff3b0'; x.fillText('📦' + sum(b.out), sx + w - 1, sy + h - 2); } }
             x.globalAlpha = 1;
             const prog = !b.done ? b.prog / D.work : b.up ? b.up.prog / B[b.up.to].work : null;
-            if (prog !== null) { const s = !b.done ? { need: D.cost, got: b.got } : { need: B[b.up.to].cost, got: b.up.got }, rd = this.ready(s); this.bar(x, sx + 1, sy + h - Math.max(3, Math.min(6, w * 0.1)) - 1, w - 2, rd ? prog : 0, '#ffd94a'); x.strokeStyle = b.up ? 'rgba(120,200,255,0.9)' : 'rgba(255,217,74,0.85)'; x.setLineDash([4, 3]); x.lineWidth = 1.5; x.strokeRect(sx + 1, sy + 1, w - 2, h - 2); x.setLineDash([]); if (!rd && S > 18) { x.font = `${Math.round(S * 0.45)}px sans-serif`; x.textAlign = 'center'; x.fillText(b.up ? '⬆' : '📦', sx + w / 2, sy + h / 2 + S * 0.15); } }
+            if (prog !== null) { const s = !b.done ? { need: D.cost, got: b.got } : { need: B[b.up.to].cost, got: b.up.got }, rd = this.ready(s); this.bar(x, sx + 1, sy + h - Math.max(3, Math.min(6, w * 0.1)) - 1, w - 2, rd ? prog : 0, '#ffd94a'); x.strokeStyle = b.up ? 'rgba(120,200,255,0.9)' : 'rgba(255,217,74,0.85)'; x.setLineDash([4, 3]); x.lineWidth = 1.5; x.strokeRect(sx + 1, sy + 1, w - 2, h - 2); x.setLineDash([]); if (!rd && S > 18) { x.font = `${Math.round(S * 0.45)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText(b.up ? '⬆' : '📦', sx + w / 2, sy + h / 2 + S * 0.15); } }
             else if (b.hp < b.maxHp && t !== 'core') this.bar(x, sx + 1, sy - 4, w - 2, b.hp / b.maxHp, '#7bed9f');
             if (b.hitT > 0) { x.fillStyle = 'rgba(255,80,80,0.4)'; x.fillRect(sx, sy, w, h); }
         },
@@ -1495,7 +1495,7 @@
             const swim = this.swim(p), selp0 = this.sel && (this.sel.p === p.id || (this.sel.ps && this.sel.ps.includes(p.id)));
             if (selp0) { x.fillStyle = 'rgba(255,215,0,0.22)'; x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.beginPath(); x.ellipse(sx, sy + r * 1.1, r * 1.35, r * 0.55, 0, 0, Math.PI * 2); x.fill(); x.stroke(); } // 選んでいる人: 足もとが光る
             if (!swim) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.ellipse(sx, sy + r * 1.1, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); x.fill(); }
-            if (p.down || p.sleeping) { x.fillStyle = ROLE_COL[p.role]; x.beginPath(); x.ellipse(sx, sy + r * 0.4, r * 1.2, r * 0.55, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = p.col; x.beginPath(); x.arc(sx - r * 0.9, sy + r * 0.2, r * 0.55, 0, Math.PI * 2); x.fill(); x.font = `bold ${Math.max(9, r * 1.2)}px sans-serif`; x.textAlign = 'center'; x.fillText(p.down ? '💫' : '💤', sx + r * 0.9, sy - r * 0.6 - Math.sin(now * 2) * r * 0.3); if (p.sleeping && p.hp < this.maxHp(p)) this.bar(x, sx - r, sy - r * 1.6, r * 2, p.hp / this.maxHp(p), '#7bed9f'); return; }
+            if (p.down || p.sleeping) { x.fillStyle = ROLE_COL[p.role]; x.beginPath(); x.ellipse(sx, sy + r * 0.4, r * 1.2, r * 0.55, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = p.col; x.beginPath(); x.arc(sx - r * 0.9, sy + r * 0.2, r * 0.55, 0, Math.PI * 2); x.fill(); x.font = `bold ${Math.max(9, r * 1.2)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText(p.down ? '💫' : '💤', sx + r * 0.9, sy - r * 0.6 - Math.sin(now * 2) * r * 0.3); if (p.sleeping && p.hp < this.maxHp(p)) this.bar(x, sx - r, sy - r * 1.6, r * 2, p.hp / this.maxHp(p), '#7bed9f'); return; }
             const walking = p.path && p.path.length, ph = (p.walkT || 0) * 10, bob = walking && !swim ? Math.abs(Math.sin(ph)) * r * 0.22 : swim ? Math.sin(now * 3 + p.id) * r * 0.08 : 0, wk = p.working ? Math.sin(now * 10) * r * 0.35 : 0;
             const ol = 'rgba(20,16,30,0.7)', lw = Math.max(1, S * 0.045), fc = p.face || 1;
             // 🌊 泳いでいるときは、上半身だけ・まわりに波
@@ -1537,9 +1537,9 @@
                 else { x.strokeStyle = tool === 'pick' ? '#aab3c0' : '#6f7682'; x.lineWidth = Math.max(2, S * (tool === 'pick' ? 0.07 : 0.12)); const L2 = tool === 'pick' ? 0.36 : 0.2; x.beginPath(); x.moveTo(ex - nx * r * L2, ey - ny * r * L2); if (tool === 'pick') x.quadraticCurveTo(ex + dx * r * 0.14, ey + dy * r * 0.14, ex + nx * r * L2, ey + ny * r * L2); else x.lineTo(ex + nx * r * L2, ey + ny * r * L2); x.stroke(); }
             }
             const mh = this.maxHp(p); if (p.hp < mh) this.bar(x, sx - r, sy - r * 1.9, r * 2, p.hp / mh, '#7bed9f');
-            if (p.cmd && p.cmd.k !== 'sleep') { x.font = `${Math.max(9, r * 1.1)}px sans-serif`; x.textAlign = 'center'; x.fillText(p.cmd.k === 'gather' ? '⛏' : p.cmd.k === 'haul' ? '📦' : p.cmd.k === 'clear' ? '🧹' : p.cmd.k === 'repair' ? '🔧' : '📍', sx + r * 1.2, sy - r * 1.3); }
+            if (p.cmd && p.cmd.k !== 'sleep') { x.font = `${Math.max(9, r * 1.1)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText(p.cmd.k === 'gather' ? '⛏' : p.cmd.k === 'haul' ? '📦' : p.cmd.k === 'clear' ? '🧹' : p.cmd.k === 'repair' ? '🔧' : '📍', sx + r * 1.2, sy - r * 1.3); }
             const selp = this.sel && (this.sel.p === p.id || (this.sel.ps && this.sel.ps.includes(p.id)));
-            if (S >= 30 || selp) { x.font = `bold ${Math.max(10, Math.min(15, S * 0.3))}px sans-serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(p.name, sx, sy + r * 2.3); x.fillStyle = '#fff'; x.fillText(p.name, sx, sy + r * 2.3); }
+            if (S >= 30 || selp) { x.font = `bold ${Math.max(10, Math.min(15, S * 0.3))}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.fillStyle = '#fff'; x.fillText(p.name, sx, sy + r * 2.3); }
         },
         drawM(x, m, S) {
             const D = MON[m.k], [sx, sy] = this.toScreen(m.x, m.y), r = S * D.r, sq = 1 + Math.sin(m.anim) * 0.08;

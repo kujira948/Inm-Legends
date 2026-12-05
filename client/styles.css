@@ -1460,7 +1460,7 @@ body { height: 100vh; height: 100dvh; }
 .bg-piece-chess { font-size: calc(var(--cell) * 0.82); font-family: "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols2", serif; -webkit-text-stroke: calc(var(--cell) * 0.018) #222; paint-order: stroke fill; }
 .bg-piece-chess.bg-cw { color: #f9f9f9; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35)); }
 .bg-piece-chess.bg-cb { color: #3b3936; -webkit-text-stroke-color: #111; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35)); }
-.bg-coord { position: absolute; font-size: calc(var(--cell) * 0.2); font-weight: bold; line-height: 1; pointer-events: none; font-family: system-ui, sans-serif; }
+.bg-coord { position: absolute; font-size: calc(var(--cell) * 0.2); font-weight: bold; line-height: 1; pointer-events: none; }
 .bg-coord-rank { left: 4%; top: 4%; }
 .bg-coord-file { right: 5%; bottom: 3%; }
 .bg-light .bg-coord { color: #739552; }
@@ -1492,7 +1492,7 @@ body { height: 100vh; height: 100dvh; }
 [data-theme="shogi"] .bg-hand-piece { position: relative; width: 30px; height: 34px; padding: 4px 0 0; border: none; border-radius: 0; background: linear-gradient(175deg, #fcebc4, #e9c584);
     clip-path: polygon(50% 0, 88% 18%, 100% 100%, 0 100%, 12% 18%); font-family: "Yuji Syuku", "Yu Mincho", serif; font-weight: normal; font-size: 17px; color: #1b120c; overflow: visible; }
 [data-theme="shogi"] .bg-hand-piece.bg-sel { outline: none; background: linear-gradient(175deg, #c8f0c8, #7fcf8f); }
-.bg-hand-count { font-size: 11px; font-family: system-ui, sans-serif; font-weight: bold; color: #b3001b; margin-left: 1px; }
+.bg-hand-count { font-size: 11px; font-weight: bold; color: #b3001b; margin-left: 1px; }
 
 /* 🔔 通知を大きく（2026-11-28: 前の約2.3倍） */
 #chat-toasts { width: min(96vw, 900px); gap: 10px; }
@@ -2104,7 +2104,7 @@ button.bk-mode { cursor: pointer; }
 .if-switch { min-width: 64px; border: none; border-radius: 999px; padding: 7px 12px; font-weight: bold; background: #444; color: #ccc; }
 .if-switch.on { background: linear-gradient(#2fbf71, #1f8a50); color: #fff; box-shadow: 0 0 10px rgba(47, 191, 113, 0.6); }
 .if-rebn { display: flex; align-items: center; gap: 4px; }
-.if-rebn button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #3d6a4a; background: #163020; color: #fff; font-weight: bold; display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; font-family: system-ui, sans-serif; font-size: 1.1rem; }
+.if-rebn button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #3d6a4a; background: #163020; color: #fff; font-weight: bold; display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; font-size: 1.1rem; }
 .if-rebn b { min-width: 3.5em; text-align: center; color: #9fe39f; }
 .if-chalquit { margin: 0 auto 8px; display: block; background: linear-gradient(#a8541b, #6b3205); }
 .if-ten-head .if-seed-big { color: #ffd700; text-shadow: 0 0 12px rgba(255, 215, 0, 0.6); }
@@ -3182,7 +3182,7 @@ body.afk > *:not(#afk-screen) { visibility: hidden; }
 /* 🕯 灯の底（2026-12-05） */
 #dp-root { background: radial-gradient(ellipse at 50% 30%, #18223a, #05070d 75%); }
 #dp-root .dp-panel { max-width: 560px; margin: 24px auto; background: rgba(12, 17, 30, 0.94); border: 1px solid #3d5478; }
-#dp-root h2 { font-family: serif; letter-spacing: 0.2em; color: #f0e6d0; text-shadow: 0 0 12px rgba(255, 190, 100, 0.4); }
+#dp-root h2 { letter-spacing: 0.2em; color: #f0e6d0; text-shadow: 0 0 12px rgba(255, 190, 100, 0.4); }
 .dp-lead { color: #a9b8d6; font-size: 0.85rem; }
 .dp-rec { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; color: #cfe3ff; font-size: 0.8rem; margin: 8px 0 12px; }
 #dp-game { position: fixed; inset: 0; }

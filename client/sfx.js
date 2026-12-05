@@ -626,7 +626,7 @@ const Fx = {
                 case 'text':
                     c.font = 'bold 10px ' + (typeof GAME_FONT !== 'undefined' ? GAME_FONT : 'sans-serif');
                     c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000';
-                    c.strokeText(e.text, e.x, e.y - 10 * t); c.fillText(e.text, e.x, e.y - 10 * t); break;
+                    c.fillText(e.text, e.x, e.y - 10 * t); break;
                 default: { // spark
                     const r1 = 2 + s * 0.4 * t, r2 = 3 + s * t; c.lineWidth = 1.5; c.beginPath();
                     for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2 + Math.PI / 4; c.moveTo(e.x + Math.cos(an) * r1, e.y + Math.sin(an) * r1); c.lineTo(e.x + Math.cos(an) * r2, e.y + Math.sin(an) * r2); }

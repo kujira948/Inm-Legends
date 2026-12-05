@@ -1021,21 +1021,21 @@
                 if (hr) { x.fillStyle = '#ff4d5e'; x.fillRect(ox - cs * 0.45, oy + VIS * cs - hr, cs * 0.35, hr); }
             }
             x.fillStyle = '#9fb0d0'; x.textAlign = 'center';
-            x.font = `bold ${Math.round(cs * (sd < 5 ? 0.5 : 0.6))}px sans-serif`;
+            x.font = `bold ${Math.round(cs * (sd < 5 ? 0.5 : 0.6))}px "DotGothic16", sans-serif`;
             x.fillText('HOLD', cs * sd / 2, cs * 0.9);
             if (g.hold) mini(x, g.hold, cs * sd / 2, cs * 2.2, cs * (sd < 5 ? 0.6 : 0.75), g.canHold ? 1 : 0.35);
             x.fillStyle = '#9fb0d0'; x.fillText('NEXT', ox + W * cs + cs * sd / 2, cs * 0.9);
             g.queue.slice(0, 5).forEach((t, i) => mini(x, t, ox + W * cs + cs * sd / 2, cs * (2.2 + i * 2.6), cs * (sd < 5 ? (i ? 0.5 : 0.6) : (i ? 0.6 : 0.75)), 1));
-            x.textAlign = 'left'; x.fillStyle = '#cfd8ea'; x.font = `${Math.round(cs * (sd < 5 ? 0.46 : 0.55))}px sans-serif`;
+            x.textAlign = 'left'; x.fillStyle = '#cfd8ea'; x.font = `${Math.round(cs * (sd < 5 ? 0.46 : 0.55))}px "DotGothic16", sans-serif`;
             const st = this.mode === 'ultra' ? [`⏳ 残り ${fmt(Math.max(0, ULTRA - this.elapsed))}`, `📏 ${g.lines}`, `⚡ ${(g.pieces / Math.max(1, this.elapsed)).toFixed(2)}`] : this.mode === '40l' ? [`📏 ${g.lines}/40`, `⏱ ${fmt(this.elapsed)}`, `⚡ ${(g.pieces / Math.max(1, this.elapsed)).toFixed(2)}`] : this.mode === 'endless' ? [`📶 Lv ${g.level}`, `📏 ${g.lines}`, `⏱ ${fmt(this.elapsed)}`] : [`📏 ${g.lines}`, `💥 ${g.sent}`, `⏱ ${fmt(this.elapsed)}`];
-            x.fillStyle = '#9fb0d0'; x.font = `bold ${Math.round(cs * 0.45)}px sans-serif`; x.fillText('SCORE', cs * 0.2, oy + VIS * cs - cs * 5.6);
-            x.fillStyle = '#ffd166'; x.font = `bold ${Math.round(cs * (sd < 5 ? 0.62 : 0.8))}px sans-serif`; x.fillText(g.score.toLocaleString(), cs * 0.2, oy + VIS * cs - cs * 4.6);
-            x.fillStyle = '#cfd8ea'; x.font = `${Math.round(cs * (sd < 5 ? 0.46 : 0.55))}px sans-serif`;
+            x.fillStyle = '#9fb0d0'; x.font = `bold ${Math.round(cs * 0.45)}px "DotGothic16", sans-serif`; x.fillText('SCORE', cs * 0.2, oy + VIS * cs - cs * 5.6);
+            x.fillStyle = '#ffd166'; x.font = `bold ${Math.round(cs * (sd < 5 ? 0.62 : 0.8))}px "DotGothic16", sans-serif`; x.fillText(g.score.toLocaleString(), cs * 0.2, oy + VIS * cs - cs * 4.6);
+            x.fillStyle = '#cfd8ea'; x.font = `${Math.round(cs * (sd < 5 ? 0.46 : 0.55))}px "DotGothic16", sans-serif`;
             st.forEach((s, i) => x.fillText(s, cs * 0.2, oy + VIS * cs - cs * (3.2 - i * 1.1)));
             if (this.mode === 'watch') { x.fillStyle = '#ffd700'; x.fillText(`👀 ${v.name}`, cs * 0.2, cs * 5.5); }
             if (S.fps && this.fpsAvg) { x.fillStyle = '#7fe08e'; x.font = `bold ${Math.round(cs * 0.45)}px monospace`; x.textAlign = 'left'; x.fillText(`${Math.round(this.fpsAvg)} FPS`, cs * 0.2, oy + VIS * cs - cs * 0.3); }
-            if (this.countdown > 0) { x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(ox, oy, W * cs, VIS * cs); x.fillStyle = '#ffd700'; x.font = `bold ${cs * 3}px sans-serif`; x.textAlign = 'center'; x.fillText(String(Math.ceil(this.countdown - 0.4) || 'GO'), ox + W * cs / 2, oy + VIS * cs / 2); }
-            if (g.dead) { x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(ox, oy, W * cs, VIS * cs); x.fillStyle = '#ff6b81'; x.font = `bold ${cs * 1.6}px sans-serif`; x.textAlign = 'center'; x.fillText('KO', ox + W * cs / 2, oy + VIS * cs / 2); }
+            if (this.countdown > 0) { x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(ox, oy, W * cs, VIS * cs); x.fillStyle = '#ffd700'; x.font = `bold ${cs * 3}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText(String(Math.ceil(this.countdown - 0.4) || 'GO'), ox + W * cs / 2, oy + VIS * cs / 2); }
+            if (g.dead) { x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(ox, oy, W * cs, VIS * cs); x.fillStyle = '#ff6b81'; x.font = `bold ${cs * 1.6}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText('KO', ox + W * cs / 2, oy + VIS * cs / 2); }
             // 火花・大きな文字・攻撃の数
             const BP = this.bparts = (this.bparts || []).filter(p => p.life > 0);
             for (const p of BP) { p.x += p.vx * fdt; p.y += p.vy * fdt; p.vy += 700 * fdt; p.life -= fdt; x.globalAlpha = Math.min(1, p.life * 2); x.fillStyle = p.c; x.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
@@ -1045,12 +1045,12 @@
                 if (f.k === 'text') {
                     const sc = k < 0.15 ? 0.6 + k / 0.15 * 0.6 : 1.2 - Math.min(0.2, (k - 0.15));
                     x.save(); x.translate(ox + W * cs / 2, oy + VIS * cs * 0.4); x.scale(sc, sc); x.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-                    x.textAlign = 'center'; x.font = `bold ${Math.round(cs * 1.5)}px sans-serif`;
+                    x.textAlign = 'center'; x.font = `bold ${Math.round(cs * 1.5)}px "DotGothic16", sans-serif`;
                     if (f.rainbow) { const rg = x.createLinearGradient(-W * cs / 2, 0, W * cs / 2, 0); Object.values(COLORS).slice(0, 7).forEach((c, i) => rg.addColorStop(((i / 6) + now / 1200) % 1, c)); x.fillStyle = rg; } else x.fillStyle = f.col;
-                    x.shadowColor = '#000'; x.shadowBlur = 8; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(f.text, 0, 0); x.fillText(f.text, 0, 0);
+                    x.shadowColor = '#000'; x.shadowBlur = 8; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.fillText(f.text, 0, 0);
                     x.restore(); x.globalAlpha = 1; x.shadowBlur = 0;
                 } else if (f.k === 'atk') {
-                    x.globalAlpha = 1 - k; x.fillStyle = '#ffd166'; x.textAlign = 'center'; x.font = `bold ${Math.round(cs * 1.1)}px sans-serif`;
+                    x.globalAlpha = 1 - k; x.fillStyle = '#ffd166'; x.textAlign = 'center'; x.font = `bold ${Math.round(cs * 1.1)}px "DotGothic16", sans-serif`;
                     x.fillText(`⚔ +${f.n}`, ox + W * cs + cs * (this.side || 5) / 2, oy + VIS * cs * (0.7 - k * 0.3)); x.globalAlpha = 1;
                 }
             }
@@ -1161,7 +1161,7 @@
         for (let i = 0; i < Math.min(b.length, W * VIS); i++) { const v = b[i]; if (v && v !== '.') block(x, 2 + (i % W) * cs, 2 + Math.floor(i / W) * cs, cs, COLORS[v] || COLORS.G); }
         x.strokeStyle = '#5b6b8c'; x.lineWidth = 2; x.strokeRect(1, 1, cv.width - 2, cv.height - 2);
         if (pending) { x.fillStyle = '#ff4d5e'; const h = Math.min(VIS, pending) * cs; x.fillRect(0, cv.height - h, 3, h); }
-        if (ko) { x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#ff6b81'; x.font = `bold ${cs * 2}px sans-serif`; x.textAlign = 'center'; x.fillText('KO', cv.width / 2, cv.height / 2); }
+        if (ko) { x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#ff6b81'; x.font = `bold ${cs * 2}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText('KO', cv.width / 2, cv.height / 2); }
     }
     BG.Game = Game; BG.KICK = KICK; BG.KICK_I = KICK_I; BG.KICK_180 = KICK_180; // テストで使う
     BG.skin = d => { MY = d || null; useSkin(MY); }; // 🎨 自分のスキン（skins.js）

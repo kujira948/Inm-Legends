@@ -1507,8 +1507,8 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
             if (se.name === '春') { for (let i = 0; i < 14; i++) { const fx = (i * 89 + t * 22) % W, fy = (t * 18 + i * 55) % H; x.fillStyle = '#ffc0d9'; x.fillRect(fx, fy, 3, 3); } }
             // タップのつぶ・数字
             for (const p of this.parts || []) { x.globalAlpha = Math.max(0, p.life * 1.5); x.fillStyle = p.c; x.beginPath(); x.ellipse(p.x, p.y, 2.5, 4, 0.5, 0, Math.PI * 2); x.fill(); }
-            x.globalAlpha = 1; x.textAlign = 'center'; x.font = 'bold 18px sans-serif';
-            for (const f of this.floats || []) { x.globalAlpha = Math.min(1, f.life * 2); x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText(f.text, f.x, f.y); x.fillStyle = '#fff3b0'; x.fillText(f.text, f.x, f.y); }
+            x.globalAlpha = 1; x.textAlign = 'center'; x.font = 'bold 18px "DotGothic16", sans-serif';
+            for (const f of this.floats || []) { x.globalAlpha = Math.min(1, f.life * 2); x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.fillStyle = '#fff3b0'; x.fillText(f.text, f.x, f.y); }
             x.globalAlpha = 1;
         }
     };

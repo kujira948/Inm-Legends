@@ -251,7 +251,7 @@
             x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(0, 0, G.left - 6, this.H);
             // 拍の線（小節は太く・番号）
             const step = b / this.grid, t0 = Math.max(0, Math.floor(G.tOf(this.H) / step) * step);
-            x.font = '11px sans-serif'; x.textAlign = 'right';
+            x.font = '11px "DotGothic16", sans-serif'; x.textAlign = 'right';
             for (let t = t0; t <= Math.min(len, G.tOf(0)); t += step) {
                 const y = G.yOf(t), k = Math.round(t / step), bi = Math.round(t / b), onBeat = k % this.grid === 0, bar = onBeat && bi % 4 === 0;
                 x.strokeStyle = bar ? 'rgba(255,255,255,0.55)' : onBeat ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.08)'; x.lineWidth = bar ? 2 : 1;
@@ -275,7 +275,7 @@
             if (playT !== undefined) { const y = G.yOf(playT); x.strokeStyle = '#ffd700'; x.lineWidth = 3; x.beginPath(); x.moveTo(G.x0 - 6, y); x.lineTo(G.x0 + G.laneW * G.L + 6, y); x.stroke(); }
             // 下の線（ここが今の場所）
             x.strokeStyle = 'rgba(192,139,255,0.8)'; x.lineWidth = 2; x.beginPath(); x.moveTo(G.x0, G.base); x.lineTo(G.x0 + G.laneW * G.L, G.base); x.stroke();
-            x.textAlign = 'left'; x.fillStyle = '#9fb0d0'; x.font = '11px sans-serif';
+            x.textAlign = 'left'; x.fillStyle = '#9fb0d0'; x.font = '11px "DotGothic16", sans-serif';
             const mm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
             x.fillText(`${mm(this.view)} / ${mm(len)}`, 6, this.H - 8);
             this.el.count.textContent = `${this.chart.notes.length}ノーツ`;

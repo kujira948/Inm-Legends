@@ -1300,7 +1300,7 @@
                 const sc = (0.92 - (t.recoil > 0 ? t.recoil * 0.08 : 0)) * pop, off = (cs - cs * sc) / 2;
                 x.drawImage(s, tx + off, ty + off - cs * 0.03, cs * sc, cs * sc);
                 if (t.hitT > 0) { x.fillStyle = 'rgba(255,255,255,0.45)'; x.fillRect(tx + 2, ty + 2, cs - 4, cs - 4); }
-                if (t.lv > 1) { x.fillStyle = '#ffd700'; x.font = `bold ${Math.round(cs * 0.26)}px sans-serif`; x.textAlign = 'right'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.strokeText('★' + t.lv, tx + cs - 2, ty + cs - 3); x.fillText('★' + t.lv, tx + cs - 2, ty + cs - 3); }
+                if (t.lv > 1) { x.fillStyle = '#ffd700'; x.font = `bold ${Math.round(cs * 0.26)}px "DotGothic16", sans-serif`; x.textAlign = 'right'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.6)'; x.fillText('★' + t.lv, tx + cs - 2, ty + cs - 3); }
                 if (t.spec.kind === 'block') bar(x, tx + 3, ty + 2, cs - 6, t.hp / t.maxHp, '#7bed9f');
                 if (t === sel) { x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.strokeRect(tx + 1, ty + 1, cs - 2, cs - 2); }
             }
@@ -1315,8 +1315,8 @@
                 x.drawImage(enemySprite(e.t, e.el, frame), -sz / 2, -sz / 2, sz, sz);
                 x.restore();
                 if (e.dashT > 0) { x.strokeStyle = 'rgba(255,209,102,0.7)'; x.lineWidth = 2; for (let k = 1; k <= 3; k++) { x.beginPath(); x.moveTo(cx - e.dir * sz * (0.3 + k * 0.15), cy - sz * 0.2 + k * sz * 0.12); x.lineTo(cx - e.dir * sz * (0.55 + k * 0.15), cy - sz * 0.2 + k * sz * 0.12); x.stroke(); } }
-                if (e.smash && e.smash.tw) { const w0 = e.smash.tw, ux = X(w0.x, w0.y) + cs / 2, uy = Y(w0.x, w0.y) + cs / 2, pu = 0.5 + 0.5 * Math.sin(st.time * 16); x.strokeStyle = `rgba(255,70,90,${0.5 + 0.5 * pu})`; x.lineWidth = 3; x.setLineDash([6, 4]); x.beginPath(); x.moveTo(cx, cy); x.lineTo(ux, uy); x.stroke(); x.setLineDash([]); x.beginPath(); x.arc(ux, uy, cs * (0.45 + 0.1 * pu), 0, Math.PI * 2); x.stroke(); x.font = `${Math.round(cs * 0.4)}px sans-serif`; x.textAlign = 'center'; x.fillText('💥', ux, uy - cs * 0.45); }
-                if (e.sk) { x.font = `${Math.max(9, Math.round(cs * 0.22))}px sans-serif`; x.textAlign = 'center'; x.fillText(e.sk.map(k => BOSS_SK[k].icon).join(''), cx, cy - sz / 2 - 9); }
+                if (e.smash && e.smash.tw) { const w0 = e.smash.tw, ux = X(w0.x, w0.y) + cs / 2, uy = Y(w0.x, w0.y) + cs / 2, pu = 0.5 + 0.5 * Math.sin(st.time * 16); x.strokeStyle = `rgba(255,70,90,${0.5 + 0.5 * pu})`; x.lineWidth = 3; x.setLineDash([6, 4]); x.beginPath(); x.moveTo(cx, cy); x.lineTo(ux, uy); x.stroke(); x.setLineDash([]); x.beginPath(); x.arc(ux, uy, cs * (0.45 + 0.1 * pu), 0, Math.PI * 2); x.stroke(); x.font = `${Math.round(cs * 0.4)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText('💥', ux, uy - cs * 0.45); }
+                if (e.sk) { x.font = `${Math.max(9, Math.round(cs * 0.22))}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText(e.sk.map(k => BOSS_SK[k].icon).join(''), cx, cy - sz / 2 - 9); }
                 if (e.hitT > 0) { x.globalAlpha = 0.55; x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, sz * 0.4, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
                 if (e.slowT > 0) { x.fillStyle = 'rgba(150,220,255,0.3)'; x.beginPath(); x.arc(cx, cy, sz * 0.5, 0, Math.PI * 2); x.fill(); }
                 if (st.stopT > 0 || e.stunT > 0) { x.strokeStyle = 'rgba(200,220,255,0.8)'; x.lineWidth = 2; x.strokeRect(cx - sz / 2, cy - sz / 2, sz, sz); }
@@ -1362,10 +1362,10 @@
             for (const p of st.parts) { x.globalAlpha = Math.min(1, p.life * 2); x.fillStyle = p.c; const s = Math.max(2, p.s * cs); x.fillRect(X(p.x, p.y) - s / 2, Y(p.x, p.y) - s / 2, s, s); }
             x.globalAlpha = 1;
             x.textAlign = 'center';
-            for (const n of st.nums) { x.globalAlpha = Math.min(1, n.life * 2); x.font = `bold ${Math.round(cs * (n.big ? 0.34 : 0.26))}px sans-serif`; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.7)'; x.strokeText(n.text, X(n.x, n.y), Y(n.x, n.y)); x.fillStyle = n.c; x.fillText(n.text, X(n.x, n.y), Y(n.x, n.y)); }
+            for (const n of st.nums) { x.globalAlpha = Math.min(1, n.life * 2); x.font = `bold ${Math.round(cs * (n.big ? 0.34 : 0.26))}px "DotGothic16", sans-serif`; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.7)'; x.fillStyle = n.c; x.fillText(n.text, X(n.x, n.y), Y(n.x, n.y)); }
             x.globalAlpha = 1;
             if (st.stopT > 0) { x.fillStyle = 'rgba(120,150,255,0.15)'; x.fillRect(0, 0, c.width, c.height); }
-            if (st.paused) { x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; x.font = `bold ${cs * 0.8}px sans-serif`; x.fillText('⏸ 一時停止', c.width / 2, c.height / 2); }
+            if (st.paused) { x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; x.font = `bold ${cs * 0.8}px "DotGothic16", sans-serif`; x.fillText('⏸ 一時停止', c.width / 2, c.height / 2); }
             x.restore();
             const next = !st.waveActive && st.wave > 0 ? `（次まで ${Math.ceil(st.auto)}秒）` : '';
             this.el.hud.textContent = `🏰 ウェーブ ${st.wave}${next}　❤ ${Math.max(0, st.lives)}/${st.maxLives}　💧 ${Math.floor(st.mana)}`;
@@ -1565,7 +1565,7 @@
         const x = c.getContext('2d'), it = window.Skins && Skins.CAT.king.items.find(i => i.id === key); if (!it) return;
         x.clearRect(0, 0, c.width, c.height);
         x.globalAlpha = 0.55; x.drawImage(unitSprite(key), 8, 10, 40, 40); x.globalAlpha = 1;
-        x.fillStyle = '#8a93a8'; x.font = 'bold 16px sans-serif'; x.textAlign = 'center'; x.fillText('→', 60, 36);
+        x.fillStyle = '#8a93a8'; x.font = 'bold 16px "DotGothic16", sans-serif'; x.textAlign = 'center'; x.fillText('→', 60, 36);
         x.drawImage(unitSkinSprite(key, f || 0, it.d), 74, 2, 56, 56);
     };
     TD.skinChanged = () => { for (const k in IMG) if (k.includes(':')) delete IMG[k]; }; // 図鑑の絵を作り直す

@@ -6629,7 +6629,7 @@ const DamageNumbers = {
             c.lineJoin = 'round';
             c.lineWidth = 3.5;
             c.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-            c.strokeText(text, 0, 0);
+           
             c.shadowBlur = 0;
             // 上が明るく下が濃いグラデーション
             const h = st.size / 2;

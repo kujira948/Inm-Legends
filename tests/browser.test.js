@@ -1127,6 +1127,17 @@ module.exports = async function browserTest() {
             ok(o.atkCancelsDodge && o.dodgeCancelsLunge && o.dodgeCancelsParry && o.sameKeeps && o.jumpCancelsHeal && o.healCancelsAtk, '灯の底: どの操作も ほかの操作で とりけして 次を出す ' + r);
             ok(o.crawl && o.hop && o.wing && o.draw, '灯の底: ざこにも かまえ → 攻撃 → すき の動き ' + r);
         }
+        // 🔤 字体（2026-12-05）: キャンバスの字も ホームの タイトルと同じ ドットの DotGothic16・字の ふちどりは つけない
+        {
+            const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', 'client'), bad = [];
+            for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'icons.js')) {
+                const s = fs.readFileSync(path.join(dir, f), 'utf8');
+                for (const m of s.matchAll(/\.font = ([^;]*)/g)) if (!/DotGothic|GAME_FONT|Mincho|Symbol|monospace/.test(m[1])) bad.push(f + ' ' + m[1]);
+                if (/\.strokeText\(/.test(s)) bad.push(f + ' strokeText');
+            }
+            const css = fs.readFileSync(path.join(dir, 'styles.css'), 'utf8');
+            ok(!bad.length && !/font-family: (serif|system-ui)/.test(css), '字体: キャンバスの字も ドットの字・ふちどり なし ' + bad.slice(0, 5).join(' / '));
+        }
         // 📖 読みやすく（2026-12-05 その10）: かっこは ふだにしない（メッセージにも効いてしまうので readable.js をやめた）・アイコンのない絵文字は おちついた色・改行は文節で
         {
             const r = await A(`new Promise(res => { try { const d = document.createElement('div'); d.innerHTML = '<p id="rd1">あ（いう）え</p><p id="rd5">灯 🕯 です</p>'; document.body.appendChild(d);

@@ -983,7 +983,7 @@
             if (dead) return;
             const top = y - r * (BODY(e.t) === 'mantis' ? 3 : 2.3);
             if (e.stun > 0 || e.pose === 'dizzy') { c.strokeStyle = '#f0e6d0'; c.lineWidth = 1.5; for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; c.beginPath(); c.arc(x + Math.cos(a) * r * 0.8, top + Math.sin(a) * 4, 2.5, 0, 7); c.stroke(); } }
-            if (warn) { c.fillStyle = '#ff7a6a'; c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.fillText('!', x, top - 10 + Math.sin(t * 20) * 1.5); }
+            if (warn) { c.fillStyle = '#ff7a6a'; c.font = 'bold 22px "DotGothic16", sans-serif'; c.textAlign = 'center'; c.fillText('!', x, top - 10 + Math.sin(t * 20) * 1.5); }
         },
         drawMantis(c, e, P, fl, dead) {
             const r = e.r, wp = e.wp || 0, cr = P.cr || 0, t = e.anim || 0, warn = e.st === 'wind';
@@ -1596,7 +1596,7 @@
                 }
             }
             c.globalAlpha = 1;
-            for (const t of g.texts) { const pop = t.pop && t.life > (t.pop ? 0.9 - t.pop : 0) ? 1.25 : 1; c.globalAlpha = Math.min(1, t.life * 2); c.font = t.thin ? `300 ${Math.round(t.size * pop)}px "Segoe UI", "Hiragino Sans", "Helvetica Neue", sans-serif` : `bold ${Math.round(t.size * pop)}px sans-serif`; c.textAlign = 'center'; c.lineWidth = t.thin ? 2 : 3; c.strokeStyle = t.thin ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.7)'; c.strokeText(t.text, t.x, t.y); c.fillStyle = t.col; c.fillText(t.text, t.x, t.y); }
+            for (const t of g.texts) { const pop = t.pop && t.life > (t.pop ? 0.9 - t.pop : 0) ? 1.25 : 1; c.globalAlpha = Math.min(1, t.life * 2); c.font = t.thin ? `${Math.round(t.size * pop)}px "DotGothic16", sans-serif` : `bold ${Math.round(t.size * pop)}px "DotGothic16", sans-serif`; c.textAlign = 'center'; c.fillStyle = t.col; c.fillText(t.text, t.x, t.y); } // 2026-12-05 ドットの字・数字は 太くしない・ふちどり なし
             c.globalAlpha = 1;
             // 手前の影（草・岩のかげ）
             c.fillStyle = 'rgba(2,3,6,0.72)';
@@ -1921,7 +1921,7 @@
             if (e.elite && !dead) { c.fillStyle = '#e0c574'; const cx = x, cy = y - r * 2.15 - (F.fly ? 0 : 0); c.beginPath(); c.moveTo(cx - 7, cy); c.lineTo(cx - 7, cy - 6); c.lineTo(cx - 3.5, cy - 3); c.lineTo(cx, cy - 8); c.lineTo(cx + 3.5, cy - 3); c.lineTo(cx + 7, cy - 6); c.lineTo(cx + 7, cy); c.fill(); }
             c.restore();
             if (dead) return;
-            if (warn) { c.fillStyle = '#ff7070'; c.font = `bold ${F.boss ? 26 : 18}px sans-serif`; c.textAlign = 'center'; c.fillText('!', x, y - r * 2.4 - (e.elite ? 10 : 0) + Math.sin(t * 20) * 1.5); }
+            if (warn) { c.fillStyle = '#ff7070'; c.font = `bold ${F.boss ? 26 : 18}px "DotGothic16", sans-serif`; c.textAlign = 'center'; c.fillText('!', x, y - r * 2.4 - (e.elite ? 10 : 0) + Math.sin(t * 20) * 1.5); }
             if (e.stun > 0) { c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; c.beginPath(); c.arc(x + Math.cos(a) * r * 0.8, y - r * 2.1 + Math.sin(a) * 4, 2.5, 0, 7); c.stroke(); } }
             // 体力（へっていたら）
             if (e.hp < e.max && !F.boss) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x - r, y - r * 2.2 - 6, r * 2, 3); c.fillStyle = e.elite ? '#e0c574' : F.col; c.fillRect(x - r, y - r * 2.2 - 6, r * 2 * Math.max(0, e.hp / e.max), 3); }
@@ -1942,24 +1942,24 @@
             c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(12, oy, ow, 7); c.fillStyle = canHeal ? '#ffcf6b' : '#a88a4a'; c.fillRect(12, oy, ow * p.oil / 100, 7);
             c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1; for (const m of [HEAL_COST, HEAL_COST * 2, HEAL_COST * 3]) { c.beginPath(); c.moveTo(12 + ow * m / 100, oy); c.lineTo(12 + ow * m / 100, oy + 7); c.stroke(); }
             if (p.healT > 0) { c.fillStyle = '#fff'; c.fillRect(12, oy + 8, ow * p.healT / HEAL_SEC, 2); }
-            c.font = 'bold 14px sans-serif'; c.textAlign = 'left'; c.fillStyle = '#cfe3ff';
+            c.font = 'bold 14px "DotGothic16", sans-serif'; c.textAlign = 'left'; c.fillStyle = '#cfe3ff';
             c.fillText(`Lv ${g.lv}　🗡 ${g.kills}${canHeal && p.hp < p.maxHp ? `　🫙 ${this.touch ? 'いやす' : 'V'}` : ''}`, 14, 72);
             // 持っている力
-            let x = 14; c.font = '15px sans-serif';
+            let x = 14; c.font = '15px "DotGothic16", sans-serif';
             c.fillStyle = '#cfe3ff'; for (const [id, lv] of Object.entries(g.passives)) { c.fillText(`${PASSIVES[id].icon}${lv}`, x, 94); x += 36; }
             // 時間・場所
-            c.textAlign = 'center'; c.font = 'bold 20px sans-serif'; c.fillStyle = g.boss2 ? '#ffcf6b' : '#e8f1ff';
+            c.textAlign = 'center'; c.font = 'bold 20px "DotGothic16", sans-serif'; c.fillStyle = g.boss2 ? '#ffcf6b' : '#e8f1ff';
             if (g.tut) { c.fillStyle = '#b5ffcf'; c.fillText('📘 練習', w / 2, 32); }
             else {
             c.fillText(mmss(Math.min(g.t, 5999)), w / 2, 32);
-            c.font = '11px sans-serif'; c.fillStyle = '#8aa2c8'; c.fillText(`${A.name}${g.depth ? `・深さ ${g.depth}` : ''}　⚔ ${g.cleared || 0} / ${LADDER_N}　` + (g.boss2 ? '底の主を たおすと 夜明け' : `底の主まで あと ${LADDER_N - 1 - (g.cleared || 0)}`), w / 2, 48);
+            c.font = '11px "DotGothic16", sans-serif'; c.fillStyle = '#8aa2c8'; c.fillText(`${A.name}${g.depth ? `・深さ ${g.depth}` : ''}　⚔ ${g.cleared || 0} / ${LADDER_N}　` + (g.boss2 ? '底の主を たおすと 夜明け' : `底の主まで あと ${LADDER_N - 1 - (g.cleared || 0)}`), w / 2, 48);
             }
             // ぬしの体力
             const boss = g.foes.find(e => !e.dead && (FOES[e.t].boss || FOES[e.t].duel));
-            if (boss) { const bw = Math.min(420, w - 40); c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(w / 2 - bw / 2, 58, bw, 10); c.fillStyle = FOES[boss.t].col; c.fillRect(w / 2 - bw / 2, 58, bw * Math.max(0, boss.hp / boss.max), 10); c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.fillText((boss.name || FOES[boss.t].name), w / 2, 82); }
-            if (g.bannerT > 0) { c.globalAlpha = Math.min(1, g.bannerT); c.font = 'bold 30px serif'; c.fillStyle = '#f0e6d0'; c.fillText(g.bannerText, w / 2, (H / k) * 0.35); c.globalAlpha = 1; }
+            if (boss) { const bw = Math.min(420, w - 40); c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(w / 2 - bw / 2, 58, bw, 10); c.fillStyle = FOES[boss.t].col; c.fillRect(w / 2 - bw / 2, 58, bw * Math.max(0, boss.hp / boss.max), 10); c.fillStyle = '#fff'; c.font = 'bold 12px "DotGothic16", sans-serif'; c.fillText((boss.name || FOES[boss.t].name), w / 2, 82); }
+            if (g.bannerT > 0) { c.globalAlpha = Math.min(1, g.bannerT); c.font = 'bold 30px "DotGothic16", serif'; c.fillStyle = '#f0e6d0'; c.fillText(g.bannerText, w / 2, (H / k) * 0.35); c.globalAlpha = 1; }
             // 場所が変わった（左右に線をひいて 名前）
-            if (g.areaT > 0) { const a = Math.min(1, g.areaT, 4 - g.areaT + 0.2), yy = (H / k) * 0.24; c.globalAlpha = clamp(a, 0, 1); c.font = 'bold 24px serif'; c.fillStyle = A.glow; c.fillText(g.areaText, w / 2, yy); c.strokeStyle = A.glow; c.lineWidth = 1; c.beginPath(); c.moveTo(w / 2 - 150, yy + 10); c.lineTo(w / 2 - 50, yy + 10); c.moveTo(w / 2 + 50, yy + 10); c.lineTo(w / 2 + 150, yy + 10); c.stroke(); c.globalAlpha = 1; }
+            if (g.areaT > 0) { const a = Math.min(1, g.areaT, 4 - g.areaT + 0.2), yy = (H / k) * 0.24; c.globalAlpha = clamp(a, 0, 1); c.font = 'bold 24px "DotGothic16", serif'; c.fillStyle = A.glow; c.fillText(g.areaText, w / 2, yy); c.strokeStyle = A.glow; c.lineWidth = 1; c.beginPath(); c.moveTo(w / 2 - 150, yy + 10); c.lineTo(w / 2 - 50, yy + 10); c.moveTo(w / 2 + 50, yy + 10); c.lineTo(w / 2 + 150, yy + 10); c.stroke(); c.globalAlpha = 1; }
         }
     };
     window.DeepWorld = DW;
