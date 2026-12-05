@@ -215,7 +215,14 @@ module.exports = async function browserTest() {
             await B(`document.querySelector('#rooms-lobby .lb-join').click(); 1`); await sleep(600);
             await A(`document.querySelector('#rooms-lobby .lb-start').click(); 1`); await sleep(1500);
             const hostA = await A(`!!(DeepWorld.net && DeepWorld.net.host)`), H = hostA ? A : B, C = hostA ? B : A;
-            const started = await H(`DeepWorld.isOpen() && !!DeepWorld.g && DeepWorld.g.diff === 1 && DeepWorld.net.n === 2`) && await C(`DeepWorld.isOpen() && !!DeepWorld.g && DeepWorld.isGuest() && DeepWorld.net.seat === 1`);
+            // 👥 まず じゅんびの画面（2026-12-06）: 灯もりを 選ぶ・むずかしさは 部屋のもの・じゅんびOK → host が みんなで 出発
+            const prepUI = `(() => { const W = DeepWorld, m = document.getElementById('dp-menu'); return W.isOpen() && !W.g && !!W.net && !m.hidden && !document.getElementById('dp-team').hidden && [...document.querySelectorAll('#dp-depths .dp-depth')].every(b => b.disabled) && document.querySelector('#dp-depths .dp-depth.on').dataset.diff === '1' && document.getElementById('dp-close').textContent.includes('ぬける'); })()`;
+            const prep = await H(prepUI) && await C(prepUI) && await H(`document.getElementById('dp-go').textContent.includes('みんなで 出発')`) && await C(`document.getElementById('dp-go').textContent.includes('じゅんびOK')`);
+            await C(`document.querySelector('#dp-chars .dp-pick[data-char="kage"]').click(); document.getElementById('dp-go').click(); 1`); await sleep(500);
+            const ready = await C(`document.getElementById('dp-go').disabled && !DeepWorld.g`) && await H(`document.querySelector('#dp-team [data-seat="1"]').textContent.includes('✅')`);
+            await H(`document.getElementById('dp-go').click(); 1`); await sleep(1000);
+            ok(prep && ready, '灯の底 みんなで: 部屋が はじまると まず じゅんびの画面・じゅんびOK が とどく・host の 出発で みんな はじまる ' + JSON.stringify({ prep, ready }));
+            const started = await H(`DeepWorld.isOpen() && !!DeepWorld.g && DeepWorld.g.diff === 1 && DeepWorld.net.n === 2`) && await C(`DeepWorld.isOpen() && !!DeepWorld.g && DeepWorld.isGuest() && DeepWorld.net.seat === 1 && DeepWorld.g.p.char === 'kage'`);
             await H(`(() => { const g = DeepWorld.g; g.spawnT = 1e9; g.mobT = 1e9; g.foes = []; g.p.hp = g.p.maxHp = 99; return 1; })()`);
             await C(`(() => { const p = DeepWorld.g.p; p.x = 900; return 1; })()`); await sleep(800);
             const mates = await H(`!!DeepWorld.g.mates[1] && Math.abs(DeepWorld.g.mates[1].x - 900) < 60`) && await C(`!!DeepWorld.g.mates[0]`);
@@ -245,6 +252,13 @@ module.exports = async function browserTest() {
             ok(started && mates && sync && dmg, '灯の底 みんなで: 部屋から はじまる・なかまが見える・むしは host から 配られる・体力は 人数で ふえる・ほかの人が さすと とどく ' + JSON.stringify({ started, mates, sync, dmg }));
             ok(hit && parry && down && revive && end, '灯の底 みんなで: わざは その人の画面で 当たる・パリィできる・たおれても 強いむしを たおすと もどる・おわりは みんなへ ' + JSON.stringify({ hit, parry, down, revive, end }));
             ok(raise, '灯の底 みんなで: たおれた なかまの そばで 🫙 長おし 2秒で おこせる（とちゅうでは まだ） ' + JSON.stringify({ half, stillDown, raise }));
+            // 👥 なかまの パリィなどが 見える・おこす 知らせが dp_me だけでも とどく（2026-12-06）
+            const fx = await C(`(() => { const W = DeepWorld, g = W.g, m = g.mates[0], s = W.meState.call({ g: { p: m } }); const t0 = g.texts.length, f0 = g.fx.length;
+                W.mateState(0, Object.assign({}, s, { nPar: (m.nPar || 0) + 1, parJ: true, nMik: (m.nMik || 0) + 1, nAtk: (m.nAtk || 0) + 1 }));
+                const tx = g.texts.slice(t0).map(t => t.text); return tx.includes('ジャスト パリィ！') && tx.includes('見切り！') && g.fx.length > f0 + 3; })()`);
+            await C(`(() => { const p = DeepWorld.g.p; p.hp = 0; return 1; })()`); await sleep(400);
+            const viaMe = await C(`(() => { const W = DeepWorld, g = W.g, m = g.mates[0], s = W.meState.call({ g: { p: m } }); W.mateState(0, Object.assign({}, s, { nRaise: (m.nRaise || 0) + 1, raiseTo: 1 })); return g.p.hp > 0 && !g.p.downed; })()`);
+            ok(fx && viaMe, '灯の底 みんなで: なかまの パリィ・見切り・さすが 見える・おこす 知らせは dp_me でも とどく ' + JSON.stringify({ fx, viaMe }));
             await A(`DeepWorld.close(); 1`); await B(`DeepWorld.close(); 1`); await sleep(400);
         }
         await A(`Hub.select('inamu'); 1`); await B(`Hub.select('inamu'); 1`);
@@ -921,7 +935,15 @@ module.exports = async function browserTest() {
                 const bench = st.blds.find(b => b.type === 'bench'), p = st.ppl[0], c0 = st.stats.crafted;
                 C.queueCraft(bench, 'waxe', 1); C.step(0.5);
                 out.lack = (C.lacks().wood || 0) >= 3; const j = C.findJob(p); out.go = !!j && j.k === 'node' && j.lack === 'wood' && st.obj[j.i] === 1;
-                const g = st.ppl[1]; g.role = 'gather'; g.pri = { gather: 1 }; C.order(g, null); bench.q = [{ r: 'bagS', n: 1 }]; bench.batch = null; C.step(0.2); const jg = C.findJob(g); out.gatherFiber = !!jg && jg.lack === 'fiber' && st.obj[jg.i] === 2;
+                const g = st.ppl[1]; g.role = 'gather'; g.pri = { gather: 1 }; C.order(g, null); bench.q = [{ r: 'bagS', n: 1 }]; bench.batch = null;
+                const fill = o => { C.stores().forEach(b => { b.inv = {}; }); c.inv = Object.assign({}, o); st.ppl.forEach(q => { q.inv = {}; }); C.step(0.05); };
+                fill({ wood: 25, stone: 25, coal: 25 }); C.step(0.2); const jg = C.findJob(g); out.gatherFiber = !!jg && jg.lack === 'fiber' && st.obj[jg.i] === 2 && C.craftFirst().first === 'craft';
+                // 🧠 製造か 採取か（2026-12-06）: ふだんの材料が すくないと 採取を先に・1つだけなら 半分ずつ・建てるのに いるなら 製造を先に・製造の人は いつも とりに行く
+                fill({}); const cfG = C.craftFirst(), jn = C.findJob(g); out.cfGather = !!cfG && cfG.first === 'gather' && !(jn && jn.lack) && C.logs.some(t => t.startsWith('🧠') && t.includes('採取を 先に'));
+                p.role = 'craft'; p.pri = { craft: 1 }; const jc = C.findJob(p); out.crafterGoes = !!jc && jc.lack === 'fiber';
+                const tab0 = C.tab; C.tab = 'prod'; C.sel = null; C.renderAll(); const note = document.querySelector('.cl-cf'); out.note = !!note && note.dataset.first === 'gather' && note.textContent.includes('採取を 先に'); C.tab = tab0; C.renderAll();
+                fill({ wood: 25, stone: 25 }); const cfH = C.craftFirst(), jh = C.findJob(g); out.cfHalf = !!cfH && cfH.first === 'half' && (g.id % 2 ? !(jh && jh.lack) : !!(jh && jh.lack));
+                fill({}); bench.q = [{ r: 'bagS', n: 1, auto: true }]; bench.batch = null; C.step(0.2); const cfB = C.craftFirst(), jb = C.findJob(g); out.cfBuild = !!cfB && cfB.first === 'craft' && cfB.why === '建てるのに いる' && !!jb && jb.lack === 'fiber';
                 bench.q = []; bench.batch = null; C.queueCraft(bench, 'waxe', 1); g.role = 'craft'; g.pri = { craft: 1 };
                 C.step(60); out.made = st.stats.crafted > c0;
                 const rl = !!st.research.done.loom; st.research.done.loom = true; out.placeLoom = C.place('loom', c.x - 3, c.y + 3) || 'ok'; const loom = st.blds.find(b => b.type === 'loom'); loom.done = true; loom.hp = loom.maxHp; C.rebuildOcc();
@@ -931,7 +953,7 @@ module.exports = async function browserTest() {
                 st.blds.filter(b => b.type === 'loom' || b.type === 'bench').forEach(b => C.remove(b)); st.piles = []; if (!rl) delete st.research.done.loom;
                 C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 製造の材料が たりないと 人が自分で とりに行く・布 などは 作る順番に 自分で入れる ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 製造の材料が たりないと 人が自分で とりに行く・製造か 採取か 自分で 決める・布 などは 作る順番に 自分で入れる ' + r);
         }
         // 🏕 いなむ～: 🏹 弓も つける・🌑 暗やみの敵は 見えない・⚔ 敵を押すと 1人ずつ 向かう／長押しで 全員（2026-12-05）
         {
@@ -1155,7 +1177,7 @@ module.exports = async function browserTest() {
                 out.counter = (p.x - e.x) * e.face < 0 && ehp - e.hp >= 100 && e.stun > 0 && !e.mv && g.counters === 1 && p.ctrT > 0 && g.fx.some(f => f.k === 'streak');
                 p.atkBuf = 0.2; p.atkCD = 0; p.mikiri = 0; W.updatePlayer(0.016); out.noCounter = g.counters === 1 && p.atkT > 0;
                 // たおすと 宝箱・ゆっくり・次まで少し休む
-                e.hp = 1; e.stun = 0; W.strike(e, 50); out.kill = e.dead && g.eliteKills === 1 && g.slowT > 0 && g.duelRest === 3 && g.fx.some(f => f.k === 'shard');
+                e.hp = 1; e.stun = 0; W.strike(e, 50); out.kill = e.dead && g.eliteKills === 1 && g.slowT > 0 && g.duelRest === D.DUEL_REST && D.DUEL_REST >= 8 && g.fx.some(f => f.k === 'shard');
                 W.updateFoes(0.016); W.draw();
                 // ぬしは 強いむしを たおしてから
                 const LD = W.makeLadder(); out.ladder = LD.length === D.LADDER_N && LD.length >= 12 && LD[3].t === 'boss1' && LD[LD.length - 1].t === 'boss2' && new Set(LD.map(x => x.t)).size === LD.length;
@@ -1310,6 +1332,8 @@ module.exports = async function browserTest() {
                 // わざの間が みじかい: 番人の なぎはらいの あと
                 const b1c = W.addFoe('boss1', 900); g.foes = [b1c]; b1c.st = 'sweep'; b1c.stT = 0.001; b1c.hitDone = true; p.x = 300; W.updateFoes(0.016); out.gap = b1c.st === 'walk' && b1c.cd <= 0.65;
                 g.foes = []; still(); p.x = 300; p.y = G0;
+                // ⏳ 強いむし・ぬしの あと 休み（2026-12-06）: のこりが 画面に出る
+                g.ladder = W.makeLadder(); g.stage = 1; g.duelRest = 5; out.rest = W.restLeft() === 5; const bk = W.addFoe('boss1', 900); g.foes = [bk]; out.restBig = W.restLeft() === 0; W.killFoe(bk); out.restBoss = g.duelRest === D.BOSS_REST && D.BOSS_REST >= 10 && W.restLeft() === D.BOSS_REST; W.draw(); g.foes = []; g.ladder = null; g.duelRest = 0; g.clear = false;
                 // 体に ふれても いたくない
                 const c1 = W.addFoe('crawl', p.x); g.foes = [c1]; p.inv = 0; const hp0 = p.hp; for (let i = 0; i < 30; i++) { c1.x = p.x; c1.cd = 9; c1.st = 'walk'; W.updateFoes(0.016); } out.noTouch = p.hp === hp0;
                 // 足場の上にいて、下に 地面のむし → 足場が ゆれて 落ちる → 乗れない → しばらくで もどる

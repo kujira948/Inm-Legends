@@ -638,11 +638,30 @@
         },
         // 🔧 製造で たりない材料（しまう場所にもない数）。{ アイテム: 数 }（2026-12-05）
         lacks() {
-            const st = this.st; if (this._lk && this._lk.t === st.t) return this._lk.v;
+            const st = this.st; if (this._lk && this._lk.t === st.t && this._lk.st === st) return this._lk.v;
             const T = this.total(), out = {};
             for (const s of this.sites()) { if (!s.craft) continue; for (const k in s.need) { const m = this.missing(s, k); if (m > 0) addTo(out, k, m); } }
             for (const k in out) { out[k] -= T[k] || 0; if (out[k] <= 0) delete out[k]; }
-            this._lk = { t: st.t, v: out }; return out;
+            this._lk = { t: st.t, st, v: out }; return out;
+        },
+        // 🧠 材料が たりないとき 製造と 採取の どちらを 先にするか、みんなで 決める（2026-12-06「判断できるようにして」・1秒に1回）
+        //   craft: 採取の人も 先に とりに行く ／ half: 採取の人の 半分だけ ／ gather: 採取の人は ふだんの 採取（製造の人は いつも とりに行く）
+        //   建てる・研究に いる → 製造 ／ ふだんの 材料（木・石・繊維・石炭）が 2つ以上 すくない → 採取 ／ 1つ → 半分ずつ ／ ほかは たりている → 製造
+        craftFirst() {
+            const st = this.st; if (this._cf && this._cf.t === st.t && this._cf.st === st) return this._cf.v;
+            const L = this.lacks(), raw = Object.keys(L).filter(k => RAW[k]); let v = null;
+            if (raw.length) {
+                const T = this.total(), item = raw[0];
+                const forBuild = st.blds.some(b => b.batch && b.q && b.q[0] && b.q[0].auto && b.q[0].r === b.batch.r && raw.some(k => this.missing({ b, need: RC.find(r => r.id === b.batch.r).in, got: b.batch.got }, k) > 0));
+                const low = ['wood', 'stone', 'fiber', 'coal'].filter(k => !raw.includes(k) && (T[k] || 0) < 15);
+                v = forBuild ? { first: 'craft', item, why: '建てるのに いる' }
+                    : low.length >= 2 ? { first: 'gather', item, why: `${I[low[0]].n}なども すくない` }
+                    : low.length === 1 ? { first: 'half', item, why: `${I[low[0]].n}も すくない` }
+                    : { first: 'craft', item, why: 'ほかの材料は ある' };
+            }
+            const key = v ? v.first + v.item : '';
+            if (key !== (this._cfKey || '')) { this._cfKey = key; if (v) this.log(`🧠 ${I[v.item].n}が たりない → ${v.first === 'gather' ? '採取を 先に' : v.first === 'half' ? '製造と 採取を 半分ずつ' : '製造を 先に'}・${v.why}`); }
+            this._cf = { t: st.t, st, v }; return v;
         },
         // 🔧 たりないものが 作るもの（板・鉄・布 など）なら、作る場所の順番に 自分で入れる。同じ場所なら そちらを先に
         autoCraft() {
@@ -915,6 +934,8 @@
             if (k === 'lack' || k === 'lackA' || k === 'lackP') { // 🔧 製造で たりない材料を とりに行く（lackA = 木・しげみだけ・lackP = 岩だけ）
                 const L = this.lacks(); if (!Object.keys(L).some(it => RAW[it])) return null;
                 if (!this.nearStore(p, s => this.free(s) > 0)) return null;
+                const cf = this.craftFirst(); // 🧠 採取の人・おまかせの人は 決めた ほうを 先に（製造の人は いつも とりに行く）
+                if (cf && (k !== 'lack' || !this.hasRole(p, 'craft')) && (cf.first === 'gather' || (cf.first === 'half' && p.id % 2))) return null;
                 for (const it in L) for (const o of RAW[it] || []) {
                     if ((k === 'lackA' && NODE[o].tool !== 'axe') || (k === 'lackP' && NODE[o].tool !== 'pick')) continue;
                     const j = this.nearestNode(p, o); if (j) return Object.assign(j, { lack: it });
@@ -2051,6 +2072,7 @@
             } else if (tab === 'prod') {
                 head('🔧 製造（作る場所ごと。材料は人が運び、製造・おまかせの人が作る）');
                 if (!st.ppl.some(p => this.hasRole(p, 'craft') || this.hasRole(p, 'auto'))) P.appendChild(mk('div', 'cl-note', '⚠ 「🔧 製造」か「おまかせ」の人がいないと進まない（👥 人 で変える）'));
+                { const cf = this.craftFirst(); if (cf) { const n = mk('div', 'cl-note cl-cf', `🧠 ${I[cf.item].ic}${I[cf.item].n}が たりない → ${cf.first === 'gather' ? '採取を 先に' : cf.first === 'half' ? '半分ずつ' : '製造を 先に'}・${cf.why}`); n.dataset.first = cf.first; P.appendChild(n); } }
                 // 🎒 みんなの装備（2026-12-04）: 部位ごとに、つけている人の数・しまってある数
                 { const wear = this.eqCount(), box = mk('div', 'cl-eqsum'); box.appendChild(mk('div', 'cl-sub', `🎒 みんなの装備（👥${st.ppl.length}人・👤つけている／📦しまってある）`));
                   SLOTS.forEach(([slot, nm]) => { const ks = Object.keys(I).filter(k => I[k].slot === slot && ((wear[k] || 0) + (T[k] || 0)) > 0); const row = mk('div', 'cl-eqrow'); row.dataset.slot = slot; row.appendChild(mk('b', '', nm)); const none = st.ppl.filter(p => !p.eq[slot]).length;
@@ -2265,7 +2287,7 @@
                 '⛰ 中心から遠いところに、まれに「鉱脈」（4マス）がある。たくさんとれて、とりきっても日がたつと もどる。',
                 '🌊 水は わたれない。🦇 コウモリだけ とんで こえる。🌲 木は通りぬけられる。🪨 岩や鉱石は通れない。',
                 '⚔ 敵を押すと 1人ずつ 向かう。長押しで 全員。🌑 暗いところの敵は 見えない。',
-                '🔧 製造の材料が たりないと、人が 自分で とりに行く。板や布は 自分で 作る順番に入れる。',
+                '🔧 製造の材料が たりないと、人が 自分で とりに行く。板や布は 自分で 作る順番に入れる。ふだんの材料も すくないときは 採取を 先にする。',
                 '🧠 人は 指示や 建てた形を 見て 学ぶ。かしこくなると 指示が なくても 動いて、自分で 建てる。',
                 '🛏「休憩」はいつでもできる。寝床があれば早く、なければその場でゆっくりHPが回復し、満タンで仕事にもどる（休んでいる間は無防備・家の中の寝床なら安全）。',
                 '🩹 「👥 人」で「自動で休憩」をえらぶと、体力が へった人が自分で満タンまで休む。',

@@ -3292,3 +3292,10 @@ x-ic.ic-raw { filter: saturate(0.5) brightness(0.96); font-style: normal; }
     #dp-menu .bg-big { padding: 16px; font-size: 1.2rem; }
 }
 #dp-dialog .dp-panel { width: min(760px, 100%); }
+/* 👥 灯の底 みんなでの じゅんび（2026-12-06） */
+#dp-menu .dp-team { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: rgba(143, 180, 255, 0.08); border: 1px solid #3d5478; color: #e8f1ff; text-align: center; }
+#dp-menu .dp-team-row { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: 0.9rem; color: #a9b8d6; }
+#dp-menu .dp-team-row .ok { color: #b5ffcf; }
+#dp-menu .dp-depth:disabled { cursor: default; opacity: 0.45; }
+#dp-menu .dp-depth.on:disabled { opacity: 1; }
+#dp-menu #dp-go:disabled { filter: grayscale(0.6) brightness(0.8); cursor: default; }

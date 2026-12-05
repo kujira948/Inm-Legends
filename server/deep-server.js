@@ -9,9 +9,11 @@
 //     dp_ev   { e }            host 以外。さした・ひるませた・弾を消した（host へ）
 //     dp_end  { clear }        host だけ。夜明け・みんな たおれた
 //     dp_leave {}
+//     dp_ready {}              じゅんびOK（みんなへ）2026-12-06
+//     dp_go {}                 host だけ。じゅんびの画面から 出発（ほかの人へ）2026-12-06
 //     dp_raise { to }          たおれた なかまを おこした（だれでも・その人へ）2026-12-06
 //   サーバー → ブラウザ
-//     dp_start { seat, names, host, n, diff, seed } / dp_me { seat, s } / dp_snap { s } / dp_hit { foe, dmg, k } / dp_ev { seat, e } / dp_end { clear, hostLeft } / dp_left { seat } / dp_raise { from }
+//     dp_start { seat, names, host, n, diff, seed } / dp_me { seat, s } / dp_snap { s } / dp_hit { foe, dmg, k } / dp_ev { seat, e } / dp_end { clear, hostLeft } / dp_left { seat } / dp_raise { from } / dp_ready { seat } / dp_go
 // =====================================================================
 const WebSocket = require('ws');
 const crypto = require('crypto');
@@ -20,7 +22,7 @@ const rooms = new Map();
 const send = (ws, o) => { if (ws && ws.readyState === WebSocket.OPEN) { try { ws.send(JSON.stringify(o)); } catch (e) {} } };
 const roomOf = ws => ws.dpRoom ? rooms.get(ws.dpRoom) : null;
 const DIFF_JP = ['やさしい', 'ふつう', 'むずかしい', 'とても むずかしい', '地獄'];
-const TYPES = ['dp_me', 'dp_snap', 'dp_hit', 'dp_ev', 'dp_end', 'dp_leave', 'dp_raise'];
+const TYPES = ['dp_me', 'dp_snap', 'dp_hit', 'dp_ev', 'dp_end', 'dp_leave', 'dp_raise', 'dp_ready', 'dp_go'];
 
 function validate(st) {
     const n = [2, 3, 4].includes(+st.n) ? +st.n : 2;
@@ -61,6 +63,8 @@ function handle(ws, data) {
     }
     else if (data.type === 'dp_ev' && !host) { const e = small(data.e, 400); if (e) send(room.players[0], { type: 'dp_ev', seat, e }); }
     else if (data.type === 'dp_end' && host) end(room, { clear: !!data.clear });
+    else if (data.type === 'dp_ready') others({ type: 'dp_ready', seat });
+    else if (data.type === 'dp_go' && host) others({ type: 'dp_go' });
     else if (data.type === 'dp_raise') { const to = Math.floor(+data.to); const p = room.players[to]; if (p && to !== seat) send(p, { type: 'dp_raise', from: seat }); }
     return true;
 }

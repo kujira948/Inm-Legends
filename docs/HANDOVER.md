@@ -601,6 +601,12 @@ R8-main/
   - 剣: `REACH` 112 → 128・`thrustBox` の たて `p.y - 46`〜`p.y + 2`。
   - メニュー `#dp-menu` は 画面いっぱい（`.dp-side-top` / `.dp-mainpick` / `.dp-side-bot`。860px 以上は 左右2列）。灯もりの ふだに すがた（`drawCard`）。ホームの「▶ 出発する」は `DeepWorld.open()` だけ（すぐ始めない）。
 - **🕯 灯の底 👥 なかまを おこす（2026-12-06）**: たおれた なかま（`downMate()`・`RAISE_R = 70` いない）の そばで 🫙 を `RAISE_SEC = 2` 秒 長おし（`p.raiseT`・そのあいだ いやすは しない・はなすと 0 から）→ `dp_raise { to }`。サーバーは だれからでも その人へ `dp_raise { from }`（`deep-server.js`）→ `raisedBy()` で `revive()`。送ったあと 3秒は 同じ人を もう一度 おこさない（`m.raised`）。たおれた なかまの 上に 長おしの わ。
+- **🏕 いなむ～ 🧠 製造か 採取か（2026-12-06）**: `craftFirst()`（1秒に1回・`st.t` で キャッシュ）。たりない 採れる材料（`lacks()` の `RAW`）が あるとき: 作る場所の いまの 製造が 自動の順番（`q[0].auto` = 建てる・研究に いる）→ `craft` ／ 木・石・繊維・石炭の うち たりない材料 以外が 15こ 未満で 2つ以上 → `gather` ／ 1つ → `half`（`p.id % 2` の人だけ 採取）／ ほか → `craft`。`jobOf('lackA'|'lackP'|'lack')` で 見る。🔧 製造の人の `lack` は いつも 行く。かわったときに ログ（🧠）・🔧 製造の画面に `.cl-cf`。
+- **🕯 灯の底 みんなで その2・休み・軽く（2026-12-06）**:
+  - じゅんび: `dp_start` で すぐ始めず メニューへ（`net.diff`・`net.ready`・`net.left`）。`renderTeam()`（`#dp-team`・むずかしさは 部屋の もので おせない・🚪 ぬける）。ゲストは `dp_ready`、host が「みんなで 出発」で `dp_go` → みんな `start(net.diff)`。じゅんび中に host が ぬけると `dp_end` → メニューへ。
+  - なかまの 演出: 灯もりに 数（`nPar` `nMik` `nHurt` `nCtr` `nHeal` `nAtk` `nRaise`・`MATE_EV`）。`dp_me` で とどいた数が ふえたら `mateFx()`。おこす: `nRaise` と `raiseTo` が 自分の席なら `raisedBy()`（`dp_raise` が とどかなくても もどる。サーバーが 古いと `dp_raise` は すてられていた）。
+  - 休み: `DUEL_REST = 8`・`BOSS_REST = 10`。`restLeft()`（ゲストは `dp_snap` の `g.rs`）を 画面上に「⏳ つぎの 強いむしまで」。
+  - 軽く: 画面の こまかさ `devicePixelRatio` 上限 2 → 1.5。色ちがい（`filter`）と 赤く光る（`shadowBlur`）強いむしは べつの紙（`this._oc`）に かいて 1まいで のせる。弾・目・景色の きのこ・宝石の `shadowBlur` を やめた。`g.fx` は 220こまで。`dp_me` は 0.066秒ごと。
 - **🏠 ホームの透明度（2026-12-06）**: `homeSeeVal()` の はじめは 80%。
 
 ### ③-66 農園の作り直し: 転生6段・強化20こずつ・スキル6つの道・実績200・研究20こ（2026-12-04）
