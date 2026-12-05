@@ -109,8 +109,8 @@
             ['clear20', '夜明けの守り手', '夜明けに20回たどりつく', 4, G => G.clears >= 20],
             ['parry20', '受け流しの夜', '1回で20回パリィする', 2, G => G.bestParry >= 20],
             ['diff2', 'むずかしい夜明け', 'むずかしいで 夜明けに たどりつく', 3, G => G.bestDiff >= 2],
-            ['evo1', 'はじめての きわみ', '力を 1つ Lv5 にする', 2, G => G.evos >= 1],
-            ['evo20', 'きわみの灯', 'Lv5 にした力を 合わせて20', 3, G => G.evos >= 20],
+            ['elite100', '強いむしの天敵', '強いむしを合わせて100ぴきたおす', 3, G => G.elites >= 100],
+            ['boss10', 'ぬし狩り', 'ぬしを合わせて10ぴきたおす', 3, G => G.bosses >= 10],
             ['elite30', '強いむし狩り', '強いむしを合わせて30ぴきたおす', 2, G => G.elites >= 30],
             ['diff3', 'とても むずかしい夜明け', 'とても むずかしいで 夜明けに たどりつく', 4, G => G.bestDiff >= 3],
             ['diff4', '地獄の夜明け', '地獄で 夜明けに たどりつく', 4, G => G.bestDiff >= 4]
@@ -377,7 +377,7 @@
             }
         },
         deep: {
-            result(G, d) { inc(G, 'played'); inc(G, 'totalSec', d.sec || 0); inc(G, 'kills', d.kills || 0); inc(G, 'parries', d.parries || 0); inc(G, 'backs', d.backs || 0); inc(G, 'mikiri', d.mikiri || 0); inc(G, 'bosses', d.boss || 0); if (d.clear) inc(G, 'clears'); mx(G, 'bestSec', d.sec || 0); mx(G, 'bestLv', d.lv || 0); mx(G, 'bestParry', d.parries || 0); inc(G, 'evos', d.evo || 0); inc(G, 'chests', d.chests || 0); inc(G, 'elites', d.elites || 0); if (d.clear && d.diff !== undefined) mx(G, 'bestDiff', d.diff); }, // 2026-12-05 深さ → むずかしさ
+            result(G, d) { inc(G, 'played'); inc(G, 'totalSec', d.sec || 0); inc(G, 'kills', d.kills || 0); inc(G, 'parries', d.parries || 0); inc(G, 'backs', d.backs || 0); inc(G, 'mikiri', d.mikiri || 0); inc(G, 'bosses', d.boss || 0); if (d.clear) inc(G, 'clears'); mx(G, 'bestSec', d.sec || 0); mx(G, 'bestLv', d.lv || 0); mx(G, 'bestParry', d.parries || 0); inc(G, 'elites', d.elites || 0); if (d.clear && d.diff !== undefined) mx(G, 'bestDiff', d.diff); }, // 2026-12-05 深さ → むずかしさ
         },
         colony: {
             result(G, d) { if (d.night) { inc(G, 'nights'); mx(G, 'bestDays', d.days || 0); mx(G, 'maxPpl', d.ppl || 0); } if (d.over) { inc(G, 'games'); mx(G, 'bestDays', d.days || 0); } },

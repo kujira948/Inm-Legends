@@ -1,0 +1,83 @@
+// =====================================================================
+// 🕯 灯の底 みんなで（2026-12-05）: 部屋（server/lobby.js）から 2〜4人で 始める
+//   部屋を作った人（host・席0）の画面が むしを動かす。ほかの人は 自分の灯もりだけ 自分の画面で動かす
+//   サーバーは 中継するだけ（大きすぎるものは 送らない）
+//   ブラウザ → サーバー
+//     dp_me   { s }            自分の灯もりの ようす（みんなへ）
+//     dp_snap { s }            host だけ。むし・弾・場所の ようす（ほかの人へ）
+//     dp_hit  { to, foe, dmg, k } host だけ。むしの わざが その人に 当たった（その人の画面で パリィ・回避を 見る）
+//     dp_ev   { e }            host 以外。さした・ひるませた・弾を消した（host へ）
+//     dp_end  { clear }        host だけ。夜明け・みんな たおれた
+//     dp_leave {}
+//   サーバー → ブラウザ
+//     dp_start { seat, names, host, n, diff, seed } / dp_me { seat, s } / dp_snap { s } / dp_hit { foe, dmg, k } / dp_ev { seat, e } / dp_end { clear, hostLeft } / dp_left { seat }
+// =====================================================================
+const WebSocket = require('ws');
+const crypto = require('crypto');
+
+const rooms = new Map();
+const send = (ws, o) => { if (ws && ws.readyState === WebSocket.OPEN) { try { ws.send(JSON.stringify(o)); } catch (e) {} } };
+const roomOf = ws => ws.dpRoom ? rooms.get(ws.dpRoom) : null;
+const DIFF_JP = ['やさしい', 'ふつう', 'むずかしい', 'とても むずかしい', '地獄'];
+const TYPES = ['dp_me', 'dp_snap', 'dp_hit', 'dp_ev', 'dp_end', 'dp_leave'];
+
+function validate(st) {
+    const n = [2, 3, 4].includes(+st.n) ? +st.n : 2;
+    const diff = Math.max(0, Math.min(4, Math.floor(+st.diff)));
+    const d = Number.isFinite(diff) ? diff : 1;
+    return { settings: { n, diff: d }, max: n, min: 2, desc: `灯の底 ${n}人まで・${DIFF_JP[d]}` };
+}
+
+function start(people, settings) {
+    people.forEach(p => leave(p));
+    const id = 'dp' + crypto.randomBytes(4).toString('hex');
+    const room = { id, players: people.slice(), names: people.map(p => p.playerName || 'プレイヤー'), over: false, diff: settings.diff };
+    rooms.set(id, room);
+    const seed = crypto.randomInt(1, 2 ** 31 - 1);
+    room.players.forEach((p, seat) => { p.dpRoom = id; p.dpSeat = seat; send(p, { type: 'dp_start', seat, names: room.names, host: 0, n: room.players.length, diff: room.diff, seed }); });
+}
+
+function end(room, extra) {
+    if (room.over) return;
+    room.over = true;
+    room.players.forEach(p => send(p, Object.assign({ type: 'dp_end' }, extra)));
+}
+
+// 中身の大きさを しらべて、オブジェクトか 文字を そのまま わたす
+const small = (v, max) => { try { const s = typeof v === 'string' ? v : JSON.stringify(v); return s && s.length <= max ? (typeof v === 'string' ? v : JSON.parse(s)) : null; } catch (e) { return null; } };
+
+function handle(ws, data) {
+    if (!TYPES.includes(data.type)) return false;
+    if (data.type === 'dp_leave') { leave(ws); return true; }
+    const room = roomOf(ws);
+    if (!room || room.over) return true;
+    const seat = ws.dpSeat, host = seat === 0, others = o => room.players.forEach(p => { if (p && p !== ws) send(p, o); });
+    if (data.type === 'dp_me') { const s = small(data.s, 1500); if (s) others({ type: 'dp_me', seat, s }); }
+    else if (data.type === 'dp_snap' && host) { const s = small(data.s, 200000); if (s) others({ type: 'dp_snap', s }); }
+    else if (data.type === 'dp_hit' && host) {
+        const to = Math.floor(+data.to); const p = room.players[to];
+        if (p && to !== 0) send(p, { type: 'dp_hit', foe: Math.floor(+data.foe) || 0, dmg: Math.max(0, Math.min(5, Math.floor(+data.dmg) || 0)), k: String(data.k || '').slice(0, 8) });
+    }
+    else if (data.type === 'dp_ev' && !host) { const e = small(data.e, 400); if (e) send(room.players[0], { type: 'dp_ev', seat, e }); }
+    else if (data.type === 'dp_end' && host) end(room, { clear: !!data.clear });
+    return true;
+}
+
+// 抜けた・切れた: host なら 終わり。ほかの人なら その人だけ いなくなる
+function leave(ws) {
+    const room = roomOf(ws);
+    const seat = ws.dpSeat;
+    ws.dpRoom = null; ws.dpSeat = null;
+    if (!room) return;
+    if (!room.over) {
+        if (seat === 0) end(room, { clear: false, hostLeft: true });
+        else room.players.forEach(p => { if (p && p !== ws) send(p, { type: 'dp_left', seat }); });
+    }
+    room.players[seat] = null;
+    if (!room.players.some(p => p && p.dpRoom === room.id)) rooms.delete(room.id);
+}
+function onClose(ws) { leave(ws); }
+function activity(ws) { const r = roomOf(ws); return r && !r.over ? '灯の底（みんなで）' : null; }
+function isInRoom(ws) { const r = roomOf(ws); return !!(r && !r.over); }
+
+module.exports = { handle, onClose, activity, isInRoom, leave, validate, start, _rooms: rooms };

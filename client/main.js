@@ -3602,6 +3602,11 @@ function handleServerMessage(data) {
         if (window.TowerDefense && TowerDefense.onServer) TowerDefense.onServer(data);
         return;
     }
+    // 🕯 灯の底 みんなで（deep.js）
+    if (typeof data.type === 'string' && data.type.startsWith('dp_')) {
+        if (window.DeepWorld && DeepWorld.onServer) DeepWorld.onServer(data);
+        return;
+    }
     // 🀄 麻雀（mahjong.js）
     if (typeof data.type === 'string' && data.type.startsWith('mj_')) {
         if (window.Mahjong) Mahjong.onServer(data);

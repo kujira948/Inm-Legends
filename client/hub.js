@@ -125,11 +125,12 @@
             records: () => window.Colony && Colony.homeRecords ? Colony.homeRecords() : []
         },
         deep: {
-            icon: '🕯', name: '灯の底', sub: '暗い地下の国を細い剣で進む。パリィ・回避・ふいうちでたたかい、宝箱で 力を きたえる', color: '#8fb4ff',
+            icon: '🕯', name: '灯の底', sub: '暗い地下の国を細い剣で進む。パリィ・回避・ふいうちの うでだけで たたかう', color: '#8fb4ff',
             buttons: [['▶ 出発する', 'btn-gold', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.start(); } }],
                 ['📘 チュートリアル', 'btn-green', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.startTutorial(); } }],
-                ['📖 たたかい方', 'btn-blue', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openHowto(); } }]],
-            howto: '← → で動く。スペースで とぶ。K か クリックで さす。E か 右クリックで パリィ。Shift で 回避。強いむしと ぬしが 1体ずつ じゅんばんに出てきて、だんだん 強くなる。わざを ぎりぎりで よけて すぐ さすと 影返し。強いむしと ぬしの 宝箱で 力が 上がる。むずかしさは 5つから 選べる。さいごの 底の主を たおすと 夜明け。スマホは 画面のボタンで、横向きが おすすめ。',
+                ['📖 たたかい方', 'btn-blue', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openHowto(); } }],
+                ['👥 みんなで', 'btn-blue', () => window.RoomsUI && RoomsUI.openFor('deep')]],
+            howto: '← → で動く。スペースで とぶ。K か クリックで さす。E か 右クリックで パリィ。Shift で 回避。強いむしと ぬしが 1体ずつ じゅんばんに出てきて、だんだん 強くなる。わざを ぎりぎりで よけて すぐ さすと 影返し。むずかしさは 5つから 選べる。さいごの 底の主を たおすと 夜明け。スマホは 画面のボタンで、横向きが おすすめ。',
             records: () => window.DeepWorld ? DeepWorld.homeRecords() : []
         },
         block: {
@@ -312,13 +313,14 @@
     setTimeout(tidy, 500);
 
     // ---------------- 🏠 部屋の一覧（全部の世界） ----------------
-    window.GAME_ICONS = { inamu: '🥤', chess: '♟', shogi: '☗', mahjong: '🀄', reversi: '⚫', block: '🟦', king: '🏰' };
+    window.GAME_ICONS = { inamu: '🥤', chess: '♟', shogi: '☗', mahjong: '🀄', reversi: '⚫', block: '🟦', king: '🏰', deep: '🕯' };
     const ROOM_GAMES = [
         { id: 'shogi', name: '将棋', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
         { id: 'chess', name: 'チェス', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
         { id: 'mahjong', name: '麻雀', opts: [['n', [[4, '👥4'], [3, '👥3'], [2, '👥2']]], ['length', [['east', '東風'], ['south', '半荘']]]] },
         { id: 'reversi', name: 'リバーシ', opts: [] },
         { id: 'block', name: 'ブロック', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
+        { id: 'deep', name: '灯の底', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]], ['diff', [[1, 'ふつう'], [0, 'やさしい'], [2, 'むずかしい'], [3, 'とても むずかしい'], [4, '地獄']]]] },
         { id: 'king', name: 'キング', opts: [['mode', [['coop', '🤝 協力'], ['vs', '⚔ 対戦']]], ['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]], ['map', [[0, '草原の道★1'], [1, '月夜のうずまき★2'], [2, '川ぞいの村★3'], [3, '砂漠のジグザグ★4'], [4, '雪山の近道★5']]]] }
     ];
     const RoomsUI = {

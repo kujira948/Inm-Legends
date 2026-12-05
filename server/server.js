@@ -11,6 +11,7 @@ const BoardGamesServer = require('./boardgames-server'); // ♟ ☗ 将棋・チ
 const Lobby = require('./lobby'); // 🏠 部屋（作る・一覧から入る・開始）
 const MahjongServer = require('./mahjong-server'); // 🀄 麻雀
 const ExtraGamesServer = require('./extra-games-server'); // 🟦 落ちものパズル・⚫ リバーシ（オンライン）
+const DeepServer = require('./deep-server'); // 🕯 灯の底 みんなで
 const compression = require('compression'); // 送るファイルを圧縮（軽量化）
 
 const app = express();
@@ -264,14 +265,14 @@ const AdminTools = require('./admin-tools')({
 // 各プレイヤーのいまの状態（対戦中 / 対戦待ち / 待機中）
 function playerStatus(ws) {
     if (ws.roomId && rooms.has(ws.roomId)) return 'playing';
-    if (BoardGamesServer.isInBgRoom(ws) || MahjongServer.isInMjRoom(ws) || ExtraGamesServer.isInRoom(ws)) return 'playing';
+    if (BoardGamesServer.isInBgRoom(ws) || MahjongServer.isInMjRoom(ws) || ExtraGamesServer.isInRoom(ws) || DeepServer.isInRoom(ws)) return 'playing';
     if (Lobby.isInLobbyRoom(ws)) return 'waiting';
     if (matchmakingQueues.rated.includes(ws) || matchmakingQueues.unrated.includes(ws) || matchmakingQueues.event.includes(ws)) return 'waiting';
     return 'idle';
 }
 
 // いま何をしているか（一覧に出す）。サーバーが知っている対戦は先に、それ以外はブラウザから届いた presence
-const GAME_JP = { chess: 'チェス', shogi: '将棋', mahjong: '麻雀', inamu: 'いなむー', reversi: 'リバーシ', block: '落ちものパズル' };
+const GAME_JP = { chess: 'チェス', shogi: '将棋', mahjong: '麻雀', inamu: 'いなむー', reversi: 'リバーシ', block: '落ちものパズル', king: 'キング', deep: '灯の底' };
 const ACTIVITY_JP = {
     home: 'ホーム', cpu: 'いなむー CPU対戦', boss: 'ボスラッシュ', practice: '練習場', deck: 'デッキ編成', ency: '図鑑を見ている',
     'chess-menu': 'チェスの準備', 'chess-cpu': 'チェス（CPU）', 'chess-local': 'チェス（交代）',
@@ -287,6 +288,7 @@ function playerActivity(ws) {
     if (bg) return `${GAME_JP[bg.game] || bg.game}（オンライン）`;
     if (MahjongServer.isInMjRoom(ws)) return '麻雀（オンライン）';
     if (ExtraGamesServer.activity(ws)) return ExtraGamesServer.activity(ws);
+    if (DeepServer.activity(ws)) return DeepServer.activity(ws);
     const lr = ws.lobbyRoom && Lobby._rooms.get(ws.lobbyRoom);
     if (lr) return `部屋で待っている（${GAME_JP[lr.game] || lr.game}）`;
     if (matchmakingQueues.rated.includes(ws)) return 'レート戦の相手を探している';
@@ -620,6 +622,13 @@ wss.on('connection', (ws) => {
                 return;
             }
 
+            // 🕯 灯の底 みんなで
+            if (typeof data.type === 'string' && data.type.startsWith('dp_')) {
+                DeepServer.handle(ws, data);
+                if (data.type === 'dp_end' || data.type === 'dp_leave') broadcastOnlinePlayers();
+                return;
+            }
+
             // 🀄 麻雀
             if (typeof data.type === 'string' && data.type.startsWith('mj_')) {
                 MahjongServer.handle(ws, data);
@@ -817,6 +826,7 @@ wss.on('connection', (ws) => {
         BoardGamesServer.onClose(ws);
         MahjongServer.onClose(ws);
         ExtraGamesServer.onClose(ws);
+        DeepServer.onClose(ws);
         Lobby.onClose(ws);
         // 試合中に切れたときは、すぐ負けにせず30秒待つ（つなぎ直せば続きから）
         if (!startReconnectWait(ws)) leaveCurrentRoom(ws);
@@ -951,6 +961,7 @@ function leaveEverything(ws) {
     BoardGamesServer.handle(ws, { type: 'bg_leave' });
     MahjongServer.handle(ws, { type: 'mj_leave' });
     ExtraGamesServer.leave(ws);
+    DeepServer.leave(ws);
 }
 
 // 🏠 部屋で遊べるもの
@@ -971,6 +982,7 @@ Lobby.register('chess', { validate: BoardGamesServer.validateChess, resumeKey: B
 Lobby.register('shogi', { validate: BoardGamesServer.validateShogi, resumeKey: BoardGamesServer.resumeKey, start: (m, st) => { BoardGamesServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('reversi', { validate: ExtraGamesServer.validateReversi, resumeKey: () => 'reversi', start: (m, st) => { ExtraGamesServer.startReversi(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('block', { validate: ExtraGamesServer.validateBlock, start: (m, st) => { ExtraGamesServer.startBlock(m, st); broadcastOnlinePlayers(); } });
+Lobby.register('deep', { validate: DeepServer.validate, start: (m, st) => { DeepServer.start(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('king', { validate: ExtraGamesServer.validateKing, start: (m, st) => { ExtraGamesServer.startKing(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('mahjong', { validate: MahjongServer.validate, resumeKey: MahjongServer.resumeKey, start: (m, st) => { MahjongServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 
