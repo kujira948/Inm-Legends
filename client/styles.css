@@ -3211,3 +3211,10 @@ body.afk > *:not(#afk-screen) { visibility: hidden; }
 .dp-have { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; color: #cfe3ff; font-size: 0.85rem; }
 .dp-res p { text-align: center; }
 .dp-res-big { font-size: 1.2rem; font-weight: bold; color: #f0e6d0; }
+/* ⏸ いなむ～: しまう場所がいっぱいで、みんなやることがない（2026-12-05）→ 大きく知らせる */
+#cl-dialog-body.cl-stop { width: min(94vw, 560px); border: 3px solid #ffcf4a; box-shadow: 0 0 40px rgba(255, 207, 74, 0.45); animation: cl-stop-in 0.35s ease-out; }
+#cl-dialog-body.cl-stop h3 { font-size: 1.9em; margin: 4px 0 12px; color: #ffe07a; }
+#cl-dialog-body.cl-stop p { font-size: 1.12em; line-height: 1.7; }
+#cl-dialog-body.cl-stop .bg-choice button { font-size: 1.08em; padding: 10px 16px; }
+#cl-dialog-body .cl-dic { font-size: 64px; line-height: 1.1; }
+@keyframes cl-stop-in { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }

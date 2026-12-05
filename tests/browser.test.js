@@ -813,6 +813,27 @@ module.exports = async function browserTest() {
             ok(r.sousei, '農園: 創世（3段目の転生）で星の宝石がもらえ、研究は残る');
             ok(r.gold, '農園: シークレットキメラは1.6倍の速さで、ランダムな高さを横切る');
         }
+        // 🏕 いなむ～: しまう場所がいっぱい → 止まらずにほかの仕事を手伝う・本当にやることがない → 時間を止めて大きく知らせる（2026-12-05 その6）
+        {
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
+                st.t = 10; st.piles = []; st.ppl.forEach(q => { q.role = 'gather'; q.pri = { gather: 1 }; C.order(q, null); q.inv = {}; q.hp = C.maxHp(q); });
+                const fill = () => { c.inv = { stone: Colony.DATA.B.core.cap }; }; fill(); out.full = C.storeFull();
+                const p = st.ppl[0]; p.inv = { wood: 3 }; out.place = C.place('box', c.x + 2, c.y) === ''; const box = st.blds.find(b => b.type === 'box');
+                const j = C.findJob(p); out.help = !!j && j.help === true && j.k === 'deliver' && j.item === 'wood' && j.to === box.id;
+                C.remove(box); st.piles = []; p.inv = {}; st.ppl.forEach(q => C.order(q, null));
+                C.speed = 2; C.step(1); out.wait = C.speed === 2 && C.el.dialog.hidden;
+                C.step(3); out.stop = C.speed === 0 && !C.el.dialog.hidden && C.el.dbody.classList.contains('cl-stop') && C.el.dbody.textContent.includes('時間を止めました') && !!C.el.dbody.querySelector('.cl-dic');
+                const btn = t => [...C.el.dbody.querySelectorAll('button')].find(b => b.textContent.includes(t));
+                btn('つづける').click(); C.step(5); out.once = C.speed === 2 && C.el.dialog.hidden;
+                c.inv = {}; C.step(0.3); out.reset = !C._fullStop; fill(); st.ppl.forEach(q => { C.order(q, null); q.inv = {}; }); C.step(4); out.again = C.speed === 0 && !C.el.dialog.hidden;
+                btn('売りに行く').click(); out.sell = C.tab === 'store' && C.speed === 2 && C.el.dialog.hidden;
+                C.dialog('x', '', [['ok', () => {}]]); out.plain = !C.el.dbody.classList.contains('cl-stop'); C.el.dialog.hidden = true;
+                C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            const o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.full && o.place && o.help, '🏕 いなむ～: しまう場所がいっぱいでとれない人は、止まらずにほかの仕事を手伝う（持っているものを建てる場所へ運ぶ など） ' + r);
+            ok(o.wait && o.stop && o.once && o.reset && o.again && o.sell && o.plain, '🏕 いなむ～: 本当にやることがないと、時間を止めて大きく知らせる（1回だけ・あいたらもとにもどる） ' + r);
+        }
         // 🕯 灯の底（2026-12-05 その5）: ふいうち・パリィ・回避・たましいで Lv アップ・ひらく・記録
         {
             const r = await A(`(() => { try { const W = DeepWorld, out = {}; const keep = localStorage.getItem('inamu_deep'), prevHub = Hub.current; localStorage.removeItem('inamu_deep'); W._d = null;

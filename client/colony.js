@@ -175,6 +175,8 @@
     const NAMES = ['コメ太', 'イネ子', 'もみじ', 'あわ吉', 'ソーダ', 'ラムネ', 'こむぎ', 'ぬか助', 'はるか', 'ひえ丸', 'きびこ', 'たけし', 'みのり', 'あおば', 'つくし', 'わら太', 'すずな', 'なずな', 'ごろう', 'さくら', 'かえで', 'ゆず', 'まめ', 'くるみ', 'しじみ', 'たまき', 'ふうか', 'りく'];
     const KIND = 'colony';
     // 役わりごとの仕事の順番（need: 足りない材料をとる）
+    // 🤝 自分の役わりにやることがないとき（しまう場所がいっぱい など）に手伝う仕事（2026-12-05）
+    const HELP = ['deliver', 'build', 'repair', 'craft', 'research', 'take', 'pickup'];
     const ORDER = { auto: ['equip', 'deliver', 'build', 'repair', 'craft', 'research', 'pickup', 'take', 'need'], gather: ['equip', 'gather'], mine: ['equip', 'mine'], build: ['equip', 'deliverB', 'build', 'repair', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] };
     const FIGHT = [['hunt', '🎯 一番近い敵をねらう'], ['near', '🛡 近くに来た敵だけ'], ['none', '🏃 戦わない']];
     const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('ui', k, Object.assign({ gap: 60 }, o || {})); } catch (e) {} };
@@ -482,6 +484,7 @@
             // 製造: 次に作るものを決める（できたものが8こたまったら止まる）
             for (const b of st.blds) if (B[b.type].prod && b.done && !b.up && !b.batch && b.q && b.q.length && sum(b.out) < 8) { const q = b.q[0], r = RC.find(x => x.id === q.r); if (r && (!r.need || this.done(r.need))) b.batch = { r: q.r, got: {}, prog: 0 }; else b.q.shift(); }
             for (const p of st.ppl) this.person(p, dt);
+            this.idleCheck(dt);
             this.separate(dt);
             for (const m of st.mons) this.monster(m, dt);
             st.mons = st.mons.filter(m => m.hp > 0 || (this.kill(m), false));
@@ -627,7 +630,31 @@
             if (levels.some(lv => lv.some(r => ORDER[r] && ORDER[r].includes('need')))) { const j = this.jobOf('need', p); if (j) return j; }
             // 🌙 夜にひまな人は、コアに近づいた敵と戦う（「戦わない」の人はのぞく）
             if (this.isNight() && st.mons.length && p.eq.weapon && (p.fight || 'near') !== 'none') { const g = this.guardJob(p); if (g.k === 'fight') return Object.assign(g, { def: true }); }
+            // 🤝 自分の役わりにやることがない（しまう場所がいっぱいで とれない など）→ 止まらずに、ほかの仕事を手伝う（2026-12-05）
+            //   持っているものを建てる場所へ運ぶ・建てる・なおす・作る・研究する・できたものや落ちているものを拾う（しまえるときだけ）
+            if (!(this.isNight() && st.mons.length)) for (const k of HELP) { const j = this.jobOf(k, p); if (j) return Object.assign(j, { help: true }); }
             return null;
+        },
+        // ⏸ しまう場所がいっぱいで、だれもやることがない（3秒）→ 時間を止めて、大きく知らせる（2026-12-05）
+        //   1回止めたら、しまう場所があくまで もう止めない（this._fullStop）。夜に敵がいるあいだは見ない
+        storeFull() { return !this.stores().some(b => this.free(b) > 0 && this.access(b).size); },
+        idleCheck(dt) {
+            const st = this.st;
+            if (!this.storeFull()) { this._fullStop = false; this._idleT = 0; return; }
+            if (this._fullStop || (this.isNight() && st.mons.length)) { this._idleT = 0; return; }
+            const live = st.ppl.filter(p => !p.down);
+            const idle = live.length > 0 && live.every(p => (!p.cmd || p.cmd.k === 'hold') && !p.sleeping && !p.job && !(p.path && p.path.length));
+            this._idleT = idle ? (this._idleT || 0) + dt : 0;
+            if (this._idleT >= 3) { this._fullStop = true; this._idleT = 0; this.fullStop(); }
+        },
+        fullStop() {
+            const sp = this.speed || 1, go = () => this.setSpeed(sp);
+            this.setSpeed(0); snd('error', { gap: 0 });
+            this.log('⏸ しまう場所がいっぱいで、みんな やることがないので、時間を止めた');
+            this.dialog('⏸ 時間を止めました', '📦 しまう場所（コア・収納箱）がいっぱいで、みんな やることがなくなりました。\n\n・📦「倉庫・売る」で アイテムを売る\n・🔨「建てる」→「🧰 しまう」で 収納箱を建てる\n・🔧 製造・🧪 研究で アイテムを使う', [
+                ['📦 売りに行く', () => { this.tab = 'store'; this.sel = null; this.setTool(null); go(); this.renderAll(); }],
+                ['🔨 収納箱を建てる', () => { this.tab = 'build'; this.bcat = 'store'; this.sel = null; go(); this.renderAll(); }],
+                ['▶ つづける', go]], 'cl-stop', '📦');
         },
         // 🛏 休憩: 寝床があれば寝床へ（早く回復）、なければその場で（ゆっくり）
         restJob(p) { const b = p.bed && this.bmap.get(p.bed); return { k: 'sleep', b: b && b.done ? b.id : 0 }; },
@@ -1804,8 +1831,9 @@
             if (b.type === 'lab') { const x = mk('button', '', '🧪 研究を見る'); x.onclick = () => { this.tab = 'lab'; this.sel = null; this.renderAll(); }; row.appendChild(x); }
             P.appendChild(row);
         },
-        dialog(title, text, buttons) {
-            const body = this.el.dbody; body.innerHTML = '';
+        dialog(title, text, buttons, cls, icon) {
+            const body = this.el.dbody; body.innerHTML = ''; body.className = 'bg-panel' + (cls ? ' ' + cls : '');
+            if (icon) body.append(mk('div', 'cl-dic', icon));
             body.append(mk('h3', '', title)); if (text) { const p = mk('p', '', text); p.style.whiteSpace = 'pre-line'; p.style.textAlign = 'left'; body.appendChild(p); }
             const row = mk('div', 'bg-choice'); buttons.forEach(([t, fn]) => { const b = mk('button', '', t); b.onclick = () => { this.el.dialog.hidden = true; fn(); }; row.appendChild(b); }); body.appendChild(row);
             this.el.dialog.hidden = false;

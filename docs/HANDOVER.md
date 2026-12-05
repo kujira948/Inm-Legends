@@ -472,6 +472,10 @@ R8-main/
   - Meta: `Meta.emit('deep', 'result', { sec, kills, lv, clear, boss, parries, backs, mikiri })`・`'unlock'`。実績20こ（`ACH_NEW.deep`）・デイリー dp_play / dp_parry・ウィークリー w_dp_boss・点 = 遊んだ分/60 + 夜明け×10 + ぬし×3（ジャンル other・サーバー `SCORE_GENRES.deep`）。ホームは「🌍 ほかの世界」。
   - 見える広さは `layout()`: 横 560〜800（世界の単位）。テスト「灯の底（2026-12-05 その5）」。
 
+- **🏕 いなむ～ しまう場所がいっぱいのとき（2026-12-05・colony.js）**: `findJob` で自分の役わり（と need・夜の戦い）に仕事がなければ、`HELP`（deliver・build・repair・craft・research・take・pickup）を順に見て手伝う（`job.help = true`・夜に敵がいるときはしない）。持っているものは建てる場所へ運べる。
+  - `idleCheck(dt)`（`update` の中）: `storeFull()`（あいている・となりに立てるしまう場所がない）で、たおれていない人が全員ひま（指示なし か 📍 待つ・休憩していない・仕事も道もない）が3秒続くと `fullStop()` → 時間を止めて（`setSpeed(0)`）大きなお知らせ（`dialog(..., 'cl-stop', '📦')`・📦 売りに行く／🔨 収納箱を建てる／▶ つづける・どれも前の速さにもどす）。1回止めたら、しまう場所があくまで止めない（`_fullStop`）。夜に敵がいるあいだは見ない。
+  - `dialog(title, text, buttons, cls, icon)` に cls・icon を足した（ふつうのお知らせは今までどおり）。テスト「（2026-12-05 その6）」。
+
 ### ③-66 農園の作り直し: 転生6段・強化20こずつ・スキル6つの道・実績200・研究20こ（2026-12-04）
 - **転生の強化**（idle.js の `LAYERS`・`ORDER = S E G U D L`）: 6つの段に20こずつ。どれも何回でも買える（値段 `ceil(base × gr^Lv)`・`buyLay('S:sd_sun')`）。前の 種もみの木・大樹・黄金の木・星の木・宇宙の木・無限強化（`perks` `eperks` `sperks` `uperks` と前の `infS`〜`infU`）はなくした。
   - 力は種類（`k`）ごとに全部の段をまとめる（`eff(k)`・`effT()` にためておく。Lv を変えたら `bump()`）。かけ算 `Π(1+v×Lv)`・たし算 `Σ v×Lv`（`FLAT`）・のこす `1−Π(1−v)^Lv`（`keepS` など）。チャレンジの `perksOff`/`eperksOff` は S/E の段を入れない（`layerOff`）。
