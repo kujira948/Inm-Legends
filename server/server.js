@@ -122,7 +122,7 @@ function weekId(t = Date.now()) { const d = new Date(t + 9 * 3600 * 1000); const
 //   2026-12-01: 「ほかのゲーム」をブロック・リズムに分けた（点はゲームごとに持っているので、計算は変わらない）
 //   🙈 ランキングに出さない人: 権限のある人（管理者・副管理者・モデレーター）・テストアカウント。管理者が人ごとに「出す・出さない」を決められる（d.rankShow）
 const SCORE_VER = 2;
-const SCORE_GENRES = { inamu: ['king', 'farm', 'colony'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'], deep: ['deep'] }; // 🥤 いなむーレジェンズは遊べなくした（2026-12-02）。前の点は dropInamu で引く
+const SCORE_GENRES = { inamu: ['king', 'farm', 'colony', 'deep'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'] }; // 🕯 灯の底は いなむー系（2026-12-05） // 🥤 いなむーレジェンズは遊べなくした（2026-12-02）。前の点は dropInamu で引く
 const RANK_KINDS = ['all'].concat(Object.keys(SCORE_GENRES).map(g => 'g:' + g));
 function rankHidden(t, d) {
     if (!d) return true;

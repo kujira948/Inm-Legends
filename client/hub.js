@@ -44,9 +44,9 @@
 
     const GENRES = [
         // 🥤 いなむーレジェンズは重いので遊べなくした（2026-12-02）。GAMES.inamu・記録・コードはデータとして残す（hidden）
-        { name: '🏰 いなむー系', items: ['king', 'farm', 'colony'] },
+        { name: '🏰 いなむー系', items: ['king', 'farm', 'colony', 'deep'] }, // 🕯 灯の底も いなむー系（2026-12-05）
         { name: '🎲 テーブルの世界', items: ['shogi', 'chess', 'mahjong', 'reversi'] },
-        { name: '🌍 ほかの世界', items: ['block', 'rhythm', 'deep'] }
+        { name: '🌍 ほかの世界', items: ['block', 'rhythm'] }
     ];
     const GAMES = {
         inamu: { hidden: true,

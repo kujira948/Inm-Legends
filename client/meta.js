@@ -24,9 +24,9 @@
     const starOf = a => (/^farm:/.test(a.key) ? FARM_STARS : TIER_STARS)[a.tier];
     const TIER_SCORE = [0, 10, 30, 80, 200];
     const SCORE_VER = 2; // 点の計算を変えたら上げる（サーバーは前の版の点を0にもどす）
-    const GENRE_GAMES = { inamu: ['king', 'farm', 'colony'], table: ['shogi', 'chess', 'mahjong', 'reversi'], other: ['block', 'rhythm', 'deep'] }; // 🥤 いなむーレジェンズは遊べなくした（2026-12-02・記録は残す）
+    const GENRE_GAMES = { inamu: ['king', 'farm', 'colony', 'deep'], table: ['shogi', 'chess', 'mahjong', 'reversi'], other: ['block', 'rhythm'] }; // 🕯 灯の底は いなむー系（2026-12-05） // 🥤 いなむーレジェンズは遊べなくした（2026-12-02・記録は残す）
     const GAME_NAMES = { inamu: '🥤 いなむーレジェンズ', king: '🏰 キングディフェンス', farm: '🌾 いなむー農園', colony: '🏕 いなむ～', shogi: '☗ 将棋', chess: '♟ チェス', mahjong: '🀄 麻雀', reversi: '⚫ リバーシ', block: '🟦 ブロック', rhythm: '🎵 リズム' , deep: '🕯 灯の底' };
-    const GAME_ORDER = ['king', 'farm', 'colony', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm', 'deep'];
+    const GAME_ORDER = ['king', 'farm', 'colony', 'deep', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'];
     const jstDate = (t) => new Date((t || Date.now()) + 9 * 3600 * 1000);
     const today = () => jstDate().toISOString().slice(0, 10);
     // 週（月曜はじまり・日本時間）
@@ -108,7 +108,12 @@
             ['lv20', 'Lv20', '1回で Lv20 になる', 2, G => G.bestLv >= 20],
             ['lv40', 'Lv40', '1回で Lv40 になる', 3, G => G.bestLv >= 40],
             ['parry20', '受け流しの夜', '1回で20回パリィする', 2, G => G.bestParry >= 20],
-            ['unlockAll', 'すべての灯', '🔓 ひらく の武器・力を全部ひらく', 4, G => G.unlockAll]
+            ['unlockAll', 'すべての灯', '🔓 ひらく の武器・力を全部ひらく', 4, G => G.unlockAll],
+            ['evo1', 'はじめての進化', '🎁 宝箱で武器を進化させる', 2, G => G.evos >= 1],
+            ['evo20', '進化の灯', '武器の進化を合わせて20回', 3, G => G.evos >= 20],
+            ['elite30', '光るむし狩り', '光るむしを合わせて30ぴきたおす', 2, G => G.elites >= 30],
+            ['depth3', '深い底へ', '深さ3で夜明けにたどりつく', 4, G => G.bestDepth >= 3],
+            ['chars', '三人の灯もり', '灯もりを全員ひらく', 3, G => G.allChars]
         ],
         // 🏕 いなむ～（2026-12-02）: bestDays は1つのマップで守りきった夜の多さ。ほかは1つのマップでの数（いちばん多いとき）
         colony: [
@@ -372,8 +377,8 @@
             }
         },
         deep: {
-            result(G, d) { inc(G, 'played'); inc(G, 'totalSec', d.sec || 0); inc(G, 'kills', d.kills || 0); inc(G, 'parries', d.parries || 0); inc(G, 'backs', d.backs || 0); inc(G, 'mikiri', d.mikiri || 0); inc(G, 'bosses', d.boss || 0); if (d.clear) inc(G, 'clears'); mx(G, 'bestSec', d.sec || 0); mx(G, 'bestLv', d.lv || 0); mx(G, 'bestParry', d.parries || 0); },
-            unlock(G, d) { if (d.all) G.unlockAll = 1; }
+            result(G, d) { inc(G, 'played'); inc(G, 'totalSec', d.sec || 0); inc(G, 'kills', d.kills || 0); inc(G, 'parries', d.parries || 0); inc(G, 'backs', d.backs || 0); inc(G, 'mikiri', d.mikiri || 0); inc(G, 'bosses', d.boss || 0); if (d.clear) inc(G, 'clears'); mx(G, 'bestSec', d.sec || 0); mx(G, 'bestLv', d.lv || 0); mx(G, 'bestParry', d.parries || 0); inc(G, 'evos', d.evo || 0); inc(G, 'chests', d.chests || 0); inc(G, 'elites', d.elites || 0); if (d.clear) mx(G, 'bestDepth', d.depth || 0); },
+            unlock(G, d) { if (d.all) G.unlockAll = 1; if (d.chars) G.allChars = 1; }
         },
         colony: {
             result(G, d) { if (d.night) { inc(G, 'nights'); mx(G, 'bestDays', d.days || 0); mx(G, 'maxPpl', d.ppl || 0); } if (d.over) { inc(G, 'games'); mx(G, 'bestDays', d.days || 0); } },

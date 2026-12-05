@@ -469,7 +469,7 @@ R8-main/
   - 敵 `FOES`（`r` = 大きさ。`addFoe` で入れる）: はいむし・とびむし・やりむし（かまえ→つき→すき）・はねむし（弾）・こうらむし・大あごの番人（5分・`boss1`）・底の主（10分・`boss2`・たおすと夜明け＝クリア）。強さは時間でふえる。
   - たましい（`g.gems`）→ `needXp(lv)` で Lv アップ → `choices()` 3つから1つ（武器4つ・力4つまで・Lv5まで・ひらいたものだけ。全部いっぱいなら「灯をともす／灯のかけら」）。武器 `WEAPONS`（めぐる灯・影の針・地走り・光の輪・はね返る刃・星の雨）・力 `PASSIVES`（8つ）。
   - 終わると `embersOf` の「灯のかけら」を持ち帰る → 🔓 ひらく（`openUnlock`）で武器・力をひらく／`PERMS`（灯・剣・たましい集め）でずっと強く。記録 `localStorage.inamu_deep`（account.js の SYNC に入れた）。
-  - Meta: `Meta.emit('deep', 'result', { sec, kills, lv, clear, boss, parries, backs, mikiri })`・`'unlock'`。実績20こ（`ACH_NEW.deep`）・デイリー dp_play / dp_parry・ウィークリー w_dp_boss・点 = 遊んだ分/60 + 夜明け×10 + ぬし×3（ジャンル other・サーバー `SCORE_GENRES.deep`）。ホームは「🌍 ほかの世界」。
+  - Meta: `Meta.emit('deep', 'result', { sec, kills, lv, clear, boss, parries, backs, mikiri })`・`'unlock'`。実績20こ（`ACH_NEW.deep`）・デイリー dp_play / dp_parry・ウィークリー w_dp_boss・点 = 遊んだ分/60 + 夜明け×10 + ぬし×3（ジャンル inamu・サーバー `SCORE_GENRES.inamu`）。ホームは「いなむー系」。
   - 見える広さは `layout()`: 横 560〜800（世界の単位）。テスト「灯の底（2026-12-05 その5）」。
 
 - **🏕 いなむ～ しまう場所がいっぱいのとき（2026-12-05・colony.js）**: `findJob` で自分の役わり（と need・夜の戦い）に仕事がなければ、`HELP`（deliver・build・repair・craft・research・take・pickup）を順に見て手伝う（`job.help = true`・夜に敵がいるときはしない）。持っているものは建てる場所へ運べる。
@@ -481,6 +481,19 @@ R8-main/
   - 建物: `paintB(c, t)` で 1マス 64px（SP）の絵を1回だけ描いて `CL.bSpr(t)` にとっておく（`ART` にある種類）。座標は1マス = 24。ななめ上から見た形（`block`: 上の面と前の面）。動くもの（コアの石・かがり火の火・街灯の光・泉の水・かまどの火・ゲージ・⚠・作っている印）は `drawB` で毎回。`ART` にない種類は前の四角と絵文字。
   - 人（`drawP`）: ズボンとくつ・うで（歩くとふる）・服のかげ（`shadeC`）とえり・ベルトの金具・耳・かみのつや・目の光・せなかの袋（持っている数で大きく）・道具の形（斧・つるはし・金づち・剣）。
   - 🐛 画面のループの最初の時間がマイナスになることがあり、`b.hitT` がふえて、止めているときに建物が赤く光ったままだった → `rdt` を0より小さくしない。
+
+- **🕯 灯の底の作りこみ（2026-12-05・deep.js）**: 「いなむー系に入れて・キャラにアニメーション・デザインやしくみを作りこんで」と言われた。
+  - ジャンル: `GENRE_GAMES.inamu` / `GAME_ORDER`（colony のあと）/ hub.js の いなむー系 / サーバー `SCORE_GENRES.inamu` に入れた。ランキングの「g:deep」タブはやめた（タブは5つ）。
+  - 灯もりの絵 `drawKnight(c, p, CH)`: ポーズ（idle 息・run 足を交互・jump/fall・atk 引いて→つく・charge ふるえて剣先が光る・lunge・parry 剣を立てて弧・dodge 低く・heal ひざをついてランタンを持つ・hurt のけぞる）。見た目だけの動きは `stepCosmetic(p, dt, ax)`: つぶれ/のび（`sq`・着地/ジャンプ）・腰のランタンのふりこ（`lampA`）・マント（`p.cape` 5点・1つの間は7まで）・まばたき。メニューの `#dp-hero` にも立っている。
+  - むしの絵 `drawFoe`: 種類ごと（はいむしは節が波打つ・とびむしはしゃがんでとぶ・やりむしは かまえ/つき/へたる・はねむしは羽ばたいて うつ前におなかが光る・こうらむしは体を上げる・番人は6本足とあご・底の主はぼろの衣とお面と回る光）。`e.sq` 当たると つぶれる・たおれると `g.dead` で回って消える。
+  - 場所 `AREAS`（時間: 苔の洞 0・結晶の坑 200秒・灰の都 400秒）: 色・奥の岩/結晶/塔・つらら・天井の根・光のすじ・ただよう光・地面のもの（光るきのこ/結晶/こわれた柱とランタン）。景色は `makeBg(i)` で1回だけ作って `drawScene` で描く。かわるときは8秒かけて重ねる・名前を出す（`g.areaT`）。
+  - 灯もり `CHARS`（akari・kage 120・tate 120。`d.chars` / `d.char`）: はじめの武器（ひらいていなくても持てる・そのまま Lv も上がる）・灯・速さ・ふいうち・パリィ。
+  - 🧬 進化 `EVOS`（武器 Lv5 ＋ need の力 → 🎁 宝箱 `openChest`）: ☀ 大いなる灯・🌧 影の雨・⛰ 大地割り・💫 聖なる輪（おそくする `slowT`）・🌪 嵐の刃（回りつづける）・☄ 流星群。`g.evo[id]`。宝箱は進化できなければ 1〜3こ強くなる（なければ かけら +15）。
+  - 光るむし（`makeElite`: 体力×5・大きさ×1.35・金色）は 60秒から75秒ごと。光るむしと ぬしは宝箱を落とす。
+  - 🫙 灯の油 `p.oil`（さす +10・ふいうち +18・パリィ +20・`PERMS.oil` で ×1.2ずつ）: V / Q をおしつづける（立ち止まって `HEAL_SEC` 0.9秒）で 33 使って灯 +1。⚡ 溜め突き: さすを `CHARGE_SEC` 0.45秒おしつづけてはなす → `lungeT` 0.17秒 前へとびこむ・×2.5・こうらも通る（`strike(e, base, lunge)`）。
+  - 🎲 Lv アップの ふりなおし 2回（`g.rerolls`）。進化のかぎになる力・Lv5 で進化できる武器のカードは金色（`.key`）。
+  - 🕳 深さ（`d.depth` / `d.maxDepth`・5まで）: 夜明けで次がひらく。むしの体力 +35%・出る間 −6%・かけら +30%（1つごと）。
+  - Meta: result に evo・chests・elites・depth・char を足した → REDUCE で evos・chests・elites・bestDepth（夜明けのときだけ）・unlock の chars → allChars。実績 +5（evo1・evo20・elite30・depth3・chars）で25こ。テスト「（2026-12-05 その7）」。
 
 ### ③-66 農園の作り直し: 転生6段・強化20こずつ・スキル6つの道・実績200・研究20こ（2026-12-04）
 - **転生の強化**（idle.js の `LAYERS`・`ORDER = S E G U D L`）: 6つの段に20こずつ。どれも何回でも買える（値段 `ceil(base × gr^Lv)`・`buyLay('S:sd_sun')`）。前の 種もみの木・大樹・黄金の木・星の木・宇宙の木・無限強化（`perks` `eperks` `sperks` `uperks` と前の `infS`〜`infU`）はなくした。
