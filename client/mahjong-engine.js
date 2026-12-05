@@ -423,6 +423,17 @@
             red: all.filter(t => isRedTile(t, G.rules)).length, kita: H.kita[s].length, kitaKinds, n: G.n
         });
     }
+    // 🀄 待ちごとに、ロン・ツモで上がれるか（役があるか）（2026-12-05: 役のない待ちも「待ち」と出ていて、ツモっても上がれないのがわからなかった）
+    function waitInfo(G, s) {
+        const H = G.H, out = [];
+        for (const k of handWaits(G, s)) {
+            const fake = k * 4 + 3; // 赤ではない牌
+            const ron = !!evalWin(G, s, fake, { tsumo: false });
+            H.hands[s].push(fake); let tsumo = false; try { tsumo = !!evalWin(G, s, fake, { tsumo: true }); } finally { H.hands[s].pop(); }
+            out.push({ k, ron, tsumo });
+        }
+        return out;
+    }
     function isFuriten(G, s) {
         const H = G.H;
         if (H.furitenTemp[s] || H.furitenRiichi[s]) return true;
@@ -823,7 +834,10 @@
             result: H.result ? JSON.parse(JSON.stringify(H.result)) : null,
             over: G.over, final: G.final ? JSON.parse(JSON.stringify(G.final)) : null,
             furiten: !H.result && H.hands[seat].length % 3 === 1 && handWaits(G, seat).length > 0 && isFuriten(G, seat),
-            myWaits: H.result ? [] : (H.hands[seat].length % 3 === 1 ? handWaits(G, seat) : [])
+            myWaits: H.result ? [] : (H.hands[seat].length % 3 === 1 ? handWaits(G, seat) : []),
+            waitInfo: H.result || H.hands[seat].length % 3 !== 1 ? [] : waitInfo(G, seat),
+            // そろったのに役がない（ツモれない）
+            noYaku: !H.result && H.turn === seat && H.drawn !== null && H.hands[seat].length % 3 === 2 && shanten(countsOf(H.hands[seat]), meldCount(H, seat)) === -1 && !(H.need[seat] && H.need[seat].tsumo)
         };
     }
 

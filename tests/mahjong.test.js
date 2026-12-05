@@ -73,6 +73,18 @@ module.exports = function mahjongTest() {
 
     // CPUどうしで打つ（2・3・4人、強さいろいろ）＋ときどきランダムに鳴く人
     let games = 0, hands = 0, bad = 0, calls = 0, wins = 0, draws = 0, riichis = 0, kans = 0, kitas = 0;
+    // 🀄 フリテンでもツモは上がれる・役のない待ちは「役なし」と出る・そろっても役がないと noYaku（2026-12-05）
+    {
+        const G = M.newGame({ n: 4 }), H = G.H, s = G.dealer;
+        H.hands[s] = tiles('123p456p789s11z78m'); H.discards[s] = [{ t: tiles('9m')[0] }]; H.firstGo = false;
+        H.hands[s].push(5 * 4 + 1); H.drawn = 5 * 4 + 1; H.turn = s; M._refresh(G);
+        ok(M.view(G, s).options.tsumo === true, '麻雀: フリテンでも、待ちの牌をツモれば上がれる（鳴いていない手）');
+        H.hands[s] = tiles('456p789s11z78m'); H.melds[s] = [{ type: 'chi', tiles: tiles('123p'), from: 3, called: tiles('1p')[0] }];
+        H.hands[s].push(5 * 4 + 1); H.drawn = 5 * 4 + 1; M._refresh(G);
+        const v = M.view(G, s); ok(v.options.tsumo === false && v.noYaku === true, '麻雀: 鳴いて役がない手は、そろってもツモれない（noYaku で知らせる）');
+        H.hands[s].pop(); H.drawn = null; const w = M.view(G, s).waitInfo;
+        ok(w.length === 2 && w.every(x => !x.ron && !x.tsumo), '麻雀: 待ちごとに、役があるか（ロン・ツモ）がわかる');
+    }
     const started = Date.now();
     const seed = s => () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
     for (const n of [4, 3, 2]) {

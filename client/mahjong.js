@@ -591,7 +591,13 @@
                 if (o.kita) btn('抜き', '', () => this.send({ type: 'kita' }));
                 if (o.kyuushu) btn('九種九牌（流す）', 'mj-pass', () => this.send({ type: 'kyuushu' }));
             }
-            if (!hidden && v.myWaits && v.myWaits.length) msg += `　待ち: ${v.myWaits.map(k => M.KIND_NAME[k]).join('・')}` + (v.furiten ? '（フリテン）' : '');
+            // 待ち: 役がない待ちは「役なし」、ツモでしか役がつかない待ちは「ツモだけ」。フリテンはロンだけできない（ツモはできる）
+            if (!hidden && v.myWaits && v.myWaits.length) {
+                const info = v.waitInfo && v.waitInfo.length ? v.waitInfo : v.myWaits.map(k => ({ k, ron: true, tsumo: true }));
+                msg += `　待ち: ${info.map(w => M.KIND_NAME[w.k] + (!w.ron && !w.tsumo ? '（役なし）' : !w.ron && !v.furiten ? '（ツモだけ）' : '')).join('・')}`
+                    + (v.furiten ? '（フリテン: ロンはできない・ツモはできる）' : '') + (info.every(w => !w.ron && !w.tsumo) ? '　⚠ 役がないので、そろっても上がれない' : '');
+            }
+            if (!hidden && v.noYaku) msg += '　⚠ 形はそろったけど、役がないので上がれない';
             if (this.deadline) msg += `　⏱${Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000))}`;
             this.say(msg);
         },
