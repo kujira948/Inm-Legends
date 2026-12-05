@@ -130,7 +130,7 @@
                 ['📘 練習', 'btn-green', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.startTutorial(); } }],
                 ['🔓 ひらく', 'btn-purple', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openUnlock(); } }],
                 ['📖 たたかい方', 'btn-blue', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openHowto(); } }]],
-            howto: '← → で動く。スペースで とぶ。K か クリックで さす。E か 右クリックで パリィ。Shift で 回避。強いむしが 1体ずつ出てきて、たおすたびに 強くなる。わざを ぎりぎりで よけて すぐ さすと 影返し。たましいで Lv が上がり、武器や力を選べる。10分で来る 底の主を たおすと 夜明け。スマホは 画面のボタンで、横向きが おすすめ。',
+            howto: '← → で動く。スペースで とぶ。K か クリックで さす。E か 右クリックで パリィ。Shift で 回避。強いむしと ぬしが 1体ずつ じゅんばんに出てきて、だんだん 強くなる。わざを ぎりぎりで よけて すぐ さすと 影返し。たましいで Lv が上がり、武器や力を選べる。さいごの 底の主を たおすと 夜明け。スマホは 画面のボタンで、横向きが おすすめ。',
             records: () => window.DeepWorld ? DeepWorld.homeRecords() : []
         },
         block: {

@@ -900,7 +900,7 @@ module.exports = async function browserTest() {
                 // 🎁 光るむし → たおすと宝箱
                 const el = W.makeElite(W.addFoe('hop', p.x + 300)); g.foes = [el]; out.eliteHp = el.elite && el.max >= 5 * 28; W.killFoe(el); out.eliteBox = g.boxes.length === 1 && g.eliteKills === 1 && g.dead.length >= 1;
                 // 🗺 場所が変わる
-                g.boxes = []; g.t = 199.99; W.update(0.02); out.area = g.areaI === 1 && g.areaT > 0; g.t = 400; W.update(0.02); out.area2 = g.areaI === 2;
+                g.boxes = []; g.stageArea = 1; W.update(0.02); out.area = g.areaI === 1 && g.areaT > 0; g.stageArea = 2; W.update(0.02); out.area2 = g.areaI === 2;
                 // 🎨 体の動き（マント・腰の灯）・絵がこわれない
                 out.cape = Array.isArray(p.cape) && p.cape.length === 5 && Number.isFinite(p.cape[4].x); g.foes = ['crawl','hop','lance','wing','shell','boss1','boss2'].map((t, i) => W.addFoe(t, p.x - 200 + i * 60)); g.foes[2].st = 'act'; g.foes[3].st = 'wind'; g.foes[6].st = 'slash';
                 for (const k of [{}, { dodgeT: 0.1 }, { healT: 0.3 }, { parryT: 0.1 }, { atkT: 0.1 }, { charge: 0.5 }, { lungeT: 0.1 }, { hurtT: 0.3 }, { onGround: false, vy: -100 }]) { Object.assign(p, { dodgeT: 0, healT: 0, parryT: 0, atkT: 0, charge: 0, lungeT: 0, hurtT: 0, onGround: true, vy: 0 }, k); W.draw(); }
@@ -1008,24 +1008,25 @@ module.exports = async function browserTest() {
                 out.counter = (p.x - e.x) * e.face < 0 && ehp - e.hp >= 100 && e.stun > 0 && !e.mv && g.counters === 1 && p.ctrT > 0 && g.fx.some(f => f.k === 'streak');
                 p.atkBuf = 0.2; p.atkCD = 0; p.mikiri = 0; W.updatePlayer(0.016); out.noCounter = g.counters === 1 && p.atkT > 0;
                 // たおすと 宝箱・ゆっくり・次まで少し休む
-                const bx = g.boxes.length; e.hp = 1; e.stun = 0; W.strike(e, 50); out.kill = e.dead && g.boxes.length === bx + 1 && g.eliteKills === 1 && g.slowT > 0 && g.duelRest === 3.5 && g.fx.some(f => f.k === 'shard');
+                const bx = g.boxes.length; e.hp = 1; e.stun = 0; W.strike(e, 50); out.kill = e.dead && g.boxes.length === bx + 1 && g.eliteKills === 1 && g.slowT > 0 && g.duelRest === 3 && g.fx.some(f => f.k === 'shard');
                 W.updateFoes(0.016); W.draw();
                 // ぬしは 強いむしを たおしてから
-                g.foes = []; g.t = D.BOSS1_AT + 1; g.boss1 = false; W.spawnDuel(); W.spawn(0.1); out.bossWait = !g.boss1 && !g.foes.some(f => f.t === 'boss1');
-                g.foes = []; W.spawn(0.1); out.bossCome = g.boss1 && g.foes.some(f => f.t === 'boss1');
+                const LD = W.makeLadder(); out.ladder = LD.length === D.LADDER_N && LD.length >= 12 && LD[3].t === 'boss1' && LD[LD.length - 1].t === 'boss2' && new Set(LD.map(x => x.t)).size === LD.length;
+                g.foes = []; g.ladder = LD; g.stage = 3; g.stageArea = 0; g.duelRest = 0; W.spawnDuel('mantis'); W.spawn(0.1); out.bossWait = g.stage === 3 && !g.boss1 && !g.foes.some(f => f.t === 'boss1');
+                g.foes = []; W.spawn(0.1); out.bossCome = g.boss1 && g.foes.some(f => f.t === 'boss1') && g.stage === 4;
                 // 3しゅるいが こわれずに動く（わざを いくつも出す）
                 const seen = {}; out.robust = true;
-                for (const t of ['mantis', 'rhino', 'spider', 'hornet', 'scorpion']) {
+                for (const t of ['mantis', 'rhino', 'spider', 'hornet', 'scorpion', 'blademantis', 'steelbeetle', 'poisonspider', 'queenbee', 'sandking']) {
                     g.foes = []; g.orbs = []; g.waves = []; g.boxes = []; g.t = 60; g.spawnT = 1e9; g.over = false; p.x = 600; p.y = D.GROUND; p.hp = p.maxHp = 999; seen[t] = new Set();
                     const f = W.addFoe(t, 860); if (D.FOES[t].hang) f.y = D.HANG; if (D.FOES[t].hover) f.y = D.HOVER; f.cd = 0.3; f.hp = 1e6;
                     for (let i = 0; i < 900; i++) { W.update(0.016); if (f.mv) seen[t].add(f.mv.m.name); if (i % 30 === 0) W.draw(); if (!isFinite(f.x) || !isFinite(f.y) || f.y > D.GROUND + 1 || f.y < D.HANG - 60 || f.x < 0 || f.x > D.WORLD_W) out.robust = false; }
                     seen[t] = seen[t].size;
                 }
-                out.seen = seen; out.moves = seen.mantis >= 2 && seen.rhino >= 2 && seen.spider >= 2 && seen.hornet >= 2 && seen.scorpion >= 2;
+                out.seen = seen; out.moves = Object.values(seen).every(n => n >= 2);
                 // 出るたびに強く・同じのが つづかない
                 g.foes = []; g.duelN = 0; g.recentDuel = []; g.areaI = 1; const tiers = [];
                 for (let i = 0; i < 6; i++) { g.foes = []; const d = W.spawnDuel(); tiers.push({ t: d.t, tier: d.tier, hp: d.hp, base: D.FOES[d.t].hp, name: d.name }); }
-                out.tier = tiers[1].tier === 2 && tiers[1].name.startsWith('赤目の') && tiers[5].hp > tiers[5].base * 2 && tiers.every((x, i) => i < 2 || (x.t !== tiers[i - 1].t && x.t !== tiers[i - 2].t));
+                out.tier = tiers[1].tier === 2 && tiers[1].name.startsWith('赤目の') && tiers[5].hp > tiers[5].base * 1.6 && tiers.every((x, i) => i < 2 || (x.t !== tiers[i - 1].t && x.t !== tiers[i - 2].t));
                 g.areaI = 0;
                 // 弾は弱い: 灯は へらず 油が少し へって 少し おそくなる
                 g.foes = []; g.orbs = []; p.x = 500; p.y = D.GROUND; p.inv = 0; p.dodgeT = 0; p.parryT = 0; p.hp = 5; p.oil = 50; g.orbs.push({ x: 500, y: D.GROUND - 16, vx: 0, vy: 0, r: 8, foe: true, life: 2 }); W.updateOrbs(0.016);
@@ -1033,9 +1034,17 @@ module.exports = async function browserTest() {
                 // パリィでも ダメージ・ダメージは 数字だけ（細い字）
                 const ln = W.addFoe('lance', 560); ln.face = -1; const lhp = ln.hp; p.parryT = 0.2; g.texts = []; W.incoming(ln, 1);
                 out.parryDmg = ln.hp < lhp && ln.stun > 0 && g.texts.some(t => /^[0-9]+$/.test(t.text) && t.thin) && !g.texts.some(t => t.thin && !/^[0-9]+$/.test(t.text));
+                // 弾は うつ前だけ 赤い線。うったあとは 出さない
+                g.foes = []; const spd2 = W.addFoe('spider', 700); spd2.y = D.HANG; spd2.mv = { m: D.MOVES.spider[1], i: -1 }; W.nextStep(spd2); const zw2 = W.dangerZones(spd2).length; W.nextStep(spd2);
+                out.noShotZone = zw2 === 3 && W.dangerZones(spd2).length === 0 && g.orbs.length === 3; g.foes = []; g.orbs = [];
                 // さや: しばらく たたかわないと しまう → さすと 抜き打ち
                 g.foes = []; p.webT = 0; p.parryT = 0; p.parryFx = 0; p.hurtT = 0; p.atkT = 0; p.charge = 0; p.hold = false; W.keys = {}; W.press = {}; for (let i = 0; i < 200; i++) W.updatePlayer(0.016);
                 const sh = p.sheath; p.atkCD = 0; p.atkBuf = 0.2; W.updatePlayer(0.016); out.sheath = sh === 1 && p.drawCut === true && p.sheath === 0 && p.atkT > 0; W.draw();
+                // じゅんばんに 全部たおすと 夜明け（時間では おわらない）
+                W.start(); W.stop(); const G3 = W.g; G3.weapons = {}; G3.p.hp = G3.p.maxHp = 999; G3.p.inv = 1e9; let fights = 0, guard = 0;
+                while (!G3.clear && guard++ < 400) { W.spawn(4); const bg = G3.foes.find(f => !f.dead && (D.FOES[f.t].duel || D.FOES[f.t].boss)); if (bg) { fights++; W.hurtFoe(bg, 1e7); G3.foes = G3.foes.filter(f => !f.dead); G3.slowT = 0; } }
+                out.run = G3.clear && fights === D.LADDER_N && G3.cleared === D.LADDER_N && G3.stageArea === 2 || ('fights ' + fights + ' cleared ' + G3.cleared + ' clear ' + G3.clear);
+                G3.over = true;
                 // 練習 11（弾）: 消す と はね返す の 両方で できた
                 W.startTutorial(); for (let i = 0; i < 10; i++) W.tutNext(); const G2 = W.g;
                 out.tut11 = G2.tut.i === 10 && W.tutSteps()[10].title === '弾' && !W.tutSteps()[10].done(G2); G2.tut.cut++; out.tut11 = out.tut11 && !W.tutSteps()[10].done(G2); G2.tut.pOrb = (G2.tut.pOrb || 0) + 1; out.tut11 = out.tut11 && W.tutSteps()[10].done(G2);
@@ -1049,10 +1058,10 @@ module.exports = async function browserTest() {
                 if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             const o = /^\{/.test(r) ? JSON.parse(r) : {};
-            ok(o.one && o.mobs && o.bossWait && o.bossCome, '灯の底: 強いむしが1体ずつ・ざこは ときどき（5ひきまで）・ぬしは 強いむしを たおしてから ' + r);
+            ok(o.one && o.mobs && o.ladder && o.bossWait && o.bossCome && o.run === true, '灯の底: 強いむしと ぬしが じゅんばんに1体ずつ・みんな ちがう・底の主で 夜明け・ざこは ときどき（5ひきまで） ' + r);
             ok(o.zoneWind && o.zoneAct && o.hit && o.miss, '灯の底: わざの赤い所（かまえで うすく → 攻撃で こく）と 当たる所が同じ ' + r);
             ok(o.perfect && o.counter && o.noCounter && o.kill, '灯の底: 回避中に よけると 見切り（ゆっくり）→ さすと 影返し（後ろへ・大きな一撃・すき）／たおすと 宝箱 ' + r);
-            ok(o.robust && o.moves && o.tier && o.weakShot && o.parryDmg && o.sheath && o.tut11 && o.tut && o.tutDone && o.howto, '灯の底: 5しゅるいの強いむしが いくつもの わざで動く・出るたびに強く・同じのが つづかない／弾は弱い・パリィでもダメージ・数字だけ／さやから抜き打ち／練習に 影返し・弾は 両方できたら ' + r);
+            ok(o.robust && o.moves && o.tier && o.weakShot && o.noShotZone && o.parryDmg && o.sheath && o.tut11 && o.tut && o.tutDone && o.howto, '灯の底: 5しゅるいの強いむしが いくつもの わざで動く・出るたびに強く・同じのが つづかない／弾は弱い・パリィでもダメージ・数字だけ／さやから抜き打ち／練習に 影返し・弾は 両方できたら ' + r);
         }
         // 📖 読みやすく（2026-12-05 その10）: かっこは ふだにしない（メッセージにも効いてしまうので readable.js をやめた）・アイコンのない絵文字は おちついた色・改行は文節で
         {
