@@ -48,6 +48,7 @@
     // 💡 光の広さ（2026-12-05 広げた）: 建物の light × LIGHT_K・起きている人は PPL_LIGHT マス
     const LIGHT_K = 1.5, PPL_LIGHT = 2.2;
     const IQ_LV = [0, 8, 25, 50, 90, 140, 210, 300, 420, 570, 760];
+    const DIRJ = ['東', '南東', '南', '南西', '西', '北西', '北', '北東']; // 🧠 コアから 見た 向き（octOf の じゅん）
     const LEARN_K = new Set(['gather', 'repair', 'attack', 'haul', 'clear']);
     const REMNANT = { [O_STUMP]: '切り株', [O_RUBBLE]: 'がれき', [O_BUSH0]: 'かれたしげみ', [O_VEIN0]: 'かれた鉱脈' };
     const CLEARABLE = new Set([O_STUMP, O_RUBBLE, O_BUSH0]); // 🧹 押すと人がかたづける（かたづけると、もうもどらない）。かれた鉱脈はもどるので、かたづけない
@@ -540,6 +541,8 @@
         inbound(to, item) { let n = 0; for (const p of this.st.ppl) { const j = p.job; if (j && j.to === to && j.item === item && (j.k === 'fetch' || j.k === 'deliver')) n += j.n; } return n; },
         outbound(from, item) { let n = 0; for (const p of this.st.ppl) { const j = p.job; if (j && j.k === 'fetch' && j.from === from && j.item === item) n += j.n; else if (j && j.k === 'equip' && j.from === from && j.item === item) n += 1; } return n; },
         avail(b, item) { return ((b.inv || {})[item] || 0) - this.outbound(b.id, item); },
+        availOut(b, item) { return ((b.out || {})[item] || 0) - this.outbound(b.id, item); },
+        outFrom(p, item, not) { let best = null; for (const b of this.st.blds) { if (b === not || !b.out || this.availOut(b, item) <= 0 || !this.access(b).size) continue; const d = Math.hypot(b.x - p.x, b.y - p.y); if (!best || d < best.d) best = { b, d }; } return best && best.b; },
         // 材料のいる場所（建てる・グレードアップ・作る・研究）
         sites() {
             const st = this.st, out = [];
@@ -590,6 +593,7 @@
         // こわす: 入っていたもの・運んであった材料・半分の材料を、その場におく
         remove(b) {
             if (b.type === 'core') return;
+            if (b.tq && !b.aiOk && !b.pen) { this.st.blds.forEach(q => { if (q.grp === b.grp) q.pen = true; }); this.tplScore(b.tq, -1, '🗑 すぐ こわされた'); } // 🧠 考えて 建てたのを すぐ こわされた → 👎
             const st = this.st, D = B[b.type], drop = {};
             for (const k in b.got || {}) addTo(drop, k, b.got[k]);
             if (b.done) for (const k in D.cost) addTo(drop, k, Math.floor(D.cost[k] / 2));
@@ -636,13 +640,17 @@
             if (r.need && !this.done(r.need)) return false;
             st.research.cur = id; st.research.got = {}; st.research.prog = 0; snd('click'); return true;
         },
-        // 🔧 製造で たりない材料（しまう場所にもない数）。{ アイテム: 数 }（2026-12-05）
-        lacks() {
-            const st = this.st; if (this._lk && this._lk.t === st.t && this._lk.st === st) return this._lk.v;
-            const T = this.total(), out = {};
-            for (const s of this.sites()) { if (!s.craft) continue; for (const k in s.need) { const m = this.missing(s, k); if (m > 0) addTo(out, k, m); } }
+        // 🔧 たりない材料（しまう場所にもない数）。{ アイテム: 数 }（2026-12-05）
+        //   2026-12-06「ぜんぜん製造をしてくれません」: 製造だけでなく 建てる・グレードアップ・研究に いる分も 数える（板・レンガ などが 作る順番に 入る）。夜の 新しい 建物は のぞく
+        //   build = true: 建てる・グレードアップ・研究の 分だけ（採取の人が 先に とる もの）
+        lacks(build) {
+            const st = this.st, ck = build ? '_lkB' : '_lk'; if (this[ck] && this[ck].t === st.t && this[ck].st === st) return this[ck].v;
+            const T = Object.assign({}, this.total()), out = {};
+            for (const b of st.blds) for (const k in b.out || {}) addTo(T, k, b.out[k]); // 作って まだ とり出していない 分
+            const night = this.isNight();
+            for (const s of this.sites()) { if ((night && !s.b.done) || (build && s.craft)) continue; for (const k in s.need) { const m = this.missing(s, k); if (m > 0) addTo(out, k, m); } }
             for (const k in out) { out[k] -= T[k] || 0; if (out[k] <= 0) delete out[k]; }
-            this._lk = { t: st.t, st, v: out }; return out;
+            this[ck] = { t: st.t, st, v: out }; return out;
         },
         // 🧠 材料が たりないとき 製造と 採取の どちらを 先にするか、みんなで 決める（2026-12-06「判断できるようにして」・1秒に1回）
         //   craft: 採取の人も 先に とりに行く ／ half: 採取の人の 半分だけ ／ gather: 採取の人は ふだんの 採取（製造の人は いつも とりに行く）
@@ -698,6 +706,7 @@
             for (const b of st.blds) if (B[b.type].prod && b.done && !b.up && !b.batch && b.q && b.q.length && sum(b.out) < 8) { const q = b.q[0], r = RC.find(x => x.id === q.r); if (r && (!r.need || this.done(r.need))) b.batch = { r: q.r, got: {}, prog: 0 }; else b.q.shift(); }
             this._acT = (this._acT || 0) - dt; if (this._acT <= 0) { this._acT = 1; this.autoCraft(); }
             this._abT = (this._abT || 0) - dt; if (this._abT <= 0) { this._abT = 12; this.autoBuild(); } // 🧠 考えて建てる（12秒に1回だけ）
+            if (st.prop && ((st.prop.age += dt) > 90 || this.isNight())) { st.prop = null; this._hk = null; this._pk = ''; this.renderHint(); } // 返事が ないまま → 聞くのを やめる
             for (const p of st.ppl) this.person(p, dt);
             this.idleCheck(dt);
             this.separate(dt);
@@ -755,6 +764,7 @@
             st.day++;
             st.mons.forEach(m => st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.6 })); st.mons = []; st.spawnQ = [];
             st.ppl.forEach(p => this.gainIq(p, p.down ? 1 : 2)); // 🧠 夜を こえると 少し かしこく
+            { const g = new Map(); st.blds.forEach(b => { if (b.tq && !b.aiOk && b.done) { b.aiOk = true; g.set(b.grp, b.tq); } }); g.forEach(id => this.tplScore(id, 1)); } // 🧠 考えて 建てたのが 夜を こえた → 👍
             st.ppl.forEach(p => { if (p.down) { p.down = false; p.hp = Math.round(this.maxHp(p) * 0.3); } if (p.job && (p.job.k === 'fight' || p.job.k === 'patrol')) p.job = null; });
             // 残骸がもとにもどる
             for (const k of Object.keys(st.regrow)) { const g = st.regrow[k]; if (--g.d <= 0) { const i = +k; if (!this.occ[i] && st.obj[i] === NODE[g.o].rem) { st.obj[i] = g.o; st.amt[i] = NODE[g.o].hp; this.tileDirty(i); this.accCache = new Map(); this.flowDirty = true; } delete st.regrow[k]; } }
@@ -905,10 +915,12 @@
                     for (const item in s.need) {
                         if (this.missing(s, item) <= 0) continue;
                         if ((p.inv[item] || 0) > 0) return { k: 'deliver', item, n: Math.min(p.inv[item], this.missing(s, item)), to: s.b.id }; // 持っているなら、そのまま運ぶ
-                        const from = this.nearStore(p, b => b !== s.b && this.avail(b, item) > 0); if (!from) continue;
-                        const n = Math.min(this.missing(s, item), this.avail(from, item), this.room(p)); if (n <= 0) continue;
+                        let from = this.nearStore(p, b => b !== s.b && this.avail(b, item) > 0), out = false;
+                        if (!from) { from = this.outFrom(p, item, s.b); out = !!from; } // 🔧 しまう前の 作ったものも そのまま 運ぶ（しまう場所が いっぱいでも 止まらない）
+                        if (!from) continue;
+                        const n = Math.min(this.missing(s, item), out ? this.availOut(from, item) : this.avail(from, item), this.room(p)); if (n <= 0) continue;
                         const d = Math.hypot(from.x - p.x, from.y - p.y) + Math.hypot(s.b.x - from.x, s.b.y - from.y);
-                        if (!best || d < best.d) best = { d, j: { k: 'fetch', item, n, from: from.id, to: s.b.id } };
+                        if (!best || d < best.d) best = { d, j: Object.assign({ k: 'fetch', item, n, from: from.id, to: s.b.id }, out ? { out: true } : {}) };
                     }
                 }
                 return best ? best.j : null;
@@ -954,6 +966,13 @@
             }
             // 採取・採掘（しまう場所がいっぱいなら、しない）
             if (!this.nearStore(p, s => this.free(s) > 0)) { this.fullWarn(); return null; }
+            { // 🧠 建てる・研究に たりない 材料を 先に とる（2026-12-06「必要なものを判断してくれない」）。製造の 材料は lack と craftFirst で 決める
+                const L = this.lacks(true), need = Object.keys(L).filter(it => RAW[it]).sort((a, b) => L[b] - L[a]);
+                for (const it of need) for (const o of RAW[it]) {
+                    if ((k === 'gather' && NODE[o].tool === 'pick') || (k === 'mine' && NODE[o].tool !== 'pick')) continue;
+                    const j = this.nearestNode(p, o); if (j) return Object.assign(j, { lack: it });
+                }
+            }
             const T = this.total(), lo = (it, n) => (T[it] || 0) < n;
             let want;
             if (k === 'gather') want = lo('fiber', 10) && p.id % 2 ? [O_BUSH, O_TREE] : [O_TREE, O_BUSH];
@@ -1099,7 +1118,7 @@
                     return;
                 }
                 case 'fetch': case 'equip': {
-                    const from = this.bmap.get(j.from); if (!from || !from.inv) return done();
+                    const from = this.bmap.get(j.from), box = from && (j.out ? from.out : from.inv); if (!box) return done();
                     const set = this.access(from); if (!this.at(p, set)) { if (!this.goTo(p, set, from.x, from.y)) return; }
                     if (j.k === 'equip') {
                         if (!(from.inv[j.item] > 0)) return done();
@@ -1109,9 +1128,9 @@
                         st.fx.push({ k: 'txt', x: p.x, y: p.y - 0.6, text: `${I[j.item].ic} ${I[j.item].n}`, t: 0, dur: 1.1 });
                         return done();
                     }
-                    const n = Math.min(j.n, from.inv[j.item] || 0, this.room(p));
+                    const n = Math.min(j.n, box[j.item] || 0, this.room(p));
                     if (n <= 0) return done();
-                    addTo(from.inv, j.item, -n); addTo(p.inv, j.item, n);
+                    addTo(box, j.item, -n); if (j.out && box[j.item] <= 0) delete box[j.item]; addTo(p.inv, j.item, n);
                     p.job = { k: 'deliver', item: j.item, n, to: j.to, store: j.store };
                     return;
                 }
@@ -1220,7 +1239,26 @@
             const l0 = this.iqLv(p); p.iq = Math.min(IQ_LV[10], (p.iq || 0) + n); const l1 = this.iqLv(p);
             if (l1 > l0) this.log(`🧠 ${p.name}の 頭の良さが Lv${l1}${{ 1: '。指示が なくても 動く', 3: '。自分で 考えて 建てる', 4: '。学んだことを 先に する' }[l1] || ''}`);
         },
-        brain() { const st = this.st; if (!st.brain) st.brain = { acts: {}, tpl: [] }; return st.brain; },
+        brain() {
+            const st = this.st; if (!st.brain) st.brain = { acts: {}, tpl: [] }; const Bn = st.brain;
+            if (!Bn.nid) { Bn.nid = 1; Bn.tpl.forEach(q => { q.id = Bn.nid++; if (q.s === undefined) q.s = q.n || 0; }); } // 前の 保存にも 番号と 👍 を つける
+            return Bn;
+        },
+        // 🧠 しつけ（2026-12-06「人が変な建築を勝手にしてしまう」）: 形ごとに 👍（q.s）。✅・夜を こえた で ふえる、❌・すぐ こわした で へる。0より 下は わすれる
+        //   q = { id, items, n: 自分で 建てた回数, s: 👍, ok: false なら 建てない, bp: 設計図, dir: コアから どちら向きに 建てたか（8方向の 回数）, bad: ❌の 場所 }
+        tplOf(id) { return this.brain().tpl.find(q => q.id === id) || null; },
+        tplName(q) { const c = {}; q.items.forEach(([t]) => { c[t] = (c[t] || 0) + 1; }); return Object.keys(c).slice(0, 3).map(t => `${B[t].ic}${B[t].name}${c[t] > 1 ? '×' + c[t] : ''}`).join(' ') + (Object.keys(c).length > 3 ? ' …' : ''); },
+        tplSize(q) { return [Math.max(...q.items.map(([t, dx]) => dx + (B[t].w || 1))), Math.max(...q.items.map(([t, , dy]) => dy + (B[t].h || 1)))]; },
+        tplScore(id, d, why) {
+            const T = this.brain().tpl, q = T.find(q => q.id === id); if (!q) return;
+            q.s = Math.max(-9, Math.min(20, (q.s || 0) + d));
+            if (q.s >= 0) return;
+            if (q.bp) { q.s = 0; q.ok = false; this.log(`🧠 設計図 ${this.tplName(q)}は「だめ」に した（${why}）`); return; }
+            T.splice(T.indexOf(q), 1); this.log(`🧠 ${this.tplName(q)}の 形を わすれた（${why}）`);
+        },
+        octOf(x, y) { const c = this.core(); if (!c) return -1; const [w, h] = this.dims(c); return (Math.round(Math.atan2(y - c.y - h / 2, x - c.x - w / 2) / (Math.PI / 4)) + 8) % 8; },
+        addDir(q, x, y) { const o = this.octOf(x, y); if (o < 0) return; q.dir = q.dir || [0, 0, 0, 0, 0, 0, 0, 0]; q.dir[o] = Math.min(99, q.dir[o] + 1); },
+        favDir(q) { let m = -1, v = 0; (q.dir || []).forEach((n, i) => { if (n > v) { v = n; m = i; } }); return m; },
         sit() {
             const T = this.total(), L = this.lacks(), low = Object.keys(L).find(k => RAW[k]) || ['wood', 'stone', 'fiber', 'coal'].find(k => (T[k] || 0) < 15) || 'ok';
             return (this.isNight() ? 'n' : 'd') + '|' + low;
@@ -1256,37 +1294,122 @@
             if (R0 && now - R0.t < 8000 && Math.abs(x - R0.x0) <= 8 && Math.abs(y - R0.y0) <= 8 && R0.list.length < 24) { R0.list.push([type, x, y]); R0.t = now; return; }
             this.flushRec(); this._rec = { t: now, x0: x, y0: y, list: [[type, x, y]] };
         },
+        //   2026-12-06「塊の建築と個の建築 両方を覚える」: 2こ以上は かたまりの 形。それと べつに、壁など なぞって 置くもの いがいは 1つずつの 形も おぼえる（同じ 種類は 1回に 1つ）
         flushRec() {
-            const R0 = this._rec; this._rec = null; if (!R0 || R0.list.length < 2) return;
-            const mx = Math.min(...R0.list.map(a => a[1])), my = Math.min(...R0.list.map(a => a[2]));
-            const items = R0.list.map(([t, x, y]) => [t, x - mx, y - my]).sort((a, b) => a[2] - b[2] || a[1] - b[1] || (a[0] < b[0] ? -1 : 1)), sig = JSON.stringify(items);
-            const T = this.brain().tpl, f = T.find(q => JSON.stringify(q.items) === sig);
-            if (f) f.n++; else { T.push({ items, n: 1 }); if (T.length > 12) { T.sort((a, b) => b.n - a.n); T.length = 12; } }
-            for (const q of this.st.ppl) this.gainIq(q, 1);
+            const R0 = this._rec; this._rec = null; if (!R0 || !R0.list.length) return;
+            const Bn = this.brain(), T = Bn.tpl;
+            const learn = list => {
+                const mx = Math.min(...list.map(a => a[1])), my = Math.min(...list.map(a => a[2]));
+                const items = list.map(([t, x, y]) => [t, x - mx, y - my]).sort((a, b) => a[2] - b[2] || a[1] - b[1] || (a[0] < b[0] ? -1 : 1)), sig = JSON.stringify(items);
+                const f = T.find(q => JSON.stringify(q.items) === sig);
+                const cx = (mx + Math.max(...list.map(([t, x]) => x + (B[t].w || 1)))) / 2, cy = (my + Math.max(...list.map(([t, , y]) => y + (B[t].h || 1)))) / 2;
+                if (f) { f.n = (f.n || 0) + 1; f.s = Math.min(20, (f.s || 0) + 1); this.addDir(f, cx, cy); }
+                else { const q = { id: Bn.nid++, items, n: 1, s: 1 }; this.addDir(q, cx, cy); T.push(q); this.trimTpl(); }
+            };
+            if (R0.list.length >= 2) learn(R0.list);
+            const one = new Set(); for (const a of R0.list) { if (B[a[0]].paint || one.has(a[0])) continue; one.add(a[0]); learn([a]); }
+            if (R0.list.length >= 2 || one.size) for (const q of this.st.ppl) this.gainIq(q, 1);
+        },
+        // 1つずつの 形は、いるときだけ 建てる: 寝床が たりない・しまう場所が いっぱいに 近い・作る場所が ない（たりないものを 作るのに いる）・ほかは 前より 少ないとき（こわれた など）
+        wantOne(t) {
+            const st = this.st, D = B[t], have = st.blds.filter(b => b.type === t || (b.up && b.up.to === t)).length;
+            if (D.beds && this.bedSlots().length + st.blds.filter(b => !b.done && B[b.type].beds).reduce((n, b) => n + B[b.type].beds, 0) < st.ppl.length) return true;
+            if (D.cap) { const [u, a] = this.totalCap(); if (a <= 0 || u / a > 0.8) return !st.blds.some(b => !b.done && B[b.type].cap); }
+            if (D.prod && !have) { const L = this.lacks(); if (Object.keys(L).some(k => !RAW[k] && RC.some(r => r.at === t && r.out[k] && (!r.need || this.done(r.need))))) return true; }
+            const q = this.brain().tpl.find(x => x.items.length === 1 && x.items[0][0] === t);
+            return !!q && have < (q.n || 0) + (q.yes || 0) + (q.bp ? 1 : 0);
         },
         // 🧠 Lv3〜 の人が いれば、おぼえた形を 自分で 建てる（材料が 少し あまるときだけ・1つずつ）
         autoBuild() {
             const st = this.st; if (!st || st.over) return false;
             if (this._rec && Date.now() - this._rec.t > 8000) this.flushRec();
-            if (this.isNight() || st.blds.some(b => b.ai && !b.done)) return false;
+            if (this.isNight() || st.prop || st.blds.some(b => b.ai && !b.done)) return false;
             const smart = st.ppl.filter(p => !p.down && this.iqLv(p) >= 3).sort((a, b) => this.iqLv(b) - this.iqLv(a))[0]; if (!smart) return false;
-            const lv = this.iqLv(smart), T0 = this.total();
-            for (const q of this.brain().tpl.filter(q => q.n >= (lv >= 6 ? 1 : 2)).sort((a, b) => b.n - a.n)) {
+            const lv = this.iqLv(smart), T0 = this.total(), Bn = this.brain();
+            for (const q of Bn.tpl.filter(q => q.ok !== false && (q.bp || q.s >= (lv >= 6 ? 1 : 2))).sort((a, b) => !!b.bp - !!a.bp || b.s - a.s)) {
                 if (q.items.some(([t]) => !B[t] || (B[t].need && !this.done(B[t].need)))) continue;
+                if (q.items.length === 1 && !this.wantOne(q.items[0][0])) continue; // 1つずつの 形は いるときだけ
                 const cost = {}; q.items.forEach(([t]) => { for (const k in B[t].cost) addTo(cost, k, B[t].cost[k]); });
                 if (Object.keys(cost).some(k => (T0[k] || 0) < cost[k] * 1.2)) continue;
-                const at = this.fitSpot(q.items); if (!at) continue;
-                for (const [t, dx, dy] of q.items) if (this.place(t, at[0] + dx, at[1] + dy) === '') st.blds[st.blds.length - 1].ai = true;
-                this.gainIq(smart, 2); this.log(`🧠 ${smart.name}が 考えて ${q.items.length}こ 建てる`); return true;
+                const at = this.fitSpot(q.items, q); if (!at) continue;
+                if (Bn.ask !== false) { // ✋ 建てる前に 聞く（うすい 形を 出す）
+                    st.prop = { q: q.id, x: at[0], y: at[1], by: smart.id, age: 0 }; this._hk = null; this.renderHint(); this._pk = '';
+                    this.log(`🧠 ${smart.name}「${this.tplName(q)}を ここに 建てて いい？」`); snd('click', { gap: 0 }); return true;
+                }
+                this.buildTpl(q, at); this.gainIq(smart, 2); this.log(`🧠 ${smart.name}が 考えて ${q.items.length}こ 建てる`); return true;
             }
             return false;
         },
         // 形が 入る 場所を コアの まわりから さがす（さがす数に 上限）
-        fitSpot(items) {
-            const c = this.core(); if (!c) return null; let k = 0;
-            const ok = (x, y) => items.every(([t, dx, dy]) => !this.canPlace(t, x + dx, y + dy));
-            for (let r = 3; r <= 22; r++) for (let i = -r; i <= r; i++) for (const [x, y] of [[c.x + i, c.y - r], [c.x + i, c.y + r], [c.x - r, c.y + i], [c.x + r, c.y + i]]) { if (++k > 600) return null; if (ok(x, y)) return [x, y]; }
-            return null;
+        //   q が あれば: よく 建てる 向き（q.dir）を 先に さがす・❌された 場所の 近くは さける
+        fitSpot(items, q) {
+            const c = this.core(); if (!c) return null;
+            const fav = q ? this.favDir(q) : -1, bad = (q && q.bad) || [], [w, h] = q ? this.tplSize(q) : [1, 1];
+            const ok = (x, y) => !bad.some(([bx, by]) => Math.abs(bx - x) <= 2 && Math.abs(by - y) <= 2) && items.every(([t, dx, dy]) => !this.canPlace(t, x + dx, y + dy));
+            const look = strict => { let k = 0; for (let r = 3; r <= 22; r++) for (let i = -r; i <= r; i++) for (const [x, y] of [[c.x + i, c.y - r], [c.x + i, c.y + r], [c.x - r, c.y + i], [c.x + r, c.y + i]]) {
+                if (strict) { const d = Math.abs(this.octOf(x + w / 2, y + h / 2) - fav); if (Math.min(d, 8 - d) > 1) continue; }
+                if (++k > 600) return null; if (ok(x, y)) return [x, y];
+            } return null; };
+            return (fav >= 0 && look(true)) || look(false);
+        },
+        buildTpl(q, at) {
+            const st = this.st, grp = st.nextId++; let n = 0;
+            for (const [t, dx, dy] of q.items) if (this.place(t, at[0] + dx, at[1] + dy) === '') { Object.assign(st.blds[st.blds.length - 1], { ai: true, tq: q.id, grp }); n++; }
+            return n;
+        },
+        // ✅ / ❌ の 返事
+        propAns(yes) {
+            const st = this.st, P = st && st.prop; if (!P) return false;
+            st.prop = null; this._hk = null; this._pk = '';
+            const q = this.tplOf(P.q), who = st.ppl.find(p => p.id === P.by);
+            if (q && yes) {
+                if (q.items.some(([t, dx, dy]) => this.canPlace(t, P.x + dx, P.y + dy))) this.flash('もう ここには 建てられない');
+                else { const [w, h] = this.tplSize(q); this.buildTpl(q, [P.x, P.y]); q.yes = (q.yes || 0) + 1; this.tplScore(q.id, 1); this.addDir(q, P.x + w / 2, P.y + h / 2); if (who) this.gainIq(who, 2); this.flash(`✅ ${who ? who.name + 'が ' : ''}建てる`); }
+            } else if (q) {
+                q.bad = (q.bad || []).concat([[P.x, P.y]]).slice(-6); this.tplScore(q.id, -2, '❌ だめ'); this.flash('❌ やめる。おぼえておく');
+                this._abT = Math.max(this._abT || 0, 30); // すぐ また 聞かない
+            }
+            this.renderAll(); this.renderHint(); return true;
+        },
+        // 📐 えらんだ 建物の 形を 設計図に
+        makeBp(list) {
+            const L = list.filter(b => b.type !== 'core').slice(0, 24); if (!L.length) return null;
+            const mx = Math.min(...L.map(b => b.x)), my = Math.min(...L.map(b => b.y));
+            const items = L.map(b => [b.type, b.x - mx, b.y - my]).sort((a, b) => a[2] - b[2] || a[1] - b[1] || (a[0] < b[0] ? -1 : 1)), sig = JSON.stringify(items);
+            const Bn = this.brain(); let q = Bn.tpl.find(t => JSON.stringify(t.items) === sig);
+            if (q) { q.bp = true; q.ok = true; q.s = Math.max(q.s || 0, 3); }
+            else { q = { id: Bn.nid++, items, n: 0, s: 3, bp: true }; Bn.tpl.unshift(q); this.trimTpl(); }
+            const [w, h] = this.tplSize(q); this.addDir(q, mx + w / 2, my + h / 2);
+            this.setTool(null); this.tab = 'brain'; this._pk = ''; this.flash(`📐 ${L.length}この 形を 設計図に した`); this.renderAll();
+            return q;
+        },
+        trimTpl() { const T = this.brain().tpl; if (T.length <= 16) return; const out = T.filter(q => !q.bp).sort((a, b) => a.s - b.s).slice(0, T.length - 16); this.brain().tpl = T.filter(q => !out.includes(q)); },
+        // 🧠 地図の うすい 形（建てて いい？）
+        drawProp(x, S, now) {
+            const P = this.st.prop, q = P && this.tplOf(P.q); if (!q) return;
+            const a = 0.45 + 0.15 * Math.sin(now * 4);
+            for (const [t, dx, dy] of q.items) {
+                const D = B[t], [sx, sy] = this.toScreen(P.x + dx, P.y + dy), w = (D.w || 1) * S, h = (D.h || 1) * S;
+                x.globalAlpha = a; if (ART.has(t)) x.drawImage(this.bSpr(t), sx, sy, w, h); else { x.fillStyle = '#7fdcff'; x.fillRect(sx, sy, w, h); } x.globalAlpha = 1;
+                x.strokeStyle = '#7fdcff'; x.lineWidth = 2; x.setLineDash([4, 3]); x.strokeRect(sx + 1, sy + 1, w - 2, h - 2); x.setLineDash([]);
+            }
+            const [w] = this.tplSize(q), [sx, sy] = this.toScreen(P.x, P.y);
+            x.font = `bold ${Math.max(12, S * 0.7)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillText('?', sx + w * S / 2 + 1, sy - S * 0.15 + 1); x.fillStyle = '#7fdcff'; x.fillText('?', sx + w * S / 2, sy - S * 0.15);
+        },
+        // 🧠 小さな 形の 絵（設計図の 一覧）
+        tplPic(q) {
+            const [W, H] = this.tplSize(q), c = Math.max(4, Math.min(12, Math.floor(60 / Math.max(W, H)))), cv = document.createElement('canvas');
+            cv.className = 'cl-tplpic'; cv.width = W * c; cv.height = H * c; const x = cv.getContext('2d');
+            for (const [t, dx, dy] of q.items) { const w = (B[t].w || 1) * c, h = (B[t].h || 1) * c; if (ART.has(t)) x.drawImage(this.bSpr(t), dx * c, dy * c, w, h); else { x.fillStyle = '#8a9cc8'; x.fillRect(dx * c, dy * c, w - 1, h - 1); } }
+            return cv;
+        },
+        tplRow(q) {
+            const st = this.st, r = mk('div', 'cl-tpl' + (q.ok === false ? ' off' : '')), fav = this.favDir(q); r.dataset.tq = q.id;
+            const info = mk('div', 'cl-tpli'); info.append(mk('b', '', (q.bp ? '📐 ' : '') + this.tplName(q)), mk('small', '', `${q.items.length === 1 ? 'ひとつ' : 'かたまり'}・👍 ${Math.round(q.s * 10) / 10}${fav >= 0 ? '・コアの ' + DIRJ[fav] : ''}${q.n ? `・${q.n}回 建てた` : ''}`));
+            const bt = mk('div', 'cl-tplb');
+            [[true, '建ててよい'], [false, 'だめ']].forEach(([v, n]) => { const b = mk('button', (q.ok !== false) === v ? 'on' : '', n); b.dataset.ok = v ? '1' : '0'; b.onclick = () => { q.ok = v; if (!v && st.prop && st.prop.q === q.id) { st.prop = null; this._hk = null; this.renderHint(); } this._pk = ''; this.renderPanel(); }; bt.appendChild(b); });
+            const del = mk('button', 'cl-forget', '🗑'); del.title = 'わすれる'; del.onclick = () => { this.brain().tpl = this.brain().tpl.filter(t => t !== q); if (st.prop && st.prop.q === q.id) { st.prop = null; this._hk = null; this.renderHint(); } this._pk = ''; this.renderPanel(); }; bt.appendChild(del);
+            r.append(this.tplPic(q), info, bt); return r;
         },
         // ⚔ 押したところの 見えている敵（2026-12-05）
         monAt(wx, wy) { const hitR = Math.max(0.6, 22 / (this.cam.z * TS)); let best = null; for (const m of this.st.mons) { if (m.hp <= 0 || !this.seenMon(m)) continue; const d = Math.hypot(m.x - wx, m.y - wy); if (d < Math.max(hitR, (MON[m.k].r || 0.3) + 0.35) && (!best || d < best.d)) best = { m, d }; } return best; },
@@ -1564,6 +1687,7 @@
                 x.strokeStyle = ok ? '#7bed9f' : '#ff6b81'; x.lineWidth = 2; x.strokeRect(sx, sy, S * (D.w || 1), S * (D.h || 1));
                 if (D.range) { x.strokeStyle = 'rgba(255,255,255,0.4)'; x.setLineDash([5, 4]); x.beginPath(); x.arc(sx + S / 2, sy + S / 2, D.range * S, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
             } else if (this.tool && this.hover) { const [hx, hy] = this.hover, [sx, sy] = this.toScreen(hx, hy); x.strokeStyle = '#ffd94a'; x.lineWidth = 2; x.setLineDash([4, 3]); x.strokeRect(sx + 1, sy + 1, S - 2, S - 2); x.setLineDash([]); }
+            if (this.st.prop) this.drawProp(x, S, now);
             // 選んだ人の行き先・選んだ建物
             this.drawOrders(x, S, now);
             if (this.sel && this.sel.b) { const b = this.bmap.get(this.sel.b); if (b) { const [w, h] = this.dims(b), [sx, sy] = this.toScreen(b.x, b.y); x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.strokeRect(sx - 1, sy - 1, S * w + 2, S * h + 2); const D = B[b.type]; if (D.range) { x.strokeStyle = 'rgba(255,215,0,0.5)'; x.setLineDash([5, 4]); x.beginPath(); x.arc(sx + S * w / 2, sy + S * h / 2, D.range * S, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); } } }
@@ -1750,7 +1874,7 @@
             const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
             const tileAt = (sx, sy) => { const [wx, wy] = this.toWorld(sx, sy); return [Math.floor(wx), Math.floor(wy)]; };
             const paint = () => !!(this.tool && B[this.tool] && B[this.tool].paint);
-            const area = () => this.tool === 'up' || this.tool === 'del'; // ⬆🗑 ドラッグで囲むと、まとめて（2026-12-04）
+            const area = () => this.tool === 'up' || this.tool === 'del' || this.tool === 'bp'; // ⬆🗑 ドラッグで囲むと、まとめて（2026-12-04）
             cv.addEventListener('pointerdown', e => {
                 try { cv.setPointerCapture(e.pointerId); } catch (er) {} const [sx, sy] = pos(e); P.set(e.pointerId, [sx, sy]);
                 if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; down = null; return; }
@@ -1796,6 +1920,7 @@
             const many = painted && painted.size > 1;
             if (B[this.tool] && !many) { const sb = this.bAt(tx, ty); if (sb && !sb.done) { this.askCancel(sb); return; } } // 🔨 建てるものを持ったまま、建築予定地を押した
             if (this.tool === 'del') { const b = this.bAt(tx, ty); if (b && b.type !== 'core') this.remove(b); return; }
+            if (this.tool === 'bp') { if (!many) this.flash('📐 ドラッグで 建物を 囲む'); return; }
             if (this.tool === 'up') { const b = this.bAt(tx, ty); if (b) { const why = this.startUpgrade(b); if (why && !many) this.flash(why); else if (!why && !B[b.type].up && !many) this.flash('これ以上グレードアップできない'); } return; }
             const why = this.place(this.tool, tx, ty); if (!why) this.learnPlace(this.tool, tx, ty); // 🧠 建てた形を おぼえる
             if (why && !many) this.flash(why);
@@ -1898,6 +2023,7 @@
             const [x0, y0] = this.toWorld(Math.min(a[0], b[0]), Math.min(a[1], b[1])), [x1, y1] = this.toWorld(Math.max(a[0], b[0]), Math.max(a[1], b[1]));
             const list = this.st.blds.filter(q => { if (q.type === 'core') return false; const [w, h] = this.dims(q); return q.x + w > x0 && q.x < x1 && q.y + h > y0 && q.y < y1; });
             if (!list.length) { this.flash('囲んだ中に建物がない'); return; }
+            if (this.tool === 'bp') { this.makeBp(list); return; }
             if (this.tool === 'up') {
                 let n = 0, why = ''; list.forEach(q => { if (q.up) return; const w = this.startUpgrade(q); if (q.up) n++; else if (w) why = w; });
                 this.flash(n ? `⬆ ${n}こ グレードアップを始めた${list.length - n ? `（できないもの ${list.length - n}こ）` : ''}` : why || 'グレードアップできる建物がない'); this.renderPanel(); return;
@@ -1938,7 +2064,7 @@
                     <div class="cl-topbtns"><button id="cl-spd" title="速さ（スペースで止める）"></button><button id="cl-tut" title="チュートリアル">🎓</button><button id="cl-help" title="遊び方">❓</button><button id="cl-exit" title="ホームへ">🚪</button></div></div>
                 <div id="cl-view"><canvas id="cl-cv"></canvas><button id="cl-boxbtn" title="範囲選択（PCは Shift を押しながらドラッグでも）">⬚ 範囲選択</button><div id="cl-msg"></div><small id="cl-saved"></small><div id="cl-toolbar" hidden></div></div>
                 <div id="cl-panel" hidden></div>
-                <div id="cl-bar"><button data-t="build">🔨<span>建てる</span></button><button data-t="ppl">👥<span>人</span></button><button data-t="store">📦<span>倉庫・売る</span></button><button data-t="prod">🔧<span>製造</span></button><button data-t="lab">🧪<span>研究</span></button><button data-t="info">📊<span>記録</span></button></div>
+                <div id="cl-bar"><button data-t="build">🔨<span>建てる</span></button><button data-t="ppl">👥<span>人</span></button><button data-t="store">📦<span>倉庫・売る</span></button><button data-t="prod">🔧<span>製造</span></button><button data-t="lab">🧪<span>研究</span></button><button data-t="brain">🧠<span>しつけ</span></button><button data-t="info">📊<span>記録</span></button></div>
                 <div id="cl-dialog" class="mg-dialog" hidden><div class="bg-panel" id="cl-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
@@ -1986,16 +2112,27 @@
             this.tool = t; this.toolArg = arg || null; const tb = this.el.tb; if (!tb) return;
             if (!t) { this._hk = null; this.renderHint(); return; } // null: かならず作り直す（'' だと「だれも選んでいない」と同じで、帯が消えなかった）
             this._hk = 'tool'; tb.hidden = false; tb.classList.remove('cl-hint'); tb.innerHTML = '';
-            const txt = arg && arg.pids ? (t === 'cmd-move' ? `📍 ${arg.pids.length}人で行く場所を押してね` : `⛏ ${arg.pids.length}人でとるものを押してね（近くの同じものを分ける）`) : t === 'del' ? '🗑 こわす（押す・ドラッグで囲むと まとめて。材料の半分がその場に出る）' : t === 'up' ? '⬆ グレードアップ（押す・ドラッグで囲むと まとめて）' : t === 'cmd-move' ? (arg && arg.stay ? '📍 待つ場所を押してね（「🔁 自動」までそこにいる）' : '📍 行く場所を押してね（着いたら仕事にもどる）') : t === 'cmd-gather' ? '⛏ とる木・しげみ・岩を押してね' : t === 'cmd-haul' ? `📦 ${I[arg.item].ic}${I[arg.item].n}を運ぶ先（コア・収納箱）を押してね` : `${B[t].ic} ${B[t].name}（${fmtCost(B[t].cost)}）${B[t].paint ? '・なぞると続けて置ける' : ''}`;
+            const txt = arg && arg.pids ? (t === 'cmd-move' ? `📍 ${arg.pids.length}人で行く場所を押してね` : `⛏ ${arg.pids.length}人でとるものを押してね（近くの同じものを分ける）`) : t === 'del' ? '🗑 こわす（押す・ドラッグで囲むと まとめて。材料の半分がその場に出る）' : t === 'up' ? '⬆ グレードアップ（押す・ドラッグで囲むと まとめて）' : t === 'cmd-move' ? (arg && arg.stay ? '📍 待つ場所を押してね（「🔁 自動」までそこにいる）' : '📍 行く場所を押してね（着いたら仕事にもどる）') : t === 'cmd-gather' ? '⛏ とる木・しげみ・岩を押してね' : t === 'cmd-haul' ? `📦 ${I[arg.item].ic}${I[arg.item].n}を運ぶ先（コア・収納箱）を押してね` : t === 'bp' ? '📐 設計図に する 建物を ドラッグで 囲む' : `${B[t].ic} ${B[t].name}（${fmtCost(B[t].cost)}）${B[t].paint ? '・なぞると続けて置ける' : ''}`;
             tb.append(mk('b', '', txt));
             const x = mk('button', '', '✋ やめる'); x.onclick = () => { this.setTool(null); this._pk = ''; this.renderPanel(); }; tb.appendChild(x);
         },
         // 👆 人を選んでいるときの帯: 押すとどうなるか・休憩・自動・選ぶのをやめる
         renderHint() {
             const tb = this.el.tb; if (!tb || this.tool) return;
-            const list = this.st ? this.selList() : [];
-            const key = list.length ? list.map(p => p.id + ':' + (p.cmd ? p.cmd.k : '') + (p.sleeping ? 'z' : '')).join() : '';
+            const list = this.st ? this.selList() : [], P0 = this.st && this.st.prop;
+            const key = list.length ? list.map(p => p.id + ':' + (p.cmd ? p.cmd.k : '') + (p.sleeping ? 'z' : '')).join() : P0 ? `prop:${P0.q}:${P0.x}:${P0.y}` : '';
             if (key === this._hk) return; this._hk = key;
+            if (!list.length && P0) { // 🧠 建てて いい？
+                const who = this.st.ppl.find(p => p.id === P0.by), q = this.tplOf(P0.q);
+                tb.hidden = false; tb.innerHTML = ''; tb.classList.add('cl-hint'); tb.dataset.prop = '1';
+                tb.append(mk('b', '', `🧠 ${who ? who.name : ''}「${q ? this.tplName(q) : ''}を ここに 建てて いい？」`));
+                const pb = (txt, fn, cls) => { const b = mk('button', cls, txt); b.onclick = () => { fn(); snd('click', { gap: 0 }); }; tb.appendChild(b); return b; };
+                pb('✅ いい', () => this.propAns(true), 'cl-hb cl-yes').dataset.ans = 'yes';
+                pb('❌ だめ', () => this.propAns(false), 'cl-hb cl-no').dataset.ans = 'no';
+                pb('📍 見る', () => { const [w, h] = q ? this.tplSize(q) : [1, 1]; this.cam.x = P0.x + w / 2; this.cam.y = P0.y + h / 2; this.clampCam(); }, 'cl-hb');
+                return;
+            }
+            delete tb.dataset.prop;
             if (!list.length) { tb.hidden = true; tb.innerHTML = ''; return; }
             tb.hidden = false; tb.innerHTML = ''; tb.classList.add('cl-hint');
             tb.append(mk('b', '', `${list.length > 1 ? `👥 ${list.length}人` : `👤 ${list[0].name}`}：🌲🪨を押す → とる・地面を押す → 行く`));
@@ -2029,7 +2166,7 @@
                 + (pp ? JSON.stringify([pp.role, pp.pri, pp.fight, this._samePri, pp.eq, pp.inv, pp.cmd && pp.cmd.k, Math.ceil(pp.hp), pp.sleeping, pp.down, pp.job && pp.job.k, pp.bed]) + JSON.stringify(this.total()) + this.isNight() : '')
                 + (sb ? JSON.stringify([sb.type, sb.done, Math.ceil(sb.hp / 5), sb.got, sb.up && [sb.up.to, sb.up.got, Math.floor(sb.up.prog)], sb.inv, sb.q, sb.out, sb.batch && [sb.batch.r, sb.batch.got], Math.floor(sb.prog), this.access(sb).size]) : '')
                 + (tab === 'store' ? JSON.stringify(this.total()) + st.coin + this.stores().map(b => this.used(b) + ':' + this.access(b).size).join() : '') + (tab === 'prod' ? JSON.stringify(this._qty || {}) + st.ppl.map(p => Object.values(p.eq).join('.')).join() + JSON.stringify(st.blds.filter(b => b.q).map(b => [b.q, b.batch && [b.batch.r, b.batch.got, Math.floor(b.batch.prog)], b.out, b.done])) + JSON.stringify(st.research.done) + JSON.stringify(this.total()) : '')
-                + (tab === 'lab' ? JSON.stringify([st.research.cur, st.research.got, Math.floor(st.research.prog), !!this.lab(), st.research.done]) + JSON.stringify(this.total()) : '') + (tab === 'build' ? Object.keys(st.research.done).join() + JSON.stringify(this.total()) : '') + (tab === 'info' ? st.day + ':' + (this.logs || []).length : '');
+                + (tab === 'lab' ? JSON.stringify([st.research.cur, st.research.got, Math.floor(st.research.prog), !!this.lab(), st.research.done]) + JSON.stringify(this.total()) : '') + (tab === 'build' ? Object.keys(st.research.done).join() + JSON.stringify(this.total()) : '') + (tab === 'info' ? st.day + ':' + (this.logs || []).length : '') + (tab === 'brain' ? JSON.stringify(this.brain().tpl.map(q => [q.id, q.s, q.ok, q.bp, q.n])) + (st.prop ? st.prop.q + ':' + st.prop.x + ':' + st.prop.y : '') + this.brain().ask + this.tool + st.ppl.map(p => this.iqLv(p)).join() : '');
             if (soft && (key === this._pk || (window.UIPress && UIPress.down))) return; this._pk = key; // 押している間は作り直さない（押したことが消えないように）
             const scroll = P.scrollTop;
             P.hidden = false; P.innerHTML = '';
@@ -2127,6 +2264,18 @@
                 const nb = mk('button', 'cl-hire', '🆕 はじめからやり直す'); nb.onclick = () => this.dialog('はじめからやり直す？', '今のマップは消えます。', [['🆕 やり直す', () => { this.newGame(); this.renderAll(); }], ['やめる', () => {}]]); P.appendChild(nb);
                 P.appendChild(mk('div', 'cl-sub', '📜 できごと'));
                 (this.logs || []).slice(0, 14).forEach(t => P.appendChild(mk('div', 'cl-log', t)));
+            } else if (tab === 'brain') {
+                const Bn = this.brain(), smart = st.ppl.filter(p => !p.down && this.iqLv(p) >= 3);
+                head(`🧠 しつけ・設計図（${Bn.tpl.length}）`);
+                if (st.prop) { const q = this.tplOf(st.prop.q), who = st.ppl.find(p => p.id === st.prop.by); if (q) {
+                    const box = mk('div', 'cl-prop'); box.append(mk('b', '', `🧠 ${who ? who.name : ''}「${this.tplName(q)}を ここに 建てて いい？」`));
+                    const y = mk('button', 'cl-yes', '✅ いい'), n = mk('button', 'cl-no', '❌ だめ'); y.onclick = () => this.propAns(true); n.onclick = () => this.propAns(false); box.append(y, n); P.appendChild(box); } }
+                { const row = mk('div', 'cl-tplb cl-ask'); row.appendChild(mk('span', 'cl-note', '建てる前に')); [[true, '聞く'], [false, '聞かない']].forEach(([v, n]) => { const b = mk('button', (Bn.ask !== false) === v ? 'on' : '', n); b.dataset.ask = v ? '1' : '0'; b.onclick = () => { Bn.ask = v; this._pk = ''; this.renderPanel(); }; row.appendChild(b); }); P.appendChild(row); }
+                const bp = mk('button', 'cl-hire cl-bpbtn' + (this.tool === 'bp' ? ' on' : ''), this.tool === 'bp' ? '📐 地図で 建物を ドラッグで 囲む・押すと やめる' : '📐 この形を設計図に'); bp.dataset.bp = '1'; bp.onclick = () => { this.setTool(this.tool === 'bp' ? null : 'bp'); this._pk = ''; this.renderPanel(); }; P.appendChild(bp);
+                P.appendChild(mk('div', 'cl-note', smart.length ? `🧠 ${smart.map(p => p.name).slice(0, 3).join('・')}が 形を 見て 自分で 建てる` : '🧠 頭の良さ Lv3 の人が いると、ここの 形を 自分で 建てる'));
+                P.appendChild(mk('div', 'cl-note', 'ひとつずつ 建てても、近くに まとめて 建てても 形を おぼえる。ひとつの 形は いるときだけ 建てる。✅ や 夜を こえると 👍、❌ や すぐ こわすと 👎。0より 下は わすれる'));
+                if (!Bn.tpl.length) P.appendChild(mk('div', 'cl-note', 'まだ おぼえた形は ない'));
+                Bn.tpl.slice().sort((a, b) => !!b.bp - !!a.bp || b.s - a.s).forEach(q => P.appendChild(this.tplRow(q)));
             } else if (tab === 'sel') {
                 if (this.sel.ps) { const L = this.selList(); if (L.length > 1) this.multiPanel(P, L, head); else if (L.length === 1) { this.sel = { p: L[0].id }; return this.renderPanel(); } else { this.tab = null; this.sel = null; return this.renderPanel(); } }
                 else if (pp) this.personPanel(P, pp, head);
@@ -2289,6 +2438,7 @@
                 '⚔ 敵を押すと 1人ずつ 向かう。長押しで 全員。🌑 暗いところの敵は 見えない。',
                 '🔧 製造の材料が たりないと、人が 自分で とりに行く。板や布は 自分で 作る順番に入れる。ふだんの材料も すくないときは 採取を 先にする。',
                 '🧠 人は 指示や 建てた形を 見て 学ぶ。かしこくなると 指示が なくても 動いて、自分で 建てる。',
+                '🧠「しつけ」: 建てる前に「建てて いい？」と 聞く。✅ と ❌ で 好みを おぼえる。📐 設計図も 作れる。',
                 '🛏「休憩」はいつでもできる。寝床があれば早く、なければその場でゆっくりHPが回復し、満タンで仕事にもどる（休んでいる間は無防備・家の中の寝床なら安全）。',
                 '🩹 「👥 人」で「自動で休憩」をえらぶと、体力が へった人が自分で満タンまで休む。',
                 '💰「倉庫・売る」でアイテムを売って、人を雇おう（雇うほど高い）。',

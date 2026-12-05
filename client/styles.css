@@ -2999,7 +2999,7 @@ body:has(.mg-root:not([hidden])) #skin-amb { visibility: hidden; }
 .cl-roles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .cl-roles button { background: #22304f; border: 1px solid #3a4a78; color: #dfe6f3; border-radius: 999px; padding: 2px 8px; font-size: 0.72rem; cursor: pointer; }
 .cl-roles button.on { background: var(--rc); color: #10151f; border-color: #fff; font-weight: bold; }
-#cl-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 6px 78px calc(env(safe-area-inset-bottom, 0px) + 6px) 8px; background: #152036; border-top: 1px solid #2b3a5c; }
+#cl-bar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 6px 78px calc(env(safe-area-inset-bottom, 0px) + 6px) 8px; background: #152036; border-top: 1px solid #2b3a5c; }
 #cl-bar button { display: flex; flex-direction: column; align-items: center; gap: 1px; background: #22304f; border: 1px solid #3a4a78; color: #fff; border-radius: 10px; padding: 5px 2px; font-size: 1.1rem; cursor: pointer; }
 #cl-bar button span { font-size: 0.68rem; font-weight: bold; }
 #cl-bar button.on { border-color: #ffd94a; background: #3a3a20; }
@@ -3321,3 +3321,67 @@ x-ic.ic-raw { filter: saturate(0.5) brightness(0.96); font-style: normal; }
     .ws-panel .bg-mode > .bg-note { display: block; }
     .ws-inner { grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); }
 }
+
+/* 🏕 いなむ～ 下のメニューを 見やすく（2026-12-06「全体的に見ずらい」）: 字を 大きく・白く・えらんだ タブは 黄色で はっきり・下の欄の 字も 大きく */
+#cl-bar { gap: 5px; padding-top: 7px; background: #0f1828; border-top: 2px solid #34476f; }
+#cl-bar button { background: #1c2844; border: 1px solid #44598c; border-radius: 12px; }
+#cl-bar button span { font-size: 0.8rem; color: #fff; letter-spacing: 0.02em; }
+#cl-bar button:hover { background: #26365c; }
+#cl-bar button.on { background: #ffd94a; border-color: #fff1a8; box-shadow: 0 0 10px rgba(255, 217, 74, 0.35); }
+#cl-bar button.on span { color: #1a1406; }
+#cl-panel { background: #121b2d; border-top: 2px solid #4a5f94; padding: 10px 14px; font-size: 0.95rem; }
+.cl-ph { padding-bottom: 6px; border-bottom: 1px solid #2b3a5c; margin-bottom: 8px; }
+.cl-ph b { font-size: 1.08rem; }
+.cl-px { font-size: 1.35rem; color: #dfe6f3; padding: 0 4px; }
+.cl-note { font-size: 0.84rem; color: #c9d4ea; line-height: 1.5; }
+.cl-sub { font-size: 0.92rem; }
+.cl-log { font-size: 0.84rem; }
+.cl-card { padding: 8px 10px; }
+.cl-card b { font-size: 0.96rem; }
+.cl-card small { font-size: 0.78rem; color: #c3cfe6; }
+.cl-card i { font-size: 0.84rem; }
+.cl-card.lock { opacity: 0.62; filter: grayscale(0.5); }
+.cl-cats button { font-size: 0.9rem; padding: 6px 13px; }
+.cl-row b { font-size: 0.95rem; }
+.cl-row small, .cl-pt small, .cl-slot small { font-size: 0.8rem; }
+.cl-row button { padding: 5px 12px; font-size: 0.88rem; }
+.cl-roles button { font-size: 0.86rem; padding: 4px 11px; }
+.cl-cmds button { font-size: 0.9rem; }
+.cl-hire { font-size: 0.95rem; padding: 10px; }
+.cl-chip { font-size: 0.84rem; padding: 4px 11px; }
+.cl-eqrow, .cl-pinv { font-size: 0.82rem; }
+@media (min-width: 900px) {
+    #cl-bar { gap: 8px; }
+    #cl-bar button { flex-direction: row; justify-content: center; gap: 8px; padding: 9px 6px; font-size: 1.5rem; }
+    #cl-bar button span { font-size: 1rem; }
+    .cl-grid { grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 8px; }
+}
+@media (max-width: 520px) {
+    #cl-bar { gap: 3px; padding-left: 5px; }
+    #cl-bar button { font-size: 1.25rem; padding: 6px 1px 5px; }
+    #cl-bar button span { font-size: 0.66rem; letter-spacing: 0; }
+    #cl-panel { padding: 8px 10px; font-size: 0.9rem; }
+}
+/* 🧠 しつけ・設計図 */
+.cl-prop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #13283a; border: 1px solid #7fdcff; border-radius: 10px; padding: 8px 10px; margin: 4px 0 8px; }
+.cl-prop b { flex-basis: 100%; color: #bfefff; }
+.cl-prop button, #cl-toolbar.cl-hint button.cl-yes, #cl-toolbar.cl-hint button.cl-no { border-radius: 10px; padding: 6px 14px; font-weight: bold; color: #fff; cursor: pointer; }
+.cl-yes { background: #2a5a3a; border: 1px solid #7bed9f; }
+.cl-no { background: #5a2a3a; border: 1px solid #ff8a9a; }
+#cl-toolbar.cl-hint button.cl-yes { background: #2a5a3a; } #cl-toolbar.cl-hint button.cl-no { background: #5a2a3a; }
+#cl-toolbar[data-prop] { border-color: #7fdcff; }
+.cl-tplb { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.cl-tplb button { background: #22304f; border: 1px solid #3a4a78; color: #dfe6f3; border-radius: 999px; padding: 4px 12px; font-size: 0.86rem; cursor: pointer; }
+.cl-tplb button.on { background: #ffd94a; border-color: #fff1a8; color: #1a1406; font-weight: bold; }
+.cl-tplb button[data-ok="0"].on { background: #ff8a9a; border-color: #ffd0d6; }
+.cl-tplb .cl-note { margin: 0 4px 0 0; }
+.cl-ask { margin: 2px 0 6px; }
+.cl-bpbtn.on { border-color: #7fdcff; background: #13283a; }
+.cl-tpl { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 10px; background: #1a2440; border: 1px solid #2f3a5a; border-radius: 10px; padding: 6px 10px; margin: 5px 0; }
+.cl-tpl.off { opacity: 0.6; }
+.cl-tplpic { justify-self: center; image-rendering: pixelated; max-width: 64px; max-height: 64px; background: #0d1420; border-radius: 4px; }
+.cl-tpli { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cl-tpli b { font-size: 0.92rem; overflow-wrap: anywhere; }
+.cl-tpli small { font-size: 0.8rem; color: #c3cfe6; }
+.cl-forget { padding: 4px 9px !important; }
+@media (max-width: 520px) { .cl-tpl { grid-template-columns: 56px 1fr; } .cl-tplb { grid-column: 1 / 3; } }

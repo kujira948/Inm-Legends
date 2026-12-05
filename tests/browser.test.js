@@ -1025,9 +1025,32 @@ module.exports = async function browserTest() {
                 st.research.done.saw = true; const fake = (list) => { C._rec = null; list.forEach(([t, x, y]) => C.learnPlace(t, x, y)); C.flushRec(); };
                 fake([['wall', 0, 0], ['wall', 1, 0], ['wall', 2, 0]]); fake([['wall', 10, 5], ['wall', 11, 5], ['wall', 12, 5]]);
                 const tp = st.brain.tpl.find(t => t.items.length === 3); out.tpl = !!tp && tp.n === 2 && tp.items.every(([t, dx, dy], i) => t === 'wall' && dx === i && dy === 0);
-                p.iq = 60; const nb = st.blds.length; out.build = C.autoBuild() === true && st.blds.length === nb + 3 && st.blds.slice(-3).every(b => b.ai && b.type === 'wall' && !b.done);
+                C.brain().ask = false; p.iq = 60; const nb = st.blds.length; out.build = C.autoBuild() === true && st.blds.length === nb + 3 && st.blds.slice(-3).every(b => b.ai && b.type === 'wall' && !b.done);
                 out.once = C.autoBuild() === false;
                 p.iq = 10; st.blds.filter(b => b.ai).forEach(b => C.remove(b)); out.lowNo = C.autoBuild() === false; st.blds.filter(b => b.ai).forEach(b => C.remove(b));
+                // 🧠 しつけ（2026-12-06）: 建てる前に 聞く・✅で 建てて 👍・すぐ こわすと 👎・❌で 👎 と その場所を さける・夜を こえると 👍・だめ は 建てない・設計図・0より下は わすれる
+                const q0 = st.brain.tpl.find(t => t.items.length === 3); out.delOnce = q0.s === 1; // 3こ こわしても 👎 は 1回
+                C.brain().ask = true; p.iq = 60; q0.s = 2; const nb2 = st.blds.length;
+                out.ask = C.autoBuild() === true && !!st.prop && st.prop.q === q0.id && st.blds.length === nb2;
+                { const fav = C.favDir(q0), o = C.octOf(st.prop.x + 1.5, st.prop.y + 0.5), d = Math.abs(o - fav); out.dir = fav >= 0 && Math.min(d, 8 - d) <= 1; }
+                C.tab = null; C.sel = null; C._hk = null; C.renderHint(); out.askUi = !!document.querySelector('#cl-toolbar[data-prop] [data-ans="yes"]') && /建てて いい/.test(C.el.tb.textContent);
+                const P1 = Object.assign({}, st.prop); out.yes = C.propAns(true) && !st.prop && st.blds.length === nb2 + 3 && st.blds.slice(-3).every(b => b.tq === q0.id && b.ai && b.y === P1.y) && q0.s === 3;
+                st.blds.filter(b => b.tq === q0.id).forEach(b => C.remove(b)); out.delBad = q0.s === 2;
+                C.autoBuild(); const P2 = Object.assign({}, st.prop); C.propAns(false); out.no = !st.prop && q0.s === 0 && q0.bad.length === 1;
+                q0.s = 2; out.avoid = C.autoBuild() === true && Math.max(Math.abs(st.prop.x - P2.x), Math.abs(st.prop.y - P2.y)) > 2;
+                C.propAns(true); st.blds.filter(b => b.tq === q0.id).forEach(b => { b.done = true; }); const s3 = q0.s; C.dawn(); out.night = q0.s === s3 + 1 && st.blds.filter(b => b.tq === q0.id).every(b => b.aiOk);
+                st.blds.filter(b => b.tq).forEach(b => C.remove(b)); out.noPen = q0.s === s3 + 1;
+                q0.ok = false; out.deny = C.autoBuild() === false && !st.prop; q0.ok = true;
+                const bq = C.makeBp([{ type: 'wall', x: 40, y: 40 }, { type: 'door', x: 41, y: 40 }, { type: 'wall', x: 42, y: 40 }]);
+                out.bp = !!bq && bq.bp && bq.s === 3 && bq.n === 0 && JSON.stringify(bq.items) === '[["wall",0,0],["door",1,0],["wall",2,0]]' && C.tab === 'brain';
+                C._pk = ''; C.renderPanel(); out.list = document.querySelectorAll('#cl-panel .cl-tpl').length === st.brain.tpl.length && !!document.querySelector('#cl-panel .cl-tpl canvas.cl-tplpic') && /📐/.test(document.querySelector('#cl-panel .cl-tpl').textContent);
+                document.querySelector('#cl-panel .cl-tpl[data-tq="' + bq.id + '"] button[data-ok="0"]').click(); out.toggle = bq.ok === false && !!document.querySelector('#cl-panel .cl-tpl.off[data-tq="' + bq.id + '"]');
+                document.querySelector('#cl-panel [data-ask="0"]').click(); out.askOff = st.brain.ask === false; document.querySelector('#cl-panel [data-ask="1"]').click();
+                document.querySelector('#cl-panel [data-bp]').click(); out.bpTool = C.tool === 'bp' && /設計図/.test(C.el.tb.textContent); C.setTool(null);
+                out.tab = !!document.querySelector('#cl-bar [data-t="brain"]');
+                q0.s = 0; C.tplScore(q0.id, -1, 'test'); out.forget = !st.brain.tpl.includes(q0) && st.brain.tpl.includes(bq);
+                bq.ok = true; C.tplScore(bq.id, -5, 'test'); out.bpKeep = st.brain.tpl.includes(bq) && bq.ok === false && bq.s === 0;
+                C.tab = null; C._pk = ''; C.renderPanel();
                 // 夜を こえると かしこく・かしこいと 少し はやい
                 const i0 = q2.iq || 0; C.dawn(); out.dawn = q2.iq > i0; p.iq = 300; out.fast = Math.abs(C.workMul(p) / C.workMul() - 1.21) < 0.001;
                 // 人の画面に 頭の良さ
@@ -1037,6 +1060,31 @@ module.exports = async function browserTest() {
                 C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 🧠 頭の良さ・指示を見て学ぶ・指示が なくても 動く・建てた形を おぼえて 自分で建てる・夜を こえると かしこく ' + r);
+        }
+        // 🔧 いなむ～（2026-12-06「ぜんぜん製造をしてくれません・必要なものを判断してくれない・塊と個の建築」）: 建てるのに いる 板を 自分で 作って 建てる・たりない 材料を 先に とる・ひとつの 建物も おぼえる
+        {
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
+                st.t = 10; st.mons = []; st.spawnQ = []; st.brain = null; st.ppl.forEach(q => { C.order(q, null); q.inv = {}; q.role = 'auto'; q.pri = {}; q.job = null; q.path = null; q.hp = C.maxHp(q); });
+                C.stores().forEach(b => { b.inv = {}; }); c.inv = { wood: 30, stone: 10, cloth: 4, fiber: 30, coal: 30 };
+                st.research.done.saw = true; st.research.done.bunk = true; st.research.done.kiln = true;
+                const at = C.fitSpot([['saw', 0, 0]]); C.place('saw', at[0], at[1]); const saw = st.blds[st.blds.length - 1]; saw.done = true; saw.hp = saw.maxHp; C.rebuildOcc();
+                const at2 = C.fitSpot([['bunk', 0, 0]]); C.place('bunk', at2[0], at2[1]); const bunk = st.blds[st.blds.length - 1];
+                out.lack = (C.lacks().plank || 0) === 4; C.autoCraft(); out.queued = saw.q.some(q => q.r === 'plank' && q.auto);
+                for (let k = 0; k < 60 * 120 && !bunk.done; k++) C.update(1 / 60);
+                out.built = bunk.done; out.day = !C.isNight(); // しまう場所が いっぱいでも 作った 板を そのまま 運ぶ
+                // たりない 材料を 先に: 石が ない・かまどを 建てる → おまかせの人は 岩へ
+                st.blds.filter(b => b.type !== 'core').forEach(b => C.remove(b)); st.piles = []; C.stores().forEach(b => { b.inv = {}; }); c.inv = { wood: 20, fiber: 5, coal: 5 }; st.ppl.forEach(q => { q.inv = {}; q.job = null; });
+                const at3 = C.fitSpot([['kiln', 0, 0]]); C.place('kiln', at3[0], at3[1]); const p = st.ppl[0];
+                const j = C.jobOf('need', p); out.need = !!j && j.lack === 'stone'; const jg = C.jobOf('gather', p); out.gatherSkip = !jg || jg.lack !== 'stone';
+                // ひとつの 建物も おぼえる（壁など なぞって 置くもの は ひとつでは おぼえない）
+                st.brain = null; C._rec = null; C.learnPlace('bed', 5, 5); C.flushRec();
+                out.one = C.brain().tpl.some(q => q.items.length === 1 && q.items[0][0] === 'bed');
+                C.learnPlace('wall', 20, 20); C.learnPlace('wall', 21, 20); C.learnPlace('bed', 22, 20); C.flushRec();
+                const T = C.brain().tpl; out.both = T.some(q => q.items.length === 3) && T.find(q => q.items.length === 1 && q.items[0][0] === 'bed').n === 2 && !T.some(q => q.items.length === 1 && q.items[0][0] === 'wall');
+                out.wantBed = C.wantOne('bed') === true; // 2回 建てたのに 0こ → また 建てる
+                st.brain = null; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 建てるのに いる 板を 自分で 作って 建てる・たりない 材料を 先に とる・ひとつの 建物も おぼえる ' + r);
         }
         // 🕯 灯の底（2026-12-05 その5）: ふいうち・パリィ・回避・宝箱だけで強くなる・記録
         {
