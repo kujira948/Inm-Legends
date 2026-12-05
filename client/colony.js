@@ -42,9 +42,11 @@
         [O_VGOLD]: { name: '金の鉱脈', ic: '⛰', res: 'goldore', hp: 50, tool: 'pick', tier: 3, rem: O_VEIN0, days: 4, vein: true },
         [O_VCRYS]: { name: '魔石の鉱脈', ic: '⛰', res: 'crystal', hp: 40, tool: 'pick', tier: 4, rem: O_VEIN0, days: 5, vein: true }
     };
+    // 🔧 製造の材料が たりないとき、どこで とれるか（2026-12-05）。木・しげみ・岩・鉱脈
+    const RAW = {}; for (const o in NODE) (RAW[NODE[o].res] = RAW[NODE[o].res] || []).push(+o);
     const REMNANT = { [O_STUMP]: '切り株', [O_RUBBLE]: 'がれき', [O_BUSH0]: 'かれたしげみ', [O_VEIN0]: 'かれた鉱脈' };
     const CLEARABLE = new Set([O_STUMP, O_RUBBLE, O_BUSH0]); // 🧹 押すと人がかたづける（かたづけると、もうもどらない）。かれた鉱脈はもどるので、かたづけない
-    // 通れないのは 岩・鉱石・鉱脈だけ（木・しげみは通りぬけられる・水は泳げる・2026-12-03）
+    // 通れないのは 岩・鉱石・鉱脈と 水（木・しげみは通りぬけられる・水は 2026-12-05 から わたれない）
     const solidObj = o => o === O_ROCK || o === O_IRON || o === O_COAL || o === O_GOLD || o === O_CRYS || (o >= O_VSTONE && o <= O_VCRYS);
     const ROCKY = new Set([O_ROCK, O_IRON, O_COAL, O_GOLD, O_CRYS]);
     // ---------------- アイテム（p: 売る値段・slot: 装備の場所・t: 強さの順） ----------------
@@ -176,8 +178,8 @@
     const KIND = 'colony';
     // 役わりごとの仕事の順番（need: 足りない材料をとる）
     // 🤝 自分の役わりにやることがないとき（しまう場所がいっぱい など）に手伝う仕事（2026-12-05）
-    const HELP = ['deliver', 'build', 'repair', 'craft', 'research', 'take', 'pickup'];
-    const ORDER = { auto: ['equip', 'deliver', 'build', 'repair', 'craft', 'research', 'pickup', 'take', 'need'], gather: ['equip', 'gather'], mine: ['equip', 'mine'], build: ['equip', 'deliverB', 'build', 'repair', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] };
+    const HELP = ['deliver', 'build', 'repair', 'craft', 'research', 'take', 'pickup', 'lack'];
+    const ORDER = { auto: ['equip', 'deliver', 'build', 'repair', 'craft', 'research', 'lack', 'pickup', 'take', 'need'], gather: ['equip', 'lackA', 'gather'], mine: ['equip', 'lackP', 'mine'], build: ['equip', 'deliverB', 'build', 'repair', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'lack', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] };
     const FIGHT = [['hunt', '🎯 一番近い敵をねらう'], ['near', '🛡 近くに来た敵だけ'], ['none', '🏃 戦わない']];
     const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('ui', k, Object.assign({ gap: 60 }, o || {})); } catch (e) {} };
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -468,7 +470,7 @@
         walk(x, y) {
             if (!inb(x, y)) return false;
             const i = idx(x, y), st = this.st;
-            if (solidObj(st.obj[i])) return false; // 🌊 水は泳げる・🌲 木は通りぬけられる（2026-12-03）
+            if (solidObj(st.obj[i]) || st.ter[i] === T_WATER) return false; // 🌊 水は わたれない（2026-12-05）・🌲 木は通りぬけられる
             const id = this.occ[i]; if (id) { const b = this.bmap.get(id), D = B[b.type]; if (b.done && !D.floor && !D.door) return false; }
             return true;
         },
@@ -496,7 +498,7 @@
                 for (const [dx, dy] of DIRS) {
                     const nx = x + dx, ny = y + dy; if (!this.walk(nx, ny)) continue;
                     if (dx && dy && (!this.walk(x + dx, y) || !this.walk(x, y + dy))) continue;
-                    const j = idx(nx, ny), ng = g[i] + (dx && dy ? 1.414 : 1) * (this.st.ter[j] === T_WATER ? 2.5 : 1); // 泳ぐのはおそいので、なるべく陸を
+                    const j = idx(nx, ny), ng = g[i] + (dx && dy ? 1.414 : 1);
                     if (ng < g[j]) { g[j] = ng; from[j] = i; h.push(ng + Math.hypot(nx - hx, ny - hy) * 1.05, j); }
                 }
             }
@@ -507,15 +509,15 @@
             const st = this.st, d = this.fdist = new Float32Array(N * N).fill(1e9), h = new Heap(), c = this.core();
             if (!c) return;
             const s = idx(c.x, c.y); d[s] = 0; h.push(0, s);
-            const hard = j => { if (solidObj(st.obj[j])) return true; const id = this.occ[j]; if (id) return this.blockM(this.bmap.get(id)); return false; };
+            const hard = j => { if (solidObj(st.obj[j]) || st.ter[j] === T_WATER) return true; const id = this.occ[j]; if (id) return this.blockM(this.bmap.get(id)); return false; };
             while (h.size) {
                 const [k, i] = h.pop(); if (k > d[i]) continue;
                 const x = i % N, y = (i - x) / N;
                 for (const [dx, dy] of DIRS) {
                     const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue;
-                    const j = idx(nx, ny); if (solidObj(st.obj[j])) continue;
+                    const j = idx(nx, ny); if (solidObj(st.obj[j]) || st.ter[j] === T_WATER) continue; // 🌊 とばないモンスターは 水を わたれない（2026-12-05）
                     if (dx && dy && (hard(idx(x + dx, y)) || hard(idx(x, y + dy)))) continue;
-                    let cost = (dx && dy ? 1.414 : 1) * (st.ter[j] === T_WATER ? 2 : 1);
+                    let cost = dx && dy ? 1.414 : 1;
                     const id = this.occ[j]; if (id && id !== c.id) { const b = this.bmap.get(id); if (this.blockM(b)) cost += 4 + b.hp / 40; }
                     if (d[i] + cost < d[j]) { d[j] = d[i] + cost; h.push(d[j], j); }
                 }
@@ -629,6 +631,29 @@
             if (r.need && !this.done(r.need)) return false;
             st.research.cur = id; st.research.got = {}; st.research.prog = 0; snd('click'); return true;
         },
+        // 🔧 製造で たりない材料（しまう場所にもない数）。{ アイテム: 数 }（2026-12-05）
+        lacks() {
+            const st = this.st; if (this._lk && this._lk.t === st.t) return this._lk.v;
+            const T = this.total(), out = {};
+            for (const s of this.sites()) { if (!s.craft) continue; for (const k in s.need) { const m = this.missing(s, k); if (m > 0) addTo(out, k, m); } }
+            for (const k in out) { out[k] -= T[k] || 0; if (out[k] <= 0) delete out[k]; }
+            this._lk = { t: st.t, v: out }; return out;
+        },
+        // 🔧 たりないものが 作るもの（板・鉄・布 など）なら、作る場所の順番に 自分で入れる。同じ場所なら そちらを先に
+        autoCraft() {
+            const st = this.st, L = this.lacks();
+            for (const k in L) {
+                if (RAW[k]) continue;
+                const r = RC.find(x => x.out[k] && (!x.need || this.done(x.need))); if (!r) continue;
+                const bs = st.blds.filter(b => b.type === r.at && b.done && !b.up); if (!bs.length) continue;
+                if (bs.some(b => (b.batch && b.batch.r === r.id) || (b.q || []).some(q => q.r === r.id))) continue;
+                const b = bs.find(b => b.batch && RC.find(x => x.id === b.batch.r).in[k]) || bs[0], n = Math.ceil(L[k] / r.out[k]);
+                b.q = b.q || [];
+                if (b.batch && RC.find(x => x.id === b.batch.r).in[k]) { const got = b.batch.got; b.batch = null; if (sum(got)) this.pile(b.x + 0.5, b.y + 0.5, got); b.q.unshift({ r: r.id, n, auto: true }); }
+                else b.q.push({ r: r.id, n, auto: true });
+                this.log(`🔧 ${I[k].n}が たりないので、${B[b.type].name}で つくる`);
+            }
+        },
         queueCraft(b, rid, n) {
             const r = RC.find(x => x.id === rid); if (!r || !b || r.at !== b.type || (r.need && !this.done(r.need))) return false;
             const q = b.q.find(x => x.r === rid); if (q) q.n += n; else b.q.push({ r: rid, n });
@@ -647,6 +672,7 @@
             if (st.spawnQ.length && this.isNight()) { while (st.spawnQ.length && st.spawnQ[0].at <= st.t) this.spawn(st.spawnQ.shift()); }
             // 製造: 次に作るものを決める（できたものが8こたまったら止まる）
             for (const b of st.blds) if (B[b.type].prod && b.done && !b.up && !b.batch && b.q && b.q.length && sum(b.out) < 8) { const q = b.q[0], r = RC.find(x => x.id === q.r); if (r && (!r.need || this.done(r.need))) b.batch = { r: q.r, got: {}, prog: 0 }; else b.q.shift(); }
+            this._acT = (this._acT || 0) - dt; if (this._acT <= 0) { this._acT = 1; this.autoCraft(); }
             for (const p of st.ppl) this.person(p, dt);
             this.idleCheck(dt);
             this.separate(dt);
@@ -714,8 +740,11 @@
         },
         spawn(q) {
             const st = this.st, D = MON[q.k], mult = 1 + 0.12 * (st.day - 1), c = this.core();
-            let x = 0, y = 0;
-            for (let t = 0; t < 40; t++) { const rr = 30 + q.r * 10 - t * 0.5, a = q.a + t * 0.13; x = Math.min(N - 1, Math.max(0, c.x + 0.5 + Math.cos(a) * rr)); y = Math.min(N - 1, Math.max(0, c.y + 0.5 + Math.sin(a) * rr)); const i = idx(Math.floor(x), Math.floor(y)); if (st.ter[i] !== T_WATER && !solidObj(st.obj[i]) && !this.occ[i]) break; }
+            if (!D.fly && (this.flowDirty || !this.fdist)) this.flow();
+            const ok = (x, y) => { const i = idx(Math.floor(x), Math.floor(y)); return st.ter[i] !== T_WATER && !solidObj(st.obj[i]) && !this.occ[i] && (D.fly || !this.fdist || this.fdist[i] < 1e9); }; // 🌊 水の むこうの島には 出ない
+            let x = 0, y = 0, hit = false;
+            for (let t = 0; t < 40 && !hit; t++) { const rr = 30 + q.r * 10 - t * 0.5, a = q.a + t * 0.13; x = Math.min(N - 1, Math.max(0, c.x + 0.5 + Math.cos(a) * rr)); y = Math.min(N - 1, Math.max(0, c.y + 0.5 + Math.sin(a) * rr)); hit = ok(x, y); }
+            for (let t = 0; t < 600 && !hit; t++) { const rr = 18 + Math.random() * 26, a = q.a + (Math.random() - 0.5) * (1 + t / 100); x = Math.min(N - 1, Math.max(0, c.x + 0.5 + Math.cos(a) * rr)); y = Math.min(N - 1, Math.max(0, c.y + 0.5 + Math.sin(a) * rr)); hit = ok(x, y); }
             st.mons.push({ id: st.nextId++, k: q.k, x, y, hp: Math.round(D.hp * mult), maxHp: Math.round(D.hp * mult), cd: 0, anim: Math.random() * 6 });
         },
         kill(m) {
@@ -768,6 +797,7 @@
                 if (c.k === 'repair') { const b = this.bmap.get(c.b); if (!b || !b.done || b.hp >= b.maxHp || !this.access(b).size) { p.cmd = null; return null; } return { k: 'repair', b: b.id, key: 'b' + b.id }; }
                 if (c.k === 'clear') { if (!CLEARABLE.has(st.obj[c.i])) { p.cmd = null; return null; } return { k: 'clear', i: c.i, key: 'c' + c.i }; }
                 if (c.k === 'gather') { if (!NODE[st.obj[c.i]]) { p.cmd = null; return this.carried(p) ? { k: 'store' } : null; } if (this.room(p) <= 0) return { k: 'store' }; return { k: 'node', i: c.i, key: 'n' + c.i }; }
+                if (c.k === 'attack') { const m = st.mons.find(q => q.id === c.m && q.hp > 0); if (!m) { p.cmd = null; return null; } return { k: 'fight', m: m.id, back: true, cmdAtk: true }; } // ⚔ 押した敵へ
                 if (c.k === 'haul') {
                     if (c.n <= 0) { p.cmd = null; return null; }
                     const to = this.bmap.get(c.to); if (!to || !to.done) { p.cmd = null; return null; }
@@ -830,9 +860,9 @@
             const st = this.st;
             if (k === 'equip') { // しまってある、もっと強い装備をつける
                 for (const [slot] of SLOTS) {
-                    const cur = I[p.eq[slot]], curT = cur ? cur.t : 0;
+                    const val = D => D ? D.t + (D.rng ? 0.5 : 0) : 0, curT = val(I[p.eq[slot]]); // 🏹 弓は 同じ段の剣より 少し上（2026-12-05 弓も つける）
                     let best = null;
-                    for (const b of this.stores()) for (const it in b.inv) { const D = I[it]; if (D.slot !== slot || D.t <= curT || this.avail(b, it) <= 0) continue; if (slot === 'weapon' && cur && !!D.rng !== !!cur.rng && p.role !== 'guard') continue; if (!best || D.t > I[best.it].t) best = { b, it }; }
+                    for (const b of this.stores()) for (const it in b.inv) { const D = I[it]; if (!D || D.slot !== slot || val(D) <= curT || this.avail(b, it) <= 0) continue; if (!best || val(D) > val(I[best.it])) best = { b, it }; }
                     if (best && this.access(best.b).size) return { k: 'equip', item: best.it, from: best.b.id };
                 }
                 return null;
@@ -872,6 +902,15 @@
                 return null;
             }
             if (k === 'research') { const lab = this.lab(), cur = st.research.cur && R.find(r => r.id === st.research.cur); if (!lab || !cur || !this.ready({ need: cur.cost, got: st.research.got }) || !this.access(lab).size) return null; return { k: 'research', b: lab.id }; }
+            if (k === 'lack' || k === 'lackA' || k === 'lackP') { // 🔧 製造で たりない材料を とりに行く（lackA = 木・しげみだけ・lackP = 岩だけ）
+                const L = this.lacks(); if (!Object.keys(L).some(it => RAW[it])) return null;
+                if (!this.nearStore(p, s => this.free(s) > 0)) return null;
+                for (const it in L) for (const o of RAW[it] || []) {
+                    if ((k === 'lackA' && NODE[o].tool !== 'axe') || (k === 'lackP' && NODE[o].tool !== 'pick')) continue;
+                    const j = this.nearestNode(p, o); if (j) return Object.assign(j, { lack: it });
+                }
+                return null;
+            }
             if (k === 'take') { // 作ったものを取り出してしまう
                 for (const b of st.blds) { if (!b.out || !sum(b.out)) continue; const key = 'o' + b.id; if (this.reserved(key, p) || !this.access(b).size) continue; if (!this.nearStore(p, s => this.free(s) > 0)) continue; return { k: 'take', b: b.id, key }; }
                 return null;
@@ -1130,7 +1169,7 @@
                     }
                     const W = I[p.eq.weapon] || {}, reach = W.rng || 1, d = Math.hypot(m.x - p.x, m.y - p.y);
                     if (d > reach) {
-                        if (j.back && d > 3) return done();
+                        if (j.back && d > 3 && !j.cmdAtk) return done();
                         p.re = (p.re || 0) - dt;
                         if (!p.path || !p.path.length || p.re <= 0) { p.re = 0.6; const pa = this.path(p.x, p.y, (x, y) => Math.hypot(x + 0.5 - m.x, y + 0.5 - m.y) <= Math.max(1, reach), Math.floor(m.x), Math.floor(m.y), 1500); p.path = pa; if (!pa) done(); }
                         return;
@@ -1141,6 +1180,19 @@
                 }
             }
             done();
+        },
+        // ⚔ 押したところの 見えている敵（2026-12-05）
+        monAt(wx, wy) { const hitR = Math.max(0.6, 22 / (this.cam.z * TS)); let best = null; for (const m of this.st.mons) { if (m.hp <= 0 || !this.seenMon(m)) continue; const d = Math.hypot(m.x - wx, m.y - wy); if (d < Math.max(hitR, (MON[m.k].r || 0.3) + 0.35) && (!best || d < best.d)) best = { m, d }; } return best; },
+        // ⚔ 敵へ 人を向かわせる。1回 押すごとに 1人（えらんでいる人 → 武器のある人 → 近い人）・all で 全員
+        sendTo(m, all) {
+            const st = this.st, sel = new Set(this.selList().map(q => q.id)), on = q => q.cmd && q.cmd.k === 'attack' && q.cmd.m === m.id;
+            const free = st.ppl.filter(q => !q.down && !on(q)).sort((a, b) => (sel.has(b.id) - sel.has(a.id)) || (!!b.eq.weapon - !!a.eq.weapon) || Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y));
+            const go = all ? free : free.slice(0, 1);
+            for (const q of go) this.order(q, { k: 'attack', m: m.id });
+            const n = st.ppl.filter(on).length;
+            if (!go.length) this.flash('⚔ もう みんな 向かっている'); else this.flash(`⚔ ${MON[m.k].name}へ ${n}人`);
+            st.fx.push({ k: 'txt', x: m.x, y: m.y - 0.8, text: '⚔' + n, t: 0, dur: 0.9 });
+            this._pk = ''; this.renderPanel(); return go.length;
         },
         // 指示を出す（null で役わりの仕事にもどる）
         order(p, cmd) { p.cmd = cmd; p.job = null; p.path = null; p.sleeping = false; p.restBed = 0; p.working = false; p.think = 0; if (!cmd || cmd.k !== 'sleep') p.restCD = 6; },
@@ -1172,10 +1224,14 @@
                 }
             }
             const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy) || 1, sw = !D.fly && inb(Math.floor(m.x), Math.floor(m.y)) && st.ter[idx(Math.floor(m.x), Math.floor(m.y))] === T_WATER, sp = D.spd * dt * (sw ? 0.5 : 1);
-            m.x += dx / d * Math.min(sp, d); m.y += dy / d * Math.min(sp, d); m.face = dx < 0 ? -1 : 1;
+            const nx = m.x + dx / d * Math.min(sp, d), ny = m.y + dy / d * Math.min(sp, d);
+            if (D.fly || this.wet(m.x, m.y) || !this.wet(nx, ny)) { m.x = nx; m.y = ny; } // 🌊 とばないものは 陸から 水へ 入らない（水ぎわを すべる）
+            else if (!this.wet(nx, m.y)) m.x = nx; else if (!this.wet(m.x, ny)) m.y = ny;
+            m.face = dx < 0 ? -1 : 1;
             const b = this.bAt(Math.floor(m.x), Math.floor(m.y));
             if (b && B[b.type].trap && b.done && !D.fly && (b.cd || 0) <= 0) { m.hp -= B[b.type].trap; m.hitT = 0.2; b.cd = 0.8; b.hp -= 5; st.fx.push({ k: 'spark', x: m.x, y: m.y, t: 0, dur: 0.3 }); if (b.hp <= 0) this.destroy(b); }
         },
+        wet(x, y) { x = Math.floor(x); y = Math.floor(y); return inb(x, y) && this.st.ter[idx(x, y)] === T_WATER; },
         safe(p) { if (!p.sleeping || !p.restBed) return false; const b = this.bmap.get(p.restBed); return !!(b && B[b.type].door && b.done); },
         destroy(b) {
             const st = this.st, D = B[b.type];
@@ -1406,11 +1462,11 @@
             if (this.sel && this.sel.b) { const b = this.bmap.get(this.sel.b); if (b) { const [w, h] = this.dims(b), [sx, sy] = this.toScreen(b.x, b.y); x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.strokeRect(sx - 1, sy - 1, S * w + 2, S * h + 2); const D = B[b.type]; if (D.range) { x.strokeStyle = 'rgba(255,215,0,0.5)'; x.setLineDash([5, 4]); x.beginPath(); x.arc(sx + S * w / 2, sy + S * h / 2, D.range * S, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); } } }
             this.drawNight(x, S);
             const night = this.isNight();
-            for (const m of st.mons) { if (!vis(m.x, m.y, 2)) continue; if (night || S < 18) { const [sx, sy] = this.toScreen(m.x, m.y), R0 = Math.max(6, S * MON[m.k].r * 1.9), g = x.createRadialGradient(sx, sy, 0, sx, sy, R0); g.addColorStop(0, 'rgba(255,70,90,0.45)'); g.addColorStop(1, 'rgba(255,70,90,0)'); x.fillStyle = g; x.beginPath(); x.arc(sx, sy, R0, 0, Math.PI * 2); x.fill(); } if (S >= 12) this.drawM(x, m, S); }
+            for (const m of st.mons) { if (!vis(m.x, m.y, 2) || !this.seenMon(m)) continue; if (night || S < 18) { const [sx, sy] = this.toScreen(m.x, m.y), R0 = Math.max(6, S * MON[m.k].r * 1.9), g = x.createRadialGradient(sx, sy, 0, sx, sy, R0); g.addColorStop(0, 'rgba(255,70,90,0.45)'); g.addColorStop(1, 'rgba(255,70,90,0)'); x.fillStyle = g; x.beginPath(); x.arc(sx, sy, R0, 0, Math.PI * 2); x.fill(); } if (S >= 12) this.drawM(x, m, S); }
             // 🔭 遠くから見ているとき: 人と敵を点で出す
             if (S < 18) {
                 for (const p of st.ppl) { if (this.safe(p) || !vis(p.x, p.y, 1)) continue; const [sx, sy] = this.toScreen(p.x, p.y); x.fillStyle = p.down ? '#777' : ROLE_COL[p.role] || '#fff'; x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.beginPath(); x.arc(sx, sy, 4, 0, Math.PI * 2); x.fill(); x.stroke(); }
-                for (const m of st.mons) { if (!vis(m.x, m.y, 1)) continue; const [sx, sy] = this.toScreen(m.x, m.y); x.fillStyle = '#ff4d5e'; x.strokeStyle = '#1a0008'; x.lineWidth = 1.5; x.beginPath(); x.arc(sx, sy, MON[m.k].boss ? 7 : 4.5, 0, Math.PI * 2); x.fill(); x.stroke(); }
+                for (const m of st.mons) { if (!vis(m.x, m.y, 1) || !this.seenMon(m)) continue; const [sx, sy] = this.toScreen(m.x, m.y); x.fillStyle = '#ff4d5e'; x.strokeStyle = '#1a0008'; x.lineWidth = 1.5; x.beginPath(); x.arc(sx, sy, MON[m.k].boss ? 7 : 4.5, 0, Math.PI * 2); x.fill(); x.stroke(); }
             }
             this.edgeArrows(x, S, now);
             if (this.boxRect) { const [a, b, c2, d] = this.boxRect; x.fillStyle = 'rgba(255,217,74,0.12)'; x.fillRect(Math.min(a, c2), Math.min(b, d), Math.abs(c2 - a), Math.abs(d - b)); x.strokeStyle = '#ffd94a'; x.lineWidth = 1.5; x.setLineDash([6, 4]); x.strokeRect(Math.min(a, c2), Math.min(b, d), Math.abs(c2 - a), Math.abs(d - b)); x.setLineDash([]); }
@@ -1441,7 +1497,7 @@
         edgeArrows(x, S, now) {
             const st = this.st; if (!st.mons.length) return;
             const M = 22, cx = this.W / 2, cy = this.H / 2, hw = cx - M, hh = cy - M; let n = 0;
-            const list = st.mons.map(m => { const [sx, sy] = this.toScreen(m.x, m.y); return { m, sx, sy }; }).filter(o => o.sx < -4 || o.sy < -4 || o.sx > this.W + 4 || o.sy > this.H + 4);
+            const list = st.mons.filter(m => this.seenMon(m)).map(m => { const [sx, sy] = this.toScreen(m.x, m.y); return { m, sx, sy }; }).filter(o => o.sx < -4 || o.sy < -4 || o.sx > this.W + 4 || o.sy > this.H + 4);
             list.sort((a, b) => Math.hypot(a.sx - cx, a.sy - cy) - Math.hypot(b.sx - cx, b.sy - cy));
             for (const o of list) {
                 if (++n > 24) break;
@@ -1554,9 +1610,17 @@
             x.fillStyle = '#1b1b24'; x.beginPath(); x.arc(sx - r * 0.3 + ex * 1.5, yy - r * 0.1, r * 0.09, 0, Math.PI * 2); x.arc(sx + r * 0.34 + ex * 1.5, yy - r * 0.1, r * 0.09, 0, Math.PI * 2); x.fill();
             if (m.hp < m.maxHp) this.bar(x, sx - r, yy - r * 1.6, r * 2, m.hp / m.maxHp, '#ff6b81');
         },
+        darkness() { const t = this.st.t, DK = 0.62; let dark = 0; if (t > DAY - 12 && t < DAY) dark = (t - (DAY - 12)) / 12 * DK; else if (t >= DAY) dark = DK; if (t > DAY + NIGHT - 6) dark = DK * (DAY + NIGHT - t) / 6; return dark; },
+        // 🌑 暗やみの敵は 見えない（2026-12-05）。光る建物・起きている人の 光の中だけ
+        seenMon(m) {
+            if (this.darkness() < 0.3) return true;
+            const st = this.st, r = (MON[m.k] || {}).r || 0.3;
+            for (const b of st.blds) { const D = B[b.type]; if (!D.light || !b.done) continue; const [w, h] = this.dims(b); if (Math.hypot(m.x - b.x - w / 2, m.y - b.y - h / 2) <= D.light * 0.85 + r) return true; }
+            for (const p of st.ppl) if (!p.down && !p.sleeping && Math.hypot(m.x - p.x, m.y - p.y) <= 1.4 * 0.85 + r) return true;
+            return false;
+        },
         drawNight(x, S) {
-            const st = this.st, t = st.t;
-            const DK = 0.62; let dark = 0; if (t > DAY - 12 && t < DAY) dark = (t - (DAY - 12)) / 12 * DK; else if (t >= DAY) dark = DK; if (t > DAY + NIGHT - 6) dark = DK * (DAY + NIGHT - t) / 6;
+            const st = this.st, dark = this.darkness();
             if (dark <= 0.01) return;
             if (!this.lightCv) this.lightCv = document.createElement('canvas');
             const q = 4, L = this.lightCv, lw = Math.ceil(this.W / q), lh = Math.ceil(this.H / q); if (L.width !== lw || L.height !== lh) { L.width = lw; L.height = lh; }
@@ -1578,9 +1642,10 @@
             const paint = () => !!(this.tool && B[this.tool] && B[this.tool].paint);
             const area = () => this.tool === 'up' || this.tool === 'del'; // ⬆🗑 ドラッグで囲むと、まとめて（2026-12-04）
             cv.addEventListener('pointerdown', e => {
-                cv.setPointerCapture(e.pointerId); const [sx, sy] = pos(e); P.set(e.pointerId, [sx, sy]);
+                try { cv.setPointerCapture(e.pointerId); } catch (er) {} const [sx, sy] = pos(e); P.set(e.pointerId, [sx, sy]);
                 if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; down = null; return; }
                 down = { sx, sy, cam: { ...this.cam }, moved: false, btn: e.button, painted: new Set(), box: e.button === 0 && ((!this.tool && (this.boxMode || e.shiftKey)) || area()) };
+                if (!this.tool && e.button === 0 && !down.box) { const d0 = down; d0.lp = setTimeout(() => { if (down !== d0 || d0.moved) return; const [wx, wy] = this.toWorld(sx, sy), mh = this.monAt(wx, wy); if (mh) { d0.lpDone = true; this.sendTo(mh.m, true); } }, 450); } // ⚔ 敵を長押し → 全員
                 this._addKey = e.shiftKey || e.ctrlKey || e.metaKey;
                 if (paint() && e.button === 0) { const [tx, ty] = tileAt(sx, sy); this.tryPlace(tx, ty, down.painted); }
             });
@@ -1594,11 +1659,11 @@
                 if (paint() && down.btn === 0) { const [tx, ty] = tileAt(sx, sy); this.tryPlace(tx, ty, down.painted); return; }
                 if (down.moved) { this.cam.x = down.cam.x - (sx - down.sx) / (this.cam.z * TS); this.cam.y = down.cam.y - (sy - down.sy) / (this.cam.z * TS); this.clampCam(); }
             });
-            const up = e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; if (!down) return; const d = down; down = null; this.boxRect = null; const [sx, sy] = pos(e);
+            const up = e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; if (!down) return; const d = down; down = null; this.boxRect = null; const [sx, sy] = pos(e); clearTimeout(d.lp); if (d.lpDone) return;
                 if (d.box && d.moved && area()) { this.areaTool([d.sx, d.sy], [sx, sy]); return; }
                 if (d.box && d.moved) { this.boxSelect([d.sx, d.sy], [sx, sy], e.shiftKey && !this.boxMode); if (this.boxMode) this.setBoxMode(false); return; }
                 if (d.moved || d.painted.size) return; this.tap(sx, sy); };
-            cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { P.delete(e.pointerId); down = null; pinch = null; });
+            cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { P.delete(e.pointerId); if (down) clearTimeout(down.lp); down = null; pinch = null; });
             cv.addEventListener('pointerleave', () => { this.hover = null; });
             cv.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = pos(e); this.zoomAt(sx, sy, this.cam.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)); }, { passive: false });
             cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -1638,7 +1703,8 @@
                 this.setTool(null); this._pk = ''; this.renderPanel(); return;
             }
             if (T) { this.tryPlace(tx, ty); this.renderPanel(); return; }
-            const hitR = Math.max(0.6, 22 / (this.cam.z * TS));
+            const hitR = Math.max(0.6, 22 / (this.cam.z * TS)), mh = this.monAt(wx, wy);
+            if (mh) { const pn = st.ppl.filter(q => !this.safe(q)).map(q => Math.hypot(q.x - wx, q.y + 0.1 - wy)).filter(d => d < hitR).sort((a, b) => a - b)[0]; if (!(pn < mh.d)) { this.sendTo(mh.m, false); return; } } // ⚔ 敵を押す → 1人ずつ 向かう
             const p = st.ppl.filter(q => Math.hypot(q.x - wx, q.y + 0.1 - wy) < hitR && !this.safe(q)).sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
             if (p && this._addKey && this.selList().length) { const ids = this.selList().map(q => q.id), has = ids.includes(p.id), next = has ? ids.filter(id => id !== p.id) : ids.concat(p.id); this.sel = next.length > 1 ? { ps: next } : next.length ? { p: next[0] } : null; this.tab = this.sel ? 'sel' : null; this._pk = ''; this.renderPanel(); return; } // Shift/Ctrl で足す・はずす
             if (p && this.sel && this.sel.p === p.id && this.tab === 'sel') { this.sel = null; this.tab = null; this.renderPanel(); return; } // 選んでいる人をもう一度押すと、選ぶのをやめる
@@ -2107,7 +2173,9 @@
                 '🔨 建てる・🔧 作る・🧪 研究するときは、人がしまってある材料を運んで使う。',
                 '⛏ 木や岩は、たたくたびに「力」ぶんアイテムがとれる。強い斧・つるはしほど早い。木・しげみは何日かでもどるけれど、岩・鉱石はとるとなくなる。',
                 '⛰ 中心から遠いところに、まれに「鉱脈」（4マス）がある。たくさんとれて、とりきっても日がたつと もどる。',
-                '🌊 水は泳げる（おそい）・🌲 木は通りぬけられる・🪨 岩や鉱石は通れない。',
+                '🌊 水は わたれない。🦇 コウモリだけ とんで こえる。🌲 木は通りぬけられる。🪨 岩や鉱石は通れない。',
+                '⚔ 敵を押すと 1人ずつ 向かう。長押しで 全員。🌑 暗いところの敵は 見えない。',
+                '🔧 製造の材料が たりないと、人が 自分で とりに行く。板や布は 自分で 作る順番に入れる。',
                 '🛏「休憩」はいつでもできる。寝床があれば早く、なければその場でゆっくりHPが回復し、満タンで仕事にもどる（休んでいる間は無防備・家の中の寝床なら安全）。',
                 '🩹 「👥 人」で「自動で休憩」をえらぶと、体力が へった人が自分で満タンまで休む。',
                 '💰「倉庫・売る」でアイテムを売って、人を雇おう（雇うほど高い）。',
