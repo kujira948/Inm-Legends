@@ -380,8 +380,8 @@
             } catch (e) {}
         },
         applyAll() { ORDER.forEach(g => this.apply(g)); },
-        // 🏠 ホームの透明度（背景のスキンをつけているとき、うしろがどれくらい見えるか）。0〜90%・はじめは20%
-        homeSeeVal() { try { const v = localStorage.getItem('inamu_home_see'); return v === null ? 20 : Math.max(0, Math.min(90, +v || 0)); } catch (e) { return 20; } },
+        // 🏠 ホームの透明度（背景のスキンをつけているとき、うしろがどれくらい見えるか）。0〜90%・はじめは80%（2026-12-06 20 → 80）
+        homeSeeVal() { try { const v = localStorage.getItem('inamu_home_see'); return v === null ? 80 : Math.max(0, Math.min(90, +v || 0)); } catch (e) { return 80; } },
         homeSee(v) {
             if (v !== undefined) try { localStorage.setItem('inamu_home_see', String(v)); } catch (e) {}
             const t = this.homeSeeVal() / 100; document.documentElement.style.setProperty('--home-see', t);

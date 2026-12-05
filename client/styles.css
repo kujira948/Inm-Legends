@@ -3265,3 +3265,30 @@ x-ic.ic-raw { filter: saturate(0.5) brightness(0.96); font-style: normal; }
 .dp-evos { font-size: 0.78rem !important; color: #a9b8d6 !important; text-align: center !important; }
 #dp-pad button.dp-b-atk { width: 84px; height: 84px; font-size: 1.7rem; background: rgba(60, 70, 100, 0.6); }
 #dp-pad button.cd { background: conic-gradient(rgba(0, 0, 0, 0.6) calc(var(--cd, 0) * 360deg), rgba(30, 42, 68, 0.55) 0); color: #7f8aa0; } /* パリィの待ち時間 */
+/* 🕯 灯の底 メニューを 画面いっぱいに（2026-12-06）: せまい画面は たて1列（選ぶもの → 出発）・広い画面は 左に 灯もりと 出発、右に むずかしさと 灯もり選び */
+#dp-root { padding: 0; }
+#dp-root #dp-menu { max-width: none; width: 100%; min-height: 100%; margin: 0; border: none; border-radius: 0; box-shadow: none; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
+#dp-root #dp-menu[hidden] { display: none !important; }
+#dp-menu .dp-side, #dp-menu .dp-mainpick { display: flex; flex-direction: column; gap: 8px; }
+#dp-menu .dp-side > .bg-choice button { flex: 1 1 0; }
+#dp-menu .dp-side-bot .bg-back { margin-top: 2px; }
+#dp-menu .dp-chars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+#dp-menu .dp-chars .dp-pick { padding: 6px 4px 8px; justify-content: flex-start; }
+#dp-menu .dp-pick canvas { width: 100%; max-width: 160px; height: auto; aspect-ratio: 160 / 96; }
+#dp-menu #dp-depths { margin: 0 0 4px; }
+#dp-menu #dp-depths .dp-depth { flex: 1 1 auto; padding: 8px 10px; }
+@media (min-width: 860px) {
+    #dp-root #dp-menu { display: grid; grid-template-columns: minmax(320px, 0.9fr) 1.6fr; grid-template-rows: 1fr auto; grid-template-areas: "top pick" "bot pick"; gap: 14px 32px; height: 100%; padding: 28px 36px; }
+    #dp-menu .dp-side-top { grid-area: top; justify-content: flex-end; }
+    #dp-menu .dp-side-bot { grid-area: bot; }
+    #dp-menu .dp-mainpick { grid-area: pick; justify-content: center; overflow-y: auto; min-height: 0; gap: 12px; }
+    #dp-menu #dp-hero { width: 100%; max-width: 480px; height: auto; aspect-ratio: 2 / 1; align-self: center; }
+    #dp-menu #dp-depths .dp-depth { flex: 1 1 0; padding: 12px 10px; font-size: 1rem; }
+    #dp-menu .dp-chars { gap: 12px; }
+    #dp-menu .dp-chars .dp-pick { padding: 14px 10px 16px; font-size: 1.1rem; gap: 6px; }
+    #dp-menu .dp-pick canvas { max-width: 260px; }
+    #dp-menu .dp-chars .dp-pick small { font-size: 0.8rem; }
+    #dp-menu .dp-pickhead { font-size: 0.9rem; }
+    #dp-menu .bg-big { padding: 16px; font-size: 1.2rem; }
+}
+#dp-dialog .dp-panel { width: min(760px, 100%); }

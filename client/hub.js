@@ -126,7 +126,7 @@
         },
         deep: {
             icon: '🕯', name: '灯の底', sub: '暗い地下の国を細い剣で進む。パリィ・回避・ふいうちの うでだけで たたかう', color: '#8fb4ff',
-            buttons: [['▶ 出発する', 'btn-gold', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.start(); } }],
+            buttons: [['▶ 出発する', 'btn-gold', () => { if (window.DeepWorld) DeepWorld.open(); }], // 2026-12-06 すぐ始めず、むずかしさと 灯もりを 選ぶ画面へ
                 ['📘 チュートリアル', 'btn-green', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.startTutorial(); } }],
                 ['📖 たたかい方', 'btn-blue', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openHowto(); } }],
                 ['👥 みんなで', 'btn-blue', () => window.RoomsUI && RoomsUI.openFor('deep')]],
