@@ -127,6 +127,7 @@
         deep: {
             icon: '🕯', name: '灯の底', sub: '暗い地下の国を細い剣で進む。パリィ・回避・ふいうちでたたかい、たましいで武器や力を集める', color: '#8fb4ff',
             buttons: [['▶ 出発する', 'btn-gold', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.start(); } }],
+                ['📘 練習', 'btn-green', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.startTutorial(); } }],
                 ['🔓 ひらく', 'btn-purple', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openUnlock(); } }],
                 ['📖 たたかい方', 'btn-blue', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openHowto(); } }]],
             howto: '← → で動く、↑/スペースでとぶ、Z さす、X パリィ（攻撃に合わせるとはじいてすきを作る・弾ははね返る）、C 回避（すりぬける・ぎりぎりで見切り）。敵の後ろからさすと ふいうち ×3。たおした敵のたましいで Lv が上がり、自動でたたかう武器や力を選べる。10分で来る底の主をたおすと夜明け。スマホは画面のボタン（横向きがおすすめ）。',

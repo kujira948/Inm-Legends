@@ -863,7 +863,7 @@ module.exports = async function browserTest() {
                 out.unlock = W.unlocked('quake') && W.data().ember === 70 && JSON.parse(localStorage.getItem('inamu_deep')).unl.quake === 1 && !W.unlocked('star');
                 W.start(); W.stop(); const ids2 = new Set(); for (let i = 0; i < 80; i++) W.choices().forEach(c => ids2.add(c.id)); out.unlockPick = ids2.has('quake') && !ids2.has('star');
                 W.close(); out.close = !W.isOpen() && !W.g;
-                Hub.select('deep'); out.hub = [...document.querySelectorAll('#game-home .hub-btn')].map(b => b.textContent).join('|') === '▶ 出発する|🔓 ひらく|📖 たたかい方' && document.getElementById('hub-recbox').textContent.includes('灯のかけら');
+                Hub.select('deep'); out.hub = [...document.querySelectorAll('#game-home .hub-btn')].map(b => b.textContent).join('|') === '▶ 出発する|📘 練習|🔓 ひらく|📖 たたかい方' && document.getElementById('hub-recbox').textContent.includes('灯のかけら');
                 document.querySelector('#game-home .hub-btn').click(); out.hubGo = W.isOpen() && !!W.g && !document.getElementById('dp-game').hidden; W.stop(); W.g.over = true; W.close();
                 if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null; Hub.select(prevHub);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
@@ -919,6 +919,44 @@ module.exports = async function browserTest() {
             ok(o.evo && o.hint && o.chest2 && o.evoHit && o.eliteHp && o.eliteBox, '灯の底: 光るむしの宝箱 → Lv5 の武器と合う力で進化 ' + r);
             ok(o.heal && o.healNo && o.charge && o.lunge && o.oil, '灯の底: 灯の油でいやす・溜め突き ×2.5 ' + r);
             ok(o.area && o.area2 && o.cape && o.draw && o.depthOpen && o.depthRow && o.depthHp, '灯の底: 場所が変わる・体の動き・夜明けで深さがひらく ' + r);
+        }
+        // 🕯 灯の底（2026-12-05 その8）: 📘 練習（1つずつ・できたら次へ）・🟥 攻撃のとどく所
+        {
+            const r = await A(`(() => { try { const W = DeepWorld, out = {}; const keep = localStorage.getItem('inamu_deep'); localStorage.removeItem('inamu_deep'); W._d = null;
+                W.open(); out.menuNew = document.getElementById('dp-tutgo').classList.contains('dp-new');
+                document.getElementById('dp-go').click(); out.first = document.getElementById('dp-dialog').textContent.includes('はじめてですか');
+                [...document.querySelectorAll('#dp-dialog button')].find(b => b.textContent.includes('練習する')).click();
+                let g = W.g, p = g.p; W.stop(); const tut = document.getElementById('dp-tut');
+                out.start = !!g.tut && g.tut.i === 0 && !tut.hidden && tut.textContent.includes('動く') && tut.textContent.includes('1 / 13') && !g.weapons.needle;
+                const run = n => { for (let i = 0; i < n; i++) W.update(0.016); };
+                W.keys = { right: true }; run(100); W.keys = {}; out.move = g.tut.ok > 0 && tut.classList.contains('ok'); run(90); out.next = g.tut.i === 1 && tut.textContent.includes('とぶ');
+                const tg = W.tutSteps()[1].target(g); p.x = tg[0]; p.y = tg[1] + 10; p.vy = 0; run(3); out.jump = g.tut.ok > 0; run(90);
+                W.keys = { down: true }; run(60); W.keys = {}; out.drop = g.tut.ok > 0 || g.tut.i === 3; run(90);
+                const dm = g.foes[0]; out.dummy = g.tut.i === 3 && dm && dm.dummy && dm.tut;
+                for (let i = 0; i < 3; i++) { dm.x = p.x + p.face * 40; dm.y = 440; p.atkHit = new Set(); W.thrust(); } run(2); out.atk = g.tut.ok > 0;
+                dm.hp = 1; p.atkHit = new Set(); dm.x = p.x + p.face * 40; W.thrust(); out.undying = !dm.dead && dm.hp === dm.max && g.foes.includes(dm);
+                run(90); out.back = g.tut.i === 4 && g.foes.length === 1 && !g.foes[0].dummy && g.foes[0].tame; W.tutNext();
+                const ln = g.foes.find(e => e.t === 'lance'); out.lance = g.tut.i === 5 && !!ln && tut.textContent.includes('赤く光る所');
+                ln.face = 1; ln.x = 500; ln.st = 'wind'; ln.stT = 0.3; let z = W.dangerZones(ln); out.zone = z.length === 1 && z[0].k === 'rect' && z[0].x1 === 500 && z[0].x2 >= 500 + 17 + 78 && z[0].a > 0.25 && z[0].a < 1;
+                ln.st = 'act'; ln.hitDone = false; z = W.dangerZones(ln); out.zoneAct = z[0].a === 1; ln.hitDone = true; out.zoneDone = W.dangerZones(ln).length === 0; ln.st = 'walk'; out.zoneWalk = W.dangerZones(ln).length === 0;
+                p.parryT = 0.2; W.incoming(ln, 1); run(2); out.parry = g.tut.ok > 0;
+                p.parryT = 0; p.inv = 0; p.dodgeT = 0; p.hp = 1; W.hurtPlayer(3); out.noDie = p.hp === 1 && !g.over;
+                const b1 = W.addFoe('boss1', p.x + 300); b1.st = 'jwind'; b1.stT = 0.4; z = W.dangerZones(b1); out.boss1 = z.some(q => q.k === 'land') && z.some(q => q.k === 'rect');
+                const wg = W.addFoe('wing', p.x + 200); wg.st = 'wind'; wg.stT = 0.2; z = W.dangerZones(wg); out.wing = z.length === 1 && z[0].k === 'ray';
+                const b2 = W.addFoe('boss2', p.x + 200); b2.st = 'fwind'; b2.stT = 0.3; out.boss2 = W.dangerZones(b2).filter(q => q.k === 'ray').length === 5;
+                W.draw(); out.draw = true;
+                document.getElementById('dp-tut-skip').click(); out.skip = g.tut.i === 6;
+                for (let i = 0; i < 20 && !g.over; i++) W.tutNext();
+                const d = W.data(); out.end = g.over && document.getElementById('dp-dialog').textContent.includes('練習おわり') && d.tut === 1 && d.ember === 30 && d.runs === 0 && tut.hidden;
+                W.toMenu(); out.menuDone = !document.getElementById('dp-tutgo').classList.contains('dp-new');
+                document.getElementById('dp-go').click(); out.noAsk = !!W.g && !W.g.tut && document.getElementById('dp-dialog').hidden; W.stop();
+                W.startTutorial(); W.stop(); W.close(); out.closeNoRec = W.data().runs === 0 && W.data().tut === 1 && !W.g;
+                if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            const o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.menuNew && o.first && o.start && o.move && o.next && o.jump && o.drop && o.dummy && o.atk && o.undying && o.back, '灯の底 📘 練習: はじめての人にすすめる・1つずつできたら次へ・わらのむしはたおれない ' + r);
+            ok(o.lance && o.parry && o.noDie && o.skip && o.end && o.menuDone && o.noAsk && o.closeNoRec, '灯の底 📘 練習: パリィ・とばす・おわると灯のかけら +30（記録はしない） ' + r);
+            ok(o.zone && o.zoneAct && o.zoneDone && o.zoneWalk && o.boss1 && o.wing && o.boss2 && o.draw, '灯の底 🟥 攻撃のとどく所が赤く光る（かまえ → 当たる瞬間に強く） ' + r);
         }
         // 🌟 スター: 実績（★で数がちがう）・デイリーミッション・農園のスキルツリー・キングのシークレットガチャ
         {

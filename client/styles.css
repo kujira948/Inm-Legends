@@ -3233,3 +3233,16 @@ body.afk > *:not(#afk-screen) { visibility: hidden; }
 .dp-evo { font-size: 1.05rem; color: #ffe27f; }
 .dp-hint { color: #b5ffcf; font-size: 0.78rem !important; }
 #dp-pad .dp-b-heal { background: rgba(80, 60, 20, 0.55); border-color: rgba(255, 207, 107, 0.6); }
+/* 📘 灯の底 練習（2026-12-05）: やることの札・光るボタン */
+#dp-tut { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 3; width: min(520px, calc(100% - 24px)); background: rgba(10, 16, 30, 0.88); border: 2px solid #6fd3a0; border-radius: 14px; padding: 8px 14px 10px; color: #e8f1ff; text-align: center; box-shadow: 0 0 18px rgba(111, 211, 160, 0.35); }
+#dp-tut.ok { border-color: #ffe27f; box-shadow: 0 0 24px rgba(255, 226, 127, 0.5); }
+.dp-tut-step { font-size: 0.72rem; color: #8fd8b8; }
+.dp-tut-title { display: block; font-size: 1.15rem; margin: 2px 0 4px; color: #f0e6d0; }
+.dp-tut-text { margin: 0 0 6px; font-size: 0.9rem; line-height: 1.5; }
+.dp-tut-btns { display: flex; gap: 8px; justify-content: center; }
+.dp-tut-btns button { background: rgba(30, 42, 68, 0.8); color: #cfe3ff; border: 1px solid #3d5478; border-radius: 8px; padding: 3px 10px; font-size: 0.75rem; font-family: inherit; cursor: pointer; }
+.dp-red { color: #ff7a6a; }
+#dp-pad button.hint { border-color: #b5ffcf; box-shadow: 0 0 14px rgba(181, 255, 207, 0.8); animation: dp-hint 0.9s ease-in-out infinite alternate; }
+@keyframes dp-hint { from { transform: scale(1); } to { transform: scale(1.1); } }
+#dp-root button.dp-new { border-color: #6fd3a0; box-shadow: 0 0 12px rgba(111, 211, 160, 0.6); }
+@media (max-height: 460px) { #dp-tut { top: 44px; padding: 5px 10px 6px; } .dp-tut-title { font-size: 0.95rem; } .dp-tut-text { font-size: 0.78rem; } }
