@@ -1416,6 +1416,7 @@ body { height: 100vh; height: 100dvh; }
 .mj-act.mj-riichi-btn { background: linear-gradient(#d19a00, #9a7000); border-color: #ffe08a; box-shadow: 0 3px 0 #5a4100; }
 .mj-act.mj-pass { background: #444; border-color: #888; box-shadow: 0 3px 0 #222; }
 #mj-msg { font-size: 0.85rem; color: #ffe08a; text-align: center; min-height: 1.2em; }
+#mj-yaku { font-size: 0.75rem; color: #bfe3ff; text-align: center; min-height: 1.1em; line-height: 1.3; }
 #mj-cover, #mj-dialog { position: fixed; inset: 0; z-index: 1350; background: rgba(0, 0, 0, 0.75); display: flex; align-items: center; justify-content: center; padding: 16px; }
 #mj-cover { background: #0b2a1d; }
 #mj-cover .bg-panel, #mj-dialog .bg-panel { width: min(94vw, 560px); max-height: 90vh; overflow-y: auto; text-align: center; }

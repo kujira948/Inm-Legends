@@ -216,13 +216,14 @@
                     </div>
                     <div id="mj-actions"></div>
                     <div id="mj-msg"></div>
+                    <div id="mj-yaku"></div>
                 </div>
                 <div id="mj-cover" hidden><div class="bg-panel"><h3 id="mj-cover-text"></h3><p id="mj-cover-sub"></p><button id="mj-cover-btn" class="bg-big">タップして手牌を見る</button></div></div>
                 <div id="mj-dialog" hidden><div class="bg-panel" id="mj-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('mj-setup'), game: $('mj-game'), title: $('mj-title'), round: $('mj-round'), stage: $('mj-stage'), board: $('mj-board'), panel: $('mj-panel'), infobox: $('mj-infobox'), pops: $('mj-pops'),
-                hand: $('mj-hand'), mymelds: $('mj-mymelds'), actions: $('mj-actions'), msg: $('mj-msg'), cover: $('mj-cover'), coverText: $('mj-cover-text'),
+                hand: $('mj-hand'), mymelds: $('mj-mymelds'), actions: $('mj-actions'), msg: $('mj-msg'), yaku: $('mj-yaku'), cover: $('mj-cover'), coverText: $('mj-cover-text'),
                 coverSub: $('mj-cover-sub'), dialog: $('mj-dialog'), dialogBody: $('mj-dialog-body'), lobby: $('mj-lobby'), localSeats: $('mj-local-seats'), rule: $('mj-rule') };
             $('mj-n').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.n = +b.dataset.n; this.renderSetup(); } });
             $('mj-len').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.length = b.dataset.v; this.renderSetup(); } });
@@ -569,7 +570,7 @@
             const o = v.options;
             const btn = (text, cls, fn) => { const b = document.createElement('button'); b.className = 'mj-act ' + (cls || ''); b.textContent = text; b.onclick = fn; A.appendChild(b); return b; };
             let msg = '';
-            if (v.result || v.over) { this.say(''); return; }
+            if (v.result || v.over) { this.say(''); this.renderYaku(v, true); return; }
             if (!o || hidden) {
                 const t = v.waitingFor.filter(s => s !== v.seat);
                 msg = t.length ? `${t.map(s => (this.seats[s] || {}).name || `席${s + 1}`).join('・')} が考えています…` : '';
@@ -598,8 +599,23 @@
                     + (v.furiten ? '（フリテン: ロンはできない・ツモはできる）' : '') + (info.every(w => !w.ron && !w.tsumo) ? '　⚠ 役がないので、そろっても上がれない' : '');
             }
             if (!hidden && v.noYaku) msg += '　⚠ 形はそろったけど、役がないので上がれない';
+            this.renderYaku(v, hidden);
             if (this.deadline) msg += `　⏱${Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000))}`;
             this.say(msg);
+        },
+        // 🀄 役の候補（2026-12-05）: テンパイなら待ちごとの役、まだなら ねらえそうな役と「あと何枚」
+        renderYaku(v, hidden) {
+            const el = this.el.yaku; if (!el) return;
+            let s = '';
+            if (!hidden && !v.result && v.seat >= 0) {
+                const info = (v.waitInfo || []).filter(w => w.yaku);
+                if (info.length) s = '🀄 上がったときの役: ' + info.map(w => `${M.KIND_NAME[w.k]} ${w.yaku.length ? w.yaku.join('・') : '役なし'}`).join(' ／ ');
+                else if (v.yakuHints) {
+                    const h = v.yakuHints.map(y => y.need < 0 ? `${y.name}（${y.note}）` : y.need === 0 ? `${y.name} ✅${y.note ? '（' + y.note + '）' : ''}` : `${y.name} あと${y.need}枚`);
+                    s = h.length ? '🀄 役の候補: ' + h.join('・') : '🀄 役の候補: なし（⚠ 鳴いた手は、役がないと上がれない）';
+                }
+            }
+            if (el._t !== s) { el._t = s; el.textContent = s; }
         },
         tickDeadline() {
             if (!this.isOpen() || this.mode !== 'online' || !this.deadline || !this.sv || !this.sv.options) return;

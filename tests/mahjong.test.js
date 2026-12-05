@@ -85,6 +85,23 @@ module.exports = function mahjongTest() {
         H.hands[s].pop(); H.drawn = null; const w = M.view(G, s).waitInfo;
         ok(w.length === 2 && w.every(x => !x.ron && !x.tsumo), '麻雀: 待ちごとに、役があるか（ロン・ツモ）がわかる');
     }
+    // 🀄 役の候補（2026-12-05）: ねらえそうな役と「あと何枚」・テンパイなら待ちごとの役
+    {
+        const G = M.newGame({ n: 4 }), H = G.H, s = G.dealer; H.firstGo = false; H.turn = (s + 1) % 4; H.drawn = null;
+        const hint = (h, melds) => { H.hands[s] = tiles(h); H.melds[s] = melds || []; return M.view(G, s).yakuHints; };
+        const find = (list, name) => list.find(y => y.name === name);
+        let y = hint('234m567p345s77z19m');
+        ok(find(y, '立直・門前ツモ') && find(y, '役牌 中') && find(y, '役牌 中').need === 1 && !find(y, '断幺九'), '麻雀: 役の候補（立直・役牌はあと1枚・遠い役は出さない） ' + JSON.stringify(y));
+        y = hint('234m567p345s66s28m'); ok(find(y, '断幺九') && find(y, '断幺九').need === 0, '麻雀: 役の候補（断幺九ができている）');
+        y = hint('456s678m22s58m', [{ type: 'chi', tiles: tiles('234p'), from: 3, called: tiles('2p')[0] }]);
+        ok(!find(y, '立直・門前ツモ') && find(y, '断幺九'), '麻雀: 鳴いた手には立直を出さない・鳴いても断幺九');
+        y = hint('456s678m22s19m', [{ type: 'chi', tiles: tiles('123p'), from: 3, called: tiles('1p')[0] }]);
+        ok(Array.isArray(y) && !find(y, '断幺九') && !find(y, '立直・門前ツモ'), '麻雀: 幺九牌で鳴いたら断幺九は出さない');
+        y = hint('123456789m11z55z'); ok(find(y, '混一色（萬子）') && find(y, '一気通貫') && find(y, '一気通貫').need === 0, '麻雀: 役の候補（混一色・一気通貫） ' + JSON.stringify(y));
+        H.hands[s] = tiles('234m567p345s66s78m'); H.melds[s] = []; const w = M.view(G, s).waitInfo;
+        const w6 = w.find(x => x.k === 5), w9 = w.find(x => x.k === 8);
+        ok(w6 && w9 && w6.yaku.includes('断幺九') && !w9.yaku.includes('断幺九') && w9.yaku.includes('平和'), '麻雀: テンパイなら、待ちごとに上がったときの役がわかる ' + JSON.stringify(w));
+    }
     const started = Date.now();
     const seed = s => () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
     for (const n of [4, 3, 2]) {

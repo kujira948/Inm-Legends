@@ -428,11 +428,63 @@
         const H = G.H, out = [];
         for (const k of handWaits(G, s)) {
             const fake = k * 4 + 3; // 赤ではない牌
-            const ron = !!evalWin(G, s, fake, { tsumo: false });
-            H.hands[s].push(fake); let tsumo = false; try { tsumo = !!evalWin(G, s, fake, { tsumo: true }); } finally { H.hands[s].pop(); }
-            out.push({ k, ron, tsumo });
+            const ronR = evalWin(G, s, fake, { tsumo: false });
+            H.hands[s].push(fake); let tsR = null; try { tsR = evalWin(G, s, fake, { tsumo: true }); } finally { H.hands[s].pop(); }
+            const r = ronR || tsR; // その待ちで上がったときの役（ドラはのぞく）
+            out.push({ k, ron: !!ronR, tsumo: !!tsR, yaku: r ? r.yaku.map(y => y[0]).filter(n => !/ドラ$/.test(n)) : [] });
         }
         return out;
+    }
+    // 🀄 役の候補（2026-12-05）: 今の手から ねらえそうな役と「あと何枚」（かんたんな見方。テンパイしたら、待ちごとの役は waitInfo）
+    //   need: 0 = もう できている形・1〜3 = あと何枚 入れかえるか。note: 「鳴かなければ」など
+    function yakuHints(G, s) {
+        const H = G.H, melds = H.melds[s], closed = melds.every(m => m.type === 'ankan');
+        const hand = H.hands[s].map(kindOf), hc = countsOf(H.hands[s]);
+        const extra = hand.length % 3 === 2 ? 1 : 0; // 14枚のときは1枚捨てられる
+        const mk = melds.map(m => ({ chi: m.type === 'chi', ks: m.tiles.map(kindOf) }));
+        const mAll = [].concat(...mk.map(m => m.ks));
+        const out = [], add = (name, need, note) => { need = Math.max(0, need); if (need <= 3) out.push({ name, need, note: note || '' }); };
+        // 立直・門前ツモ
+        if (H.riichi[s].on) out.push({ name: '立直', need: 0, note: 'リーチ中' });
+        else if (closed) out.push({ name: '立直・門前ツモ', need: -1, note: '鳴かなければ' });
+        // 役牌（三元牌・自風・場風）
+        const sw = 27 + seatWind(G, s), rw = 27 + G.wind;
+        [31, 32, 33, sw, rw].filter((k, i, a) => a.indexOf(k) === i).forEach(k => {
+            const nm = k >= 31 ? '役牌 ' + KIND_NAME[k] : (k === sw && k === rw ? '自風・場風 ' : k === sw ? '自風 ' : '場風 ') + KIND_NAME[k];
+            const have = mk.some(m => !m.chi && m.ks[0] === k) ? 3 : hc[k];
+            if (have >= 2) add(nm, 3 - Math.min(3, have));
+        });
+        // 断幺九（鳴いてもよい）
+        if (!mAll.some(isYaochu)) add('断幺九', hand.filter(isYaochu).length - extra);
+        // 混一色・清一色
+        const suitN = ['萬子', '筒子', '索子'];
+        let best = null;
+        for (let su = 0; su < 3; su++) {
+            if (G.n === 3 && su === 0) continue; // 3人では萬子は 一・九だけ
+            if (mAll.some(k => k < 27 && suitOf(k) !== su)) continue;
+            const other = hand.filter(k => k < 27 && suitOf(k) !== su).length;
+            const it = { su, hon: other - extra, chin: mAll.some(isHonor) ? 99 : other + hand.filter(isHonor).length - extra };
+            if (!best || it.hon < best.hon) best = it;
+        }
+        if (best) { if (best.chin <= 3) add('清一色（' + suitN[best.su] + '）', best.chin); else add('混一色（' + suitN[best.su] + '）', best.hon); }
+        // 対々和（チーしていないとき）
+        if (!mk.some(m => m.chi)) {
+            let sets = mk.length, pairs = 0;
+            for (let k = 0; k < 34; k++) { if (hc[k] >= 3) sets++; else if (hc[k] === 2) pairs++; }
+            const r = Math.max(0, 4 - sets);
+            const need = pairs >= r + 1 ? r : pairs === 0 ? 2 * r + 1 : (pairs - 1) + 2 * (r - pairs + 1);
+            if (sets + pairs >= 4) add('対々和', need - extra);
+        }
+        // 七対子（鳴かないとき）
+        if (!melds.length) { let pairs = 0; for (let k = 0; k < 34; k++) if (hc[k] >= 2) pairs++; if (pairs >= 4) add('七対子', 7 - pairs); }
+        // 一気通貫・三色同順（チーした牌も数える）
+        const runK = new Set(hand.concat([].concat(...mk.filter(m => m.chi).map(m => m.ks))));
+        if (!mk.some(m => !m.chi)) {
+            let it = 9; for (let su = (G.n === 3 ? 1 : 0); su < 3; su++) { let h = 0; for (let i = 0; i < 9; i++) if (runK.has(su * 9 + i)) h++; it = Math.min(it, 9 - h); }
+            if (it <= 2) add('一気通貫', it);
+            if (G.n !== 3) { let sa = 9; for (let n = 0; n < 7; n++) { let h = 0; for (let su = 0; su < 3; su++) for (let i = 0; i < 3; i++) if (runK.has(su * 9 + n + i)) h++; sa = Math.min(sa, 9 - h); } if (sa <= 2) add('三色同順', sa); }
+        }
+        return out.sort((a, b) => a.need - b.need).slice(0, 6);
     }
     function isFuriten(G, s) {
         const H = G.H;
@@ -836,6 +888,7 @@
             furiten: !H.result && H.hands[seat].length % 3 === 1 && handWaits(G, seat).length > 0 && isFuriten(G, seat),
             myWaits: H.result ? [] : (H.hands[seat].length % 3 === 1 ? handWaits(G, seat) : []),
             waitInfo: H.result || H.hands[seat].length % 3 !== 1 ? [] : waitInfo(G, seat),
+            yakuHints: H.result ? [] : yakuHints(G, seat),
             // そろったのに役がない（ツモれない）
             noYaku: !H.result && H.turn === seat && H.drawn !== null && H.hands[seat].length % 3 === 2 && shanten(countsOf(H.hands[seat]), meldCount(H, seat)) === -1 && !(H.need[seat] && H.need[seat].tsumo)
         };
@@ -1022,7 +1075,7 @@
 
     const api = {
         KIND_NAME, WIND_JP, kindOf, isRedTile, isYaochu, tileName, doraNext, countsOf,
-        shanten, waitsOf, scoreHand, decompositions,
+        shanten, waitsOf, scoreHand, decompositions, yakuHints,
         newGame, act, nextHand, view, ai, rankOf, defaultRules, seatWind, pendingSeats,
         _refresh: G => setActNeed(G) // テスト用: 手を書きかえたあと、今の番の人の選べることを作り直す
     };
