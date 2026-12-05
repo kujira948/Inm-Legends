@@ -634,7 +634,7 @@ module.exports = async function browserTest() {
             st.enemies = [b]; const hp1 = b.hp; Object.keys(b.skT).forEach(k => { b.skT[k] = 99; }); T.update(0.5); out.noAim = b.hp === hp1;
             T.draw && T.draw(); T.close(); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
           ok(/^\{/.test(r) && !/false/.test(r), 'キングディフェンス: 中ボス・ボスの特殊能力（👻 透明化で攻撃を受けない・ねらわれない／🎲 属性チェンジ／💥 ユニット破壊・★2以上は★がへる）' + r); }
-        await A(`TowerDefense.close(); localStorage.removeItem('inamu_idle'); IdleFarm.open(); 1`);
+        await A(`TowerDefense.close(); localStorage.removeItem('inamu_idle'); IdleFarm.open(); IdleFarm._noGate = true; 1`); // 🚧 関所は 下の 関所のテストだけで しらべる
         await A(`(() => { const r = IdleFarm.el.scene.getBoundingClientRect(); for (let i = 0; i < 20; i++) IdleFarm.tap(r.left + 50, r.top + 50); IdleFarm.buy(0); })(); 1`);
         ok(await A(`IdleFarm.s.owned[0] === 1 && IdleFarm.rps() > 0`), '放置農園: タップしてお米をため、働き手を雇える');
         ok(await A(`(() => { const F = IdleFarm; Object.assign(F.s, { rice: 5e9, total: 5e10, owned: [50, 40, 30, 20, 10, 5, 2, 0, 0, 0], seeds: 4000, spent: 10, rebirths: 6 }); F.tick();
@@ -758,6 +758,20 @@ module.exports = async function browserTest() {
                 const rups = F.upgrades().filter(u => /^rup:/.test(u.id)).length === 6; s.rice = 1e4; const mr0 = F.allMultRaw(); F.buyUp('rup:r_prod'); const rup = rups && s.rup.r_prod === 1 && s.rice === 9000 && Math.abs(F.allMultRaw() / mr0 - 1.25) < 1e-9; s.rup = {};
                 const o = JSON.parse(keep); Object.assign(s, { owned: o.owned, ups: o.ups, clickUps: o.clickUps, chal: o.chal });
                 return ids.includes('0:500') && ids.includes('0:250') && ids.includes('g_rain') && ids.includes('g_glove') && Math.abs(cp1 / cp0 - 2) < 0.2 && cheap && rup; })()`), '農園: 強化がふえた（働き手500人までの×2・生産・タップ・キメラ・♾ 何回でも買える強化）・タップの力アップが安くなった');
+            // 🚧 関所（2026-12-05）: 転生・天地返しなどは 通貨だけでは できない。関所を ぜんぶ こえると できる・チャレンジ中は なし
+            {
+                const r = await A(`(() => { try { const F = IdleFarm, out = {}; if (!F.isOpen()) F.open(); const keep = JSON.stringify(F.s); F._noGate = false; let s = F.s; s.chal = null;
+                    Object.assign(s, { total: 1e14, rup: {}, owned: s.owned.map(() => 0), seeds: 0, spent: 0, seedFree: 0 }); F.bump();
+                    out.reb0 = F.seedGain() > 0 && !F.canUp(0); F.tab = 'seeds'; F.renderPanel(true); const btn = document.getElementById('if-btn-rebirth');
+                    out.ui = document.querySelectorAll('.if-gate-row').length === 2 && btn.disabled && /関所/.test(btn.textContent);
+                    s.rup = { r_prod: 6, r_auto: 6 }; s.owned = s.owned.map((n, i) => i < 6 ? 1 : 0); out.reb1 = F.canUp(0);
+                    const r0 = s.rebirths || 0; F.askRebirth(); out.reb = F.s.rebirths === r0 + 1;
+                    s = F.s; Object.assign(s, { seeds: 5000, spent: 0, infS: {}, res: {}, chals: {} }); F.bump(); out.ten0 = F.gainOf(1) > 0 && !F.canUp(1) && F.gates(1).length === 4;
+                    const o = {}; F.DATA.LAYERS.S.items.forEach(x => { o[x.id] = 3; }); s.infS = o; s.res = { prod: 20 }; s.chals = { c1: 1, c2: 1, c3: 1 }; F.bump(); out.ten1 = F.canUp(1);
+                    s.chal = 'c1'; s.infS = {}; out.chalFree = F.gateOk(1); s.chal = null;
+                    F._noGate = true; localStorage.setItem('inamu_idle', keep); F.load(); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+                ok(/^\{/.test(r) && !/false/.test(r), '農園: 🚧 関所 転生は 強化と働き手・天地返しから上は 下の段の強化を全部・研究・チャレンジ。こえないと できない ' + r);
+            }
             // 🔢 農園: e300 より先（2026-12-05 その3）・🗼 米の塔・お知らせは実績だけ
             {
                 const r = await A(`(() => { try { const F = IdleFarm, B = F.B, out = {}; if (!F.isOpen()) F.open(); const keep = localStorage.getItem('inamu_idle'), keepL = localStorage.getItem('inamu_idle_leaf'); F.nextEvent = Infinity; F.s.ev = null;

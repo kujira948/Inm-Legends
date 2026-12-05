@@ -358,6 +358,10 @@
         { T: 'D', cnt: 'dims', last: 'lastDim', tab: 'dim', btn: 'if-btn-dim', auto: 'dim', icon: '🌀', name: '次元越え', B: DIM_BASE, p: 1 / 3, fl: 3.5, msg: '🌀 次元をこえた！ 次元の結晶を手に入れた', ev: 'dim' },
         { T: 'L', cnt: 'sings', last: 'lastSing', tab: 'sing', btn: 'if-btn-sing', auto: 'sing', icon: '🕳', name: '特異点', B: SING_BASE, p: 1 / 3, fl: 4, msg: '🕳 特異点にたどりついた！ 始まりの光を手に入れた', ev: 'sing' }
     ];
+    // 🚧 関所（2026-12-05: 「レボリューションアイドルを参考に、転生ごとに いろいろな工程を踏まないといけないように。どんどん次の転生に行けてしまう」）
+    //   どの段も、通貨のほかに 関所を ぜんぶ こえないと できない（チャレンジ中は なし）
+    //   転生: ⬆ 何回でも買える強化と 働き手の しゅるい。天地返し〜特異点: 下の段の 20この強化を 全部 Lv1 以上・合わせて GATE_LV・研究の Lv・クリアした チャレンジ
+    const GATE_LV = [0, 60, 50, 40, 30, 25], GATE_RES = [0, 20, 60, 150, 300, 500], GATE_CHAL = [0, 3, 8, 15, 20, 25], GATE_RUP = 12, GATE_W = 6;
     const pw = (x, p) => p === 1 / 3 ? Math.cbrt(x) : p === 0.5 ? Math.sqrt(x) : Math.pow(x, p);
     // ⬆ 何回でも買える強化（お米で買う・転生で最初にもどる）（2026-12-04）。値段は base × gr^Lv
     const RUPS = [
@@ -1126,7 +1130,18 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
         // 前の転生などから4秒たっていないとき・自動のときは、静かにする（音・お知らせ・光なし）
         quietPrestige(auto) { const now = Date.now(), q = auto || now - (this._lastPrestige || 0) < 4000; this._lastPrestige = now; return q; },
         carry(drop) { const keep = Object.assign({}, this.s); RUN_KEYS.concat(drop).forEach(k => delete keep[k]); delete keep.last; return keep; },
-        canUp(j) { if (j === 0) return this.canReb(); if (j === 1) return this.canTen(); return !this.s.chal && this.unlocked(PRES[j].tab); },
+        canUp(j) { if (!this.gateOk(j)) return false; if (j === 0) return this.canReb(); if (j === 1) return this.canTen(); return !this.s.chal && this.unlocked(PRES[j].tab); },
+        // 🚧 関所の 一覧 { t: 何を, cur: 今, need: いる数 }
+        gates(j) {
+            const s = this.s;
+            if (j === 0) return [{ t: '⬆ 何回でも買える強化を 合わせて Lv', cur: rupTotal(s), need: GATE_RUP }, { t: '働き手を やとった しゅるい', cur: s.owned.filter(n => n > 0).length, need: GATE_W }];
+            const L = LAYERS[ORDER[j - 1]], o = s[L.key] || {}, lvs = L.items.map(x => o[x.id] || 0);
+            return [{ t: `${L.icon} ${L.name}の強化で Lv1 以上の数`, cur: lvs.filter(v => v > 0).length, need: L.items.length },
+                { t: `${L.icon} ${L.name}の強化を 合わせて Lv`, cur: lvs.reduce((a, b) => a + b, 0), need: GATE_LV[j] },
+                { t: '🧪 研究を 合わせて Lv', cur: Object.values(s.res || {}).reduce((a, b) => a + b, 0), need: GATE_RES[j] },
+                { t: '🏆 クリアした チャレンジ', cur: Object.keys(s.chals || {}).length, need: GATE_CHAL[j] }];
+        },
+        gateOk(j) { return !!this._noGate || !!this.s.chal || this.gates(j).every(g => g.cur >= g.need); },
         // 2026-11-29: 確認は出さない（押したらすぐ）
         askUp(j) { const g = this.gainOf(j); if (g > 0 && this.canUp(j)) this.doUp(j, g); },
         // 転生・天地返し・創世・新宇宙・次元越え・特異点（j = 0〜5）
@@ -1226,7 +1241,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
         // 🌱〜🕳 それぞれの段の画面（通貨・転生などのボタン・20この強化）
         layerPanel(P, mk, j, full) {
             const s = this.s, Pj = PRES[j], T = Pj.T, D = LAYERS[T], gain = this.gainOf(j), can = this.canUp(j);
-            const key = [s[D.cur] || 0, gain, JSON.stringify(s[D.key] || {}), s.chal || '', NUMF, can].join(':');
+            const key = [s[D.cur] || 0, gain, JSON.stringify(s[D.key] || {}), s.chal || '', NUMF, can, JSON.stringify(this.gates(j))].join(':');
             this._layKey = this._layKey || {};
             if (!full && key === this._layKey[T]) return;
             this._layKey[T] = key; P.innerHTML = '';
@@ -1235,15 +1250,16 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
             let need, txt;
             if (j === 0) {
                 need = `種もみは、この回のお米 🌾${fmt(this.rebBase())} で1つ（4倍で2つ、9倍で3つ…）`;
-                txt = !can ? 'チャレンジ中は転生できません' : gain > 0 ? `🌱 転生する（+${fmt(gain)}）` : `転生するには、この回でもっとお米をとる（あと 🌾${fmt(Math.max(0, this.rebBase() * Math.pow((this.seedRun() + 1) / this.seedF(), 2) - s.total))}）`;
+                txt = !this.gateOk(0) ? '🚧 関所を こえると 転生できる' : !can ? 'チャレンジ中は転生できません' : gain > 0 ? `🌱 転生する（+${fmt(gain)}）` : `転生するには、この回でもっとお米をとる（あと 🌾${fmt(Math.max(0, this.rebBase() * Math.pow((this.seedRun() + 1) / this.seedF(), 2) - s.total))}）`;
             } else {
                 const F = LAYERS[ORDER[j - 1]], A = this.srcAmt(j);
                 need = j === 1 ? `天地返しは、種もみを合わせて ${fmt(TEN_NEED)} 集めてから（そのとき稲穂 ${Math.floor(Math.pow(TEN_NEED / this.tenchiBase(), 0.7))}つ・集めるほど多く）`
                     : `${D.name}は、この回の${F.name} ${fmt(Pj.B * this.hardMul(j))} で1つ（${j === 2 ? '集めるほど多く' : j === 3 ? '4倍で2つ、9倍で3つ…' : '8倍で2つ、27倍で3つ…・とてもむずかしい'}）`;
                 need += `。${F.name}と、その下の全部が最初にもどる（回数・研究・チャレンジ・自動化・実績・スキルはそのまま）`;
-                txt = !can ? (s.chal ? 'チャレンジ中はできません' : '🔒 まだ使えません') : gain > 0 ? `${Pj.icon} ${Pj.name}（${D.name} +${fmt(gain)}）` : `${Pj.name}には、${F.name}をもっと集める（今 ${fmt(A)} / ${fmt(this.nextNeed(j))}）`;
+                txt = !this.gateOk(j) && this.unlocked(Pj.tab) ? `🚧 関所を こえると ${Pj.name}できる` : !can ? (s.chal ? 'チャレンジ中はできません' : '🔒 まだ使えません') : gain > 0 ? `${Pj.icon} ${Pj.name}（${D.name} +${fmt(gain)}）` : `${Pj.name}には、${F.name}をもっと集める（今 ${fmt(A)} / ${fmt(this.nextNeed(j))}）`;
             }
             head.appendChild(mk('div', 'if-ten-need', need));
+            if (!s.chal) { const gl = mk('div', 'if-gate'); gl.appendChild(mk('b', '', `🚧 ${Pj.name}の関所`)); this.gates(j).forEach(q => { const okq = q.cur >= q.need; gl.appendChild(mk('div', 'if-gate-row' + (okq ? ' ok' : ''), `${okq ? '✅' : '⬜'} ${q.t} ${fmt(Math.min(q.cur, q.need))} / ${fmt(q.need)}`)); }); head.appendChild(gl); }
             { const e = mk('div', 'if-ten-need if-hard', `📈 むずかしさ ×${HARD[j]}（段が上がるほど むずかしい: 段の数²。${Pj.name}を何回しても変わらない）`); e.dataset.hard = j; head.appendChild(e); }
             const rb = mk('button', 'bg-big ' + ['if-rebirth', 'if-tenchi', 'if-sousei', 'if-cosmos', 'if-cosmos', 'if-cosmos'][j], txt); rb.id = Pj.btn; rb.dataset.pres = j; rb.disabled = !(gain > 0 && can);
             P.append(head, rb, mk('div', 'if-sub', D.title + (this.layerOff(T) ? '　⛔ チャレンジのしばりで、今は力がない' : '')));
