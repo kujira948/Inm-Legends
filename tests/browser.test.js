@@ -332,8 +332,12 @@ module.exports = async function browserTest() {
                 // I を 左のかべで 地面の1つ上にして z→x を くりかえしても、いつかは置かれる（2026-12-05）
                 out.noStall = [0, 1, 2, 3].every(r0 => [[-1, 1], [1, -1]].every(([a, b]) => { const k = new B.Game(7, {}); k.board.forEach(row => row.fill(0)); k.spawn('I'); const c = k.cur; c.r = r0; for (let i = 0; i < 12; i++) k.move(-1); let n = 0; while (k.fits(c.t, c.r, c.x, c.y + 2) && n++ < 80) c.y++; k.lowCheck();
                     const p0 = k.pieces; let t = 0; while (t < 30 && k.pieces === p0) { k.rotate(a); k.tick(0.05); k.rotate(b); k.tick(0.05); t += 0.1; } return k.pieces > p0 && t < 8; }));
+                // おじゃまは 来てから 1.2秒 待って 上がる。待ちの間に 置いても 上がらない
+                const q = new B.Game(9, {}); q.board.forEach(row => row.fill(0)); const QH = q.board.length; q.receive(3);
+                q.cur = { t: 'O', r: 0, x: 0, y: QH - 2 }; q.lock(); const early = q.board[QH - 1].every(v => v !== 'G') && q.pendingTotal() === 3 && q.pendingReady() === 0;
+                q.time += 1.3; q.cur = { t: 'O', r: 0, x: 6, y: QH - 2 - 0 }; q.lock(); out.delay = early && q.board[QH - 1].filter(v => v === 'G').length === 9 && q.pendingTotal() === 0;
                 return out; })()`);
-            ok(r.alive && r.reset && r.noStall, 'ブロック: 場外に置いても負けない（次が出られれば）・下の段に来ると、のばせる回数がもどる・回しつづけても いつかは置かれる ' + JSON.stringify(r));
+            ok(r.alive && r.reset && r.noStall && r.delay, 'ブロック: 場外に置いても負けない（次が出られれば）・下の段に来ると、のばせる回数がもどる・回しつづけても いつかは置かれる・おじゃまは 少し待ってから上がる ' + JSON.stringify(r));
         }
         {
             // 🏆 エンドレスのランキング: 自己ベストを送ると、みんなの一覧に出る

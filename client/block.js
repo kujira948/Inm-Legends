@@ -53,6 +53,8 @@
     //   向き: 0 = 出てきたとき・1 = 右に回した（R）・2 = 2回（180°）・3 = 左に回した（L）
     //   表の [x, y] は、右が＋・「上」が＋（SRS の表と同じ書き方）。画面の y は下が＋なので、使うときは y を引く
     //   2026-11-28: 前は上下が逆になっていて、下にもぐりこむ回転（Tスピントリプルなど）ができなかったのを直した
+    // おじゃまが 来てから 盤に 上がるまでの 待ち（秒）。この間に 消せば 打ち消せる（2026-12-05 「猶予を少し伸ばして」・前は 0）
+    const GARBAGE_DELAY = 1.2;
     const KICK = { // J・L・S・T・Z
         '0>1': [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]], '1>0': [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
         '1>2': [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]], '2>1': [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
@@ -205,11 +207,11 @@
             this.canHold = true;
             this.spawn();
         }
-        receive(lines) { if (lines > 0 && !this.dead) this.pending.push({ lines, col: Math.floor(this.rand() * W) }); }
+        receive(lines) { if (lines > 0 && !this.dead) this.pending.push({ lines, col: Math.floor(this.rand() * W), at: this.time + GARBAGE_DELAY }); }
         applyGarbage() {
             let total = 0;
             while (this.pending.length && total < 8) {
-                const p = this.pending[0];
+                const p = this.pending[0]; if ((p.at || 0) > this.time) break; // まだ 待ちの間
                 const k = Math.min(p.lines, 8 - total);
                 for (let i = 0; i < k; i++) {
                     if (this.board[0].some(v => v)) { this.dead = true; this.events.push('dead'); }
@@ -223,6 +225,7 @@
             if (total) this.events.push('garbage');
         }
         pendingTotal() { return this.pending.reduce((s, p) => s + p.lines, 0); }
+        pendingReady() { return this.pending.reduce((s, p) => s + ((p.at || 0) <= this.time ? p.lines : 0), 0); }
         // 時間を進める（重力・置くまでの時間）
         tick(dt, softHeld, sdf) {
             if (this.dead) return;
@@ -1012,7 +1015,11 @@
             if (!g.dead && g.height() > 15) { x.strokeStyle = `rgba(255,60,80,${0.5 + 0.4 * Math.sin(now / 150)})`; x.lineWidth = 4; x.strokeRect(ox - 2, oy - 2, W * cs + 4, VIS * cs + 4); }
             x.strokeStyle = '#5b6b8c'; x.lineWidth = 2; x.strokeRect(ox - 1, oy - 1, W * cs + 2, VIS * cs + 2);
             const pend = g.pendingTotal();
-            if (pend) { x.fillStyle = '#ff4d5e'; const hgt = Math.min(VIS, pend) * cs; x.fillRect(ox - cs * 0.45, oy + VIS * cs - hgt, cs * 0.35, hgt); }
+            if (pend) { // 赤 = 次に置くと上がる・うすい だいだい = まだ 待ち（この間に 消せば 打ち消せる）
+                const rdy = Math.min(VIS, g.pendingReady()), hgt = Math.min(VIS, pend) * cs, hr = rdy * cs;
+                x.fillStyle = `rgba(255,170,90,${0.55 + 0.25 * Math.sin(now / 120)})`; x.fillRect(ox - cs * 0.45, oy + VIS * cs - hgt, cs * 0.35, hgt - hr);
+                if (hr) { x.fillStyle = '#ff4d5e'; x.fillRect(ox - cs * 0.45, oy + VIS * cs - hr, cs * 0.35, hr); }
+            }
             x.fillStyle = '#9fb0d0'; x.textAlign = 'center';
             x.font = `bold ${Math.round(cs * (sd < 5 ? 0.5 : 0.6))}px sans-serif`;
             x.fillText('HOLD', cs * sd / 2, cs * 0.9);
