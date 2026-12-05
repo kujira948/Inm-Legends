@@ -233,10 +233,18 @@ module.exports = async function browserTest() {
             const down = await H(`DeepWorld.g.mates[1].hp === 0 && !DeepWorld.g.over`) && await C(`!DeepWorld.g.over && DeepWorld.g.p.downed`);
             await H(`(() => { const W = DeepWorld, e = W.g.foes.find(f => f.id === ${fid}); W.killFoe(e); return 1; })()`); await sleep(1200);
             const revive = await C(`DeepWorld.g.p.hp > 0 && !DeepWorld.g.foes.some(f => f.id === ${fid})`);
+            // 👥 たおれた なかまの そばで 🫙 長おし 2秒 → おこせる（2026-12-06）
+            await C(`(() => { const p = DeepWorld.g.p; p.hp = 0; return 1; })()`); await sleep(600);
+            const hold = n => `(() => { const W = DeepWorld, g = W.g, p = g.p, m = g.mates[1]; for (let i = 0; i < ${n}; i++) { p.x = m.x + 30; p.y = m.y; p.vx = 0; p.vy = 0; p.onGround = true; p.atkT = 0; p.dodgeT = 0; W.keys = { heal: true }; W.updatePlayer(0.016); } W.keys = {}; return JSON.stringify({ t: p.raiseT || 0, down: !!W.downMate() || m.hp <= 0 }); })()`;
+            const half = JSON.parse(await H(hold(60))); await sleep(300);
+            const stillDown = half.down && await C(`DeepWorld.g.p.hp === 0`);
+            await H(hold(130)); await sleep(800);
+            const raise = stillDown && await C(`DeepWorld.g.p.hp > 0 && !DeepWorld.g.p.downed && !DeepWorld.g.over`) && await H(`DeepWorld.g.mates[1].hp > 0 && !DeepWorld.downMate()`);
             await H(`DeepWorld.finish(true); 1`); await sleep(800);
             const end = await C(`DeepWorld.g.over && document.getElementById('dp-dialog-body').textContent.includes('夜明け')`) && await H(`document.getElementById('dp-dialog-body').textContent.includes('👥')`);
             ok(started && mates && sync && dmg, '灯の底 みんなで: 部屋から はじまる・なかまが見える・むしは host から 配られる・体力は 人数で ふえる・ほかの人が さすと とどく ' + JSON.stringify({ started, mates, sync, dmg }));
             ok(hit && parry && down && revive && end, '灯の底 みんなで: わざは その人の画面で 当たる・パリィできる・たおれても 強いむしを たおすと もどる・おわりは みんなへ ' + JSON.stringify({ hit, parry, down, revive, end }));
+            ok(raise, '灯の底 みんなで: たおれた なかまの そばで 🫙 長おし 2秒で おこせる（とちゅうでは まだ） ' + JSON.stringify({ half, stillDown, raise }));
             await A(`DeepWorld.close(); 1`); await B(`DeepWorld.close(); 1`); await sleep(400);
         }
         await A(`Hub.select('inamu'); 1`); await B(`Hub.select('inamu'); 1`);

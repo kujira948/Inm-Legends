@@ -54,6 +54,7 @@
     ];
     const KS = 0.8; // 灯もりの大きさ（2026-12-05 背を小さく）
     const SHEATH_A = Math.PI - 0.62; // 腰の さやの向き（うしろ下）
+    const RAISE_SEC = 2, RAISE_R = 70; // 👥 たおれた なかまの そばで 🫙 を 長おしすると おこせる（2026-12-06）
     const BOSS_AOE = 240, BOSS_NOVA = 200, DODGE_SEC = 0.2, MIKIRI_WIN = 0.11, MIKIRI_LATE = 0.03; // 💨 回避の長さ・見切りは 回避の はじめ〜まんなか MIKIRI_WIN 秒だけ・わざが 回避より MIKIRI_LATE 秒 以上 前から 出ていたら 見切りに ならない（つっこんだだけ）
     // 🌋 番人の 地ならし・✴ 底の主の 光の輪 の 広さ
     const MAXLV = 5, BUF = 220, REACH = 128, HEAL_COST = 33, HEAL_SEC = 0.9, CHARGE_SEC = 0.45, ORB_K = 1.6, PLAT_HP = 1.4; // REACH: 剣の長さ（2026-12-06 112 → 128）・BUF: 先行入力のミリ秒・ORB_K: 弾の速さ ×・PLAT_HP: 足場が たえる秒
@@ -446,6 +447,7 @@
                 ${row('🗡', 'さす', L.attack, '長おしして はなすと 溜め突き ×2.5')}
                 ${row('🛡', 'パリィ', L.parry, '当たる瞬間に。ぴったりほど 長く ひるむ')}
                 ${row('🫙', 'いやす', L.heal + ' 長おし', '灯の油を使って 灯 +1')}
+                ${row('👥', 'おこす', L.heal + ' 長おし', 'みんなで: たおれた なかまの そばで 2秒')}
                 </div>
                 <div class="dp-howto">
                 ${row('🟥', '赤い所', 'わざが とどく所', '赤が強いほど もうすぐ来る')}
@@ -613,7 +615,13 @@
             }
             // 🫙 いやす（立ち止まって おしつづける）
             if (this.pressed('heal')) this.cancelActs('heal');
-            const canHeal = K.heal && p.onGround && p.oil >= HEAL_COST && p.hp < p.maxHp && p.dodgeT <= 0 && p.lungeT <= 0 && p.atkT <= 0 && !K.left && !K.right;
+            // 👥 なかまを おこす（2026-12-06「チーム戦で死んだ人を蘇生できるように」）: たおれた なかまの そばで 🫙 を 長おし RAISE_SEC 秒
+            const down = this.downMate();
+            if (down && K.heal && p.hp > 0 && p.onGround && p.dodgeT <= 0 && p.lungeT <= 0 && p.atkT <= 0 && !K.left && !K.right) {
+                p.raiseT = (p.raiseT || 0) + dt; p.healT = 0; if (Math.random() < 0.5) g.fx.push({ k: 'rise', x: down.x + rnd(-16, 16), y: down.y - rnd(0, 24), life: 0.7, max: 0.7, col: '#ffcf6b' });
+                if (p.raiseT >= RAISE_SEC) { p.raiseT = 0; down.raised = 3; this.netSend({ type: 'dp_raise', to: down.seat }); sfx('heal', { gap: 0 }); g.texts.push({ x: down.x, y: down.y - 70, text: '🕯 おこした', col: '#ffcf6b', life: 1.2, size: 18 }); g.fx.push({ k: 'ring', x: down.x, y: down.y - 26, life: 0.5, max: 0.5, col: '#ffcf6b' }); }
+            } else p.raiseT = 0;
+            const canHeal = !(down && K.heal) && K.heal && p.onGround && p.oil >= HEAL_COST && p.hp < p.maxHp && p.dodgeT <= 0 && p.lungeT <= 0 && p.atkT <= 0 && !K.left && !K.right;
             if (canHeal) {
                 p.healT += dt; if (Math.random() < 0.5) g.fx.push({ k: 'rise', x: p.x + rnd(-14, 14), y: p.y - rnd(0, 20), life: 0.7, max: 0.7, col: CH.lamp });
                 if (p.healT >= HEAL_SEC) { p.healT = 0; p.oil -= HEAL_COST; if (g.tut) g.tut.healed++; p.hp = Math.min(p.maxHp, p.hp + 1); sfx('heal', { gap: 0 }); g.texts.push({ x: p.x, y: p.y - 64, text: '🕯 +1', col: '#ffcf6b', life: 0.9, size: 17 }); g.fx.push({ k: 'ring', x: p.x, y: p.y - 26, life: 0.4, max: 0.4, col: CH.lamp }); }
@@ -1356,9 +1364,16 @@
         },
         netStun(e) { if (this.isGuest()) this.netSend({ type: 'dp_ev', e: { k: 'stun', id: e.id, t: Math.round(e.stun * 100) / 100 } }); },
         revive() { const p = this.g.p; if (p.hp <= 0) { p.hp = Math.ceil(p.maxHp / 2); p.downed = false; p.inv = 1.5; this.g.texts.push({ x: p.x, y: p.y - 70, text: '🕯 灯が もどった', col: '#ffcf6b', life: 1.2, size: 18 }); sfx('heal', { gap: 0 }); } },
+        // そばに たおれた なかまが いるか（おこしたばかりの人は 返事が くるまで 待つ）
+        downMate() {
+            if (!this.net) return null; const p = this.g.p;
+            for (const m of this.mates()) { if (m.hp <= 0 && !(m.raised > 0) && Math.abs(m.x - p.x) < RAISE_R && Math.abs(m.y - p.y) < 60) return m; }
+            return null;
+        },
+        raisedBy(seat) { const p = this.g.p; if (p.hp > 0) return; this.revive(); const n = this.net && this.net.names[seat]; if (n) this.g.texts.push({ x: p.x, y: p.y - 92, text: `${n} が おこしてくれた`, col: '#cfe0ff', life: 1.6, size: 14 }); },
         netDown() {
             const g = this.g, p = g.p;
-            if (!p.downed) { p.downed = true; p.hp = 0; g.bannerT = 2.5; g.bannerText = '🕯 灯が消えた… なかまが 強いむしを たおすと もどる'; sfx('die', { gap: 0 }); }
+            if (!p.downed) { p.downed = true; p.hp = 0; g.bannerT = 2.5; g.bannerText = '🕯 灯が消えた… なかまが そばで 🫙 長おし か 強いむしを たおすと もどる'; sfx('die', { gap: 0 }); }
             if (this.isHost() && !this.players().some(q => q.hp > 0)) this.finish(false);
         },
         leaveNet() { if (!this.net) return; this.netSend({ type: 'dp_leave' }); this.net = null; },
@@ -1369,6 +1384,7 @@
             if ((this._meT -= dt) <= 0) { this._meT = 0.05; this.netSend({ type: 'dp_me', s: this.meState() }); }
             if (this.isHost()) { if ((this._snapT -= dt) <= 0) { this._snapT = 0.066; this.netSend({ type: 'dp_snap', s: this.snap() }); } if (!this.players().some(q => q.hp > 0) && !g.over) this.finish(false); }
             for (const m of this.mates()) { // なめらかに 近づける・マントなどは この画面で
+                if (m.raised > 0) m.raised = m.hp > 0 ? 0 : m.raised - dt;
                 const k = Math.min(1, dt * 14), x0 = m.x; if (Math.abs(m.tx - m.x) > 240) m.x = m.tx; else m.x += (m.tx - m.x) * k; m.y += (m.ty - m.y) * k;
                 this.stepCosmetic(m, dt, 0); if (Math.abs(m.x - x0) > 0.2 && m.onGround) m.walk = (m.walk || 0) + Math.abs(m.x - x0) * 0.05;
             }
@@ -1459,6 +1475,7 @@
             else if (d.type === 'dp_snap' && !N.host) this.applySnap(d.s);
             else if (d.type === 'dp_hit' && !N.host) this.onHit(d);
             else if (d.type === 'dp_ev' && N.host) this.onEv(d.seat, d.e);
+            else if (d.type === 'dp_raise') this.raisedBy(d.from);
             else if (d.type === 'dp_left') { const m = g.mates[d.seat]; if (m) m.gone = true; g.bannerT = 2; g.bannerText = `🚪 ${N.names[d.seat] || ''} が ぬけた`; if (N.host && !this.players().some(q => q.hp > 0)) this.finish(false); }
             else if (d.type === 'dp_end') { if (!g.over) this.finish(!!d.clear, false, !!d.hostLeft); }
         },
@@ -1668,7 +1685,13 @@
             // むし
             for (const e of g.foes) if (!e.hide && e.x > cam - 140 && e.x < cam + v.w + 140) this.drawFoe(c, e);
             // 👥 なかまの 灯もり（名前つき・たおれていると うすい）
-            if (this.net) for (const m of this.mates()) { const al = m.hp > 0 ? 1 : 0.3; c.globalAlpha = al; this.drawKnight(c, m, m.ch, al); c.globalAlpha = 1; c.font = '13px "DotGothic16", sans-serif'; c.textAlign = 'center'; c.fillStyle = m.hp > 0 ? '#cfe0ff' : '#777'; c.fillText(m.name || '', m.x, m.y - 78); for (let i = 0; i < m.maxHp; i++) { c.fillStyle = i < m.hp ? '#ffcf6b' : 'rgba(255,255,255,0.18)'; c.fillRect(m.x - m.maxHp * 4 + i * 8, m.y - 72, 6, 3); } }
+            if (this.net) for (const m of this.mates()) { const al = m.hp > 0 ? 1 : 0.3; c.globalAlpha = al; this.drawKnight(c, m, m.ch, al); c.globalAlpha = 1; c.font = '13px "DotGothic16", sans-serif'; c.textAlign = 'center'; c.fillStyle = m.hp > 0 ? '#cfe0ff' : '#777'; c.fillText(m.name || '', m.x, m.y - 78); for (let i = 0; i < m.maxHp; i++) { c.fillStyle = i < m.hp ? '#ffcf6b' : 'rgba(255,255,255,0.18)'; c.fillRect(m.x - m.maxHp * 4 + i * 8, m.y - 72, 6, 3); }
+                if (m.hp <= 0 && g.p.hp > 0 && Math.abs(m.x - g.p.x) < RAISE_R * 2.5) { // 👥 おこせる: 長おしの わ
+                    const k = this.downMate() === m ? clamp((g.p.raiseT || 0) / RAISE_SEC, 0, 1) : 0;
+                    c.strokeStyle = 'rgba(255,255,255,0.2)'; c.lineWidth = 4; c.beginPath(); c.arc(m.x, m.y - 100, 13, 0, 7); c.stroke();
+                    if (k > 0) { c.strokeStyle = '#ffcf6b'; c.beginPath(); c.arc(m.x, m.y - 100, 13, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); }
+                    c.font = '14px "DotGothic16", sans-serif'; c.fillStyle = '#ffcf6b'; c.fillText('🫙', m.x, m.y - 95);
+                } }
             // 灯もり（光・残像・体）
             const p = g.p, CH = this.ch();
             for (const f of g.fx) if (f.k === 'ghost') { c.globalAlpha = (f.life / f.max) * 0.45; this.drawGhost(c, f.x, f.y, f.face, f.col || '#5f86c9'); }
