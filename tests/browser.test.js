@@ -122,6 +122,21 @@ module.exports = async function browserTest() {
         await A(`document.getElementById('mj-cover-btn').click(); 1`);
         ok(await A(`[...document.querySelectorAll('#mj-hand img')].some(i => i.alt !== '')`), '麻雀の交代: 目かくしを外すと手牌が見える');
         await A(`Mahjong.close(); 1`);
+        // 💾 テーブル: 終わっていない 対局を おぼえて「つづきから」・ホームの先の画面は 左右に広く
+        const sv = await A(`(() => { ['inamu_bg_save_shogi', 'inamu_rv_save', 'inamu_mj_save'].forEach(k => localStorage.removeItem(k)); const E = BoardEngine, R = ReversiEngine, r = {};
+            BoardGames.open('shogi'); r.wide = !!document.querySelector('#bg-setup .ws-body .ws-r #bg-btn-cpu') && !!document.querySelector('#bg-setup .ws-l #bg-cpu-level'); r.box0 = document.getElementById('bg-resume').hidden;
+            BoardGames.n = 2; BoardGames.startLocal('local'); BoardGames.applyMove(E.legalMoves(BoardGames.state)[0]); BoardGames.applyMove(E.legalMoves(BoardGames.state)[0]); const sh = JSON.stringify(BoardGames.state.board); BoardGames.close();
+            BoardGames.open('shogi'); r.box1 = !document.getElementById('bg-resume').hidden && /つづきから/.test(document.getElementById('bg-resume').textContent);
+            document.querySelector('#bg-resume .bg-resume-go').click(); r.shogi = BoardGames.mode === 'local' && JSON.stringify(BoardGames.state.board) === sh && BoardGames.state.winner === null; BoardGames.close();
+            BoardGames.open('shogi'); document.querySelector('#bg-resume .bg-resume-del').click(); r.del = document.getElementById('bg-resume').hidden && !localStorage.getItem('inamu_bg_save_shogi'); BoardGames.close();
+            Reversi.open(); r.rvWide = !!document.querySelector('.ws-r #rv-btn-cpu'); Reversi.startLocal('local'); Reversi.apply(R.legal(Reversi.state)[0]); const rb = Reversi.state.board.join(''); Reversi.close();
+            Reversi.open(); r.rvBox = !document.getElementById('rv-resume').hidden; document.querySelector('#rv-resume .bg-resume-go').click(); r.rv = Reversi.mode === 'local' && Reversi.state.board.join('') === rb && Reversi.state.board.filter(v => v).length === 5; Reversi.close(); localStorage.removeItem('inamu_rv_save');
+            Mahjong.open(); r.mjWide = !!document.querySelector('.ws-r #mj-btn-cpu'); Mahjong.startLocal('cpu'); const seq = Mahjong.G.seq, wall = JSON.stringify(Mahjong.G.wall || Mahjong.G.H && Mahjong.G.H.wall || null); Mahjong.close();
+            Mahjong.open(); r.mjBox = !document.getElementById('mj-resume').hidden; document.querySelector('#mj-resume .bg-resume-go').click(); r.mj = Mahjong.mode === 'cpu' && Mahjong.G.seq >= seq && typeof Mahjong.G.rng === 'function' && JSON.stringify(Mahjong.G.wall || Mahjong.G.H && Mahjong.G.H.wall || null) === wall; Mahjong.close(); localStorage.removeItem('inamu_mj_save');
+            return r; })()`);
+        ok(sv.wide && sv.rvWide && sv.mjWide, 'テーブル: ホームの先の画面は 左に設定・右に始めるボタン（空いた所を使う）', JSON.stringify(sv));
+        ok(sv.box0 && sv.box1 && sv.shogi && sv.del, '将棋: 終わっていない対局を おぼえて「つづきから」で同じ盤から・「すてる」で消える', JSON.stringify(sv));
+        ok(sv.rvBox && sv.rv && sv.mjBox && sv.mj, 'リバーシ・麻雀も 終わっていない対局の つづきから 遊べる', JSON.stringify(sv));
         // 🀄 オンライン: 2人麻雀の部屋 → 開始
         await A(`Mahjong.open(); document.querySelector('#mj-n button[data-n="2"]').click(); document.querySelector('#mj-len button[data-v="east"]').click(); document.querySelector('#mj-lobby .lb-create').click(); 1`);
         await B(`Mahjong.open(); 1`); await sleep(600);
@@ -1469,6 +1484,7 @@ module.exports = async function browserTest() {
             const r = await A(`(async () => { const out = {}, A = Account, sleep = ms => new Promise(r => setTimeout(r, ms)); out.active = A.state === 'active';
                 const orig = socket.send; let sent = null, drop = false; socket.send = function (m) { const o = JSON.parse(m); if (o.type === 'cloud_save') { sent = o; if (drop) return; } return orig.call(this, m); };
                 try {
+                    try { Meta.scan(true); } catch (e) {} // 30秒ごとの 実績しらべが とちゅうで 🌟 を 書かないように 先に すませる
                     A.setAcked(null); A.inflight = null; A.upload(false, true); out.full = !!sent && !!sent.data && !sent.patch;
                     for (let i = 0; i < 30 && A.inflight; i++) await sleep(100); out.acked = !A.inflight && !!A.acked && A.ackAt > 0;
                     sent = null; out.same = A.upload() === false && !sent; // 変わっていなければ送らない

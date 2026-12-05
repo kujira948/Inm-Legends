@@ -11,7 +11,7 @@
     const snd = (g, k, o) => { try { if (window.SoundManager) SoundManager.sfx(g, k, o || {}); } catch (e) {} };
 
     // 🔤 牌の右上に英数字（1m・5p・9s・E・中 など）を出す（はじめての人向け・2026-12-03）
-    const LBL_KEY = 'inamu_mj_label';
+    const LBL_KEY = 'inamu_mj_label', MJ_SAVE = 'inamu_mj_save'; // 💾 終わっていない 対局（2026-12-06）
     const labelOn = () => { try { return localStorage.getItem(LBL_KEY) === '1'; } catch (e) { return false; } };
     const labelOf = k => k < 27 ? (k % 9 + 1) + 'mps'[Math.floor(k / 9)] : ['E', 'S', 'W', 'N', 'Wh', 'G', 'R'][k - 27];
     // ---------------- 牌の絵（キャンバスで描いて画像にする） ----------------
@@ -167,6 +167,7 @@
             root.innerHTML = `
                 <div id="mj-setup" class="bg-panel">
                     <h2>🀄 麻雀</h2>
+                    <div id="mj-resume" class="bg-resume" hidden></div>
                     <div class="bg-row"><span class="bg-label">人数</span>
                         <div class="bg-choice" id="mj-n"><button data-n="2">2人</button><button data-n="3">3人</button><button data-n="4">4人</button></div></div>
                     <div class="bg-row"><span class="bg-label">長さ</span>
@@ -225,6 +226,7 @@
             this.el = { root, setup: $('mj-setup'), game: $('mj-game'), title: $('mj-title'), round: $('mj-round'), stage: $('mj-stage'), board: $('mj-board'), panel: $('mj-panel'), infobox: $('mj-infobox'), pops: $('mj-pops'),
                 hand: $('mj-hand'), mymelds: $('mj-mymelds'), actions: $('mj-actions'), msg: $('mj-msg'), yaku: $('mj-yaku'), cover: $('mj-cover'), coverText: $('mj-cover-text'),
                 coverSub: $('mj-cover-sub'), dialog: $('mj-dialog'), dialogBody: $('mj-dialog-body'), lobby: $('mj-lobby'), localSeats: $('mj-local-seats'), rule: $('mj-rule') };
+            if (window.wideSetup) wideSetup(this.el.setup, '.bg-modes');
             $('mj-n').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.n = +b.dataset.n; this.renderSetup(); } });
             $('mj-len').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.length = b.dataset.v; this.renderSetup(); } });
             $('mj-level').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.level = +b.dataset.lv; this.renderSetup(); } });
@@ -261,8 +263,28 @@
         unmountLobby() { if (window.Lobby && Lobby.box === this.el.lobby) Lobby.unmount(); },
         // 🔤 牌の英数字を出す・出さない（覚えておく）
         setLabel(on) { try { localStorage.setItem(LBL_KEY, on ? '1' : '0'); } catch (e) {} snd('ui', 'click'); this.renderSetup(); if (this.isOpen() && this.curView()) try { this.render(); } catch (e) {} },
+        // 💾 終わっていない CPU・交代の 対局を おぼえておく（2026-12-06）。局が おわるたびと 打つたびに
+        loadSave() { try { const d = JSON.parse(localStorage.getItem(MJ_SAVE) || 'null'); return d && d.G && !d.G.over ? d : null; } catch (e) { return null; } },
+        saveLocal() {
+            if ((this.mode !== 'cpu' && this.mode !== 'local') || !this.G) return;
+            try { if (this.G.over) { localStorage.removeItem(MJ_SAVE); return; } const G = Object.assign({}, this.G, { rng: null, events: this.G.events.slice(-20) }); localStorage.setItem(MJ_SAVE, JSON.stringify({ v: 1, at: Date.now(), mode: this.mode, n: this.n, length: this.length, level: this.level, seats: this.seats, viewer: this.viewer, privacy: this.privacy, G })); } catch (e) {}
+        },
+        resumeLocal() {
+            const d = this.loadSave(); if (!d) return false;
+            this.unmountLobby(); this.mode = d.mode; this.n = d.n; this.length = d.length; this.level = d.level; this.seats = d.seats; this.viewer = d.viewer;
+            this.G = d.G; this.G.rng = Math.random; this.sv = null; this.privacy = !!d.privacy; this.coverFor = this.privacy ? -1 : this.viewer;
+            this.lastSeq = this.G.seq || 0; this.shownResult = null; this.riichiMode = false;
+            this.begin(); this.step(); this.say('💾 前回の つづきから'); return true;
+        },
+        renderResume() {
+            const box = this.el.root.querySelector('#mj-resume'), d = this.loadSave(); box.hidden = !d; box.innerHTML = ''; if (!d) return;
+            const info = document.createElement('div'); info.className = 'bg-resume-info'; info.textContent = `💾 終わっていない 対局（${d.mode === 'cpu' ? 'CPU' : '交代'}・${d.n}人）`;
+            const go = document.createElement('button'); go.className = 'bg-big bg-resume-go'; go.textContent = '▶ つづきから'; go.onclick = () => this.resumeLocal();
+            const del = document.createElement('button'); del.className = 'bg-resume-del'; del.textContent = '🗑 すてる'; del.onclick = () => { try { localStorage.removeItem(MJ_SAVE); } catch (e) {} this.renderResume(); };
+            box.append(info, go, del);
+        },
         renderSetup() {
-            const r = this.el.root;
+            const r = this.el.root; this.renderResume();
             r.querySelectorAll('#mj-lbl button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === labelOn()));
             { const lb = r.querySelector('#mj-btn-lbl'); if (lb) lb.classList.toggle('on', labelOn()); }
             r.querySelectorAll('#mj-n button').forEach(b => b.classList.toggle('on', +b.dataset.n === this.n));
@@ -329,6 +351,7 @@
         // CPU戦・交代: CPUの番を進め、人の番なら待つ（交代は目かくし）
         step() {
             if (this.mode === 'online' || !this.G) return;
+            this.saveLocal(); // 💾
             const G = this.G, H = G.H;
             this.render();
             if (G.over || H.result) return;

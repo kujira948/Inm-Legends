@@ -35,6 +35,7 @@
             root.innerHTML = `
                 <div id="bg-setup" class="bg-panel">
                     <h2 id="bg-setup-title">チェス</h2>
+                    <div id="bg-resume" class="bg-resume" hidden></div>
                     <div class="bg-row"><span class="bg-label">人数</span>
                         <div class="bg-choice" id="bg-n">
                             <button data-n="2">2人</button><button data-n="3">3人</button><button data-n="4">4人</button>
@@ -92,7 +93,8 @@
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('bg-setup'), game: $('bg-game'), board: $('bg-board'), wrap: $('bg-board-wrap'), turn: $('bg-turn'), title: $('bg-title'),
                 players: $('bg-players'), hands: $('bg-hands'), handsL: $('bg-hands-l'), handsR: $('bg-hands-r'), msg: $('bg-msg'), dialog: $('bg-dialog'), dialogBody: $('bg-dialog-body'),
-                lobby: $('bg-lobby'), localSeats: $('bg-local-seats'), rule: $('bg-rule') };
+                lobby: $('bg-lobby'), localSeats: $('bg-local-seats'), rule: $('bg-rule'), resume: $('bg-resume') };
+            if (window.wideSetup) wideSetup(this.el.setup, '.bg-modes');
             this.cpuLevel = 3;
             this.tc = { main: 0, mode: 'none', extra: 0 };
             $('bg-tc-main').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; this.tc = E.normalizeTc({ ...this.tc, main: +b.dataset.v }); this.renderSetup(); });
@@ -136,9 +138,35 @@
             if (this.el.root) this.el.root.hidden = true;
         },
 
+        // 💾 終わっていない CPU・交代の 対局を おぼえておく（2026-12-06「テーブルゲーム系は 終わってない前回のデータを覚えて」）。ゲームごとに 1つ
+        saveKey(g) { return 'inamu_bg_save_' + (g || this.game); },
+        loadSave(g) { try { const d = JSON.parse(localStorage.getItem(this.saveKey(g)) || 'null'); return d && d.state && d.state.winner === null ? d : null; } catch (e) { return null; } },
+        saveLocal() {
+            if (this.mode !== 'cpu' && this.mode !== 'local') return;
+            const s = this.state, k = this.saveKey();
+            try {
+                if (!s || s.winner !== null) { localStorage.removeItem(k); return; }
+                const ck = this.clock ? { left: this.clock.left.map((v, i) => i === this.clock.seat ? Math.max(0, v - (Date.now() - this.clock.turnStart)) : v), seat: this.clock.seat } : null;
+                localStorage.setItem(k, JSON.stringify({ v: 1, at: Date.now(), mode: this.mode, n: this.n, seats: this.seats, mySeat: this.mySeat, tc: this.tc, cpuLevel: this.cpuLevel, state: s, clock: ck }));
+            } catch (e) {}
+        },
+        resumeLocal() {
+            const d = this.loadSave(); if (!d) return false;
+            this.unmountLobby(); this.mode = d.mode; this.n = d.n; this.seats = d.seats; this.mySeat = d.mySeat || 0; this.tc = d.tc || this.tc; this.cpuLevel = d.cpuLevel || this.cpuLevel;
+            this.begin(d.state, d.clock ? { left: d.clock.left.slice(), seat: d.clock.seat, turnStart: Date.now() } : null);
+            this.say('💾 前回の つづきから'); return true;
+        },
+        renderResume() {
+            const box = this.el.resume, d = this.loadSave(); box.hidden = !d; box.innerHTML = ''; if (!d) return;
+            const t = mk => { const b = document.createElement('button'); b.textContent = mk; return b; };
+            const info = document.createElement('div'); info.className = 'bg-resume-info'; info.textContent = `💾 終わっていない 対局（${d.mode === 'cpu' ? 'CPU' : '交代'}・${d.n}人・${(d.state.ply || (d.state.log || []).length || 0) || ''}${d.state.ply || (d.state.log || []).length ? '手目' : ''}）`.replace('・）', '）');
+            const go = t('▶ つづきから'); go.className = 'bg-big bg-resume-go'; go.onclick = () => this.resumeLocal();
+            const del = t('🗑 すてる'); del.className = 'bg-resume-del'; del.onclick = () => { try { localStorage.removeItem(this.saveKey()); } catch (e) {} this.renderResume(); };
+            box.append(info, go, del);
+        },
         renderSetup() {
             const r = this.el.root;
-            delete r.dataset.theme;
+            delete r.dataset.theme; this.renderResume();
             r.querySelector('#bg-setup-title').textContent = (this.game === 'chess' ? '♟ ' : '☗ ') + GAME_JP[this.game];
             r.querySelectorAll('#bg-n button').forEach(b => b.classList.toggle('on', +b.dataset.n === this.n));
             r.querySelectorAll('#bg-cpu-level button').forEach(b => b.classList.toggle('on', +b.dataset.lv === this.cpuLevel));
@@ -199,7 +227,7 @@
         },
         begin(state, clock) {
             this.state = state;
-            if (this.mode !== 'online') this.clock = E.clockOn(this.tc) ? E.clockCreate(this.tc, state.n, Date.now()) : null;
+            if (this.mode !== 'online') this.clock = clock || (E.clockOn(this.tc) ? E.clockCreate(this.tc, state.n, Date.now()) : null);
             else this.clock = clock || null;
             this.sel = null; this.targets = [];
             this.el.setup.hidden = true;
@@ -510,6 +538,7 @@
         afterMove() {
             const s = this.state;
             if (!s) return;
+            this.saveLocal(); // 💾 1手ごと（終わったら けす）
             if (s.winner !== null) { this.showResult(); return; }
             const seat = this.seats[s.turn] || {};
             if (seat.kind === 'cpu') this.runCpu();

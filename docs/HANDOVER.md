@@ -613,6 +613,14 @@ R8-main/
   - 見切り: 「わざが 出てからの 時間」（`e.stAt`）を やめた（ころがる・つっこむ など 長い わざで 出なかった）。回避を はじめた 場所（`p.dx0/dy0`）でも そのわざが 当たる（`incoming(e, dmg, src, test)` の `test(P0)`）ときだけ。`MIKIRI_WIN = 0.12`。ゲストに とどいた 当たりは `lag 0.08` 秒 ゆるく。
   - 当たり: `hitAll(e, dmg, test, zone)`。ひとりは 今までどおり `e.hitDone` で 1回。host は 全員を 見る（なかまは `tx/ty`・1人 1回 `e.hitBy`、わざが かわると `e.hk` で 消す）。強いむしの わざ（`zone`）は なかまの分を 見ず、ゲストが `guestFoes` で 自分の 場所で 見る（`e.ghk`）。弾・波の なかまの 当たりも `tx/ty`。
   - 灯の 表示: ランタン ×1.7（`HS`）。なかまの 頭の上も 大きく。
+- **💾 テーブルの つづきから（2026-12-06）**: CPU・交代の 対局だけ、手を 指すたびに localStorage へ。勝ち負けが 決まったら 消す。オンラインは おぼえない。
+  - 将棋・チェス: `inamu_bg_save_<game>`（ゲームごとに 1つ）。`BoardGames.saveLocal()`（`afterMove` の はじめ）・`resumeLocal()`・`renderResume()`（`#bg-resume`）。持ち時間は 今の番の 人の 使った分を 引いて 入れ、つづきは `turnStart: Date.now()` から。
+  - リバーシ: `inamu_rv_save`（`after()` で）。`flipped` は 空に して 入れる。
+  - 麻雀: `inamu_mj_save`（`step()` の はじめ）。`G.rng` は 入れず、つづきで `Math.random`。`events` は うしろ 20こだけ。`lastSeq = G.seq`。
+  - 箱の 中: 「💾 終わっていない 対局（…）」「▶ つづきから」「🗑 すてる」。
+- **🖥 ホームの先の 画面を 広く（2026-12-06）**: `window.wideSetup(panel, rightSel, { inner, top, bot })`（main.js）。panel の 子を `.ws-body > .ws-l / .ws-r` に 分ける（`rightSel` に 合うものが 右）。h2・`.bg-resume` は 上、`.bg-back` などは 下に のこす。id は そのままなので 今までの コードは かわらず 動く。
+  - 900px 以上で 2列（右は sticky）・ボタンと 見出しを 大きく。それより 小さい 画面は 今までどおり 1列。
+  - 使っている所: 将棋・チェス・リバーシ・麻雀（`.bg-modes`）・ブロック（`.bk-online, .bk-row`）・リズム（スタート・クリエイト・記録）・キングディフェンス（ステージの タブの 中だけ `inner`）。
 - **🏠 ホームの透明度（2026-12-06）**: `homeSeeVal()` の はじめは 80%。
 
 ### ③-66 農園の作り直し: 転生6段・強化20こずつ・スキル6つの道・実績200・研究20こ（2026-12-04）

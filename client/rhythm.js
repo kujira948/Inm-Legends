@@ -114,6 +114,7 @@
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('rh-setup'), game: $('rh-game'), canvas: $('rh-canvas'), title: $('rh-title'), songs: $('rh-songs'), diffs: $('rh-diffs'), best: $('rh-best'), dialog: $('rh-dialog'), dialogBody: $('rh-dialog-body') };
+            if (window.wideSetup) wideSetup(this.el.setup, '#rh-btn-start, .rh-create-row, #rh-best');
             SONGS.concat([{ id: 'random', name: '🎲 ランダム曲' }]).forEach((s, i) => { const b = document.createElement('button'); b.dataset.i = i; const n = document.createElement('span'); n.textContent = s.name; b.appendChild(n); if (s.id !== 'random') { const lv = document.createElement('small'); lv.className = 'rh-song-lv'; lv.textContent = `${s.genre ? s.genre + '・' : ''}Lv ${levelOf(s, 0)}〜${levelOf(s, APPEND)}・BPM ${s.bpm}`; b.appendChild(lv); } this.el.songs.appendChild(b); });
             DIFFS.forEach((d, i) => { const b = document.createElement('button'); b.textContent = d.name; b.dataset.i = i; b.style.color = d.col; this.el.diffs.appendChild(b); });
             this.el.songs.onclick = e => { const b = e.target.closest('button'); if (b) { this.songIdx = +b.dataset.i; this.renderSetup(); } };

@@ -3300,3 +3300,24 @@ x-ic.ic-raw { filter: saturate(0.5) brightness(0.96); font-style: normal; }
 #dp-menu .dp-depth.on:disabled { opacity: 1; }
 #dp-menu #dp-go:disabled { filter: grayscale(0.6) brightness(0.8); cursor: default; }
 #dp-pad button.low { opacity: 0.4; } /* 🟢 スタミナが たりない 回避（2026-12-06） */
+/* 🖥 ホームの次の 設定画面を 画面いっぱいに（2026-12-06・main.js の wideSetup） */
+.bg-panel.ws-panel { max-width: none; width: 100%; min-height: 100%; margin: 0; border: none; border-radius: 0; box-shadow: none; background: transparent; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 14px max(12px, 3vw); }
+.bg-panel.ws-panel[hidden] { display: none !important; }
+.ws-body { display: flex; flex-direction: column; gap: 10px; }
+.ws-l, .ws-r { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ws-panel > .bg-back, .ws-panel > .bk-foot, .ws-panel > .td-sub { margin-top: 4px; }
+.bg-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 207, 74, 0.08); border: 1px solid rgba(255, 207, 74, 0.45); }
+.bg-resume-info { flex: 1 1 100%; font-weight: bold; }
+.bg-resume .bg-resume-go { flex: 1 1 auto; width: auto; }
+.bg-resume .bg-resume-del { flex: 0 0 auto; background: var(--ui-btn, #333); color: inherit; border: 1px solid var(--ui-line-2, #555); border-radius: 10px; padding: 10px 14px; cursor: pointer; font-family: inherit; }
+@media (min-width: 900px) {
+    .ws-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, 1fr); gap: 18px 40px; align-items: start; }
+    .ws-panel { padding: 24px max(28px, 4vw); }
+    .ws-panel > h2, .ws-panel .td-hero h2 { font-size: 1.9rem; }
+    .ws-panel .bg-choice button { padding: 9px 15px; font-size: 1rem; }
+    .ws-panel .bg-big, .ws-panel .bk-mode { font-size: 1.12rem; }
+    .ws-panel .bg-big { padding: 16px; }
+    .ws-r { position: sticky; top: 0; }
+    .ws-panel .bg-mode > .bg-note { display: block; }
+    .ws-inner { grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); }
+}

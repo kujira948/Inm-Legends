@@ -7853,3 +7853,17 @@ fireCola = withPowerBuff(fireCola);
     document.addEventListener('pointerup', end, true);
     document.addEventListener('pointercancel', end, true);
 })();
+
+// 🖥 ホームの次の 設定画面を 画面いっぱいに（2026-12-06「灯の底のように 空白を 埋めて うまく活用して」）
+//   見出し（o.top）・左（設定）・右（rightSel: 始めるボタンなど）・下（o.bot: ホームへ）に 分ける。広い画面は 左右2列、せまい画面は たて1列
+//   o.inner: 画面の中の 一部だけ 左右に 分ける（パネルの 見た目は かえない）
+window.wideSetup = function (panel, rightSel, o) {
+    o = o || {}; if (!panel || panel.dataset.wide) return; panel.dataset.wide = '1';
+    if (!o.inner) panel.classList.add('ws-panel');
+    const is = (k, sel) => !!sel && sel.split(',').some(x => { try { return k.matches(x.trim()); } catch (e) { return false; } });
+    const kids = [...panel.children], top = o.inner ? [] : kids.filter(k => is(k, o.top || 'h2, .bg-resume')), bot = o.inner ? [] : kids.filter(k => is(k, o.bot || '.bg-back, .bk-foot, .td-sub'));
+    const body = document.createElement('div'), L = document.createElement('div'), R = document.createElement('div');
+    body.className = 'ws-body' + (o.inner ? ' ws-inner' : ''); L.className = 'ws-l'; R.className = 'ws-r';
+    for (const k of kids) { if (top.includes(k) || bot.includes(k)) continue; (is(k, rightSel) ? R : L).appendChild(k); }
+    body.append(L, R); panel.insertBefore(body, bot[0] || null);
+};

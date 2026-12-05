@@ -501,6 +501,7 @@
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { bestU: $('bk-best-u'), bestE: $('bk-best-e'), root, setup: $('bk-setup'), game: $('bk-game'), main: $('bk-main'), opps: $('bk-opps'), msg: $('bk-msg'), title: $('bk-title'), banner: $('bk-banner'), lobby: $('bk-lobby'), dialog: $('bk-dialog'), dialogBody: $('bk-dialog-body'), best: $('bk-best') };
+            if (window.wideSetup) wideSetup(this.el.setup, '.bk-online, .bk-row');
             const choice = (id, fn) => { $(id).onclick = e => { const b = e.target.closest('button'); if (b) { fn(b); this.renderSetup(); } }; };
             choice('bk-level', b => { this.level = +b.dataset.lv; });
             choice('bk-n', b => { this.n = +b.dataset.n; });

@@ -6,6 +6,7 @@
     'use strict';
     const R = window.ReversiEngine;
     const CPU_JP = ['', 'とてもよわい', 'よわい', 'ふつう', 'つよい', 'さいきょう'];
+    const RV_SAVE = 'inamu_rv_save'; // 💾 終わっていない 対局（2026-12-06）
     const snd = (g, k, o) => { try { if (window.SoundManager) SoundManager.sfx(g, k, o || {}); } catch (e) {} };
 
     const RV = {
@@ -19,6 +20,7 @@
             root.id = 'rv-root'; root.className = 'mg-root'; root.hidden = true;
             root.innerHTML = `
                 <div id="rv-setup" class="bg-panel">
+                    <div id="rv-resume" class="bg-resume" hidden></div>
                     <h2>⚫ リバーシ</h2>
                     <div class="bg-rule">8×8の盤。相手の石をはさむと自分の色になる。打てるところがなければパス。最後に石の多いほうの勝ち。</div>
                     <div class="bg-row"><span class="bg-label">CPUの強さ</span>
@@ -44,6 +46,7 @@
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('rv-setup'), game: $('rv-game'), board: $('rv-board'), score: $('rv-score'), msg: $('rv-msg'), title: $('rv-title'), lobby: $('rv-lobby'), dialog: $('rv-dialog'), dialogBody: $('rv-dialog-body') };
+            if (window.wideSetup) wideSetup(this.el.setup, '.bg-modes');
             $('rv-level').onclick = e => { const b = e.target.closest('button'); if (b) { this.level = +b.dataset.lv; this.renderSetup(); } };
             $('rv-color').onclick = e => { const b = e.target.closest('button'); if (b) { this.myColor = b.dataset.c; this.renderSetup(); } };
             $('rv-btn-cpu').onclick = () => this.startLocal('cpu');
@@ -68,8 +71,27 @@
             this.state = null; this.mode = null;
             if (this.el.root) this.el.root.hidden = true;
         },
+        // 💾 終わっていない CPU・交代の 対局を おぼえておく（2026-12-06）
+        loadSave() { try { const d = JSON.parse(localStorage.getItem(RV_SAVE) || 'null'); return d && d.state && d.state.winner === null ? d : null; } catch (e) { return null; } },
+        saveLocal() {
+            if (this.mode !== 'cpu' && this.mode !== 'local') return;
+            try { const s = this.state; if (!s || s.winner !== null) localStorage.removeItem(RV_SAVE); else localStorage.setItem(RV_SAVE, JSON.stringify({ v: 1, at: Date.now(), mode: this.mode, seats: this.seats, mySeat: this.mySeat, level: this.level, state: Object.assign({}, s, { flipped: [] }) })); } catch (e) {}
+        },
+        resumeLocal() {
+            const d = this.loadSave(); if (!d) return false;
+            if (window.Lobby && Lobby.box === this.el.lobby) Lobby.unmount();
+            this.mode = d.mode; this.seats = d.seats; this.mySeat = d.mySeat || 0; this.level = d.level || this.level;
+            this.begin(d.state); this.say('💾 前回の つづきから'); return true;
+        },
+        renderResume() {
+            const box = this.el.root.querySelector('#rv-resume'), d = this.loadSave(); box.hidden = !d; box.innerHTML = ''; if (!d) return;
+            const info = document.createElement('div'); info.className = 'bg-resume-info'; info.textContent = `💾 終わっていない 対局（${d.mode === 'cpu' ? 'CPU' : '交代'}）`;
+            const go = document.createElement('button'); go.className = 'bg-big bg-resume-go'; go.textContent = '▶ つづきから'; go.onclick = () => this.resumeLocal();
+            const del = document.createElement('button'); del.className = 'bg-resume-del'; del.textContent = '🗑 すてる'; del.onclick = () => { try { localStorage.removeItem(RV_SAVE); } catch (e) {} this.renderResume(); };
+            box.append(info, go, del);
+        },
         renderSetup() {
-            const r = this.el.root;
+            const r = this.el.root; this.renderResume();
             r.querySelectorAll('#rv-level button').forEach(b => b.classList.toggle('on', +b.dataset.lv === this.level));
             r.querySelectorAll('#rv-color button').forEach(b => b.classList.toggle('on', b.dataset.c === this.myColor));
         },
@@ -116,6 +138,7 @@
         },
         after() {
             const s = this.state;
+            this.saveLocal(); // 💾 1手ごと（終わったら けす）
             this.render();
             if (s.winner !== null) { setTimeout(() => this.showResult(), 600); return; }
             if (s.passed) this.say(`${this.who(1 - s.turn)} は打てるところがないのでパス`);

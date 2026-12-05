@@ -437,6 +437,7 @@
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('td-setup'), game: $('td-game'), canvas: $('td-canvas'), hud: $('td-hud'), next: $('td-next'), bar: $('td-bar'), panel: $('td-panel'), skills: $('td-skills'), msg: $('td-msg'), dialog: $('td-dialog'), dialogBody: $('td-dialog-body'), maps: $('td-maps'), diffs: $('td-diffs'), net: $('td-net'), banner: $('td-banner'), coins: $('td-coins'), stars: $('td-stars'), owned: $('td-owned'), tabs: $('td-tabs'), tabStage: $('td-tab-stage'), tabOther: $('td-tab-other'), reward: $('td-reward'), deckMini: $('td-deck-mini') };
+            if (window.wideSetup) { this.el.setup.classList.add('ws-panel'); wideSetup(this.el.tabStage, '#td-diffs, #td-reward, #td-deck-mini, #td-btn-start, #td-btn-room', { inner: true }); }
             this.el.tabs.onclick = e => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.tab; snd('place', { gap: 0 }); this.renderSetup(); } };
             this.el.maps.onclick = e => { const b = e.target.closest('.td-map'); if (!b) return; const i = +b.dataset.i; if (!this.unlocked(i)) { err(); this.toast(`🔒 「${MAPS[i - 1].name}」をクリアすると開きます`); return; } this.mapIdx = i; this.renderSetup(); };
             $('td-btn-start').onclick = () => { if (!this.unlocked(this.mapIdx)) { err(); return; } this.start(); };
