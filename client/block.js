@@ -109,7 +109,7 @@
             const t = type || this.queue.shift();
             if (!type) this.refill();
             this.cur = { t, r: 0, x: 3, y: this.spawnY(t) };
-            this.lockT = 0; this.lockResets = 0; this.lastRot = false; this.fall = 0; this.lowY = this.cur.y;
+            this.lockT = 0; this.lockResets = 0; this.lastRot = false; this.fall = 0; this.lowY = null; this.lowCheck();
             if (!this.fits(this.cur.t, 0, this.cur.x, this.cur.y)) { this.dead = true; this.events.push('dead'); }
             else this.events.push('spawn');
         }
@@ -122,8 +122,12 @@
             return true;
         }
         onGround() { return !this.fits(this.cur.t, this.cur.r, this.cur.x, this.cur.y + 1); }
-        lowCheck() { if (this.cur.y > (this.lowY == null ? -99 : this.lowY)) { this.lowY = this.cur.y; this.lockResets = 0; } } // 新しくいちばん下の段に来たら、のばせる回数をもどす
-        touched() { this.lowCheck(); if (this.onGround() && this.lockResets < 15) { this.lockT = 0; this.lockResets++; } }
+        // 新しくいちばん下の段に来たら、のばせる回数をもどす。くらべるのは ブロックの いちばん下のマス（箱の位置は 回すと かわるので使わない）
+        //   2026-12-05: I を かべぎわで 回しつづけると 箱の位置だけ下がって 回数がもどり、ずっと置かれなかったのを直した
+        bottom() { const c = this.cur; let m = -99; for (const q of CELLS[c.t][c.r]) m = Math.max(m, q[1]); return c.y + m; }
+        lowCheck() { const b = this.bottom(); if (b > (this.lowY == null ? -99 : this.lowY)) { this.lowY = b; this.lockResets = 0; this.grounded = false; } }
+        // 動かす・回すと 置くまでの時間が もどる（15回まで）。一度 地面についたら、回して うかせても 1回と数える
+        touched() { this.lowCheck(); if ((this.onGround() || this.grounded) && this.lockResets < 15) { this.lockT = 0; this.lockResets++; } }
         move(dx) { const c = this.cur; if (this.dead || !this.fits(c.t, c.r, c.x + dx, c.y)) return false; c.x += dx; this.lastRot = false; this.touched(); return true; }
         rotate(d) {
             const c = this.cur; if (this.dead || c.t === 'O') return false;
@@ -226,8 +230,8 @@
             const g = softHeld ? Math.max(this.gravity * (sdf || 20), 20) : this.gravity;
             this.fall += g * dt;
             while (this.fall >= 1) { this.fall -= 1; if (!this.softDrop(softHeld)) { this.fall = 0; break; } }
-            if (this.onGround()) { this.lockT += dt; if (this.lockT >= 0.5) this.lock(); }
-            else this.lockT = 0;
+            if (this.onGround()) { this.grounded = true; this.lockT += dt; if (this.lockT >= 0.5) this.lock(); }
+            else if (!this.grounded) this.lockT = 0; // 地面についたあとに うかせても 時間は もどらない（とまるだけ）
         }
         // 見えている盤を文字にする（オンラインで相手に見せる）
         snapshot() {
