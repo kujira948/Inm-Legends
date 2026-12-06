@@ -508,7 +508,7 @@
                 passives: {}, spawnT: 1, boss1: false, boss2: false, bossKills: 0, clear: false, swarm: {}, areaI: 0, stage: 0, stageArea: 0, ladder: null, areaStart: 0, duelRest: 2, mobT: 14, cam: null, zoom: 0, slowT: 0, slowK: 1, tint: 0, counters: 0
             };
             this.keys = {}; this.press = {};
-            if (this.net) { const N = this.net; Object.assign(this.g, { mates: {}, fid: 0, oid: 0, rev: 0 }); p.seat = N.seat; p.name = N.names[N.seat]; this._snapT = 0; this._meT = 0; this._last = new WeakMap(); }
+            if (this.net) { const N = this.net; Object.assign(this.g, { mates: {}, fid: 0, oid: 0, rev: 0, online: N.n || 2 }); p.seat = N.seat; p.name = N.names[N.seat]; this._snapT = 0; this._meT = 0; this._last = new WeakMap(); }
             cancelAnimationFrame(this.heroRaf); this.heroRaf = 0;
             this.el.menu.hidden = true; this.el.dialog.hidden = true; this.el.game.hidden = false;
             this.layout(); this.motes = null; this.el.tut.hidden = true; this.el.pad.querySelectorAll('button').forEach(b => b.classList.remove('hint'));
@@ -1496,7 +1496,7 @@
             const cut = g.cut || {};
             g.orbs = (s.o || []).filter(a => !(cut[a[0]] > g.t)).map(([id, x, y, vx, vy, r, f]) => ({ id, x, y, vx, vy, r, foe: !!f, life: 1 }));
             g.waves = (s.w || []).map(([x, dir, life]) => ({ x, dir, life, hit: true }));
-            for (const d of s.d || []) g.dead.push(d);
+            for (const d of s.d || []) { g.dead.push(d); const F = FOES[d.t]; if (!F) continue; g.kills++; if (F.boss) g.bossKills++; if (F.duel || d.elite) g.eliteKills++; } // 🗡 みんなで たおした むしは 自分の 記録にも（2026-12-06「スコアも加算されない」）
             const G = s.g || {}; g.restS = G.rs || 0; g.stageArea = G.sa || 0; g.bannerT = G.bt; g.bannerText = G.bx; g.cleared = G.cl;
             if (Array.isArray(G.ps)) g.platSt = G.ps.map(([hit, down, fall]) => ({ hit, down, fall }));
             if ((G.rev || 0) > (g.rev || 0)) { g.rev = G.rev; this.revive(); }
@@ -1571,7 +1571,7 @@
             if (clear && !(d.bestDiff >= g.diff)) d.bestDiff = g.diff;
             if (sec > d.best) d.best = sec; const best = (g.cleared || 0) > (d.bestStage || 0); if (best) d.bestStage = g.cleared || 0;
             this.saveData();
-            if (window.Meta) Meta.emit('deep', 'result', { sec, kills: g.kills, clear: !!clear, boss: g.bossKills, parries: g.parries, backs: g.backs, mikiri: g.mikiris, elites: g.eliteKills, diff: g.diff, char: g.char });
+            if (window.Meta) Meta.emit('deep', 'result', Object.assign({ sec, kills: g.kills, clear: !!clear, boss: g.bossKills, parries: g.parries, backs: g.backs, mikiri: g.mikiris, elites: g.eliteKills, diff: g.diff, char: g.char }, g.online ? { mode: 'online', n: g.online } : {})); // 🌐 みんなで 遊んだら オンライン（ミッション「オンラインで だれかと遊ぶ」）2026-12-06
             if (quit && !this.isOpen()) return;
             sfx(clear ? 'clear' : 'die', { gap: 0 });
             const html = `<div class="dp-res">

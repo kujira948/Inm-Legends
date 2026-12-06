@@ -621,6 +621,10 @@ R8-main/
 - **🖥 ホームの先の 画面を 広く（2026-12-06）**: `window.wideSetup(panel, rightSel, { inner, top, bot })`（main.js）。panel の 子を `.ws-body > .ws-l / .ws-r` に 分ける（`rightSel` に 合うものが 右）。h2・`.bg-resume` は 上、`.bg-back` などは 下に のこす。id は そのままなので 今までの コードは かわらず 動く。
   - 900px 以上で 2列（右は sticky）・ボタンと 見出しを 大きく。それより 小さい 画面は 今までどおり 1列。
   - 使っている所: 将棋・チェス・リバーシ・麻雀（`.bg-modes`）・ブロック（`.bk-online, .bk-row`）・リズム（スタート・クリエイト・記録）・キングディフェンス（ステージの タブの 中だけ `inner`）。
+- **🌐 灯の底 みんなでの 記録（2026-12-06「オンラインで遊んでもミッションにカウントされない・スコアも加算されない」）**:
+  - `start()` で みんなでなら `g.online = 人数`。`finish()` の `Meta.emit('deep', 'result', …)` に `mode: 'online', n` を つける（とちゅうで ぬけて `this.net` が 先に 消えても 数える）。ミッション `online` / `w_online` は `d.mode === 'online'` を 見ている。
+  - meta.js の `deep.result` で `online` を 数え、点（`score()`）に `online × 3` を 足した。`SCORE_VER` は 上げていない（足すだけで、みんな 0 から）。
+  - host 以外の 画面は むしを 自分で たおさないので、`kills / bossKills / eliteKills` が ふえなかった。`applySnap()` の `s.d`（たおれた むし・1回だけ 送る）で 数える。みんなで たおしたものは みんなの 記録。
 - **🧠 いなむ～ しつけ（2026-12-06）**: 「人が 変な 建築を 勝手に する」への こたえ。下の メニューに 🧠 しつけ タブ（7つめ・`tab === 'brain'`）。
   - 形: `st.brain.tpl = [{ id, items, n, s, ok, bp, dir, bad }]`。`s` が 👍（-9〜20）。前の 保存は `brain()` で `id` と `s = n` を つける（`brain.nid`）。16こまで（`trimTpl`・設計図は のこす）。
   - 聞く: `brain.ask !== false` なら `autoBuild()` は 建てずに `st.prop = { q, x, y, by, age }` を 出す（地図に うすい 形と ?・`drawProp`。帯 `#cl-toolbar[data-prop]` に ✅/❌/📍）。90秒 か 夜で 消える。`propAns(true)` → `buildTpl` で 建てて 👍+1・向きを おぼえる。`propAns(false)` → 👍−2・`q.bad` に 場所（6こまで・近く2マスは さける）・30秒 聞かない。

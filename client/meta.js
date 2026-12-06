@@ -377,7 +377,7 @@
             }
         },
         deep: {
-            result(G, d) { inc(G, 'played'); inc(G, 'totalSec', d.sec || 0); inc(G, 'kills', d.kills || 0); inc(G, 'parries', d.parries || 0); inc(G, 'backs', d.backs || 0); inc(G, 'mikiri', d.mikiri || 0); inc(G, 'bosses', d.boss || 0); if (d.clear) inc(G, 'clears'); mx(G, 'bestSec', d.sec || 0); mx(G, 'bestLv', d.lv || 0); mx(G, 'bestParry', d.parries || 0); inc(G, 'elites', d.elites || 0); if (d.clear && d.diff !== undefined) mx(G, 'bestDiff', d.diff); }, // 2026-12-05 深さ → むずかしさ
+            result(G, d) { inc(G, 'played'); if (d.mode === 'online') inc(G, 'online'); inc(G, 'totalSec', d.sec || 0); inc(G, 'kills', d.kills || 0); inc(G, 'parries', d.parries || 0); inc(G, 'backs', d.backs || 0); inc(G, 'mikiri', d.mikiri || 0); inc(G, 'bosses', d.boss || 0); if (d.clear) inc(G, 'clears'); mx(G, 'bestSec', d.sec || 0); mx(G, 'bestLv', d.lv || 0); mx(G, 'bestParry', d.parries || 0); inc(G, 'elites', d.elites || 0); if (d.clear && d.diff !== undefined) mx(G, 'bestDiff', d.diff); }, // 2026-12-05 深さ → むずかしさ
         },
         colony: {
             result(G, d) { if (d.night) { inc(G, 'nights'); mx(G, 'bestDays', d.days || 0); mx(G, 'maxPpl', d.ppl || 0); } if (d.over) { inc(G, 'games'); mx(G, 'bestDays', d.days || 0); } },
@@ -671,7 +671,7 @@
             add('mahjong', n(G('mahjong').tops) * 10 + n(G('mahjong').agari));
             add('block', n(G('block').lines) / 10 + n(G('block').l40done) * 5 + (n(G('block').cpuWins) + n(G('block').onlineWins)) * 3 + Math.min(200, n(G('block').endlessBest) / 1000) + Math.min(100, n(G('block').ultraBest) / 2000));
             add('rhythm', n(G('rhythm').clears) * 3);
-            add('deep', n(G('deep').totalSec) / 60 + n(G('deep').clears) * 10 + n(G('deep').bosses) * 3); // 🕯 たえた時間（1分で1）・夜明け・ぬし
+            add('deep', n(G('deep').totalSec) / 60 + n(G('deep').clears) * 10 + n(G('deep').bosses) * 3 + n(G('deep').online) * 3); // 🕯 たえた時間（1分で1）・夜明け・ぬし・みんなで 遊んだ 回数（2026-12-06）
             try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; add('king', st * 5 + n(G('king').waves) / 10); } catch (e) {}
             add('colony', n(G('colony').bestDays) * 6 + n(G('colony').nights) + n(G('colony').maxPpl) * 2 + n(G('colony').kills) / 50);
             add('farm', 30 * log2(G('farm').rebirths) + 60 * log2(G('farm').tenchi) + 100 * log2(G('farm').sousei) + 150 * log2(G('farm').cosmos));

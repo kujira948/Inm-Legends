@@ -273,7 +273,15 @@ module.exports = async function browserTest() {
             const stillDown = half.down && await C(`DeepWorld.g.p.hp === 0`);
             await H(hold(130)); await sleep(800);
             const raise = stillDown && await C(`DeepWorld.g.p.hp > 0 && !DeepWorld.g.p.downed && !DeepWorld.g.over`) && await H(`DeepWorld.g.mates[1].hp > 0 && !DeepWorld.downMate()`);
+            // 🌐 みんなで 遊んだ おわりは「オンライン」として 数える（ミッション「オンラインで だれかと遊ぶ」・記録・点）2026-12-06
+            const em = `(() => { window.__dpEm = []; const o = Meta.emit; Meta.__o = o; Meta.emit = function (g, t, d) { if (g === 'deep') window.__dpEm.push([t, d]); return o.apply(this, arguments); }; return JSON.stringify({ gs: Meta.gstats().deep || {}, sc: Meta.score().raw.deep || 0 }); })()`;
+            const gs0H = JSON.parse(await H(em)), gs0C = JSON.parse(await C(em));
+            await H(`(() => { DeepWorld.g.t = Math.max(DeepWorld.g.t, 120); return 1; })()`);
             await H(`DeepWorld.finish(true); 1`); await sleep(800);
+            const rec = `(() => { Meta.emit = Meta.__o; const r = window.__dpEm.find(x => x[0] === 'result'); return JSON.stringify({ mode: r && r[1].mode, clear: r && r[1].clear, sec: r && r[1].sec, gs: Meta.gstats().deep || {}, sc: Meta.score().raw.deep || 0 }); })()`;
+            const rH = JSON.parse(await H(rec)), rC = JSON.parse(await C(rec));
+            const counted = rH.mode === 'online' && rC.mode === 'online' && rH.gs.played === (gs0H.gs.played || 0) + 1 && rC.gs.played === (gs0C.gs.played || 0) + 1 && (rH.gs.online || 0) === (gs0H.gs.online || 0) + 1 && (rC.gs.online || 0) === (gs0C.gs.online || 0) + 1 && rH.sc > gs0H.sc && rC.sc > gs0C.sc && (rC.gs.kills || 0) >= 1 && rC.gs.kills === rH.gs.kills;
+            ok(counted, '灯の底 みんなで: おわりは みんな「オンライン」として 数える（ミッション・記録・点が ふえる） ' + JSON.stringify({ gs0H, gs0C, rH, rC }));
             const end = await C(`DeepWorld.g.over && document.getElementById('dp-dialog-body').textContent.includes('夜明け')`) && await H(`document.getElementById('dp-dialog-body').textContent.includes('👥')`);
             ok(started && mates && sync && dmg, '灯の底 みんなで: 部屋から はじまる・なかまが見える・むしは host から 配られる・体力は 人数で ふえる・ほかの人が さすと とどく ' + JSON.stringify({ started, mates, sync, dmg }));
             ok(hit && parry && down && revive && end, '灯の底 みんなで: わざは その人の画面で 当たる・パリィできる・たおれても 強いむしを たおすと もどる・おわりは みんなへ ' + JSON.stringify({ hit, parry, down, revive, end }));
