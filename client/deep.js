@@ -64,6 +64,8 @@
     const REJOIN_KEY = 'inamu_dp_rejoin'; // ↩ 切れたあと もどるため（部屋・席・key）
     const RAISE_SEC = 2, RAISE_R = 70, MATE_EV = ['nPar', 'nMik', 'nHurt', 'nCtr', 'nHeal', 'nAtk', 'nRaise']; // 👥 たおれた なかまの そばで 🫙 を 長おしすると おこせる（2026-12-06）
     const BOSS_AOE = 240, BOSS_NOVA = 200, DODGE_SEC = 0.2, MIKIRI_WIN = 0.12; // 💨 回避の長さ・見切りは 回避の はじめ〜まんなか MIKIRI_WIN 秒だけ。回避を はじめた所に いても 当たっていた わざだけ（わざへ つっこんだだけは だめ）
+    const STA_H = 18; // 🟢 スタミナの バーの 高さ（HUD）
+    const MOB_MAX = 4, SUMMON_MAX = 5; // 🐛 ざこの 上限（2026-12-06）: 自然に出る ざこ・ぬしが よぶ ざこ（べつべつに 数える）
     const STA_MAX = 100, DODGE_STA = 30, STA_REGEN = 55, STA_WAIT = 0.45; // 🟢 スタミナ（2026-12-06）: 回避で へる・少し まつと もどる
    
     // 🌋 番人の 地ならし・✴ 底の主の 光の輪 の 広さ
@@ -173,7 +175,7 @@
                 { st: 'rec', d: 0.5, pose: 'hang' }] },
             { name: '子ぐも', w: 1, cond: W => W.g.foes.filter(f => !f.dead && !FOES[f.t].duel && !FOES[f.t].boss).length < 4, steps: [
                 { st: 'wind', d: 0.6, pose: 'brood' },
-                { st: 'act', d: 0.12, pose: 'brood', init: (W, e) => { for (const dx of [-50, 50]) { const m = W.addFoe('crawl', e.x + dx); m.y = e.y; } sfx('wind'); } },
+                { st: 'act', d: 0.12, pose: 'brood', init: (W, e) => { for (const dx of [-50, 50]) { const m = W.summon('crawl', e.x + dx); if (m) m.y = e.y; } sfx('wind'); } },
                 { st: 'rec', d: 0.5, pose: 'hang' }] }
         ],
         hornet: [
@@ -253,13 +255,13 @@
             { st: 'rec', d: 0.45, pose: 'hang' }] },
         { name: '子ぐもの むれ', w: 1, cond: W => W.g.foes.filter(f => !f.dead && !FOES[f.t].duel && !FOES[f.t].boss).length < 4, steps: [
             { st: 'wind', d: 0.55, pose: 'brood' },
-            { st: 'act', d: 0.12, pose: 'brood', init: (W, e) => { for (const dx of [-70, 0, 70]) { const m = W.addFoe('crawl', clamp(e.x + dx, 30, WORLD_W - 30)); m.y = e.y; } sfx('wind'); } },
+            { st: 'act', d: 0.12, pose: 'brood', init: (W, e) => { for (const dx of [-70, 0, 70]) { const m = W.summon('crawl', clamp(e.x + dx, 30, WORLD_W - 30)); if (m) m.y = e.y; } sfx('wind'); } },
             { st: 'rec', d: 0.5, pose: 'hang' }] }];
     MOVES.queenbee = [MOVES.hornet[0], MOVES.hornet[1],
         { name: '二度刺し', w: 2, steps: [MOVES.hornet[0].steps[0], MOVES.hornet[0].steps[1], { st: 'rec', d: 0.28, pose: 'rec' }, Object.assign({}, MOVES.hornet[0].steps[0], { d: 0.42 }), MOVES.hornet[0].steps[1], { st: 'rec', d: 0.6, pose: 'rec' }, RISE.steps[0]] },
         { name: '兵隊よび', w: 1, cond: W => W.g.foes.filter(f => !f.dead && !FOES[f.t].duel && !FOES[f.t].boss).length < 4, steps: [
             { st: 'wind', d: 0.5, pose: 'rain' },
-            { st: 'act', d: 0.12, pose: 'rain', init: (W, e) => { for (const dx of [-60, 60]) { const m = W.addFoe('wing', clamp(e.x + dx, 30, WORLD_W - 30)); m.y = e.y; } sfx('wind'); } },
+            { st: 'act', d: 0.12, pose: 'rain', init: (W, e) => { for (const dx of [-60, 60]) { const m = W.summon('wing', clamp(e.x + dx, 30, WORLD_W - 30)); if (m) m.y = e.y; } sfx('wind'); } },
             { st: 'rec', d: 0.4, pose: 'walk' }] }];
     MOVES.sandking = [MOVES.scorpion[1], MOVES.scorpion[2],
         { name: '尾の三連', w: 3, min: 80, max: 330, steps: [MOVES.scorpion[0].steps[0], MOVES.scorpion[0].steps[1],
@@ -881,11 +883,15 @@
             }
             g.mobT -= dt; if (g.mobT > 0) return;
             g.mobT = rnd(12, 19) * this.dif().cd / Math.sqrt(this.net ? this.net.n : 1); // 👥 人数が多いと ざこも 多い・2026-12-06 少し へらす（前は 9〜15・5ひきまで）
-            const room = 4 - (alive.length - 1); if (room <= 0) return;
+            const room = MOB_MAX - this.mobCount(false); if (room <= 0) return; // 🐛 自然に出る ざこは MOB_MAX まで（よばれた ざこは 数えない）
             const st = g.stage || 0, pool = ['crawl', 'crawl'].concat(st >= 2 ? ['hop'] : [], st >= 3 ? ['lance', 'wing'] : [], st >= 6 ? ['shell'] : []);
             const n = 1 + (Math.random() < 0.25 + 0.15 * (g.areaI || 0) ? 1 : 0) + ((g.areaI || 0) >= 2 && Math.random() < 0.2 ? 1 : 0);
             for (let i = 0; i < Math.min(n, room); i++) this.addFoe(pool[Math.floor(Math.random() * pool.length)], this.edgeX(cam, v));
         },
+        // 🐛 ざこの数（sum: ぬしが よんだ ざこ か）。強いむし・ぬしは 数えない
+        mobCount(sum) { return this.g.foes.filter(e => !e.dead && !FOES[e.t].duel && !FOES[e.t].boss && !!e.sum === sum).length; },
+        // ぬしが ざこを よぶ: SUMMON_MAX まで（多いときは よばない → null）
+        summon(type, x) { if (this.mobCount(true) >= SUMMON_MAX) return null; const e = this.addFoe(type, x); e.sum = true; return e; },
         makeElite(e) { e.elite = true; e.hp = e.max = e.hp * 5; e.r = e.r * 1.35; return e; },
         edgeX(cam, v) {
             const L = cam - 50, R = cam + v.w + 50, okL = L > 20, okR = R < WORLD_W - 20;
@@ -1322,7 +1328,7 @@
                     else { e.st = 'jwind'; e.stT = 0.5; }
                     e.vx = 0; sfx('wind');
                 }
-            } else if (e.st === 'roar') { e.vx = 0; if ((e.stT -= dt) <= 0) { for (let i = 0; i < 3; i++) this.addFoe('crawl', e.x + (i - 1) * 70 - e.face * 40); g.shake = Math.max(g.shake, 6); e.st = 'walk'; e.cd = rnd(0.36, 0.6); } }
+            } else if (e.st === 'roar') { e.vx = 0; if ((e.stT -= dt) <= 0) { for (let i = 0; i < 3; i++) this.summon('crawl', e.x + (i - 1) * 70 - e.face * 40); g.shake = Math.max(g.shake, 6); e.st = 'walk'; e.cd = rnd(0.36, 0.6); } }
             else if (e.st === 'swind') { e.vx = 0; if ((e.stT -= dt) <= 0) { e.st = 'sweep'; e.stT = 0.25; e.hitDone = false; } }
             // 🌋 地ならし（2026-12-06 範囲攻撃）: まわり BOSS_AOE の 地面が ゆれる。とぶ・パリィ・回避で よける
             else if (e.st === 'qwind') { e.vx = 0; if ((e.stT -= dt) <= 0) { e.st = 'quake'; e.stT = 0.22; e.hitDone = false; g.shake = Math.max(g.shake, 12); sfx('boom'); this.puff(e.x, GROUND - 4, 24, '#7d7058'); g.fx.push({ k: 'boom', x: e.x, y: GROUND - 10, r: BOSS_AOE, life: 0.4, max: 0.4 }); } }
@@ -1368,7 +1374,7 @@
                 e.vx *= Math.pow(0.02, dt);
                 { const x1 = e.face > 0 ? e.x : e.x - e.r - 100, x2 = e.face > 0 ? e.x + e.r + 100 : e.x; this.hitAll(e, 2, q => q.x + 10 > x1 && q.x - 10 < x2 && Math.abs(q.y - 30 - e.y) < 120); }
                 if (e.st === 'slash' && (e.stT -= dt) <= 0) { e.st = 'walk'; e.cd = rnd(0.36, 0.6); }
-            } else if (e.st === 'call') { if ((e.stT -= dt) <= 0) { for (let i = 0; i < 4; i++) this.addFoe(i % 2 ? 'wing' : 'crawl', e.x + rnd(-200, 200)); e.st = 'walk'; e.cd = rnd(0.55, 0.9); } }
+            } else if (e.st === 'call') { if ((e.stT -= dt) <= 0) { for (let i = 0; i < 4; i++) this.summon(i % 2 ? 'wing' : 'crawl', e.x + rnd(-200, 200)); e.st = 'walk'; e.cd = rnd(0.55, 0.9); } }
         },
         // 弾（敵の弾・はね返した弾）と 地面を走る波（番人のとびかかり）
         updateOrbs(dt) {
@@ -1842,7 +1848,7 @@
             // むし
             for (const e of g.foes) if (!e.hide && e.x > cam - 140 && e.x < cam + v.w + 140) this.drawFoe(c, e);
             // 👥 なかまの 灯もり（名前つき・たおれていると うすい）
-            if (this.net) for (const m of this.mates()) { const al = m.hp > 0 ? 1 : 0.3; c.globalAlpha = al; this.drawKnight(c, m, m.ch, al); c.globalAlpha = 1; c.font = '13px "DotGothic16", sans-serif'; c.textAlign = 'center'; c.fillStyle = m.hp > 0 ? '#cfe0ff' : '#777'; c.fillText(m.name || '', m.x, m.y - 78); for (let i = 0; i < m.maxHp; i++) { c.fillStyle = i < m.hp ? '#ffcf6b' : 'rgba(255,255,255,0.18)'; c.fillRect(m.x - m.maxHp * 6 + i * 12, m.y - 74, 9, 5); }
+            if (this.net) for (const m of this.mates()) { const al = m.hp > 0 ? 1 : 0.3; c.globalAlpha = al; this.drawKnight(c, m, m.ch, al); c.globalAlpha = 1; c.font = '13px "DotGothic16", sans-serif'; c.textAlign = 'center'; c.fillStyle = m.hp > 0 ? '#cfe0ff' : '#777'; c.fillText((m.hp > 0 ? '' : '💀 ') + (m.name || ''), m.x, m.y - 80); for (let i = 0; i < m.maxHp; i++) { c.fillStyle = i < m.hp ? '#ffcf6b' : 'rgba(255,255,255,0.18)'; c.fillRect(m.x - m.maxHp * 7 + i * 14, m.y - 76, 11, 7); }
                 if (m.hp <= 0 && g.p.hp > 0 && Math.abs(m.x - g.p.x) < RAISE_R * 2.5) { // 👥 おこせる: 長おしの わ
                     const k = this.downMate() === m ? clamp((g.p.raiseT || 0) / this.raiseSec(), 0, 1) : 0;
                     c.strokeStyle = 'rgba(255,255,255,0.2)'; c.lineWidth = 4; c.beginPath(); c.arc(m.x, m.y - 100, 13, 0, 7); c.stroke();
@@ -1856,6 +1862,8 @@
             const gl = c.createRadialGradient(p.x, p.y - 30, 4, p.x, p.y - 30, 100); gl.addColorStop(0, rgba(CH.lamp, 0.2 + (p.healT > 0 ? 0.2 : 0))); gl.addColorStop(1, rgba(CH.lamp, 0));
             c.fillStyle = gl; c.fillRect(p.x - 100, p.y - 130, 200, 200);
             if (!(p.inv > 0 && p.dodgeT <= 0 && p.lungeT <= 0 && Math.floor(p.inv * 14) % 2 && !p.parryOK)) this.drawKnight(c, p, CH, 1);
+            // 🟢 スタミナ: へっているときは 足もとにも 大きめの バー（2026-12-06）
+            if (p.hp > 0 && p.sta != null && p.sta < STA_MAX - 0.5) { const sk = clamp(p.sta / STA_MAX, 0, 1), low = p.sta < this.dodgeCost(), bw = 64, bx = p.x - bw / 2, byy = p.y + 8; c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(bx - 2, byy - 2, bw + 4, 10); c.fillStyle = p.staFlash > 0 && Math.sin(g.t * 40) > 0 ? '#ff6a5a' : low ? '#5f8f6a' : '#8fe3a0'; c.fillRect(bx, byy, bw * sk, 6); }
             // 🛡 パリィの待ち時間: 頭の上に 小さな輪（へっていく）
             if (p.parryCD > 0.04 && p.parryCDMax > 0.2) { const k = clamp(p.parryCD / p.parryCDMax, 0, 1), x = p.x, y = p.y - 86; c.lineWidth = 2.5; c.strokeStyle = 'rgba(0,0,0,0.5)'; c.beginPath(); c.arc(x, y, 6, 0, 7); c.stroke(); c.strokeStyle = 'rgba(143,216,255,0.85)'; c.beginPath(); c.arc(x, y, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - k)); c.stroke(); }
             c.shadowBlur = 0;
@@ -2233,13 +2241,16 @@
             // 灯（体力）: ランタン（2026-12-06 大きく ×1.7）
             const HS = 1.7, LW = 22 * HS;
             for (let i = 0; i < p.maxHp; i++) { const on = i < p.hp, x = 14 + LW / 2 + i * LW, y = 18 + 11 * HS; c.fillStyle = '#3a2e22'; c.fillRect(x - 6 * HS, y - 11 * HS, 12 * HS, 2.5 * HS); c.fillRect(x - 6 * HS, y + 8 * HS, 12 * HS, 2.5 * HS); c.fillStyle = on ? CH.lamp : 'rgba(255,255,255,0.12)'; if (on) { c.shadowColor = CH.lamp; c.shadowBlur = 12; } c.fillRect(x - 4.5 * HS, y - 8.5 * HS, 9 * HS, 16.5 * HS); c.shadowBlur = 0; if (on) { c.fillStyle = '#fff6d8'; c.fillRect(x - 1 * HS, y + (-2 + Math.sin(g.t * 9 + i) * 1) * HS, 2 * HS, 6 * HS); } }
-            const by0 = 18 + 22 * HS + 8, ow = Math.max(160, p.maxHp * LW - 4);
-            // 🟢 スタミナ（回避で へる）
-            { const sk = clamp((p.sta == null ? STA_MAX : p.sta) / STA_MAX, 0, 1), low = (p.sta == null ? STA_MAX : p.sta) < this.dodgeCost(); c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(12, by0, ow, 8); c.fillStyle = p.staFlash > 0 && Math.sin(g.t * 40) > 0 ? '#ff6a5a' : low ? '#5f8f6a' : '#8fe3a0'; c.fillRect(12, by0, ow * sk, 8);
-              c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 1; for (let m = this.dodgeCost(); m < STA_MAX; m += this.dodgeCost()) { c.beginPath(); c.moveTo(12 + ow * m / STA_MAX, by0); c.lineTo(12 + ow * m / STA_MAX, by0 + 8); c.stroke(); }
+            const by0 = 18 + 22 * HS + 8, ow = Math.max(220, p.maxHp * LW - 4), SH = STA_H;
+            // 🟢 スタミナ（回避で へる）: 2026-12-06 大きく（たか 8 → 18・回避できる 回数も）
+            { const sv = p.sta == null ? STA_MAX : p.sta, sk = clamp(sv / STA_MAX, 0, 1), cost = this.dodgeCost(), low = sv < cost, flash = p.staFlash > 0 && Math.sin(g.t * 40) > 0;
+              c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(10, by0 - 2, ow + 4, SH + 4); c.fillStyle = flash ? '#ff6a5a' : low ? '#5f8f6a' : '#8fe3a0'; c.fillRect(12, by0, ow * sk, SH);
+              c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(12, by0, ow * sk, 3);
+              c.strokeStyle = 'rgba(0,0,0,0.55)'; c.lineWidth = 2; for (let m = cost; m < STA_MAX; m += cost) { c.beginPath(); c.moveTo(12 + ow * m / STA_MAX, by0); c.lineTo(12 + ow * m / STA_MAX, by0 + SH); c.stroke(); }
+              c.font = 'bold 15px "DotGothic16", sans-serif'; c.textAlign = 'left'; c.fillStyle = flash ? '#ff6a5a' : low ? '#9fb8a5' : '#d8ffe0'; c.fillText('💨' + Math.floor(sv / cost), ow + 22, by0 + SH - 3);
               const db = this.el.dodgeBtn || (this.el.dodgeBtn = this.el.pad.querySelector('[data-k="dodge"]')); if (db && db._low !== low) { db._low = low; db.classList.toggle('low', low); } }
             // 🫙 灯の油（いやす）
-            const oy = by0 + 12, canHeal = p.oil >= HEAL_COST;
+            const oy = by0 + SH + 6, canHeal = p.oil >= HEAL_COST;
             c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(12, oy, ow, 7); c.fillStyle = canHeal ? '#ffcf6b' : '#a88a4a'; c.fillRect(12, oy, ow * p.oil / 100, 7);
             c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1; for (const m of [HEAL_COST, HEAL_COST * 2, HEAL_COST * 3]) { c.beginPath(); c.moveTo(12 + ow * m / 100, oy); c.lineTo(12 + ow * m / 100, oy + 7); c.stroke(); }
             if (p.healT > 0) { c.fillStyle = '#fff'; c.fillRect(12, oy + 8, ow * p.healT / (HEAL_SEC * (CH.heal || 1)), 2); }
@@ -2249,6 +2260,13 @@
             // 持っている力
             let x = 14; c.font = '15px "DotGothic16", sans-serif';
             c.fillStyle = '#cfe3ff'; for (const [id, lv] of Object.entries(g.passives)) { c.fillText(`${PASSIVES[id].icon}${lv}`, x, oy + 48); x += 36; }
+            // 👥 なかまの 灯と 生きているか（2026-12-06）
+            if (this.net) { let my = oy + 70; for (const m of this.mates()) { const dead = m.hp <= 0, mh = m.maxHp || 0, MC = m.ch || {};
+                c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(10, my - 15, 120 + mh * 13 + 104, 21);
+                c.font = '13px "DotGothic16", sans-serif'; c.textAlign = 'left'; c.fillStyle = dead ? '#8a8a8a' : '#cfe0ff'; c.fillText((m.bot ? '🤖' : (MC.icon || '🕯')) + ' ' + String(m.name || '').slice(0, 7), 14, my);
+                for (let i = 0; i < mh; i++) { c.fillStyle = i < m.hp ? (MC.lamp || '#ffcf6b') : 'rgba(255,255,255,0.15)'; c.fillRect(124 + i * 13, my - 10, 10, 12); }
+                c.font = 'bold 13px "DotGothic16", sans-serif'; c.fillStyle = dead ? '#ff7a6a' : '#9fdc9f'; c.fillText(dead ? (m.raised > 0 ? '🕯 おきる' : '💀 たおれた') : Math.max(0, m.hp) + '/' + mh, 128 + mh * 13, my);
+                my += 24; } }
             // 時間・場所
             c.textAlign = 'center'; c.font = 'bold 20px "DotGothic16", sans-serif'; c.fillStyle = g.boss2 ? '#ffcf6b' : '#e8f1ff';
             if (g.tut) { c.fillStyle = '#b5ffcf'; c.fillText('📘 チュートリアル', w / 2, 32); }
@@ -2266,5 +2284,5 @@
     };
     DW.NOSYNC = { anim: 1, flash: 1, sq: 1, wp: 1, turnT: 1, roll: 1, nx: 1, ny: 1, tgt: 1, _pst: 1, stAt: 1, hk: 1, ghk: 1, hdOn: 1 }; // 👥 送らない（この画面で 動かす）
     window.DeepWorld = DW;
-    DW.DATA = { STA_MAX, DODGE_STA, MIKIRI_WIN, DUEL_REST, BOSS_REST, BOSS_AOE, BOSS_NOVA, REACH, MOVES, DPOSE, HANG, HOVER, LADDER, LADDER_N, PASSIVES, DIFFS, FOES, CHARS, AREAS, GROUND, WORLD_W, RUN_SEC, BOSS1_AT, HEAL_COST, CHARGE_SEC, ORB_K, PLAT_HP, PLATS }; // 🛠 テスト用
+    DW.DATA = { MOB_MAX, SUMMON_MAX, STA_H, STA_MAX, DODGE_STA, MIKIRI_WIN, DUEL_REST, BOSS_REST, BOSS_AOE, BOSS_NOVA, REACH, MOVES, DPOSE, HANG, HOVER, LADDER, LADDER_N, PASSIVES, DIFFS, FOES, CHARS, AREAS, GROUND, WORLD_W, RUN_SEC, BOSS1_AT, HEAL_COST, CHARGE_SEC, ORB_K, PLAT_HP, PLATS }; // 🛠 テスト用
 })();

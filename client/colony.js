@@ -170,6 +170,7 @@
         { id: 'steel', name: '鋼', ic: '🔷', pts: 100, cost: { iron: 12, coal: 12 }, need: 'anvil', desc: '鋼・鋼の道具と壁' },
         { id: 'magic', name: '魔法', ic: '💎', pts: 120, cost: { crystal: 4, gold: 4 }, need: 'steel', desc: '魔法の工房・魔石の塔・街灯・癒しの泉' }
     ];
+    const USED = new Set(); RC.forEach(r => Object.keys(r.in).forEach(k => USED.add(k))); Object.values(B).forEach(D => Object.keys(D.cost || {}).forEach(k => USED.add(k))); R.forEach(r => Object.keys(r.cost || {}).forEach(k => USED.add(k))); // 💰 なにかに つかう アイテム（ほかは 売ってよい）
     const ROLES = [['auto', 'おまかせ', '🔁'], ['gather', '採取', '🌲'], ['mine', '採掘', '⛏'], ['build', '建築', '🔨'], ['haul', '運搬', '📦'], ['craft', '製造', '🔧'], ['research', '研究', '🧪'], ['guard', '防衛', '⚔']];
     const ROLE_COL = { auto: '#d6dbe6', gather: '#6abe45', mine: '#9aa3b2', build: '#e0a100', haul: '#c8893c', craft: '#ff8a3d', research: '#5fd8ff', guard: '#ff5a6e' };
     const MON = {
@@ -185,7 +186,7 @@
     // 役わりごとの仕事の順番（need: 足りない材料をとる）
     // 🤝 自分の役わりにやることがないとき（しまう場所がいっぱい など）に手伝う仕事（2026-12-05）
     const HELP = ['deliver', 'build', 'repair', 'craft', 'research', 'take', 'pickup', 'lack'];
-    const ORDER = { auto: ['equip', 'deliver', 'build', 'repair', 'craft', 'research', 'lack', 'pickup', 'take', 'need'], gather: ['equip', 'lackA', 'gather'], mine: ['equip', 'lackP', 'mine'], build: ['equip', 'deliverB', 'build', 'repair', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'lack', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] };
+    const ORDER = { auto: ['equip', 'deliver', 'build', 'repair', 'craft', 'research', 'lack', 'pickup', 'take', 'sell', 'need'], gather: ['equip', 'lackA', 'gather'], mine: ['equip', 'lackP', 'mine'], build: ['equip', 'deliverB', 'build', 'repair', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'sell', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'lack', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] };
     const FIGHT = [['hunt', '🎯 一番近い敵をねらう'], ['near', '🛡 近くに来た敵だけ'], ['none', '🏃 戦わない']];
     const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('ui', k, Object.assign({ gap: 60 }, o || {})); } catch (e) {} };
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -538,7 +539,7 @@
         total() { const o = {}; for (const b of this.stores()) for (const k in b.inv) addTo(o, k, b.inv[k]); return o; },
         totalCap() { let a = 0, u = 0; for (const b of this.stores()) { a += B[b.type].cap; u += this.used(b); } return [u, a]; },
         // 運ぶ途中の数（建てる場所へ「入ってくる」・しまう場所から「出ていく」）
-        inbound(to, item) { let n = 0; for (const p of this.st.ppl) { const j = p.job; if (j && j.to === to && j.item === item && (j.k === 'fetch' || j.k === 'deliver')) n += j.n; } return n; },
+        inbound(to, item) { let n = 0; for (const p of this.st.ppl) { const j = p.job; if (j && j.to === to && j.item === item && !j.sell && (j.k === 'fetch' || j.k === 'deliver')) n += j.n; } return n; },
         outbound(from, item) { let n = 0; for (const p of this.st.ppl) { const j = p.job; if (j && j.k === 'fetch' && j.from === from && j.item === item) n += j.n; else if (j && j.k === 'equip' && j.from === from && j.item === item) n += 1; } return n; },
         avail(b, item) { return ((b.inv || {})[item] || 0) - this.outbound(b.id, item); },
         availOut(b, item) { return ((b.out || {})[item] || 0) - this.outbound(b.id, item); },
@@ -698,11 +699,66 @@
                 const r = RC.filter(r => { const k = Object.keys(r.out)[0]; return I[k] && I[k].slot === slot && val(k) > worst && (!r.need || this.done(r.need)) && st.blds.some(b => b.type === r.at && b.done && !b.up) && Object.keys(r.in).every(m => (T[m] || 0) >= r.in[m] + (L[m] || 0)); })
                     .sort((a, b) => val(Object.keys(b.out)[0]) - val(Object.keys(a.out)[0]))[0];
                 if (!r) continue;
-                const b = st.blds.find(x => x.type === r.at && x.done && !x.up); b.q = b.q || []; b.q.push({ r: r.id, n: 1, auto: true, gear: true });
-                this.log(`🗡 ${I[Object.keys(r.out)[0]].n}を 自分で 作る`); return r.id;
+                const it = I[Object.keys(r.out)[0]], a = this.allow('gear', 'gear:' + r.id, `${it.ic}${it.n}を 作って いい？`, { r: r.id }, 'craft');
+                if (a === 'ask') return null; if (!a) continue; // 🙋 聞いている・だめ → ほかの 場所
+                return this.doGear(r.id) ? r.id : null;
             }
             return null;
         },
+        doGear(rid) {
+            const r = RC.find(x => x.id === rid), b = r && this.st.blds.find(x => x.type === r.at && x.done && !x.up); if (!b) return false;
+            b.q = b.q || []; b.q.push({ r: r.id, n: 1, auto: true, gear: true });
+            this.log(`🗡 ${I[Object.keys(r.out)[0]].n}を 自分で 作る`); return true;
+        },
+        // 💰 人が 自分で 売る（2026-12-06「人が物を売れるように」）: つかわないもの・みんなが もっと よい 装備を 持っている 装備・しまう場所が いっぱいの ときの あまり
+        //   売るものは st.sellQ に 入れて、運ぶ人が しまう場所から 市場（なければ コア）へ 持っていって 売る（fetch の sell）
+        sellAt() { const m = this.st.blds.find(b => b.type === 'market' && b.done); return m || this.core(); },
+        sellCand() {
+            const st = this.st, T = this.total(), L = this.lacks(), live = st.ppl.filter(p => !p.down); if (!live.length) return null;
+            const Q = st.sellQ || [], qd = k => Q.filter(q => q.item === k).reduce((a, q) => a + q.n, 0), val = k => (I[k].t || 0) + (I[k].rng ? 0.5 : 0);
+            const [u, a] = this.totalCap(), full = a > 0 && u >= a * 0.85, cap = this.stockCap(), Bn = this.brain(), cd = st.askCD || {};
+            let best = null;
+            for (const k in T) {
+                const D = I[k]; if (!D || !(T[k] > 0) || L[k] || (Bn.trust || {})['sell:' + k] === 'no' || cd['sell:' + k] > 0) continue;
+                const left = T[k] - qd(k); if (left <= 0) continue;
+                let n = 0, why = '';
+                if (D.slot) { const worst = Math.min(...live.map(p => p.eq[D.slot] ? val(p.eq[D.slot]) : 0)); if (val(k) <= worst) { n = left; why = 'みんな もっと よいものを 持っている'; } }
+                else if (!USED.has(k)) { n = left; why = 'つかわない'; }
+                else if (full && left > cap) { n = left - cap; why = 'しまう場所が いっぱい'; }
+                if (n > 0 && (!best || n * D.p > best.n * I[best.item].p)) best = { item: k, n, why };
+            }
+            return best;
+        },
+        autoSell() {
+            const st = this.st; if (!st || st.over || this.isNight()) return null;
+            const c = this.sellCand(); if (!c) return null;
+            const D = I[c.item], a = this.allow('sell', 'sell:' + c.item, `${D.ic}${D.n} ×${c.n}を 売って いい？ 💰+${c.n * this.sellPrice(c.item)}`, { item: c.item, n: c.n }, 'haul');
+            if (a === true) { this.doSell(c.item, c.n); return c.item; }
+            return null;
+        },
+        doSell(item, n) { const st = this.st; st.sellQ = st.sellQ || []; const q = st.sellQ.find(q => q.item === item); if (q) q.n += n; else st.sellQ.push({ item, n }); this.log(`💰 ${I[item].n}を 売りに 行く`); return true; },
+        // 🙋 してもいい？（2026-12-06「人が勝手に何かをするときは確認を取って」）: ✅ いい・❌ だめ・♾ これからは 聞かずに いい・🚫 もう しない
+        //   st.brain.trust = { 'gear:ssword': 'ok' | 'no', 'sell:gel': … }・st.ask = { k, key, text, by, age, data }（1つずつ）・❌ は しばらく 聞かない（st.askCD）
+        //   返り: true する / false しない / 'ask' 聞いている
+        allow(k, key, text, data, role) {
+            const st = this.st, Bn = this.brain(), tr = (Bn.trust || (Bn.trust = {}))[key];
+            if (tr === 'no' || ((st.askCD || {})[key] > 0)) return false;
+            if (tr === 'ok' || Bn.ask === false) return true;
+            if (st.ask) return st.ask.key === key ? 'ask' : false;
+            const live = st.ppl.filter(p => !p.down), who = live.find(p => this.hasRole(p, role)) || live.find(p => this.hasRole(p, 'auto')) || live[0];
+            st.ask = { k, key, text, by: who ? who.id : 0, age: 0, data }; this._hk = null; this._pk = ''; this.renderHint();
+            this.log(`🙋 ${who ? who.name : ''}「${text}」`); snd('click', { gap: 0 }); return 'ask';
+        },
+        askAns(a) { // 'yes' | 'no' | 'always' | 'never'
+            const st = this.st, Q = st && st.ask; if (!Q) return false;
+            st.ask = null; this._hk = null; this._pk = '';
+            const Bn = this.brain(); Bn.trust = Bn.trust || {};
+            if (a === 'always') Bn.trust[Q.key] = 'ok'; else if (a === 'never') Bn.trust[Q.key] = 'no';
+            if (a === 'yes' || a === 'always') { if (Q.k === 'gear') this.doGear(Q.data.r); else if (Q.k === 'sell') this.doSell(Q.data.item, Q.data.n); this.flash(a === 'always' ? '♾ これからは 聞かずに する' : '✅ する'); }
+            else { if (a === 'no') { st.askCD = st.askCD || {}; st.askCD[Q.key] = 120; } this.flash(a === 'never' ? '🚫 もう しない' : '❌ やめる'); }
+            this.renderAll(); this.renderHint(); return true;
+        },
+        trustName(key) { const [k, id] = key.split(':'); if (k === 'gear') { const r = RC.find(x => x.id === id), it = r && I[Object.keys(r.out)[0]]; return it ? `${it.ic}${it.n}を 作る` : key; } if (k === 'sell') return I[id] ? `${I[id].ic}${I[id].n}を 売る` : key; return key; },
         queueCraft(b, rid, n) {
             const r = RC.find(x => x.id === rid); if (!r || !b || r.at !== b.type || (r.need && !this.done(r.need))) return false;
             const q = b.q.find(x => x.r === rid); if (q) q.n += n; else b.q.push({ r: rid, n });
@@ -724,6 +780,10 @@
             this._acT = (this._acT || 0) - dt; if (this._acT <= 0) { this._acT = 1; this.autoCraft(); }
             this._agT = (this._agT || 0) - dt; if (this._agT <= 0) { this._agT = 5; this.autoGear(); } // 🗡 武器・防具・道具を 自分で
             this._abT = (this._abT || 0) - dt; if (this._abT <= 0) { this._abT = 12; this.autoBuild(); } // 🧠 考えて建てる（12秒に1回だけ）
+            this._asT = (this._asT || 0) - dt; if (this._asT <= 0) { this._asT = 10; this.autoSell(); } // 💰 自分で 売る
+            if (st.askCD) for (const k in st.askCD) if ((st.askCD[k] -= dt) <= 0) delete st.askCD[k];
+            if (st.sellQ && st.sellQ.length) { const T = this.total(); st.sellQ = st.sellQ.filter(q => q.n > 0 && ((T[q.item] || 0) > 0 || st.ppl.some(o => (o.inv[q.item] || 0) > 0))); }
+            if (st.ask && ((st.ask.age += dt) > 90 || this.isNight())) { st.ask = null; this._hk = null; this._pk = ''; this.renderHint(); } // 🙋 返事が ないまま → やめる
             if (st.prop && ((st.prop.age += dt) > 90 || this.isNight())) { st.prop = null; this._hk = null; this._pk = ''; this.renderHint(); } // 返事が ないまま → 聞くのを やめる
             for (const p of st.ppl) this.person(p, dt);
             this.idleCheck(dt);
@@ -847,7 +907,7 @@
         uncovered() {
             const st = this.st; if (this._unc && this._unc.t === st.t && this._unc.st === st) return this._unc.v;
             const live = st.ppl.filter(q => !q.down), has = k => live.some(q => this.rolesOf(q).some(lv => lv.some(r => (ORDER[r] || []).some(x => x === k || (k.startsWith('deliver') && x === 'deliver')))));
-            const v = ['deliverB', 'build', 'deliverC', 'craft', 'deliverR', 'research'].filter(k => !has(k));
+            const v = ['deliverB', 'build', 'deliverC', 'craft', 'deliverR', 'research', 'sell'].filter(k => !has(k)); // 💰 売るのも（運ぶ人・おまかせの人が いないとき）
             this._unc = { t: st.t, st, v }; return v;
         },
         // 🌲 ふだんの 材料を どこまで ためるか: しまう場所の 30%（20より 少なくしない）。いっぱいに 近い（85%）ときは たりないもの だけ
@@ -985,6 +1045,17 @@
                 for (const it in L) for (const o of RAW[it] || []) {
                     if ((k === 'lackA' && NODE[o].tool !== 'axe') || (k === 'lackP' && NODE[o].tool !== 'pick')) continue;
                     const j = this.nearestNode(p, o); if (j) return Object.assign(j, { lack: it });
+                }
+                return null;
+            }
+            if (k === 'sell') { // 💰 売りに 行く（しまう場所 → 市場 か コア）
+                const Q = st.sellQ; if (!Q || !Q.length || this.isNight()) return null;
+                const to = this.sellAt(); if (!to || !this.access(to).size || this.room(p) <= 0) return null;
+                for (const q of Q) {
+                    const pend = st.ppl.reduce((n, o) => n + (o !== p && o.job && o.job.sell && o.job.item === q.item ? o.job.n : 0), 0), left = q.n - pend; if (left <= 0) continue;
+                    if ((p.inv[q.item] || 0) > 0) return { k: 'deliver', item: q.item, n: Math.min(left, p.inv[q.item]), to: to.id, sell: true };
+                    const from = this.nearStore(p, b => this.avail(b, q.item) > 0 && this.access(b).size); if (!from) continue;
+                    const n = Math.min(left, this.avail(from, q.item), this.room(p)); if (n > 0) return { k: 'fetch', item: q.item, n, from: from.id, to: to.id, sell: true };
                 }
                 return null;
             }
@@ -1166,13 +1237,18 @@
                     const n = Math.min(j.n, box[j.item] || 0, this.room(p));
                     if (n <= 0) return done();
                     addTo(box, j.item, -n); if (j.out && box[j.item] <= 0) delete box[j.item]; addTo(p.inv, j.item, n);
-                    p.job = { k: 'deliver', item: j.item, n, to: j.to, store: j.store };
+                    p.job = { k: 'deliver', item: j.item, n, to: j.to, store: j.store, sell: j.sell };
                     return;
                 }
                 case 'deliver': {
                     const to = this.bmap.get(j.to); if (!to) return done();
                     const set = this.access(to); if (!this.at(p, set)) { if (!this.goTo(p, set, to.x, to.y)) return; }
                     const have = Math.min(p.inv[j.item] || 0, j.n);
+                    if (j.sell) { // 💰 売る
+                        if (have > 0) { const c = have * this.sellPrice(j.item); addTo(p.inv, j.item, -have); st.coin += c; st.stats.sold += c; st.fx.push({ k: 'txt', x: p.x, y: p.y - 0.6, text: '💰+' + c, t: 0, dur: 1.1 }); snd('click', { gap: 40 });
+                            const q = (st.sellQ || []).find(q => q.item === j.item); if (q) { q.n -= have; if (q.n <= 0) st.sellQ = st.sellQ.filter(x => x !== q); } }
+                        return done();
+                    }
                     if (j.store) { const n = Math.min(have, this.free(to)); if (n > 0) { addTo(to.inv, j.item, n); addTo(p.inv, j.item, -n); if (p.cmd && p.cmd.k === 'haul') p.cmd.n -= n; } return done(); }
                     const s = this.sites().find(q => q.b === to); if (!s) return done();
                     const want = Math.min(have, (s.need[j.item] || 0) - (s.got[j.item] || 0));
@@ -1416,7 +1492,7 @@
                 const cost = {}; q.items.forEach(([t]) => { for (const k in B[t].cost) addTo(cost, k, B[t].cost[k]); });
                 if (Object.keys(cost).some(k => (T0[k] || 0) < cost[k] * 1.2)) continue;
                 const at = this.fitSpot(q.items, q); if (!at) continue;
-                if (Bn.ask !== false) { // ✋ 建てる前に 聞く（うすい 形を 出す）
+                if (Bn.ask !== false && !q.trust) { // ✋ 建てる前に 聞く（うすい 形を 出す）・♾ の 形は 聞かない
                     st.prop = { q: q.id, x: at[0], y: at[1], by: smart.id, age: 0 }; this._hk = null; this.renderHint(); this._pk = '';
                     this.log(`🧠 ${smart.name}「${this.tplName(q)}を ここに 建てて いい？」`); snd('click', { gap: 0 }); return true;
                 }
@@ -1447,10 +1523,13 @@
             return n;
         },
         // ✅ / ❌ の 返事
-        propAns(yes) {
+        propAns(yes) { // true / false / 'always'（♾ これからは 聞かずに いい）/ 'never'（🚫 もう しない）
             const st = this.st, P = st && st.prop; if (!P) return false;
+            const q0 = this.tplOf(P.q);
+            if (yes === 'always') { if (q0) q0.trust = true; yes = true; }
+            if (yes === 'never') { st.prop = null; this._hk = null; this._pk = ''; if (q0) q0.ok = false; this.flash('🚫 この形は もう 建てない'); this.renderAll(); this.renderHint(); return true; }
             st.prop = null; this._hk = null; this._pk = '';
-            const q = this.tplOf(P.q), who = st.ppl.find(p => p.id === P.by);
+            const q = q0, who = st.ppl.find(p => p.id === P.by);
             if (q && yes) {
                 if (q.items.some(([t, dx, dy]) => this.canPlace(t, P.x + dx, P.y + dy))) this.flash('もう ここには 建てられない');
                 else { const [w, h] = this.tplSize(q); this.buildTpl(q, [P.x, P.y]); q.yes = (q.yes || 0) + 1; this.learnCtx(q, P.x, P.y); this.tplScore(q.id, 1); this.addDir(q, P.x + w / 2, P.y + h / 2); if (who) this.gainIq(who, 2); this.flash(`✅ ${who ? who.name + 'が ' : ''}建てる`); }
@@ -2209,8 +2288,16 @@
         renderHint() {
             const tb = this.el.tb; if (!tb || this.tool) return;
             const list = this.st ? this.selList() : [], P0 = this.st && this.st.prop;
-            const key = list.length ? list.map(p => p.id + ':' + (p.cmd ? p.cmd.k : '') + (p.sleeping ? 'z' : '')).join() : P0 ? `prop:${P0.q}:${P0.x}:${P0.y}` : '';
+            const A0 = this.st && this.st.ask;
+            const key = list.length ? list.map(p => p.id + ':' + (p.cmd ? p.cmd.k : '') + (p.sleeping ? 'z' : '')).join() : P0 ? `prop:${P0.q}:${P0.x}:${P0.y}` : A0 ? 'ask:' + A0.key : '';
             if (key === this._hk) return; this._hk = key;
+            if (!list.length && !P0 && A0) { // 🙋 して いい？
+                const who = this.st.ppl.find(p => p.id === A0.by);
+                tb.hidden = false; tb.innerHTML = ''; tb.classList.add('cl-hint'); tb.dataset.prop = '1';
+                tb.append(mk('b', '', `🙋 ${who ? who.name : ''}「${A0.text}」`));
+                this.askBtns(tb, 'cl-hb ');
+                return;
+            }
             if (!list.length && P0) { // 🧠 建てて いい？
                 const who = this.st.ppl.find(p => p.id === P0.by), q = this.tplOf(P0.q);
                 tb.hidden = false; tb.innerHTML = ''; tb.classList.add('cl-hint'); tb.dataset.prop = '1';
@@ -2218,6 +2305,8 @@
                 const pb = (txt, fn, cls) => { const b = mk('button', cls, txt); b.onclick = () => { fn(); snd('click', { gap: 0 }); }; tb.appendChild(b); return b; };
                 pb('✅ いい', () => this.propAns(true), 'cl-hb cl-yes').dataset.ans = 'yes';
                 pb('❌ だめ', () => this.propAns(false), 'cl-hb cl-no').dataset.ans = 'no';
+                pb('♾ 聞かずに いい', () => this.propAns('always'), 'cl-hb cl-yes').dataset.ans = 'always';
+                pb('🚫 もう しない', () => this.propAns('never'), 'cl-hb cl-no').dataset.ans = 'never';
                 pb('📍 見る', () => { const [w, h] = q ? this.tplSize(q) : [1, 1]; this.cam.x = P0.x + w / 2; this.cam.y = P0.y + h / 2; this.clampCam(); }, 'cl-hb');
                 return;
             }
@@ -2229,6 +2318,9 @@
             btn('🛏 休憩', () => this.restMany(list), 'cl-hb', list.every(p => p.sleeping || p.down)).dataset.hint = 'rest';
             btn('🔁 自動', () => { list.forEach(p => this.order(p, null)); this.flash(`${list.length > 1 ? `👥 ${list.length}人` : list[0].name}: 役わりの仕事にもどる`); }, 'cl-hb', !list.some(p => p.cmd)).dataset.hint = 'auto';
             btn('✕', () => { this.sel = null; if (this.tab === 'sel') this.tab = null; }, '').title = '選ぶのをやめる';
+        },
+        askBtns(el, cls) {
+            [['✅ いい', 'yes', 'cl-yes'], ['❌ だめ', 'no', 'cl-no'], ['♾ 聞かずに いい', 'always', 'cl-yes'], ['🚫 もう しない', 'never', 'cl-no']].forEach(([t, a, c]) => { const b = mk('button', cls + c, t); b.dataset.ans = a; b.onclick = () => { this.askAns(a); snd('click', { gap: 0 }); }; el.appendChild(b); });
         },
         // 🛏 休憩させる（いつでも）
         restMany(list) { let n = 0; list.forEach(p => { if (!p.down) { this.order(p, { k: 'sleep' }); n++; } }); this.flash(n === 1 ? `🛏 ${list.find(p => !p.down).name}: 休憩する（体力が満タンになったら仕事にもどる）` : `🛏 ${n}人が休憩する`); },
@@ -2255,7 +2347,7 @@
                 + (pp ? JSON.stringify([pp.role, pp.pri, pp.fight, this._samePri, pp.eq, pp.inv, pp.cmd && pp.cmd.k, Math.ceil(pp.hp), pp.sleeping, pp.down, pp.job && pp.job.k, pp.bed]) + JSON.stringify(this.total()) + this.isNight() : '')
                 + (sb ? JSON.stringify([sb.type, sb.done, Math.ceil(sb.hp / 5), sb.got, sb.up && [sb.up.to, sb.up.got, Math.floor(sb.up.prog)], sb.inv, sb.q, sb.out, sb.batch && [sb.batch.r, sb.batch.got], Math.floor(sb.prog), this.access(sb).size]) : '')
                 + (tab === 'store' ? JSON.stringify(this.total()) + st.coin + this.stores().map(b => this.used(b) + ':' + this.access(b).size).join() : '') + (tab === 'prod' ? JSON.stringify(this._qty || {}) + st.ppl.map(p => Object.values(p.eq).join('.')).join() + JSON.stringify(st.blds.filter(b => b.q).map(b => [b.q, b.batch && [b.batch.r, b.batch.got, Math.floor(b.batch.prog)], b.out, b.done])) + JSON.stringify(st.research.done) + JSON.stringify(this.total()) : '')
-                + (tab === 'lab' ? JSON.stringify([st.research.cur, st.research.got, Math.floor(st.research.prog), !!this.lab(), st.research.done]) + JSON.stringify(this.total()) : '') + (tab === 'build' ? Object.keys(st.research.done).join() + JSON.stringify(this.total()) : '') + (tab === 'info' ? st.day + ':' + (this.logs || []).length : '') + (tab === 'brain' ? JSON.stringify(this.brain().tpl.map(q => [q.id, q.s, q.ok, q.bp, q.n])) + (st.prop ? st.prop.q + ':' + st.prop.x + ':' + st.prop.y : '') + this.brain().ask + this.tool + st.ppl.map(p => this.iqLv(p)).join() : '');
+                + (tab === 'lab' ? JSON.stringify([st.research.cur, st.research.got, Math.floor(st.research.prog), !!this.lab(), st.research.done]) + JSON.stringify(this.total()) : '') + (tab === 'build' ? Object.keys(st.research.done).join() + JSON.stringify(this.total()) : '') + (tab === 'info' ? st.day + ':' + (this.logs || []).length : '') + (tab === 'brain' ? JSON.stringify(this.brain().tpl.map(q => [q.id, q.s, q.ok, q.bp, q.n])) + (st.prop ? st.prop.q + ':' + st.prop.x + ':' + st.prop.y : '') + this.brain().ask + this.tool + st.ppl.map(p => this.iqLv(p)).join() + JSON.stringify(this.brain().trust || {}) + (st.ask ? st.ask.key : '') : '');
             if (soft && (key === this._pk || (window.UIPress && UIPress.down))) return; this._pk = key; // 押している間は作り直さない（押したことが消えないように）
             const scroll = P.scrollTop;
             P.hidden = false; P.innerHTML = '';
@@ -2358,11 +2450,16 @@
                 head(`🧠 しつけ・設計図（${Bn.tpl.length}）`);
                 if (st.prop) { const q = this.tplOf(st.prop.q), who = st.ppl.find(p => p.id === st.prop.by); if (q) {
                     const box = mk('div', 'cl-prop'); box.append(mk('b', '', `🧠 ${who ? who.name : ''}「${this.tplName(q)}を ここに 建てて いい？」`));
-                    const y = mk('button', 'cl-yes', '✅ いい'), n = mk('button', 'cl-no', '❌ だめ'); y.onclick = () => this.propAns(true); n.onclick = () => this.propAns(false); box.append(y, n); P.appendChild(box); } }
-                { const row = mk('div', 'cl-tplb cl-ask'); row.appendChild(mk('span', 'cl-note', '建てる前に')); [[true, '聞く'], [false, '聞かない']].forEach(([v, n]) => { const b = mk('button', (Bn.ask !== false) === v ? 'on' : '', n); b.dataset.ask = v ? '1' : '0'; b.onclick = () => { Bn.ask = v; this._pk = ''; this.renderPanel(); }; row.appendChild(b); }); P.appendChild(row); }
+                    const y = mk('button', 'cl-yes', '✅ いい'), n = mk('button', 'cl-no', '❌ だめ'), al = mk('button', 'cl-yes', '♾ 聞かずに いい'), nv = mk('button', 'cl-no', '🚫 もう しない'); y.onclick = () => this.propAns(true); n.onclick = () => this.propAns(false); al.onclick = () => this.propAns('always'); nv.onclick = () => this.propAns('never'); box.append(y, n, al, nv); P.appendChild(box); } }
+                if (st.ask) { const who = st.ppl.find(p => p.id === st.ask.by), box = mk('div', 'cl-prop'); box.dataset.ask = st.ask.key; box.append(mk('b', '', `🙋 ${who ? who.name : ''}「${st.ask.text}」`)); this.askBtns(box, ''); P.appendChild(box); }
+                { const row = mk('div', 'cl-tplb cl-ask'); row.appendChild(mk('span', 'cl-note', 'する前に')); [[true, '聞く'], [false, '聞かない']].forEach(([v, n]) => { const b = mk('button', (Bn.ask !== false) === v ? 'on' : '', n); b.dataset.ask = v ? '1' : '0'; b.onclick = () => { Bn.ask = v; this._pk = ''; this.renderPanel(); }; row.appendChild(b); }); P.appendChild(row); }
                 const bp = mk('button', 'cl-hire cl-bpbtn' + (this.tool === 'bp' ? ' on' : ''), this.tool === 'bp' ? '📐 地図で 建物を ドラッグで 囲む・押すと やめる' : '📐 この形を設計図に'); bp.dataset.bp = '1'; bp.onclick = () => { this.setTool(this.tool === 'bp' ? null : 'bp'); this._pk = ''; this.renderPanel(); }; P.appendChild(bp);
                 P.appendChild(mk('div', 'cl-note', smart.length ? `🧠 ${smart.map(p => p.name).slice(0, 3).join('・')}が 形を 見て 自分で 建てる` : '🧠 頭の良さ Lv3 の人が いると、ここの 形を 自分で 建てる'));
                 P.appendChild(mk('div', 'cl-note', 'ひとつずつ 建てても、近くに まとめて 建てても 形を おぼえる。ひとつの 形は いるときだけ 建てる。✅ や 夜を こえると 👍、❌ や すぐ こわすと 👎。0より 下は わすれる'));
+                { const keys = Object.keys(Bn.trust || {}); if (keys.length) { P.appendChild(mk('div', 'cl-sub', '🙋 きめたこと'));
+                    keys.forEach(key => { const row = mk('div', 'cl-tplb cl-trust'); row.dataset.trust = key; row.appendChild(mk('span', 'cl-note', this.trustName(key)));
+                        [['ok', '♾ 聞かずに する'], ['no', '🚫 しない']].forEach(([v, n]) => { const b = mk('button', Bn.trust[key] === v ? 'on' : '', n); b.onclick = () => { Bn.trust[key] = v; this._pk = ''; this.renderPanel(); }; row.appendChild(b); });
+                        const del = mk('button', 'cl-forget', '🗑'); del.title = 'また 聞く'; del.onclick = () => { delete Bn.trust[key]; this._pk = ''; this.renderPanel(); }; row.appendChild(del); P.appendChild(row); }); } }
                 if (!Bn.tpl.length) P.appendChild(mk('div', 'cl-note', 'まだ おぼえた形は ない'));
                 Bn.tpl.slice().sort((a, b) => !!b.bp - !!a.bp || b.s - a.s).forEach(q => P.appendChild(this.tplRow(q)));
             } else if (tab === 'sel') {
@@ -2378,7 +2475,7 @@
         itemDesc(k) { const D = I[k]; if (!D.slot) return `売ると💰${D.p}`; return D.atk ? `攻撃 ${D.atk}${D.rng ? '・とおくから' : ''}` : D.pow ? `力 ${D.pow}${D.tier ? `・かたさ${D.tier}まで` : ''}` : D.bag ? `持てる数 +${D.bag}` : D.hp ? `HP +${D.hp}` : D.spd ? `速さ +${Math.round(D.spd * 100)}%` : ''; },
         statusOf(p) {
             const jobJP = { node: '⛏ とっている', store: '📦 しまいに行く', fetch: '📦 材料を取りに行く', deliver: '🚚 運んでいる', build: '🔨 建てている', repair: '🔧 なおしている', craft: '🔧 作っている', research: '🧪 研究している', take: '📦 作ったものを取り出す', pickup: '👜 ひろっている', equip: '🎒 装備を取りに行く', sleep: '🛏 休憩しに行く', clear: '🧹 かたづけている', fight: '⚔ 戦っている', patrol: '👀 見回り', move: '📍 移動' };
-            return p.down ? '💫 たおれている' : p.sleeping ? '💤 休憩中' : p.cmd && p.cmd.k === 'hold' ? '📍 待っている' : p.job ? (jobJP[p.job.k] || '') : 'ひま';
+            return p.down ? '💫 たおれている' : p.sleeping ? '💤 休憩中' : p.cmd && p.cmd.k === 'hold' ? '📍 待っている' : p.job ? (p.job.sell ? '💰 売りに 行く' : jobJP[p.job.k] || '') : 'ひま';
         },
         personRow(p) {
             const r = mk('div', 'cl-person');
@@ -2527,7 +2624,7 @@
                 '⚔ 敵を押すと 1人ずつ 向かう。長押しで 全員。🌑 暗いところの敵は 見えない。',
                 '🔧 製造の材料が たりないと、人が 自分で とりに行く。板や布は 自分で 作る順番に入れる。ふだんの材料も すくないときは 採取を 先にする。',
                 '🧠 人は 指示や 建てた形を 見て 学ぶ。かしこくなると 指示が なくても 動いて、自分で 建てる。',
-                '🧠「しつけ」: 建てる前に「建てて いい？」と 聞く。✅ と ❌ で 好みを おぼえる。📐 設計図も 作れる。',
+                '🧠「しつけ」: 自分で 建てる・作る・売る 前に「して いい？」と 聞く。✅ いい・❌ だめ・♾ 聞かずに いい・🚫 もう しない。📐 設計図も 作れる。',
                 '🛏「休憩」はいつでもできる。寝床があれば早く、なければその場でゆっくりHPが回復し、満タンで仕事にもどる（休んでいる間は無防備・家の中の寝床なら安全）。',
                 '🩹 「👥 人」で「自動で休憩」をえらぶと、体力が へった人が自分で満タンまで休む。',
                 '💰「倉庫・売る」でアイテムを売って、人を雇おう（雇うほど高い）。',

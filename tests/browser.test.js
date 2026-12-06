@@ -694,6 +694,7 @@ module.exports = async function browserTest() {
                 st.ppl.forEach((q, i) => { q.role = roles[i][0]; q.pri = roles[i][1]; });
                 // 🐛 下の案内の帯が消えない（2026-12-05）: 帯の ✕ を押す・道具を持って ✋ やめる → 消える
                 C.sel = null; C.tab = null; C.setTool(null); C.renderPanel(); C.tap(...scr(a.x, a.y)); out.hintShow = !C.el.tb.hidden && C.el.tb.classList.contains('cl-hint');
+                C.st.ask = null; C.st.prop = null; // 🙋 聞いていることが あると 帯に 出る（ここでは なし）
                 [...C.el.tb.querySelectorAll('button')].find(x => x.textContent === '✕').click(); out.hintGone = C.el.tb.hidden && !C.sel;
                 C.setTool('wall'); const quit = [...C.el.tb.querySelectorAll('button')].find(x => /やめる/.test(x.textContent)); out.toolShow = !C.el.tb.hidden && !!quit; quit.click(); out.toolGone = C.el.tb.hidden && !C.tool;
                 C.setTool('wall'); C.setTool(null); out.toolGone2 = C.el.tb.hidden;
@@ -1177,7 +1178,23 @@ module.exports = async function browserTest() {
                 // 🗡 武器・防具・道具を 自分で 作る（2026-12-06）: いちばん よわい 人より 強くて、材料が そろっているものを 1つずつ
                 st.blds.filter(b => b.type !== 'core').forEach(b => C.remove(b)); st.piles = []; C.stores().forEach(b => { b.inv = {}; }); c.inv = { wood: 10, stone: 10 }; st.ppl.forEach(q => { q.eq.weapon = null; q.inv = {}; });
                 const bt = C.fitSpot([['bench', 0, 0]]); C.place('bench', bt[0], bt[1]); const bench = st.blds[st.blds.length - 1]; bench.done = true; bench.hp = bench.maxHp; C.rebuildOcc();
-                out.gear = C.autoGear() === 'ssword' && bench.q.some(q => q.r === 'ssword' && q.gear) && C.autoGear() === null;
+                // 🙋 して いい？（2026-12-06）: はじめは 聞く → ♾ で これからは 聞かずに
+                st.ask = null; st.prop = null; C.brain().trust = {}; C.brain().ask = true;
+                const a0 = C.autoGear(), ask0 = !!st.ask && st.ask.k === 'gear' && st.ask.key === 'gear:ssword' && !bench.q.length;
+                C.tab = null; C.sel = null; C._hk = null; C.renderHint(); const ui = document.querySelectorAll('#cl-toolbar [data-ans]').length === 4 && /作って いい/.test(document.getElementById('cl-toolbar').textContent);
+                C.askAns('always');
+                out.gear = a0 === null && ask0 && ui && !st.ask && bench.q.some(q => q.r === 'ssword' && q.gear) && C.brain().trust['gear:ssword'] === 'ok' && C.autoGear() === null;
+                bench.q = []; out.gearTrust = C.autoGear() === 'ssword' && !st.ask; bench.q = [];
+                // 💰 人が 売る: つかわない ゼリーを 聞いてから 運んで 売る・🚫 は もう 聞かない・❌ は しばらく 聞かない
+                st.ask = null; st.sellQ = []; C.stores().forEach(b => { b.inv = {}; }); c.inv = { gel: 6, wood: 5 }; const coin0 = st.coin;
+                const s0 = C.autoSell(), askS = !!st.ask && st.ask.key === 'sell:gel'; C.askAns('yes'); const q1 = st.sellQ.some(q => q.item === 'gel' && q.n === 6);
+                st.ppl.forEach(q => { C.order(q, null); q.down = false; q.sleeping = false; }); C.step(40);
+                out.sell = s0 === null && askS && q1 && !(c.inv.gel > 0) && st.coin >= coin0 + 6 * C.sellPrice('gel') && !st.sellQ.length && (c.inv.wood || 0) >= 5;
+                if (!out.sell) out.sellInfo = [s0, askS, q1, c.inv.gel, st.coin - coin0, JSON.stringify(st.sellQ), st.ppl.map(q => q.job && q.job.k).join('/')].join();
+                st.ask = null; c.inv.fang = 3; C.autoSell(); const askF = !!st.ask && st.ask.key === 'sell:fang'; C.askAns('never');
+                out.never = askF && C.brain().trust['sell:fang'] === 'no' && C.autoSell() === null && !st.ask && c.inv.fang === 3;
+                delete C.brain().trust['sell:fang']; C.autoSell(); C.askAns('no'); out.nope = !st.ask && C.autoSell() === null && !st.ask && st.askCD['sell:fang'] > 0;
+                C.brain().ask = true; c.inv = {};
                 C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: いらない 材料は とらない・だれの 役わりにも ない 仕事は みんなが する・手が いっぱいでも 建てる 材料を 運ぶ・武器や 防具を 自分で 作る ' + r);
@@ -1197,6 +1214,13 @@ module.exports = async function browserTest() {
                 out.mikiri = hit(e1, -1) === 24 && p.mikiri === 0;
                 p.dodgeT = 0; p.inv = 0; p.dodgeCD = 0; out.hurt = W.incoming(e1, 1) === 'hit' && p.hp === hp0 - 1;
                 const s1 = W.addFoe('shell', p.x + 40); g.foes = [s1]; s1.x = p.x + 40; out.shell = hit(s1, -1) <= 2 && hit(s1, 1) === 36;
+                // 🐛 ざこの 上限（2026-12-06）: 自然に出る ざこ MOB_MAX・ぬしが よぶ ざこ SUMMON_MAX（べつべつ）
+                { const big = W.addFoe('mantis', p.x + 600); g.foes = [big]; g.ladder = [{ t: 'mantis', ai: 0 }]; g.stage = 1; g.stageArea = 0; g.areaI = 2;
+                  for (let i = 0; i < 20; i++) W.summon('crawl', p.x + 300 + i);
+                  const sp0 = g.spawnT; g.spawnT = 1; for (let i = 0; i < 40; i++) { g.mobT = 0; W.spawn(0.01); } g.spawnT = sp0;
+                  const nat = W.mobCount(false), sum = W.mobCount(true); g.foes.filter(e => e.sum).slice(0, 2).forEach(e => { e.dead = true; }); const again = !!W.summon('wing', p.x + 200);
+                  out.cap = D5.MOB_MAX === 4 && D5.SUMMON_MAX === 5 && nat === D5.MOB_MAX && sum === D5.SUMMON_MAX && again && W.mobCount(true) === D5.SUMMON_MAX - 1 && !!W.summon('crawl', p.x) && !W.summon('crawl', p.x) && W.mobCount(true) === D5.SUMMON_MAX && D5.STA_H >= 16;
+                  if (!out.cap) out.capInfo = [nat, sum, again, W.mobCount(true)].join(); g.foes = []; g.ladder = null; g.stage = 0; g.areaI = 0; }
                 const k1 = W.addFoe('crawl', p.x + 300); g.foes = [k1]; g.gems = []; for (let i = 0; i < 40; i++) { k1.dead = false; W.killFoe(k1); } out.lv = g.gems.every(q => q.heal) && !('lv' in g) && !('xp' in g) && typeof W.levelUp !== 'function' && !D5.PERMS && !D5.PASSIVES.magnet; g.foes = []; g.gems = [];
                 out.free = typeof W.choices !== 'function' && typeof W.openChest !== 'function' && !('boxes' in g) && !D5.WEAPONS && !D5.EVOS;
                 out.choose = true; out.pick = !('weapons' in g);
@@ -1217,6 +1241,7 @@ module.exports = async function browserTest() {
             ok(o.parry && o.stun && o.reflect, '灯の底: パリィで敵にすき（×2）・弾ははね返る ' + r);
             ok(o.dodge && o.mikiri && o.hurt, '灯の底: 回避中は当たらず「見切り」（次のさす ×2）・ふつうは当たる ' + r);
             ok(o.lv && o.free && o.choose && o.pick && o.full && o.stat, '灯の底: たましい・Lv・宝箱はない・武器はない・長い剣と速い手が効く ' + r);
+            ok(o.cap, '灯の底: 自然に出る ざこ 4ひき・ぬしが よぶ ざこ 5ひきまで（べつべつに 数える）・スタミナの バーが 大きい ' + (o.capInfo || ''));
             ok(o.finish && o.ach && o.unlock && o.unlockPick, '灯の底: 終わると記録・実績／🔓 ひらく はない・力は はじめから全部出る ' + r);
             ok(o.close && o.hub && o.hubGo, '灯の底: ホームのボタンから出発できる ' + r);
         }
