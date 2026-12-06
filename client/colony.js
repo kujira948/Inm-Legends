@@ -17,6 +17,7 @@
     const RS = 1.5; // 🎨 マップの絵のこまかさ（1マス 24px で描いて、ちぢめて出す）
     const DAY = 165, NIGHT = 105; // 2026-12-03: 昼と夜を1.5倍に（前は 110・70）
     const SAVE_KEY = 'inamu_colony', BEST_KEY = 'inamu_colony_best';
+    const MIND_KEY = 'inamu_colony_mind'; // 🧠 みんなの 頭の良さと しつけ（2026-12-06）: コアが こわされても 次の 回へ ひきつぐ { iq, brain }
     const AUTOSAVE = 15; // 💾 何秒ごとに自動で保存するか
     // 💾 マス（Uint8Array）を短い文字にする（保存が小さくなり、アカウントにも入る）
     const b64 = a => { a = a instanceof Uint8Array ? a : Uint8Array.from(a); let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); return btoa(s); };
@@ -48,7 +49,7 @@
     // 🧠 頭の良さ（2026-12-05）: 経験 → Lv0〜10。指示を見て学ぶ・夜をこえる・考えて動くと ふえる
     // 💡 光の広さ（2026-12-05 広げた）: 建物の light × LIGHT_K・起きている人は PPL_LIGHT マス
     const LIGHT_K = 1.5, PPL_LIGHT = 2.2;
-    const IQ_LV = [0, 8, 25, 50, 90, 140, 210, 300, 420, 570, 760];
+    const IQ_LV = [0, 8, 25, 50, 90, 140, 210, 300, 420, 570, 760, 1000, 1300, 1700, 2200, 2800]; // 2026-12-06: みんなで 1つ・ひきつぐので Lv15 まで
     const DIRJ = ['東', '南東', '南', '南西', '西', '北西', '北', '北東']; // 🧠 コアから 見た 向き（octOf の じゅん）
     const LEARN_K = new Set(['gather', 'repair', 'attack', 'haul', 'clear']);
     const REMNANT = { [O_STUMP]: '切り株', [O_RUBBLE]: 'がれき', [O_BUSH0]: 'かれたしげみ', [O_VEIN0]: 'かれた鉱脈' };
@@ -409,6 +410,7 @@
                 research: { done: {}, cur: null, got: {}, prog: 0 },
                 stats: { kills: 0, built: 0, gathered: 0, sold: 0, hired: 0, crafted: 0, bossKills: 0 }, over: false, spawnQ: []
             };
+            { const M = this.mind(); st.iq = M.iq || 0; st.brain = M.brain ? JSON.parse(JSON.stringify(M.brain)) : { acts: {}, tpl: [] }; (st.brain.tpl || []).forEach(q => { delete q.bad; }); } // 🧠 前の 回の 頭の良さ・しつけを ひきつぐ（場所の ❌ は わすれる）
             this.st = st;
             this.addVeins(st, r);
             st.blds.push({ id: st.nextId++, type: 'core', x: c, y: c, hp: 400, maxHp: 400, done: true, prog: 1, got: {}, inv: { wood: 30, stone: 20, fiber: 10 }, cd: 0 });
@@ -448,14 +450,19 @@
             const st = this.st; if (!st || st.over) return;
             const o = Object.assign({}, st, { ter: b64(st.ter), obj: b64(st.obj), amt: b64(st.amt), ppl: st.ppl.map(p => Object.assign({}, p, { job: null, path: null })), shots: [], fx: [] });
             try { localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) { return false; }
+            this.saveMind();
             try { if (window.Meta && Meta.flushPlay) Meta.flushPlay(); } catch (e) {} // ⏱ オートセーブといっしょに、遊んだ時間も計算して保存
             this._saveT = 0; this.savedAt = Date.now(); this.showSaved(); return true;
         },
+        // 🧠 ひきつぐ 頭の良さ・しつけ
+        mind() { try { const m = JSON.parse(localStorage.getItem(MIND_KEY) || 'null'); return m && typeof m === 'object' ? m : {}; } catch (e) { return {}; } },
+        saveMind() { const st = this.st; if (!st) return; try { localStorage.setItem(MIND_KEY, JSON.stringify({ iq: Math.round((st.iq || 0) * 10) / 10, brain: st.brain || null, at: Date.now() })); } catch (e) {} },
         load() {
             let o = null; try { o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { o = null; }
             if (!o || o.v !== VER || !o.ter) return false;
             o.ter = unb64(o.ter); o.obj = unb64(o.obj); o.amt = unb64(o.amt); // 前の保存（数のならび）も読める
             if (o.ter.length !== N * N || o.obj.length !== N * N || o.amt.length !== N * N) return false;
+            { const M = this.mind(); if (o.iq === undefined) o.iq = Math.max(M.iq || 0, ...(o.ppl || []).map(p => p.iq || 0)); else o.iq = Math.max(o.iq, M.iq || 0); if (!o.brain && M.brain) o.brain = JSON.parse(JSON.stringify(M.brain)); } // 🧠 前は 人ごと → みんなで 1つ
             o.shots = []; o.fx = []; o.brain = o.brain || { acts: {}, tpl: [] }; o.spawnQ = o.spawnQ || []; o.regrow = o.regrow || {}; o.piles = o.piles || [];
             // 2026-12-03: 岩・鉱石はもどらなくなったので、前の「もどる予定」とがれきを消す。鉱脈がなければつける
             for (const k of Object.keys(o.regrow)) { const g = o.regrow[k]; if (ROCKY.has(g.o)) { if (o.obj[+k] === O_RUBBLE) o.obj[+k] = 0; delete o.regrow[k]; } }
@@ -869,7 +876,7 @@
             const st = this.st;
             st.day++;
             st.mons.forEach(m => st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.6 })); st.mons = []; st.spawnQ = [];
-            st.ppl.forEach(p => this.gainIq(p, p.down ? 1 : 2)); // 🧠 夜を こえると 少し かしこく
+            this.gainIq(null, 1 + st.ppl.filter(p => !p.down).length * 0.5); // 🧠 夜を こえると 少し かしこく（みんなで 1つ）
             { const g = new Map(); st.blds.forEach(b => { if (b.tq && !b.aiOk && b.done) { b.aiOk = true; g.set(b.grp, b.tq); } }); g.forEach(id => this.tplScore(id, 1)); } // 🧠 考えて 建てたのが 夜を こえた → 👍
             st.ppl.forEach(p => { if (p.down) { p.down = false; p.hp = Math.round(this.maxHp(p) * 0.3); } if (p.job && (p.job.k === 'fight' || p.job.k === 'patrol')) p.job = null; });
             // 残骸がもとにもどる
@@ -899,6 +906,7 @@
             st.over = true; snd('lose', { gap: 0 });
             const days = st.day - 1, b = this.best(), nb = days > (b.days || 0);
             if (nb) try { localStorage.setItem(BEST_KEY, JSON.stringify({ days, ppl: st.ppl.length, at: Date.now() })); } catch (e) {}
+            this.saveMind(); // 🧠 次の 回へ
             try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
             try { if (window.Meta) Meta.emit(KIND, 'result', { over: true, days, ppl: st.ppl.length, kills: st.stats.kills }); } catch (e) {}
             this.dialog('💥 コアがこわされた…', `${st.day}日目の${this.isNight() ? '夜' : '昼'}に、コアがこわされた。\n守りきった夜: ${days}回${nb ? '（🏆 自己ベスト！）' : `（🏆 ベスト ${b.days || 0}回）`}\n👥 ${st.ppl.length}人・👾 たおした ${st.stats.kills}体`, [['🆕 はじめから', () => { this.newGame(); this.renderAll(); }], ['🏠 ホームへ', () => this.close()]]);
@@ -1391,10 +1399,11 @@
         // ---------------- 🧠 頭の良さ（2026-12-05） ----------------
         //   軽くするために: 学ぶのは 指示や 建てたとき だけ・考えるのは 仕事を さがすとき だけ・建てるのは 12秒に1回・おぼえる数に 上限
         //   st.brain.acts = { ようす: { 動き: 回数 } }（ようす = 昼か夜 | たりないもの）・st.brain.tpl = [{ items: [[建物, dx, dy]], n: 建てた回数 }]
-        iqLv(p) { const x = p.iq || 0; let l = 0; while (l < 10 && x >= IQ_LV[l + 1]) l++; return l; },
+        // 2026-12-06「人それぞれではなく 全体で同じ知能・次の回にも引き継ぐ」: st.iq（みんなで 1つ）・MIND_KEY に 保存
+        iqLv() { const x = (this.st && this.st.iq) || 0; let l = 0; while (l < IQ_LV.length - 1 && x >= IQ_LV[l + 1]) l++; return l; },
         gainIq(p, n) {
-            const l0 = this.iqLv(p); p.iq = Math.min(IQ_LV[10], (p.iq || 0) + n); const l1 = this.iqLv(p);
-            if (l1 > l0) this.log(`🧠 ${p.name}の 頭の良さが Lv${l1}${{ 1: '。指示が なくても 動く', 3: '。自分で 考えて 建てる', 4: '。学んだことを 先に する' }[l1] || ''}`);
+            const st = this.st; if (!st) return; const l0 = this.iqLv(); st.iq = Math.min(IQ_LV[IQ_LV.length - 1], (st.iq || 0) + n); const l1 = this.iqLv();
+            if (l1 > l0) { this.log(`🧠 みんなの 頭の良さが Lv${l1}${{ 1: '。指示が なくても 動く', 3: '。自分で 考えて 建てる', 4: '。学んだことを 先に する' }[l1] || ''}`); this.saveMind(); }
         },
         brain() {
             const st = this.st; if (!st.brain) st.brain = { acts: {}, tpl: [] }; const Bn = st.brain;
@@ -1476,7 +1485,7 @@
             const a = this.actOf(cmd); if (!a) return;
             const A = this.brain().acts, k = this.sit(), row = A[k] || (A[k] = {}); row[a] = Math.min(99, (row[a] || 0) + 1);
             const ks = Object.keys(A).filter(t => t !== k); if (ks.length >= 40) { const sm = t => Object.values(A[t]).reduce((x, y) => x + y, 0); delete A[ks.sort((x, y) => sm(x) - sm(y))[0]]; } // おぼえる ようすは 40まで
-            for (const q of this.st.ppl) this.gainIq(q, q === p ? 3 : 1);
+            this.gainIq(p, 3);
         },
         // 学んだことから 仕事を えらぶ（min 回数 以上 言われたものだけ）
         habitJob(p, min) {
@@ -1512,7 +1521,7 @@
             };
             if (R0.list.length >= 2) learn(R0.list);
             const one = new Set(); for (const a of R0.list) { if (B[a[0]].paint || one.has(a[0])) continue; one.add(a[0]); learn([a]); }
-            if (R0.list.length >= 2 || one.size) for (const q of this.st.ppl) this.gainIq(q, 1);
+            if (R0.list.length >= 2 || one.size) this.gainIq(null, 2);
         },
         // 1つずつの 形は、いるときだけ 建てる: 寝床が たりない・しまう場所が いっぱいに 近い・作る場所が ない（たりないものを 作るのに いる）・ほかは 前より 少ないとき（こわれた など）
         wantOne(t) {
@@ -2499,6 +2508,7 @@
             } else if (tab === 'brain') {
                 const Bn = this.brain(), smart = st.ppl.filter(p => !p.down && this.iqLv(p) >= 3);
                 head(`🧠 しつけ・設計図（${Bn.tpl.length}）`);
+                { const lv = this.iqLv(), nx = IQ_LV[lv + 1]; const iqN = mk('div', 'cl-note cl-iqall', `🧠 みんなの 頭の良さ Lv${lv}${nx ? `・つぎまで ${Math.ceil(nx - (st.iq || 0))}` : ''}・しつけと いっしょに 次の 回へ ひきつぐ`); P.appendChild(iqN); }
                 if (st.prop) { const q = this.tplOf(st.prop.q), who = st.ppl.find(p => p.id === st.prop.by); if (q) {
                     const box = mk('div', 'cl-prop'); box.append(mk('b', '', `🧠 ${who ? who.name : ''}「${this.tplName(q)}を ここに 建てて いい？」`));
                     const y = mk('button', 'cl-yes', '✅ いい'), n = mk('button', 'cl-no', '❌ だめ'), al = mk('button', 'cl-yes', '♾ 聞かずに いい'), nv = mk('button', 'cl-no', '🚫 もう しない'); y.onclick = () => this.propAns(true); n.onclick = () => this.propAns(false); al.onclick = () => this.propAns('always'); nv.onclick = () => this.propAns('never'); box.append(y, n, al, nv); P.appendChild(box); } }
@@ -2586,7 +2596,7 @@
             const T = this.total();
             head(`👤 ${p.name}`);
             P.appendChild(mk('div', 'cl-note', `❤ ${Math.ceil(p.hp)} / ${this.maxHp(p)}・${p.bed ? '🛏 寝床あり' : '⚠ 寝床なし'}・${this.statusOf(p)}${p.cmd ? `（指示: ${{ move: '📍移動', hold: '📍待つ', gather: '⛏とる', haul: '📦運ぶ', sleep: '🛏休憩', clear: '🧹かたづける', repair: '🔧なおす' }[p.cmd.k]}）` : ''}`));
-            { const lv = this.iqLv(p), nx = IQ_LV[lv + 1], el = mk('div', 'cl-note cl-iq', `🧠 頭の良さ Lv${lv}${nx ? `・つぎまで ${Math.ceil(nx - (p.iq || 0))}` : ''}・${lv >= 4 ? '学んだことを 先に する' : lv >= 3 ? '自分で 考えて 建てる' : lv >= 1 ? '指示が なくても 動く' : '指示を 見て 学ぶ'}`); P.appendChild(el); }
+            { const lv = this.iqLv(p), nx = IQ_LV[lv + 1], el = mk('div', 'cl-note cl-iq', `🧠 みんなの 頭の良さ Lv${lv}${nx ? `・つぎまで ${Math.ceil(nx - (this.st.iq || 0))}` : ''}・${lv >= 4 ? '学んだことを 先に する' : lv >= 3 ? '自分で 考えて 建てる' : lv >= 1 ? '指示が なくても 動く' : '指示を 見て 学ぶ'}`); P.appendChild(el); }
             P.appendChild(mk('div', 'cl-sub', '🔁 役わり（指示がないときの仕事。押した順に優先度・Shift か 🔗 で同じ優先度）')); P.appendChild(this.roleChips(p));
             P.appendChild(mk('div', 'cl-sub', '⚔ 戦い方')); P.appendChild(this.fightChips([p]));
             P.appendChild(mk('div', 'cl-sub', '📣 指示 … マップの 🌲木・🪨岩 を押すと とる・地面を押すと 行く（ボタンからでもよい）'));

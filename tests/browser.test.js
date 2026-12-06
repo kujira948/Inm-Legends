@@ -351,7 +351,7 @@ module.exports = async function browserTest() {
             const r = await A(`(() => { const out = {}; const orig = socket.send; let seen = 0, read = 0; socket.send = function (m) { const o = JSON.parse(m); if (o.type === 'chat_seen') seen++; if (o.type === 'dm_read') read++; return orig.call(this, m); };
                 try {
                     const fake = id => ({ name: 'だれか', text: 'こんにちは', time: Date.now(), id, rd: 0 });
-                    Colony.open(true); Colony.el.dialog.hidden = true; DM._seenId = null; DM.addGlobal(fake(9e8 + 1)); DM.seenGlobal(); out.world = seen === 0; Colony.close();
+                    localStorage.removeItem('inamu_colony_mind'); Colony.open(true); Colony.el.dialog.hidden = true; DM._seenId = null; DM.addGlobal(fake(9e8 + 1)); DM.seenGlobal(); out.world = seen === 0; Colony.close();
                     DM.seenGlobal(); out.home = seen === 1; // ホームにもどって、チャット欄を見たら既読
                     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); DM.addGlobal(fake(9e8 + 2)); DM.seenGlobal(); out.tab = seen === 1;
                     const k = [...DM.convs.keys()].find(x => /^[0-9a-f]{16}$/.test(x)); DM.open(k); const c = DM.convs.get(k); c.sentRd = 0; read = 0;
@@ -533,7 +533,7 @@ module.exports = async function browserTest() {
         }
         {   // 🏕 いなむ～（作り直し）: しまう上限・となりに立てないと出し入れできない・人が運んで建てる/作る/研究・採掘力・残骸・指示・装備・寝るのは指示だけ・グレードアップ
             const r = await A(`(() => { try {
-                const C = Colony; C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
+                const C = Colony; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
                 out.start = st.ppl.length === 2 && C.dims(c).join() === '1,1' && C.used(c) === 60 && B_cap(c) === 100 && st.ppl.every(p => p.eq.weapon === 'wsword' && p.eq.axe === 'waxe' && p.eq.pick === 'wpick');
                 function B_cap(b) { return Colony.DATA.B[b.type].cap; }
                 // 置いただけでは材料は減らない → 人がコアから運んで建てる
@@ -570,7 +570,7 @@ module.exports = async function browserTest() {
         }
         {   // 🏕 いなむ～（2026-12-03）: 昼夜1.5倍・岩はとると消える・⛰ 鉱脈（たくさん・もどる）・水は通れない/木は通れる/岩は通れない・人が重ならない・役わりの優先度・戦い方・範囲選択
             const r = await A(`(() => { try {
-                const C = Colony; C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), D = Colony.DATA, out = {};
+                const C = Colony; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), D = Colony.DATA, out = {};
                 out.time = D.DAY === 165 && D.NIGHT === 105;
                 // 鉱脈: 中心から遠く・2×2・たくさん
                 out.veins = st.veins.length >= 3 && st.veins.every(v => Math.hypot(v.x + 1 - c.x, v.y + 1 - c.y) >= 29 && [[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => st.obj[(v.y + b) * 96 + v.x + a] === v.o && st.amt[(v.y + b) * 96 + v.x + a] >= 40));
@@ -606,7 +606,7 @@ module.exports = async function browserTest() {
         }
         {   // 🏕 いなむ～（2026-12-04 その2）: 人を選んだまま押すだけで指示（木 → とる・地面 → 行く・もう一度押すとやめる）・🛏 休憩はいつでも・🩹 自動で休憩
             const r = await A(`(() => { try {
-                const C = Colony; C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}; st.mons = []; st.t = 10; C.layout(); C.brain().ask = false; // 🩹 休憩を 聞かない（ここでは）
+                const C = Colony; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}; st.mons = []; st.t = 10; C.layout(); C.brain().ask = false; // 🩹 休憩を 聞かない（ここでは）
                 const [a, b] = st.ppl, scr = (x, y) => C.toScreen(x, y);
                 C.tap(...scr(a.x, a.y)); out.pick = C.sel && C.sel.p === a.id && !C.el.tb.hidden && /とる/.test(C.el.tb.textContent);
                 const far = i => st.ppl.every(q => Math.hypot(q.x - (i % 96 + 0.5), q.y - (Math.floor(i / 96) + 0.5)) > 2) && !C.bAt(i % 96, Math.floor(i / 96));
@@ -712,7 +712,7 @@ module.exports = async function browserTest() {
         }
         {   // 🏕 いなむ～（2026-12-04）: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる（サイト全体）
             const r = await A(`(async () => { try {
-                const C = Colony; C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}; st.mons = []; st.t = 10;
+                const C = Colony; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}; st.mons = []; st.t = 10;
                 const free = (x, y) => { for (let k = 0; k < 7; k++) if (!C.walk(x + k, y) || st.ter[y * 96 + x + k] === 2) return false; return true; };
                 let s = null; for (let y = c.y - 14; y < c.y + 14 && !s; y++) for (let x = c.x - 14; x < c.x + 14 && !s; x++) if (free(x, y)) s = [x, y];
                 const [x, y] = s, [a, b] = st.ppl; a.x = x + 0.5; a.y = y + 0.5; b.x = x + 6.5; b.y = y + 0.5;
@@ -981,7 +981,7 @@ module.exports = async function browserTest() {
         }
         // 🏕 いなむ～: しまう場所がいっぱい → 止まらずにほかの仕事を手伝う・本当にやることがない → 時間を止めて大きく知らせる（2026-12-05 その6）
         {
-            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
                 st.t = 10; st.piles = []; st.ppl.forEach(q => { q.role = 'gather'; q.pri = { gather: 1 }; C.order(q, null); q.inv = {}; q.hp = C.maxHp(q); });
                 const fill = () => { c.inv = { stone: Colony.DATA.B.core.cap }; }; fill(); out.full = C.storeFull();
                 const p = st.ppl[0]; p.inv = { wood: 3 }; out.place = C.place('box', c.x + 2, c.y) === ''; const box = st.blds.find(b => b.type === 'box');
@@ -1002,7 +1002,7 @@ module.exports = async function browserTest() {
         }
         // 🏕 いなむ～: 人も とばないモンスターも 水を わたれない（コウモリだけ こえる）・水の むこうの島には 出ない（2026-12-05）
         {
-            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, N = 96;
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, N = 96;
                 const ter0 = st.ter.slice(), cx = c.x + 0.5, cy = c.y + 0.5;
                 for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (d > 5 && d < 7) st.ter[y * N + x] = 2; }
                 C.flow(); const at = (x, y) => C.fdist[Math.floor(y) * N + Math.floor(x)];
@@ -1021,7 +1021,7 @@ module.exports = async function browserTest() {
         }
         // 🏕 いなむ～: 製造の材料が たりないと、人が自分で とりに行く・作るもの（布 など）は 作る順番に 自分で入れる（2026-12-05）
         {
-            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA;
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA;
                 st.t = 10; st.mons = []; st.piles = []; C.stores().forEach(b => { b.inv = {}; }); st.ppl.forEach(q => { q.role = 'craft'; q.pri = { craft: 1 }; C.order(q, null); q.inv = {}; q.hp = C.maxHp(q); });
                 if (!st.blds.some(b => b.type === 'bench')) { C.place('bench', c.x + 3, c.y - 3); const b0 = st.blds.find(b => b.type === 'bench'); b0.done = true; b0.hp = b0.maxHp; C.rebuildOcc(); }
                 const bench = st.blds.find(b => b.type === 'bench'), p = st.ppl[0], c0 = st.stats.crafted;
@@ -1049,7 +1049,7 @@ module.exports = async function browserTest() {
         }
         // 🏕 いなむ～: 🏹 弓も つける・🌑 暗やみの敵は 見えない・⚔ 敵を押すと 1人ずつ 向かう／長押しで 全員（2026-12-05）
         {
-            const r = await A(`(async () => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA;
+            const r = await A(`(async () => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA;
                 st.t = 10; st.mons = []; st.piles = []; C.stores().forEach(b => { b.inv = {}; }); st.ppl.forEach(q => { C.order(q, null); q.inv = {}; q.hp = C.maxHp(q); q.eq.weapon = 'ssword'; });
                 const p = st.ppl[0]; c.inv = { bow: 1 }; const j = C.findJob(p); out.bow = !!j && j.k === 'equip' && j.item === 'bow';
                 c.inv = { bow: 1 }; p.eq.weapon = 'isword'; const j2 = C.findJob(p); out.noDown = !(j2 && j2.k === 'equip'); c.inv = { ibow: 1 }; const j3 = C.findJob(p); out.ibow = !!j3 && j3.k === 'equip' && j3.item === 'ibow'; c.inv = {}; p.eq.weapon = 'ssword';
@@ -1077,32 +1077,32 @@ module.exports = async function browserTest() {
         }
         // 🏕 いなむ～: 🧠 頭の良さ（指示を見て学ぶ・Lv1 で 指示が なくても動く・建てた形を おぼえて Lv3 で 自分で建てる）（2026-12-05）
         {
-            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA;
-                st.t = 10; st.mons = []; st.piles = []; st.brain = null; st.ppl.forEach(q => { C.order(q, null); q.iq = 0; q.inv = {}; q.hp = C.maxHp(q); q.role = 'auto'; q.pri = {}; });
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA;
+                st.t = 10; st.mons = []; st.piles = []; st.brain = null; st.iq = 0; st.ppl.forEach(q => { C.order(q, null); q.inv = {}; q.hp = C.maxHp(q); q.role = 'auto'; q.pri = {}; });
                 C.stores().forEach(b => { b.inv = {}; }); c.inv = { wood: 25, stone: 25, fiber: 20, coal: 5 };
                 const p = st.ppl[0], q2 = st.ppl[1]; out.lv0 = C.iqLv(p) === 0;
                 // 指示を見て 学ぶ: 石炭の岩を とらせる
                 const coal = [...st.obj.keys()].filter(i => st.obj[i] === 8).sort((a, b) => Math.hypot(a % 96 - c.x, (a / 96 | 0) - c.y) - Math.hypot(b % 96 - c.x, (b / 96 | 0) - c.y))[0];
                 for (let i = 0; i < 4; i++) C.order(p, { k: 'gather', i: coal }); C.order(p, null);
-                const k = C.sit(); out.learn = (st.brain.acts[k] || {})['g:coal'] === 4 && C.iqLv(p) >= 1 && (q2.iq || 0) >= 4;
+                const k = C.sit(); out.learn = (st.brain.acts[k] || {})['g:coal'] === 4 && C.iqLv(p) >= 1 && st.iq >= 8;
                 // 指示が なくても 学んだことを する（Lv0 の人は しない）
-                q2.iq = 0; p.iq = 10; const sp = { equip: 1 }; const jp = C.habitJob(p, 2); out.habit = !!jp && jp.k === 'node' && st.obj[jp.i] === 8 && jp.smart;
+                st.iq = 10; const sp = { equip: 1 }; const jp = C.habitJob(p, 2); out.habit = !!jp && jp.k === 'node' && st.obj[jp.i] === 8 && jp.smart;
                 // 建てた形を おぼえる → Lv3 で 自分で建てる
                 st.research.done.saw = true; const fake = (list) => { C._rec = null; list.forEach(([t, x, y]) => C.learnPlace(t, x, y)); C.flushRec(); };
                 fake([['wall', 0, 0], ['wall', 1, 0], ['wall', 2, 0]]); fake([['wall', 10, 5], ['wall', 11, 5], ['wall', 12, 5]]);
                 const tp = st.brain.tpl.find(t => t.items.length === 3); out.tpl = !!tp && tp.n === 2 && tp.items.every(([t, dx, dy], i) => t === 'wall' && dx === i && dy === 0);
-                C.brain().ask = false; p.iq = 60; const nb = st.blds.length; out.build = C.autoBuild() === true && st.blds.length === nb + 3 && st.blds.slice(-3).every(b => b.ai && b.type === 'wall' && !b.done);
+                C.brain().ask = false; st.iq = 60; const nb = st.blds.length; out.build = C.autoBuild() === true && st.blds.length === nb + 3 && st.blds.slice(-3).every(b => b.ai && b.type === 'wall' && !b.done);
                 out.once = C.autoBuild() === false;
-                p.iq = 10; st.blds.filter(b => b.ai).forEach(b => C.remove(b)); out.lowNo = C.autoBuild() === false; st.blds.filter(b => b.ai).forEach(b => C.remove(b));
+                st.iq = 10; st.blds.filter(b => b.ai).forEach(b => C.remove(b)); out.lowNo = C.autoBuild() === false; st.blds.filter(b => b.ai).forEach(b => C.remove(b));
                 // 🧠 しつけ（2026-12-06）: 建てる前に 聞く・✅で 建てて 👍・すぐ こわすと 👎・❌で 👎 と その場所を さける・夜を こえると 👍・だめ は 建てない・設計図・0より下は わすれる
                 const q0 = st.brain.tpl.find(t => t.items.length === 3); out.delOnce = q0.s === 1; // 3こ こわしても 👎 は 1回
                 // 🕐 時と まわりを 軽く おぼえる（2026-12-06）: 昼の どのころ・何日目・まわりの 木・岩・水・建物・コアからの 遠さ。ちがう ころには 建てない
                 out.ctx = q0.cn === 2 && !!q0.env && typeof q0.env.dist === 'number' && q0.tod <= 0.1 && q0.last === st.day;
-                p.iq = 60; q0.s = 2; st.t = 150; out.timeNo = C.autoBuild() === false && !st.prop; st.t = 10;
+                st.iq = 60; q0.s = 2; st.t = 150; out.timeNo = C.autoBuild() === false && !st.prop; st.t = 10;
                 { const sp = C.fitSpot([['bed', 0, 0], ['bed', 1, 0], ['bed', 2, 0]]); [0, 1, 2].forEach(i => C.place('bed', sp[0] + i, sp[1])); const beds = st.blds.slice(-3);
                   const tq = { id: 999, items: [['wall', 0, 0]], n: 1, s: 3 }; C.learnCtx(tq, sp[0] + 1, sp[1] + 1); const at = C.fitSpot(tq.items, tq);
                   out.near = tq.env.b.life === 3 && !!at && Math.abs(at[0] - (sp[0] + 1)) <= 3 && Math.abs(at[1] - sp[1]) <= 3; beds.forEach(b => C.remove(b)); }
-                C.brain().ask = true; p.iq = 60; q0.s = 2; const nb2 = st.blds.length;
+                C.brain().ask = true; st.iq = 60; q0.s = 2; const nb2 = st.blds.length;
                 out.ask = C.autoBuild() === true && !!st.prop && st.prop.q === q0.id && st.blds.length === nb2;
                 { const fav = C.favDir(q0), o = C.octOf(st.prop.x + 1.5, st.prop.y + 0.5), d = Math.abs(o - fav); out.dir = fav >= 0 && Math.min(d, 8 - d) <= 1; }
                 C.tab = null; C.sel = null; C._hk = null; C.renderHint(); out.askUi = !!document.querySelector('#cl-toolbar[data-prop] [data-ans="yes"]') && /建てて いい/.test(C.el.tb.textContent);
@@ -1124,18 +1124,18 @@ module.exports = async function browserTest() {
                 bq.ok = true; C.tplScore(bq.id, -5, 'test'); out.bpKeep = st.brain.tpl.includes(bq) && bq.ok === false && bq.s === 0;
                 C.tab = null; C._pk = ''; C.renderPanel();
                 // 夜を こえると かしこく・かしこいと 少し はやい
-                const i0 = q2.iq || 0; C.dawn(); out.dawn = q2.iq > i0; p.iq = 300; out.fast = Math.abs(C.workMul(p) / C.workMul() - 1.21) < 0.001;
+                const i0 = st.iq || 0; C.dawn(); out.dawn = st.iq > i0; st.iq = 300; out.fast = Math.abs(C.workMul(p) / C.workMul() - 1.21) < 0.001;
                 // 人の画面に 頭の良さ
                 C.sel = { p: p.id }; C.tab = 'sel'; C._pk = ''; C.renderPanel(); out.panel = !!document.querySelector('.cl-iq') && document.querySelector('.cl-iq').textContent.includes('頭の良さ Lv7');
-                C.save(); out.save = JSON.parse(localStorage.getItem('inamu_colony')).brain.tpl.length >= 1 && C.load() && C.st.ppl.find(q => q.id === p.id).iq === 300;
-                C.sel = null; C.tab = null; C.st.brain = null; C.st.ppl.forEach(q => { q.iq = 0; });
+                C.save(); out.save = JSON.parse(localStorage.getItem('inamu_colony')).brain.tpl.length >= 1 && C.load() && C.st.iq === 300;
+                C.sel = null; C.tab = null; C.st.brain = null; C.st.iq = 0;
                 C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 🧠 頭の良さ・指示を見て学ぶ・指示が なくても 動く・建てた形を おぼえて 自分で建てる・夜を こえると かしこく ' + r);
         }
         // 🔧 いなむ～（2026-12-06「ぜんぜん製造をしてくれません・必要なものを判断してくれない・塊と個の建築」）: 建てるのに いる 板を 自分で 作って 建てる・たりない 材料を 先に とる・ひとつの 建物も おぼえる
         {
-            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
                 st.t = 10; st.mons = []; st.spawnQ = []; st.brain = null; st.ppl.forEach(q => { C.order(q, null); q.inv = {}; q.role = 'auto'; q.pri = {}; q.job = null; q.path = null; q.hp = C.maxHp(q); });
                 C.stores().forEach(b => { b.inv = {}; }); c.inv = { wood: 30, stone: 10, cloth: 4, fiber: 30, coal: 30 };
                 st.research.done.saw = true; st.research.done.bunk = true; st.research.done.kiln = true;
@@ -1160,7 +1160,7 @@ module.exports = async function browserTest() {
         }
         // 🧰 いなむ～（2026-12-06「人が一応すべてできるように・木は要らないのにずっと木を取って・グレードアップや建築をしてくれない」）
         {
-            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
                 st.t = 10; st.mons = []; st.spawnQ = []; st.piles = []; st.brain = null; st.blds.filter(b => b.type !== 'core').forEach(b => C.remove(b)); st.piles = [];
                 st.ppl.forEach(q => { C.order(q, null); q.inv = {}; q.role = 'gather'; q.pri = { gather: 1 }; q.job = null; q.path = null; q.hp = C.maxHp(q); });
                 C.stores().forEach(b => { b.inv = {}; }); c.inv = { wood: 60, fiber: 30, stone: 10 }; const p = st.ppl[0];
@@ -1201,7 +1201,7 @@ module.exports = async function browserTest() {
         }
         // 🏕 いなむ～（2026-12-06 その2）: 木や 岩の 上に おける・研究まちの 予定地・🌱 苗・ドラッグで 一気に・🙋 やとう・休む・かたづける
         {
-            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA, N = D.N;
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA, N = D.N;
                 st.t = 10; st.mons = []; st.spawnQ = []; st.piles = []; st.ask = null; st.prop = null; st.askCD = {}; C.brain().trust = {}; C.brain().ask = false;
                 st.ppl.forEach(q => { C.order(q, null); q.down = false; q.sleeping = false; q.hp = C.maxHp(q); });
                 // 🪓 木の 上に おく → 人が 木を とってから 建てる（🌱 苗が 落ちる）
@@ -1235,6 +1235,12 @@ module.exports = async function browserTest() {
                 st.ask = null; let k6 = 0; for (let rr = 2; rr < 12 && k6 < 3; rr++) for (let dx = -rr; dx <= rr && k6 < 3; dx++) { const x = c.x + dx, y = c.y + rr, i = y * N + x; if (!C.occ[i] && !st.obj[i] && st.ter[i] !== 2) { st.obj[i] = 6; k6++; } }
                 C.autoTidy(); out.tidyAsk = !!st.ask && st.ask.key === 'tidy:6' && /切り株を/.test(st.ask.text); C.askAns('always'); out.tidy = st.tidy.length >= 3 && C.brain().trust['tidy:6'] === 'ok' && C.trustName('tidy:6').includes('切り株');
                 st.ppl.forEach(q => { q.hp = C.maxHp(q); C.order(q, null); }); C.step(40); out.tidied = st.tidy.filter(i => st.obj[i] === 6).length === 0;
+                // 🧠 みんなで 1つの 頭の良さ・しつけは コアが こわされても 次の 回へ（2026-12-06）
+                st.iq = 150; const l5 = C.iqLv(st.ppl[0]) === C.iqLv(st.ppl[1]) && C.iqLv() === 5; C.brain().tpl.push({ id: 777, items: [['wall', 0, 0], ['wall', 1, 0]], n: 2, s: 3, bad: [[1, 1]] });
+                C.core().hp = 0; C.update(0.1); const mind = JSON.parse(localStorage.getItem('inamu_colony_mind') || '{}'); C.el.dialog.hidden = true;
+                C.open(true); C.el.dialog.hidden = true; const st2 = C.st, t2 = (st2.brain.tpl || []).find(q => q.id === 777);
+                out.carry = l5 && mind.iq === 150 && st2 !== st && st2.iq === 150 && C.iqLv() === 5 && !!t2 && !t2.bad && st2.brain.trust['tidy:6'] === 'ok' && st2.ppl.length === 2 && Account.snapshot().hasOwnProperty('inamu_colony_mind');
+                C.dawn(); out.shareGain = st2.iq > 150; localStorage.removeItem('inamu_colony_mind');
                 C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 木の上にも おける（人が どける）・研究まちの 予定地・🌱 苗を 植えると 木・ドラッグで 一気に・やとう／休む／かたづける 前に 聞く ' + r);
