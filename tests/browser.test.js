@@ -1068,6 +1068,39 @@ module.exports = async function browserTest() {
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🛡 いなむ～: マップ 144・旗・夜は 家の 寝床の 人は 家で 朝まで 寝る・ない人は 旗に 集まる・👾は 外の 人と 家を ねらう・みんな たおれたら 終わり ' + r);
         }
+        // 📣 いなむ～: 司令官・班（帽子の 色・班長と 同じ 仕事・後ろに ならんで 歩く）・📜 朝の 報告（時間を 止める・⭐で くせが 変わる）（2026-12-07）
+        {
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA, N = D.N;
+                st.t = 10; st.mons = []; st.spawnQ = []; while (st.ppl.length < 8) C.addPerson(c.x + 0.5, c.y + 1.5);
+                st.ppl.forEach(q => { C.order(q, null); q.inv = {}; q.hp = C.maxHp(q); q.role = 'gather'; q.pri = { gather: 1 }; q.job = null; q.path = null; q.x = c.x + 0.5; q.y = c.y + 1.5; });
+                const v = C.squads(); out.sq = v.length === 2 && v[0].length === 5 && v[1].length === 3 && st.ppl.every(q => q.sq === (v[0].includes(q) ? 0 : 1));
+                const L = v[0][0], F = v[0][1]; out.leader = C.leaderOf(F) === L && C.leaderOf(L) === L;
+                // 🚶 班長が 遠くの 木へ → 班の 人は 後ろに ならぶ
+                const far = [...st.obj.keys()].filter(i => st.obj[i] === 1 && st.amt[i] > 0).map(i => [i, Math.hypot(i % N - L.x, Math.floor(i / N) - L.y)]).filter(a => a[1] > 14 && a[1] < 30).sort((a, b) => a[1] - b[1])[0][0];
+                L.job = { k: 'node', i: far, src: 'gather' }; C.goTo(L, C.nodeAccess(far), far % N, Math.floor(far / N));
+                for (let i = 0; i < 10; i++) C.person(L, 0.1);
+                F.job = null; const j = C.findJob(F); out.follow = !!j && j.fol === L.id && j.src === 'gather' && F.mar === L.id;
+                F.job = j; const d0 = Math.hypot(F.x - L.x, F.y - L.y); for (let i = 0; i < 6; i++) { C.person(L, 0.1); C.person(F, 0.1); }
+                out.march = F.marW === true && F.mar === L.id && !F.path && Math.hypot(F.x - L.x, F.y - L.y) < d0 + 1;
+                // 📣 司令官が 言う（吹き出し・線）・記録
+                st.ppl.forEach(q => { q.job = null; q.path = null; q.mar = 0; }); C.say = null; C.cmdLines = [];
+                let said = false, lines = false; for (let i = 0; i < 60; i++) { C.step(0.5); if (C.say && /班/.test(C.say.text)) said = true; if (C.cmdLines && C.cmdLines.length) lines = true; }
+                const R = C.rep(); out.say = said && lines; out.rec = R.n > 0 && R.sq[0] && Object.keys(R.sq[0].ord).length > 0 && R.tl.length > 0 && R.sq[0].walk > 0;
+                out.got = Object.values(R.sq).some(S => Object.keys(S.got).length > 0);
+                // 🧢 帽子を 描く（司令官も）
+                C.cam = { x: c.x + 0.5, y: c.y + 0.5, z: 3 }; C.draw(); out.draw = true;
+                // 📜 朝の 報告
+                C.REPORT = true; st.t = D.DAY + D.NIGHT - 0.05; st.spawnQ = []; st.mons = []; C.step(0.2);
+                const body = C.el.dbody; out.report = !C.el.dialog.hidden && body.classList.contains('cl-rep') && body.querySelectorAll('.cl-rp-card').length === 2 && body.querySelectorAll('.cl-rp-cell').length >= 2 && body.querySelectorAll('.cl-rp-stars button').length === 3 && /指図/.test(body.textContent) && !!st.lastRep;
+                out.stop = !C.el.dialog.hidden; // 出ている あいだは 時間が 止まる（loop は dialog が 出ていると update しない）
+                const tr0 = Object.assign({}, C.cmdr().tr); body.querySelectorAll('.cl-rp-stars button')[2].click();
+                out.rate = st.lastRep.star === 3 && JSON.stringify(C.cmdr().tr) !== JSON.stringify(tr0) && C.cmdr().stars.slice(-1)[0] === 3 && !!body.querySelector('.cl-rp-stars button.on');
+                const cap0 = (C.cmdr().tr.gc = 0, C.stockCap()); C.cmdr().tr.gc = 2; out.trait = C.stockCap() > cap0; C.cmdr().tr.gc = 0;
+                body.querySelector('.cl-rp-go').click(); out.go = C.el.dialog.hidden;
+                C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '📣 いなむ～: 5人ずつの 班・班長と 同じ 仕事・後ろに ならんで 歩く・司令官の 吹き出しと 線・記録・📜 朝の 報告（班の カード・時間の 表・⭐で くせが 変わる・つづける） ' + r);
+        }
         // 🏕 いなむ～: 製造の材料が たりないと、人が自分で とりに行く・作るもの（布 など）は 作る順番に 自分で入れる（2026-12-05）
         {
             const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA;

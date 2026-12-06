@@ -3221,6 +3221,51 @@ body.afk > *:not(#afk-screen) { visibility: hidden; }
 #cl-dialog-body.cl-stop p { font-size: 1.12em; line-height: 1.7; }
 #cl-dialog-body.cl-stop .bg-choice button { font-size: 1.08em; padding: 10px 16px; }
 #cl-dialog-body .cl-dic { font-size: 64px; line-height: 1.1; }
+/* 📜 いなむ～ 朝の 報告（2026-12-07）: 大きく・見やすく */
+#cl-dialog-body.cl-rep { width: min(96vw, 1180px); max-width: none; background: #1d2130; max-height: 94vh; text-align: left; padding: 18px 22px; border: 3px solid #e8c050; box-shadow: 0 0 40px rgba(232, 192, 80, 0.35); animation: cl-stop-in 0.35s ease-out; }
+.cl-rep h2 { font-size: 2em; margin: 0; color: #ffe07a; }
+.cl-rep h3 { font-size: 1.25em; margin: 18px 0 8px; color: #f3e6c4; }
+.cl-rp-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cl-rp-lv { font-size: 1.15em; color: #e8c050; }
+.cl-rp-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 12px; }
+.cl-rp-num { background: rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 8px 10px; text-align: center; }
+.cl-rp-num b { display: block; font-size: 1.7em; line-height: 1.2; }
+.cl-rp-num small { opacity: 0.75; font-size: 0.95em; }
+.cl-rp-num.bad b { color: #ff7b8a; }
+.cl-rp-tl { display: grid; gap: 3px; align-items: center; overflow-x: auto; }
+.cl-rp-th { text-align: center; font-size: 0.9em; opacity: 0.7; }
+.cl-rp-sq { font-weight: bold; border-left: 6px solid; padding-left: 6px; white-space: nowrap; }
+.cl-rp-cell { height: 30px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 15px; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25); }
+.cl-rp-lg { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 0.95em; }
+.cl-rp-lg span { border-left: 10px solid; padding-left: 5px; }
+.cl-rp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.cl-rp-card { background: rgba(255, 255, 255, 0.05); border-left: 8px solid; border-radius: 10px; padding: 10px 12px; }
+.cl-rp-ct { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.cl-rp-ct b { font-size: 1.25em; }
+.cl-rp-ct small { opacity: 0.8; }
+.cl-rp-hat { display: inline-block; width: 22px; height: 12px; border-radius: 12px 12px 2px 2px; }
+.cl-rp-row { display: grid; grid-template-columns: 6.2em 1fr 2.6em; gap: 6px; align-items: center; margin: 3px 0; font-size: 1.05em; }
+.cl-rp-row b { text-align: right; }
+.cl-rp-bar { height: 14px; background: rgba(255, 255, 255, 0.08); border-radius: 7px; overflow: hidden; }
+.cl-rp-bar i { display: block; height: 100%; border-radius: 7px; }
+.cl-rp-none { opacity: 0.6; }
+.cl-rp-out { margin-top: 6px; font-size: 1.1em; }
+.cl-rp-ft { margin-top: 4px; opacity: 0.8; }
+.cl-rp-ev { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 14px; font-size: 1.02em; }
+.cl-rp-rate { margin-top: 18px; padding: 12px; border-radius: 12px; background: rgba(232, 192, 80, 0.1); text-align: center; }
+.cl-rp-rate > b { font-size: 1.3em; }
+.cl-rp-stars { display: flex; justify-content: center; gap: 10px; margin: 10px 0 6px; }
+.cl-rp-stars button { font-size: 1.4em; padding: 8px 16px; }
+.cl-rp-stars button.on { outline: 3px solid #ffe07a; background: rgba(232, 192, 80, 0.3); }
+.cl-rp-note { min-height: 1.3em; color: #ffe07a; }
+.cl-rp-tr { display: grid; gap: 6px; max-width: 520px; margin: 8px auto 0; }
+.cl-rp-trr { display: grid; grid-template-columns: 5.5em 1fr 5.5em; gap: 8px; align-items: center; }
+.cl-rp-trr span:first-child { text-align: right; }
+.cl-rp-trb { position: relative; height: 10px; border-radius: 5px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.25)); }
+.cl-rp-trb i { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #ffe07a; transition: left 0.4s; }
+.cl-rp-trb i.old { background: transparent; border: 2px dashed rgba(255, 224, 122, 0.6); }
+.cl-rp-go { display: block; margin: 14px auto 0; font-size: 1.3em; padding: 10px 28px; }
+@media (max-width: 640px) { #cl-dialog-body.cl-rep { padding: 12px; } .cl-rep h2 { font-size: 1.5em; } .cl-rp-cell { height: 24px; font-size: 12px; } }
 @keyframes cl-stop-in { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 /* 🕯 灯の底 作りこみ（2026-12-05）: 灯もり選び・深さ・宝箱・いやすボタン */
 #dp-hero { display: block; margin: 0 auto -6px; width: 300px; max-width: 100%; height: 150px; }
