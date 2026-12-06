@@ -117,7 +117,7 @@
             records: () => window.IdleFarm && IdleFarm.homeRecords ? IdleFarm.homeRecords() : []
         },
         colony: {
-            icon: '🏕', name: 'いなむ～', sub: '人を雇って、集めて、運んで、建てて、夜のモンスターからコアを守るサンドボックス', color: '#ffb347',
+            icon: '🏕', name: 'いなむ～', sub: '人を雇って、集めて、運んで、建てて、夜のモンスターから人を守るサンドボックス', color: '#ffb347',
             tut: 'colony', buttons: [['▶ 遊ぶ（つづきから）', 'btn-gold', () => window.Colony && Colony.open()],
                 ['🆕 はじめから', 'btn-red', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('今のマップは消えます。はじめからにしますか？')) return; Colony.open(true); }],
                 ['🎓 チュートリアル', 'btn-teal', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('チュートリアルは新しいマップで始めます（今のマップは消えます）。')) return; Colony.tutorial(true); }]],

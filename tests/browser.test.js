@@ -556,11 +556,11 @@ module.exports = async function browserTest() {
                 const C = Colony; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}; C.ASK = true; // 聞かずに かたづける・売ると この テストの 形が かわるので、ここは 前の しくみ（聞く）で
                 out.start = st.ppl.length === 2 && C.dims(c).join() === '1,1' && C.used(c) === 60 && B_cap(c) === 100 && st.ppl.every(p => p.eq.weapon === 'wsword' && p.eq.axe === 'waxe' && p.eq.pick === 'wpick');
                 function B_cap(b) { return Colony.DATA.B[b.type].cap; }
-                // 置いただけでは材料は減らない → 人がコアから運んで建てる
+                // 置いただけでは材料は減らない → 人が旗から運んで建てる
                 out.place = C.place('box', c.x + 2, c.y) === '' && C.place('bench', c.x - 2, c.y) === '' && C.used(c) === 60;
                 C.step(40); const box = st.blds.find(b => b.type === 'box'); out.built = box.done && st.blds.find(b => b.type === 'bench').done && B_cap(box) === 50 && C.used(c) < 60 + st.stats.gathered;
                 // 採掘力: 木（10）は1回で1こ・とりきると切り株
-                const p = st.ppl[0], i = [...st.obj.keys()].filter(k => st.obj[k] === 1 && st.amt[k] === 10 && !st.ppl.some(q => q.job && q.job.i === k)).sort((a, b) => Math.hypot(a % 96 - p.x, Math.floor(a / 96) - p.y) - Math.hypot(b % 96 - p.x, Math.floor(b / 96) - p.y))[0]; const D = Colony.DATA.NODE[1]; out.node = D.hp === 10 && st.amt[i] === 10;
+                const p = st.ppl[0], i = [...st.obj.keys()].filter(k => st.obj[k] === 1 && st.amt[k] === 10 && !st.ppl.some(q => q.job && q.job.i === k)).sort((a, b) => Math.hypot(a % Colony.DATA.N - p.x, Math.floor(a / Colony.DATA.N) - p.y) - Math.hypot(b % Colony.DATA.N - p.x, Math.floor(b / Colony.DATA.N) - p.y))[0]; const D = Colony.DATA.NODE[1]; out.node = D.hp === 10 && st.amt[i] === 10;
                 C.order(p, { k: 'gather', i }); C.step(40); out.gather = st.obj[i] === 6 && !!st.regrow[i];
                 // となりに立てないと出し入れできない
                 const bx = box.x, by = box.y; for (let y = by - 1; y <= by + 1; y++) for (let x = bx - 1; x <= bx + 1; x++) if (!(x === bx && y === by) && C.walk(x, y)) { C.place('wall', x, y); }
@@ -574,35 +574,35 @@ module.exports = async function browserTest() {
                 for (let k = 0; k < 40 && !st.blds.some(b => b.type === 'wall'); k++) C.place('wall', c.x + 4 + (k % 5), c.y + 4 + Math.floor(k / 5)); const w = st.blds.find(b => b.type === 'wall'); w.done = true; C.rebuildOcc(); c.inv.stone = 20; st.ppl.forEach(q => { q.role = 'build'; C.order(q, null); q.inv = {}; }); C.startUpgrade(w); C.step(40); out.up = w.type === 'swall';
                 // 夜になっても勝手には寝ない・🛏 休憩の指示で回復（寝床）
                 for (let k = 0; k < 60 && !st.blds.some(b => b.type === 'bed'); k++) C.place('bed', c.x - 4 + (k % 9), c.y + 2 + Math.floor(k / 9)); st.blds.find(b => b.type === 'bed').done = true; C.rebuildOcc(); C.assignBeds();
-                st.t = Colony.DATA.DAY - 0.5; const d0 = st.day; C.step(3); out.noSleep = C.isNight() && !st.ppl.some(q => q.sleeping);
+                st.t = Colony.DATA.DAY - 0.5; const d0 = st.day; C.step(3); out.noSleep = C.isNight() && !st.ppl.some(q => q.sleeping); st.spawnQ = []; st.mons = []; // 👾 は 人を おそうので この テストでは 来ない ことに
                 const sp = st.ppl.find(q => q.bed), bd = C.bmap.get(sp.bed); sp.x = bd.x + 0.5; sp.y = bd.y + 0.5; sp.hp = 10; C.order(sp, { k: 'sleep' }); C.step(5); out.sleep = sp.sleeping && sp.hp > 10;
                 C.step(Colony.DATA.DAY + Colony.DATA.NIGHT - st.t + 1); out.dawn = st.day === d0 + 1 && !sp.sleeping && (Meta.G('colony').bestDays || 0) >= 1;
                 // 雇う・売る・保存
                 st.coin = 100; const h0 = C.hireCost(); out.hire = C.hire() && C.hireCost() > h0 && st.ppl[st.ppl.length - 1].eq.pick === 'wpick';
                 const co = st.coin; c.inv.stone = (c.inv.stone || 0) + 5; out.sell = C.sell('stone', 5) === 10 && st.coin === co + 10;
                 C.save(); const d = st.day; C.st = null; out.load = C.load() && C.st.day === d;
-                C.core().hp = 0; C.update(0.1); out.over = C.st.over && !Colony.hasSave() && !C.el.dialog.hidden;
+                C.st.ppl.forEach(q => { q.down = true; }); C.update(0.1); out.over = C.st.over && /みんな たおれた/.test(C.el.dialog.textContent) && !Colony.hasSave() && !C.el.dialog.hidden;
                 C.el.dialog.hidden = true; C.ASK = false; C.close();
                 out.hub = !!document.querySelector('.hub-item[data-id="colony"]') && Meta.list('colony').length >= 20;
                 return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: コアは1マス・100こまで・となりに立てないと出し入れできない・人が運んで建てる/作る/研究・採掘力と残骸・指示・装備・寝るのは指示だけ・グレードアップ ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 旗は1マス・100こまで・となりに立てないと出し入れできない・人が運んで建てる/作る/研究・採掘力と残骸・指示・装備・寝るのは指示だけ・グレードアップ ' + r);
         }
         {   // 🏕 いなむ～（2026-12-03）: 昼夜1.5倍・岩はとると消える・⛰ 鉱脈（たくさん・もどる）・水は通れない/木は通れる/岩は通れない・人が重ならない・役わりの優先度・戦い方・範囲選択
             const r = await A(`(() => { try {
                 const C = Colony; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), D = Colony.DATA, out = {};
                 out.time = D.DAY === 165 && D.NIGHT === 105;
                 // 鉱脈: 中心から遠く・2×2・たくさん
-                out.veins = st.veins.length >= 3 && st.veins.every(v => Math.hypot(v.x + 1 - c.x, v.y + 1 - c.y) >= 29 && [[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => st.obj[(v.y + b) * 96 + v.x + a] === v.o && st.amt[(v.y + b) * 96 + v.x + a] >= 40));
+                out.veins = st.veins.length >= 3 && st.veins.every(v => Math.hypot(v.x + 1 - c.x, v.y + 1 - c.y) >= 29 && [[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => st.obj[(v.y + b) * Colony.DATA.N + v.x + a] === v.o && st.amt[(v.y + b) * Colony.DATA.N + v.x + a] >= 40));
                 // 通れる・通れない
                 const wi = [...st.ter.keys()].find(k => st.ter[k] === 2), ti = [...st.obj.keys()].find(k => st.obj[k] === 1), ri = [...st.obj.keys()].find(k => st.obj[k] === 3);
-                out.walk = !C.walk(wi % 96, Math.floor(wi / 96)) && C.walk(ti % 96, Math.floor(ti / 96)) && !C.walk(ri % 96, Math.floor(ri / 96));
+                out.walk = !C.walk(wi % Colony.DATA.N, Math.floor(wi / Colony.DATA.N)) && C.walk(ti % Colony.DATA.N, Math.floor(ti / Colony.DATA.N)) && !C.walk(ri % Colony.DATA.N, Math.floor(ri / Colony.DATA.N));
                 // 岩はとると消える（もどらない）
                 const p = st.ppl[0]; p.inv = {};
-                const rk = [...st.obj.keys()].filter(k => st.obj[k] === 3).sort((a, b) => Math.hypot(a % 96 - c.x, Math.floor(a / 96) - c.y) - Math.hypot(b % 96 - c.x, Math.floor(b / 96) - c.y))[0];
+                const rk = [...st.obj.keys()].filter(k => st.obj[k] === 3).sort((a, b) => Math.hypot(a % Colony.DATA.N - c.x, Math.floor(a / Colony.DATA.N) - c.y) - Math.hypot(b % Colony.DATA.N - c.x, Math.floor(b / Colony.DATA.N) - c.y))[0];
                 st.amt[rk] = 1; C.order(p, { k: 'gather', i: rk }); C.step(20); out.rock = st.obj[rk] === 0 && !st.regrow[rk];
                 // 鉱脈はとりきると「かれた鉱脈」→ 日がたつともどる
-                const v = st.veins[0], vi = v.y * 96 + v.x; p.x = v.x - 0.5; p.y = v.y + 0.5; p.eq.pick = 'cpick'; st.amt[vi] = 1; C.order(p, { k: 'gather', i: vi }); C.step(8);
+                const v = st.veins[0], vi = v.y * Colony.DATA.N + v.x; p.x = v.x - 0.5; p.y = v.y + 0.5; p.eq.pick = 'cpick'; st.amt[vi] = 1; C.order(p, { k: 'gather', i: vi }); C.step(8);
                 out.vein0 = st.obj[vi] === 16 && !!st.regrow[vi] && !C.walk(v.x + 1, v.y);
                 for (let d = 0; d < 6; d++) C.dawn(); out.veinBack = st.obj[vi] === v.o && st.amt[vi] === D.NODE[v.o].hp;
                 // 人が重ならない
@@ -629,15 +629,15 @@ module.exports = async function browserTest() {
                 const C = Colony; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}; st.mons = []; st.t = 10; C.layout(); C.brain().ask = false; // 🩹 休憩を 聞かない（ここでは）
                 const [a, b] = st.ppl, scr = (x, y) => C.toScreen(x, y);
                 C.tap(...scr(a.x, a.y)); out.pick = C.sel && C.sel.p === a.id && !C.el.tb.hidden && /とる/.test(C.el.tb.textContent);
-                const far = i => st.ppl.every(q => Math.hypot(q.x - (i % 96 + 0.5), q.y - (Math.floor(i / 96) + 0.5)) > 2) && !C.bAt(i % 96, Math.floor(i / 96));
-                const tree = [...st.obj.keys()].filter(k => st.obj[k] === 1 && far(k)).sort((p, q) => Math.hypot(p % 96 - a.x, Math.floor(p / 96) - a.y) - Math.hypot(q % 96 - a.x, Math.floor(q / 96) - a.y))[0];
-                C.tap(...scr(tree % 96 + 0.5, Math.floor(tree / 96) + 0.5)); out.gather = a.cmd && a.cmd.k === 'gather' && a.cmd.i === tree && C.sel && C.sel.p === a.id && !!C._mark;
-                let g = null; for (let r = 3; r < 12 && !g; r++) for (let d = 0; d < 8 && !g; d++) { const x = Math.floor(c.x + Math.cos(d) * r), y = Math.floor(c.y + Math.sin(d) * r), i = y * 96 + x; if (C.walk(x, y) && !st.obj[i] && st.ter[i] !== 2 && far(i)) g = [x, y]; }
+                const far = i => st.ppl.every(q => Math.hypot(q.x - (i % Colony.DATA.N + 0.5), q.y - (Math.floor(i / Colony.DATA.N) + 0.5)) > 2) && !C.bAt(i % Colony.DATA.N, Math.floor(i / Colony.DATA.N));
+                const tree = [...st.obj.keys()].filter(k => st.obj[k] === 1 && far(k)).sort((p, q) => Math.hypot(p % Colony.DATA.N - a.x, Math.floor(p / Colony.DATA.N) - a.y) - Math.hypot(q % Colony.DATA.N - a.x, Math.floor(q / Colony.DATA.N) - a.y))[0];
+                C.tap(...scr(tree % Colony.DATA.N + 0.5, Math.floor(tree / Colony.DATA.N) + 0.5)); out.gather = a.cmd && a.cmd.k === 'gather' && a.cmd.i === tree && C.sel && C.sel.p === a.id && !!C._mark;
+                let g = null; for (let r = 3; r < 12 && !g; r++) for (let d = 0; d < 8 && !g; d++) { const x = Math.floor(c.x + Math.cos(d) * r), y = Math.floor(c.y + Math.sin(d) * r), i = y * Colony.DATA.N + x; if (C.walk(x, y) && !st.obj[i] && st.ter[i] !== 2 && far(i)) g = [x, y]; }
                 C.tap(...scr(g[0] + 0.5, g[1] + 0.5)); out.move = a.cmd && a.cmd.k === 'move' && a.cmd.x === g[0] && a.cmd.y === g[1];
                 C.el.tb.querySelector('[data-hint="auto"]').click(); out.auto = !a.cmd;
                 C.tap(...scr(a.x, a.y)); out.unsel = !C.sel && C.el.tb.hidden;
                 // 👥 何人か選んで、木を押す → みんなでとる
-                C.boxSelect([0, 0], [C.W, C.H]); C.tap(...scr(tree % 96 + 0.5, Math.floor(tree / 96) + 0.5)); out.many = st.ppl.every(q => q.cmd && q.cmd.k === 'gather') && !!C.sel.ps;
+                C.boxSelect([0, 0], [C.W, C.H]); C.tap(...scr(tree % Colony.DATA.N + 0.5, Math.floor(tree / Colony.DATA.N) + 0.5)); out.many = st.ppl.every(q => q.cmd && q.cmd.k === 'gather') && !!C.sel.ps;
                 C.sel = null; C.tab = null; C.renderPanel(); st.ppl.forEach(q => C.order(q, null));
                 // 🛏 休憩: 昼でも・寝床がなくてもその場で。満タンで仕事にもどる
                 st.blds.filter(x => x.type === 'bed').forEach(x => C.remove(x)); st.ppl.forEach(q => { q.bed = 0; });
@@ -679,12 +679,12 @@ module.exports = async function browserTest() {
                 card2.querySelector('[data-q="go"]').click(); const qq = bench.q.find(x => x.r === 'spick'); out.qty = !!qq && qq.n === 12; bench.q = []; C.tab = null; C.renderPanel();
                 // 👆 だれも選んでいないとき: 木を押す → 近くのとれる人が来る・切り株を押す → 近くの人がかたづけに来る（2026-12-04）
                 C.sel = null; C.tab = null; C.setTool(null); st.ppl.forEach(q => { C.order(q, null); q.hp = C.maxHp(q); });
-                const t2 = [...st.obj.keys()].filter(k => st.obj[k] === 1 && far(k)).sort((p, q) => Math.hypot(p % 96 - c.x, Math.floor(p / 96) - c.y) - Math.hypot(q % 96 - c.x, Math.floor(q / 96) - c.y))[0];
-                const near2 = st.ppl.slice().sort((p, q) => Math.hypot(p.x - t2 % 96, p.y - Math.floor(t2 / 96)) - Math.hypot(q.x - t2 % 96, q.y - Math.floor(t2 / 96)))[0];
-                C.tap(...scr(t2 % 96 + 0.5, Math.floor(t2 / 96) + 0.5)); out.call = near2.cmd && near2.cmd.k === 'gather' && near2.cmd.i === t2 && st.ppl.filter(q => q.cmd).length === 1;
-                const ore = [...st.obj.keys()].find(k => st.obj[k] === 15 && far(k)); if (ore !== undefined) { st.ppl.forEach(q => C.order(q, null)); C.tap(...scr(ore % 96 + 0.5, Math.floor(ore / 96) + 0.5)); out.noPick = st.ppl.every(q => !q.cmd); } // 魔石の鉱脈は木のつるはしではとれない
+                const t2 = [...st.obj.keys()].filter(k => st.obj[k] === 1 && far(k)).sort((p, q) => Math.hypot(p % Colony.DATA.N - c.x, Math.floor(p / Colony.DATA.N) - c.y) - Math.hypot(q % Colony.DATA.N - c.x, Math.floor(q / Colony.DATA.N) - c.y))[0];
+                const near2 = st.ppl.slice().sort((p, q) => Math.hypot(p.x - t2 % Colony.DATA.N, p.y - Math.floor(t2 / Colony.DATA.N)) - Math.hypot(q.x - t2 % Colony.DATA.N, q.y - Math.floor(t2 / Colony.DATA.N)))[0];
+                C.tap(...scr(t2 % Colony.DATA.N + 0.5, Math.floor(t2 / Colony.DATA.N) + 0.5)); out.call = near2.cmd && near2.cmd.k === 'gather' && near2.cmd.i === t2 && st.ppl.filter(q => q.cmd).length === 1;
+                const ore = [...st.obj.keys()].find(k => st.obj[k] === 15 && far(k)); if (ore !== undefined) { st.ppl.forEach(q => C.order(q, null)); C.tap(...scr(ore % Colony.DATA.N + 0.5, Math.floor(ore / Colony.DATA.N) + 0.5)); out.noPick = st.ppl.every(q => !q.cmd); } // 魔石の鉱脈は木のつるはしではとれない
                 st.ppl.forEach(q => C.order(q, null));
-                const si = t2; st.obj[si] = 6; st.regrow[si] = { o: 1, d: 2 }; C.tap(...scr(si % 96 + 0.5, Math.floor(si / 96) + 0.5)); const cl = st.ppl.find(q => q.cmd && q.cmd.k === 'clear');
+                const si = t2; st.obj[si] = 6; st.regrow[si] = { o: 1, d: 2 }; C.tap(...scr(si % Colony.DATA.N + 0.5, Math.floor(si / Colony.DATA.N) + 0.5)); const cl = st.ppl.find(q => q.cmd && q.cmd.k === 'clear');
                 out.clearCmd = !!cl && cl.cmd.i === si; st.t = 10; C.step(25); out.cleared = st.obj[si] === 0 && !st.regrow[si] && !cl.cmd;
                 st.ppl.forEach(q => C.order(q, null));
                 // 🔧 建物をなおす（2026-12-05）: 建物のパネルの「🔧 なおす」→ 近くの人が来る／人を選んで、きずついた建物を押す
@@ -720,7 +720,7 @@ module.exports = async function browserTest() {
                 C.setTool('wall'); C.setTool(null); out.toolGone2 = C.el.tb.hidden;
                 C.sel = { p: a.id }; C.tab = 'sel'; C.renderPanel(); const rb = C.el.panel.querySelector('[data-cmd="sleep"]'); out.btn = !!rb && /休憩/.test(rb.textContent) && !rb.disabled;
                 // 💾 オートセーブ（2026-12-05）: マスは短い文字で保存・読みこむと同じ・前の形も読める・ページを離れるときも保存・アカウントにも入る
-                C.save(); const sv = JSON.parse(localStorage.getItem('inamu_colony')); out.b64 = typeof sv.ter === 'string' && typeof sv.obj === 'string' && typeof sv.amt === 'string' && localStorage.getItem('inamu_colony').length < 60000;
+                C.save(); const sv = JSON.parse(localStorage.getItem('inamu_colony')); out.b64 = typeof sv.ter === 'string' && typeof sv.obj === 'string' && typeof sv.amt === 'string' && localStorage.getItem('inamu_colony').length < 60000 * Math.pow(Colony.DATA.N / 96, 2);
                 const ter0 = Array.from(st.ter).join(), obj0 = Array.from(st.obj).join(), amt0 = Array.from(st.amt).join(), nb = st.blds.length;
                 out.reload = C.load() && Array.from(C.st.ter).join() === ter0 && Array.from(C.st.obj).join() === obj0 && Array.from(C.st.amt).join() === amt0 && C.st.blds.length === nb && C.st.ter instanceof Uint8Array;
                 localStorage.setItem('inamu_colony', JSON.stringify(Object.assign({}, sv, { ter: Array.from(C.st.ter), obj: Array.from(C.st.obj), amt: Array.from(C.st.amt) }))); out.oldLoad = C.load() && Array.from(C.st.ter).join() === ter0;
@@ -733,14 +733,14 @@ module.exports = async function browserTest() {
         {   // 🏕 いなむ～（2026-12-04）: 正面からすれちがっても止まらない・🖱 押している間にボタンが作り直されても押せる（サイト全体）
             const r = await A(`(async () => { try {
                 const C = Colony; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}; st.mons = []; st.t = 10;
-                const free = (x, y) => { for (let k = 0; k < 7; k++) if (!C.walk(x + k, y) || st.ter[y * 96 + x + k] === 2) return false; return true; };
+                const free = (x, y) => { for (let k = 0; k < 7; k++) if (!C.walk(x + k, y) || st.ter[y * Colony.DATA.N + x + k] === 2) return false; return true; };
                 let s = null; for (let y = c.y - 14; y < c.y + 14 && !s; y++) for (let x = c.x - 14; x < c.x + 14 && !s; x++) if (free(x, y)) s = [x, y];
                 const [x, y] = s, [a, b] = st.ppl; a.x = x + 0.5; a.y = y + 0.5; b.x = x + 6.5; b.y = y + 0.5;
                 C.order(a, { k: 'move', x: x + 6, y, stay: true }); C.order(b, { k: 'move', x, y, stay: true }); C.step(15, 1 / 60);
                 out.pass = Math.floor(a.x) === x + 6 && Math.floor(b.x) === x;
                 // 6人が同じマスへ・十字にすれちがう → 最後はみんな止まる（まわりをぐるぐる回らない）
                 while (st.ppl.length < 6) { st.coin += 9999; C.hire(); }
-                const ok9 = (x0, y0) => { for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) if (!C.walk(x0 + i, y0 + j) || st.ter[(y0 + j) * 96 + x0 + i] === 2) return false; return true; };
+                const ok9 = (x0, y0) => { for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) if (!C.walk(x0 + i, y0 + j) || st.ter[(y0 + j) * Colony.DATA.N + x0 + i] === 2) return false; return true; };
                 let sq = null; for (let yy = c.y - 20; yy < c.y + 20 && !sq; yy++) for (let xx = c.x - 20; xx < c.x + 20 && !sq; xx++) if (ok9(xx, yy)) sq = [xx, yy];
                 const calm = () => { const P0 = st.ppl.map(q => [q.x, q.y]); let w = 0; for (let k = 0; k < 120; k++) { const P1 = st.ppl.map(q => [q.x, q.y]); C.update(1 / 60); st.ppl.forEach((q, i) => w = Math.max(w, Math.hypot(q.x - P1[i][0], q.y - P1[i][1]))); } return w < 0.01 && st.ppl.every(q => !q.path || !q.path.length); };
                 if (sq) { const [X, Y] = sq; st.ppl.forEach(q => { q.job = null; q.path = null; q.cmd = null; });
@@ -1027,22 +1027,46 @@ module.exports = async function browserTest() {
         }
         // 🏕 いなむ～: 人も とばないモンスターも 水を わたれない（コウモリだけ こえる）・水の むこうの島には 出ない（2026-12-05）
         {
-            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, N = 96;
-                const ter0 = st.ter.slice(), cx = c.x + 0.5, cy = c.y + 0.5;
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, N = Colony.DATA.N;
+                const ter0 = st.ter.slice(), cx = c.x + 0.5, cy = c.y + 0.5; st.ppl.forEach(q => { C.order(q, { k: 'hold', x: c.x, y: c.y + 1 }); q.x = cx; q.y = cy + 1; q.hp = C.maxHp(q); q.sleeping = false; }); const pp = st.ppl[0]; // 👾 ねらうのは 人（2026-12-07）
                 for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (d > 5 && d < 7) st.ter[y * N + x] = 2; }
                 C.flow(); const at = (x, y) => C.fdist[Math.floor(y) * N + Math.floor(x)];
                 out.flowOut = at(cx + 10, cy) >= 1e9 && at(cx + 2, cy) < 1e9;
                 st.mons = []; const sl = { id: 1, k: 'slime', x: cx + 10, y: cy + 0.2, hp: 999, maxHp: 999, cd: 0, anim: 0 }, bat = { id: 2, k: 'bat', x: cx - 10, y: cy, hp: 999, maxHp: 999, cd: 0, anim: 0 };
-                const hp0 = c.hp; let wet = false, minD = 99;
+                const hp0 = st.ppl.reduce((a, q) => a + q.hp, 0); let wet = false, minD = 99;
                 for (let i = 0; i < 400; i++) { C.monster(sl, 0.05); C.monster(bat, 0.05); if (C.wet(sl.x, sl.y)) wet = true; minD = Math.min(minD, Math.hypot(sl.x - cx, sl.y - cy)); }
-                out.slimeDry = !wet && minD > 6; out.minD = +minD.toFixed(2) + (wet ? 1000 : 0); out.batCross = Math.hypot(bat.x - cx, bat.y - cy) < 1.3 && c.hp < hp0; c.hp = hp0;
+                out.slimeDry = !wet && minD > 6; out.minD = +minD.toFixed(2) + (wet ? 1000 : 0); out.batCross = Math.hypot(bat.x - pp.x, bat.y - pp.y) < 1.3 && st.ppl.reduce((a, q) => a + q.hp, 0) < hp0; st.ppl.forEach(q => { q.hp = C.maxHp(q); q.down = false; C.order(q, null); });
                 out.ppl = !C.walk(Math.floor(cx + 6), Math.floor(cy)) && C.path(cx + 10, cy, (x, y) => x === c.x + 1 && y === c.y, c.x + 1, c.y, 9000) === null && !!C.path(cx + 3, cy, (x, y) => x === c.x + 1 && y === c.y, c.x + 1, c.y, 9000);
                 st.ter.set(ter0); C.flow();
                 let good = 0; for (let i = 0; i < 20; i++) { C.spawn({ k: 'slime', a: i * 0.9, r: Math.random() }); const m = st.mons[st.mons.length - 1]; if (!C.wet(m.x, m.y) && at(m.x, m.y) < 1e9) good++; }
                 out.spawn = good === 20; st.mons = [];
                 C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人も とばないモンスターも 水を わたれない・コウモリは こえる・コアまで行けない島には出ない ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 人も とばないモンスターも 水を わたれない・コウモリは こえる・人まで行けない島には出ない ' + r);
+        }
+        // 🛡 いなむ～: マップ 144・コア → 旗・夜は 👾が 人を おそう・人は 家へ 帰る（2026-12-07）
+        {
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA, N = D.N;
+                out.big = N === 144 && st.ter.length === 144 * 144 && c.x === 72 && D.B.core.name === '旗';
+                st.t = 10; st.mons = []; st.spawnQ = []; st.ppl.forEach(q => { C.order(q, null); q.inv = {}; q.hp = C.maxHp(q); q.eq.weapon = null; q.job = null; q.path = null; });
+                while (st.ppl.length < 3) C.addPerson(c.x + 0.5, c.y + 1.5);
+                const at = C.fitSpot([['house', 0, 0]]); C.place('house', at[0], at[1]); const hs = st.blds[st.blds.length - 1]; hs.done = true; hs.hp = hs.maxHp; C.rebuildOcc();
+                const [a, b, g] = st.ppl, ab = C.assignBeds; C.assignBeds = () => {}; st.ppl.forEach(q => { q.bed = 0; }); a.bed = hs.id; // 寝床の 数は 気にしない g.eq.weapon = 'wsword'; g.fight = 'near';
+                st.t = D.DAY - 0.05; C.step(0.2); out.night = C.isNight(); st.spawnQ = []; st.mons = [];
+                for (let i = 0; i < 300 && !(a.sleeping && C.safe(a)); i++) C.step(0.2);
+                out.home = a.sleeping && C.safe(a) && a.shelter;
+                for (let i = 0; i < 150; i++) C.step(0.2);
+                out.stay = a.sleeping && a.hp >= C.maxHp(a);
+                out.camp = Math.max(Math.abs(Math.floor(b.x) - c.x), Math.abs(Math.floor(b.y) - c.y)) <= 2 && !b.sleeping && (!b.job || b.job.k === 'camp');
+                out.guard = Math.max(Math.abs(Math.floor(g.x) - c.x), Math.abs(Math.floor(g.y) - c.y)) <= 3 && (!g.job || (g.job.k === 'camp' && g.job.arm));
+                const tg = C.monTargets(); out.targets = tg.includes(hs.y * N + hs.x) && tg.includes(Math.floor(b.y) * N + Math.floor(b.x)) && !tg.includes(Math.floor(a.y) * N + Math.floor(a.x)) || (Math.floor(a.y) * N + Math.floor(a.x) === hs.y * N + hs.x);
+                const m = { id: 901, k: 'slime', x: b.x + 6, y: b.y, hp: 999, maxHp: 999, cd: 0, anim: 0 }; st.mons = [m]; C.flow();
+                const dd = () => Math.min(Math.hypot(m.x - b.x, m.y - b.y), Math.hypot(m.x - g.x, m.y - g.y)), d0 = dd(); for (let i = 0; i < 40; i++) C.monster(m, 0.05); out.hunt = dd() < d0 - 0.5 || (out.hd = [d0, dd(), m.x, m.y, b.x, b.y]) && false;
+                st.mons = []; st.t = D.DAY + D.NIGHT - 0.05; C.step(0.2); out.dawn = !C.isNight() && !a.sleeping && !a.shelter;
+                st.ppl.forEach(q => { q.down = true; }); C.update(0.1); out.over = st.over && /みんな たおれた/.test(C.el.dialog.textContent);
+                C.assignBeds = ab; C.el.dialog.hidden = true; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🛡 いなむ～: マップ 144・旗・夜は 家の 寝床の 人は 家で 朝まで 寝る・ない人は 旗に 集まる・👾は 外の 人と 家を ねらう・みんな たおれたら 終わり ' + r);
         }
         // 🏕 いなむ～: 製造の材料が たりないと、人が自分で とりに行く・作るもの（布 など）は 作る順番に 自分で入れる（2026-12-05）
         {
@@ -1107,7 +1131,7 @@ module.exports = async function browserTest() {
                 C.stores().forEach(b => { b.inv = {}; }); c.inv = { wood: 25, stone: 25, fiber: 20, coal: 5 };
                 const p = st.ppl[0], q2 = st.ppl[1]; out.lv0 = C.iqLv(p) === 0;
                 // 指示を見て 学ぶ: 石炭の岩を とらせる
-                const coal = [...st.obj.keys()].filter(i => st.obj[i] === 8).sort((a, b) => Math.hypot(a % 96 - c.x, (a / 96 | 0) - c.y) - Math.hypot(b % 96 - c.x, (b / 96 | 0) - c.y))[0];
+                const coal = [...st.obj.keys()].filter(i => st.obj[i] === 8).sort((a, b) => Math.hypot(a % Colony.DATA.N - c.x, (a / Colony.DATA.N | 0) - c.y) - Math.hypot(b % Colony.DATA.N - c.x, (b / Colony.DATA.N | 0) - c.y))[0];
                 for (let i = 0; i < 4; i++) C.order(p, { k: 'gather', i: coal }); C.order(p, null);
                 const k = C.sit(); out.learn = (st.brain.acts[k] || {})['g:coal'] === 4 && C.iqLv(p) >= 1 && st.iq >= 8;
                 // 指示が なくても 学んだことを する（Lv0 の人は しない）
@@ -1287,9 +1311,9 @@ module.exports = async function browserTest() {
                 st.ppl.forEach(q => { q.hp = C.maxHp(q); C.order(q, null); }); C.step(40); out.tidied = st.tidy.filter(i => st.obj[i] === 6).length === 0;
                 // 🌙 夜でも 聞く・夜になっても 消えない（2026-12-06）
                 st.t = D.DAY + 5; st.mons = []; st.spawnQ = []; st.ask = null; st.prop = null; delete C.brain().trust['sell:fang']; st.askCD = {}; c.inv.fang = 2; C.autoSell(); const nK = st.ask && st.ask.k === 'sell' ? st.ask.key : ''; C.update(0.1); out.nightAsk = C.isNight() && !!nK && !!st.ask && st.ask.key === nK; C.askAns('yes'); st.t = 10;
-                // 🧠 みんなで 1つの 頭の良さ・しつけは コアが こわされても 次の 回へ（2026-12-06）
+                // 🧠 みんなで 1つの 頭の良さ・しつけは みんな たおれても 次の 回へ（2026-12-06）
                 st.iq = 150; const l5 = C.iqLv(st.ppl[0]) === C.iqLv(st.ppl[1]) && C.iqLv() === 5; C.brain().tpl.push({ id: 777, items: [['wall', 0, 0], ['wall', 1, 0]], n: 2, s: 3, bad: [[1, 1]] });
-                C.core().hp = 0; C.update(0.1); const mind = JSON.parse(localStorage.getItem('inamu_colony_mind') || '{}'); C.el.dialog.hidden = true;
+                st.ppl.forEach(q => { q.down = true; }); C.update(0.1); const mind = JSON.parse(localStorage.getItem('inamu_colony_mind') || '{}'); C.el.dialog.hidden = true;
                 C.open(true); C.el.dialog.hidden = true; const st2 = C.st, t2 = (st2.brain.tpl || []).find(q => q.id === 777);
                 out.carry = l5 && mind.iq === 150 && st2 !== st && st2.iq === 150 && C.iqLv() === 5 && !!t2 && !t2.bad && st2.brain.trust['tidy:6'] === 'ok' && st2.ppl.length === 2 && Account.snapshot().hasOwnProperty('inamu_colony_mind');
                 C.dawn(); out.shareGain = st2.iq > 150; localStorage.removeItem('inamu_colony_mind');
