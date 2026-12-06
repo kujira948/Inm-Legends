@@ -553,7 +553,7 @@ module.exports = async function browserTest() {
         }
         {   // 🏕 いなむ～（作り直し）: しまう上限・となりに立てないと出し入れできない・人が運んで建てる/作る/研究・採掘力・残骸・指示・装備・寝るのは指示だけ・グレードアップ
             const r = await A(`(() => { try {
-                const C = Colony; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
+                const C = Colony; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}; C.ASK = true; // 聞かずに かたづける・売ると この テストの 形が かわるので、ここは 前の しくみ（聞く）で
                 out.start = st.ppl.length === 2 && C.dims(c).join() === '1,1' && C.used(c) === 60 && B_cap(c) === 100 && st.ppl.every(p => p.eq.weapon === 'wsword' && p.eq.axe === 'waxe' && p.eq.pick === 'wpick');
                 function B_cap(b) { return Colony.DATA.B[b.type].cap; }
                 // 置いただけでは材料は減らない → 人がコアから運んで建てる
@@ -582,7 +582,7 @@ module.exports = async function browserTest() {
                 const co = st.coin; c.inv.stone = (c.inv.stone || 0) + 5; out.sell = C.sell('stone', 5) === 10 && st.coin === co + 10;
                 C.save(); const d = st.day; C.st = null; out.load = C.load() && C.st.day === d;
                 C.core().hp = 0; C.update(0.1); out.over = C.st.over && !Colony.hasSave() && !C.el.dialog.hidden;
-                C.el.dialog.hidden = true; C.close();
+                C.el.dialog.hidden = true; C.ASK = false; C.close();
                 out.hub = !!document.querySelector('.hub-item[data-id="colony"]') && Meta.list('colony').length >= 20;
                 return JSON.stringify(out);
             } catch (e) { return 'ERR ' + e.stack; } })()`);
@@ -1006,6 +1006,7 @@ module.exports = async function browserTest() {
         // 🏕 いなむ～: しまう場所がいっぱい → 止まらずにほかの仕事を手伝う・本当にやることがない → 時間を止めて大きく知らせる（2026-12-05 その6）
         {
             const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
+                C.ASK = true; // 聞かずに かたづける・売ると この テストの 形が かわるので、ここは 前の しくみ（聞く）で
                 st.t = 10; st.piles = []; st.ppl.forEach(q => { q.role = 'gather'; q.pri = { gather: 1 }; C.order(q, null); q.inv = {}; q.hp = C.maxHp(q); });
                 const fill = () => { c.inv = { stone: Colony.DATA.B.core.cap }; }; fill(); out.full = C.storeFull();
                 const p = st.ppl[0]; p.inv = { wood: 3 }; out.place = C.place('box', c.x + 2, c.y) === ''; const box = st.blds.find(b => b.type === 'box');
@@ -1018,7 +1019,7 @@ module.exports = async function browserTest() {
                 c.inv = {}; C.step(0.3); out.reset = !C._fullStop; fill(); st.ppl.forEach(q => { C.order(q, null); q.inv = {}; }); C.step(4); out.again = C.speed === 0 && !C.el.dialog.hidden;
                 btn('売りに行く').click(); out.sell = C.tab === 'store' && C.speed === 2 && C.el.dialog.hidden;
                 C.dialog('x', '', [['ok', () => {}]]); out.plain = !C.el.dbody.classList.contains('cl-stop'); C.el.dialog.hidden = true;
-                C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                C.ASK = false; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             const o = /^\{/.test(r) ? JSON.parse(r) : {};
             ok(o.full && o.place && o.help, '🏕 いなむ～: しまう場所がいっぱいでとれない人は、止まらずにほかの仕事を手伝う（持っているものを建てる場所へ運ぶ など） ' + r);
@@ -1142,7 +1143,7 @@ module.exports = async function browserTest() {
                 // 2026-12-06「人に 建築を できないように」: 自分で 建てるのは やめた → しつけの 画面に 形の 一覧・設計図・建てて いい？ は 出ない・ふだんは autoBuild を よばない
                 st.prop = { q: bq.id, x: 40, y: 40, by: p.id, age: 0 }; C._pk = ''; C.renderPanel(); out.noTpl = !document.querySelector('#cl-panel .cl-tpl') && !document.querySelector('#cl-panel [data-bp]') && !document.querySelector('#cl-panel .cl-prop') && !/設計図/.test(document.getElementById('cl-panel').textContent);
                 C.update(0.1); out.noProp = !st.prop; C._abT = 0; const nb3 = st.blds.length; for (let i = 0; i < 20; i++) C.update(0.7); out.noSelf = !st.prop && !st.blds.slice(nb3).some(b => b.ai);
-                document.querySelector('#cl-panel [data-ask="0"]').click(); out.askOff = st.brain.ask === false; document.querySelector('#cl-panel [data-ask="1"]').click();
+                out.askOff = !document.querySelector('#cl-panel [data-ask]') && !document.querySelector('#cl-panel .cl-trust'); // 2026-12-06 して いい？は 消した
                 out.tab = !!document.querySelector('#cl-bar [data-t="brain"]') && !!document.querySelector('#cl-panel .cl-iqcan');
                 q0.s = 0; C.tplScore(q0.id, -1, 'test'); out.forget = !st.brain.tpl.includes(q0) && st.brain.tpl.includes(bq);
                 bq.ok = true; C.tplScore(bq.id, -5, 'test'); out.bpKeep = st.brain.tpl.includes(bq) && bq.ok === false && bq.s === 0;
@@ -1187,7 +1188,7 @@ module.exports = async function browserTest() {
         // 🧰 いなむ～（2026-12-06「人が一応すべてできるように・木は要らないのにずっと木を取って・グレードアップや建築をしてくれない」）
         {
             const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
-                st.t = 10; st.mons = []; st.spawnQ = []; st.piles = []; st.brain = null; st.blds.filter(b => b.type !== 'core').forEach(b => C.remove(b)); st.piles = [];
+                C.ASK = true; st.t = 10; st.mons = []; st.spawnQ = []; st.piles = []; st.brain = null; st.blds.filter(b => b.type !== 'core').forEach(b => C.remove(b)); st.piles = [];
                 st.ppl.forEach(q => { C.order(q, null); q.inv = {}; q.role = 'gather'; q.pri = { gather: 1 }; q.job = null; q.path = null; q.hp = C.maxHp(q); });
                 C.stores().forEach(b => { b.inv = {}; }); c.inv = { wood: 60, fiber: 30, stone: 10 }; const p = st.ppl[0];
                 // いらないものは とらない（木も 繊維も たりている・しまう場所が いっぱい）
@@ -1221,7 +1222,7 @@ module.exports = async function browserTest() {
                 out.never = askF && C.brain().trust['sell:fang'] === 'no' && C.autoSell() === null && !st.ask && c.inv.fang === 3;
                 delete C.brain().trust['sell:fang']; C.autoSell(); C.askAns('no'); out.nope = !st.ask && C.autoSell() === null && !st.ask && st.askCD['sell:fang'] > 0;
                 C.brain().ask = true; c.inv = {};
-                C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                C.ASK = false; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: いらない 材料は とらない・だれの 役わりにも ない 仕事は みんなが する・手が いっぱいでも 建てる 材料を 運ぶ・武器や 防具を 自分で 作る ' + r);
         }
@@ -1237,7 +1238,10 @@ module.exports = async function browserTest() {
                 w.got = Object.assign({}, D.B.wall.cost); bd.got = Object.assign({}, D.B.bed.cost); j = C.jobOf('build', p); out.build = !!j && j.b === bd.id;
                 st.blds = st.blds.filter(b => b !== bd); C.rebuildOcc(); st.t = D.DAY * 0.7; j = C.jobOf('build', p);
                 out.late = C.bPri(w) === 3 && C.bPri(tc) === 2 && !!j && j.b === w.id;
-                // 👥 多く やとえる（2026-12-06）: やとう 値段の ふえ方を ひくく・人が 多いと かんたんな 絵・はなす 計算は となりの マスだけ
+                // 🙋 して いい？は 消した（2026-12-06）: 聞かずに 売る・やとう・休む・かたづける
+                st.ask = null; c.inv = Object.assign(c.inv || {}, { gel: 6 }); st.sellQ = []; C.autoSell(); out.sellNoAsk = !st.ask && (st.sellQ || []).length > 0;
+                const rp = st.ppl[0]; rp.restOK = false; out.restNoAsk = C.restOk(rp) === true && !st.ask;
+                                // 👥 多く やとえる（2026-12-06）: やとう 値段の ふえ方を ひくく・人が 多いと かんたんな 絵・はなす 計算は となりの マスだけ
                 const h0 = st.hires; st.hires = 19; out.cheap = C.hireCost() < 250; st.hires = h0;
                 for (let i = 0; i < 40; i++) { st.coin = 1e9; C.hire(); } st.ppl.forEach(q => { q.x = c.x + 0.5 + (q.id % 7) * 0.3; q.y = c.y + 1.5 + (q.id % 5) * 0.3; }); C.cam.x = c.x; C.cam.y = c.y; C.draw(); out.lite = C._lite === true;
                 const A = st.ppl[0], Bq = st.ppl[1]; A.path = null; Bq.path = null; A.x = Bq.x = c.x + 3.5; A.y = Bq.y = c.y + 3.5; for (let i = 0; i < 30; i++) C.separate(0.016); out.sep = Math.hypot(A.x - Bq.x, A.y - Bq.y) > 0.2;
@@ -1248,7 +1252,7 @@ module.exports = async function browserTest() {
         // 🏕 いなむ～（2026-12-06 その2）: 木や 岩の 上に おける・研究まちの 予定地・🌱 苗・ドラッグで 一気に・🙋 やとう・休む・かたづける
         {
             const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA, N = D.N;
-                st.t = 10; st.mons = []; st.spawnQ = []; st.piles = []; st.ask = null; st.prop = null; st.askCD = {}; C.brain().trust = {}; C.brain().ask = false;
+                C.ASK = true; st.t = 10; st.mons = []; st.spawnQ = []; st.piles = []; st.ask = null; st.prop = null; st.askCD = {}; C.brain().trust = {}; C.brain().ask = false;
                 st.ppl.forEach(q => { C.order(q, null); q.down = false; q.sleeping = false; q.hp = C.maxHp(q); });
                 // 🪓 木の 上に おく → 人が 木を とってから 建てる（🌱 苗が 落ちる）
                 let ti = -1; for (let rr = 3; rr < 30 && ti < 0; rr++) for (let dx = -rr; dx <= rr && ti < 0; dx++) for (const dy of [-rr, rr]) { const x = c.x + dx, y = c.y + dy, i = y * N + x; if (x >= 0 && y >= 0 && x < N && y < N && st.obj[i] === 1 && !C.occ[i]) { ti = i; break; } }
@@ -1289,7 +1293,7 @@ module.exports = async function browserTest() {
                 C.open(true); C.el.dialog.hidden = true; const st2 = C.st, t2 = (st2.brain.tpl || []).find(q => q.id === 777);
                 out.carry = l5 && mind.iq === 150 && st2 !== st && st2.iq === 150 && C.iqLv() === 5 && !!t2 && !t2.bad && st2.brain.trust['tidy:6'] === 'ok' && st2.ppl.length === 2 && Account.snapshot().hasOwnProperty('inamu_colony_mind');
                 C.dawn(); out.shareGain = st2.iq > 150; localStorage.removeItem('inamu_colony_mind');
-                C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                C.ASK = false; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 木の上にも おける（人が どける）・研究まちの 予定地・🌱 苗を 植えると 木・ドラッグで 一気に・やとう／休む／かたづける 前に 聞く ' + r);
         }

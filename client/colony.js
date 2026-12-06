@@ -633,7 +633,7 @@
             st.ppl.forEach(p => { if (p.bed && cnt[p.bed] && (used[p.bed] || 0) < cnt[p.bed]) used[p.bed] = (used[p.bed] || 0) + 1; else p.bed = 0; });
             st.ppl.forEach(p => { if (p.bed) return; const id = Object.keys(cnt).map(Number).find(s => (used[s] || 0) < cnt[s]); if (id) { p.bed = id; used[id] = (used[id] || 0) + 1; } });
         },
-        hireCost() { return Math.round(40 * Math.pow(1.08, this.st.hires)); }, // 2026-12-06「人の動きを 見るのが すき → 多く やとえるように」1.4倍 → 1.08倍（10人目 1157 → 86・20人目 → 186・40人目 → 869）
+        hireCost(h) { return Math.round(40 * Math.pow(1.08, h == null ? this.st.hires : h)); }, // 2026-12-06「人の動きを 見るのが すき → 多く やとえるように」1.4倍 → 1.08倍（10人目 1157 → 86・20人目 → 186・40人目 → 869）
         hire() {
             const st = this.st, c = this.hireCost(); if (st.coin < c) { snd('error'); return false; }
             st.coin -= c; st.hires++; st.stats.hired++;
@@ -753,7 +753,10 @@
         // 🙋 してもいい？（2026-12-06「人が勝手に何かをするときは確認を取って」）: ✅ いい・❌ だめ・♾ これからは 聞かずに いい・🚫 もう しない
         //   st.brain.trust = { 'gear:ssword': 'ok' | 'no', 'sell:gel': … }・st.ask = { k, key, text, by, age, data }（1つずつ）・❌ は しばらく 聞かない（st.askCD）
         //   返り: true する / false しない / 'ask' 聞いている
+        //   2026-12-06「して いい？は 消して」: ASK = false のときは 聞かずに する（売る・やとう・装備を 作る・休む・かたづける）。聞く しくみは のこす（テストは ASK = true）
+        ASK: false,
         allow(k, key, text, data, role, whoP) {
+            if (!this.ASK) return true;
             const st = this.st, Bn = this.brain(), tr = (Bn.trust || (Bn.trust = {}))[key];
             if (tr === 'no' || ((st.askCD || {})[key] > 0)) return false;
             if (tr === 'ok' || Bn.ask === false) return true;
@@ -775,7 +778,7 @@
         autoHire() {
             const st = this.st; if (!st || st.over) return null; // 🌙 夜でも 聞く（2026-12-06）
             const free = this.bedSlots().length - st.ppl.length; if (free <= 0) return null;
-            let n = 0, cost = 0, h = st.hires; while (n < Math.min(2, free)) { const c = Math.round(40 * Math.pow(1.4, h)); if (st.coin < cost + c) break; cost += c; h++; n++; }
+            let n = 0, cost = 0, h = st.hires; while (n < Math.min(2, free)) { const c = this.hireCost(h); if (st.coin < cost + c) break; cost += c; h++; n++; }
             if (!n) return null;
             const a = this.allow('hire', 'hire', `人を ${n}人 やとって いい？ 💰${cost}`, { n }, 'auto');
             if (a === true) { this.doHire(n); return n; } return null;
@@ -2562,12 +2565,12 @@
                 if (SELF_BUILD && st.prop) { const q = this.tplOf(st.prop.q), who = st.ppl.find(p => p.id === st.prop.by); if (q) {
                     const box = mk('div', 'cl-prop'); box.append(mk('b', '', `🧠 ${who ? who.name : ''}「${this.tplName(q)}を ここに 建てて いい？」`));
                     const y = mk('button', 'cl-yes', '✅ いい'), n = mk('button', 'cl-no', '❌ だめ'), al = mk('button', 'cl-yes', '♾ 聞かずに いい'), nv = mk('button', 'cl-no', '🚫 もう しない'); y.onclick = () => this.propAns(true); n.onclick = () => this.propAns(false); al.onclick = () => this.propAns('always'); nv.onclick = () => this.propAns('never'); box.append(y, n, al, nv); P.appendChild(box); } }
-                if (st.ask) { const who = st.ppl.find(p => p.id === st.ask.by), box = mk('div', 'cl-prop'); box.dataset.ask = st.ask.key; box.append(mk('b', '', `🙋 ${who ? who.name : ''}「${st.ask.text}」`)); this.askBtns(box, ''); P.appendChild(box); }
-                { const row = mk('div', 'cl-tplb cl-ask'); row.appendChild(mk('span', 'cl-note', 'する前に')); [[true, '聞く'], [false, '聞かない']].forEach(([v, n]) => { const b = mk('button', (Bn.ask !== false) === v ? 'on' : '', n); b.dataset.ask = v ? '1' : '0'; b.onclick = () => { Bn.ask = v; this._pk = ''; this.renderPanel(); }; row.appendChild(b); }); P.appendChild(row); }
+                if (this.ASK && st.ask) { const who = st.ppl.find(p => p.id === st.ask.by), box = mk('div', 'cl-prop'); box.dataset.ask = st.ask.key; box.append(mk('b', '', `🙋 ${who ? who.name : ''}「${st.ask.text}」`)); this.askBtns(box, ''); P.appendChild(box); }
+                if (this.ASK) { const row = mk('div', 'cl-tplb cl-ask'); row.appendChild(mk('span', 'cl-note', 'する前に')); [[true, '聞く'], [false, '聞かない']].forEach(([v, n]) => { const b = mk('button', (Bn.ask !== false) === v ? 'on' : '', n); b.dataset.ask = v ? '1' : '0'; b.onclick = () => { Bn.ask = v; this._pk = ''; this.renderPanel(); }; row.appendChild(b); }); P.appendChild(row); }
                 if (SELF_BUILD) { const bp = mk('button', 'cl-hire cl-bpbtn' + (this.tool === 'bp' ? ' on' : ''), this.tool === 'bp' ? '📐 地図で 建物を ドラッグで 囲む・押すと やめる' : '📐 この形を設計図に'); bp.dataset.bp = '1'; bp.onclick = () => { this.setTool(this.tool === 'bp' ? null : 'bp'); this._pk = ''; this.renderPanel(); }; P.appendChild(bp); }
                 if (SELF_BUILD) P.appendChild(mk('div', 'cl-note', smart.length ? `🧠 ${smart.map(p => p.name).slice(0, 3).join('・')}が 形を 見て 自分で 建てる` : '🧠 頭の良さ Lv3 の人が いると、ここの 形を 自分で 建てる'));
                 if (SELF_BUILD) P.appendChild(mk('div', 'cl-note', 'ひとつずつ 建てても、近くに まとめて 建てても 形を おぼえる。ひとつの 形は いるときだけ 建てる。✅ や 夜を こえると 👍、❌ や すぐ こわすと 👎。0より 下は わすれる'));
-                { const keys = Object.keys(Bn.trust || {}); if (keys.length) { P.appendChild(mk('div', 'cl-sub', '🙋 きめたこと'));
+                { const keys = this.ASK ? Object.keys(Bn.trust || {}) : []; if (keys.length) { P.appendChild(mk('div', 'cl-sub', '🙋 きめたこと'));
                     keys.forEach(key => { const row = mk('div', 'cl-tplb cl-trust'); row.dataset.trust = key; row.appendChild(mk('span', 'cl-note', this.trustName(key)));
                         [['ok', '♾ 聞かずに する'], ['no', '🚫 しない']].forEach(([v, n]) => { const b = mk('button', Bn.trust[key] === v ? 'on' : '', n); b.onclick = () => { Bn.trust[key] = v; this._pk = ''; this.renderPanel(); }; row.appendChild(b); });
                         const del = mk('button', 'cl-forget', '🗑'); del.title = 'また 聞く'; del.onclick = () => { delete Bn.trust[key]; this._pk = ''; this.renderPanel(); }; row.appendChild(del); P.appendChild(row); }); } }
@@ -2735,7 +2738,7 @@
                 '⚔ 敵を押すと 1人ずつ 向かう。長押しで 全員。🌑 暗いところの敵は 見えない。',
                 '🔧 製造の材料が たりないと、人が 自分で とりに行く。板や布は 自分で 作る順番に入れる。ふだんの材料も すくないときは 採取を 先にする。',
                 '🧠 人は 指示や 建てた形を 見て 学ぶ。かしこくなると 指示が なくても 動いて、自分で 建てる。',
-                '🧠「しつけ」: 自分で 作る・売る・やとう 前に「して いい？」と 聞く。✅ いい・❌ だめ・♾ 聞かずに いい・🚫 もう しない。',
+                '🧠「しつけ」: みんなの 頭の良さ。上がると できることが ふえて 仕事も はやく なる。売る・やとう・装備を 作る・休む・かたづけるは 人が 自分で 決めて する。',
                 '🛏「休憩」はいつでもできる。寝床があれば早く、なければその場でゆっくりHPが回復し、満タンで仕事にもどる（休んでいる間は無防備・家の中の寝床なら安全）。',
                 '🩹 「👥 人」で「自動で休憩」をえらぶと、体力が へった人が自分で満タンまで休む。',
                 '💰「倉庫・売る」でアイテムを売って、人を雇おう（雇うほど高い）。',
