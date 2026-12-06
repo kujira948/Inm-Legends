@@ -771,7 +771,7 @@
             snd('wave', { gap: 0 });
             this.last = performance.now();
             cancelAnimationFrame(this.raf);
-            const loop = now => { this.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; if (!this.st) return; if (this.isMirror()) this.mirrorTick(dt); else if (!this.st.paused) for (let i = 0; i < this.speed; i++) this.update(dt); this.draw(dt); if (this.net) this.netLoop(now); };
+            const loop = now => { this.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; if (!this.st) return; if (this.isMirror()) this.mirrorTick(dt); else if (!this.st.paused) for (let i = 0; i < this.speed; i++) this.update(dt); if (!window.Gfx || Gfx.drawNow(this)) this.draw(dt); if (this.net) this.netLoop(now); }; // ⚡ 画質 低は 絵を 1秒に 30回
             this.raf = requestAnimationFrame(loop);
         },
         togglePause() { if (!this.st) return; this.st.paused = !this.st.paused; this.el.root.querySelector('#td-btn-pause').textContent = this.st.paused ? '▶' : '⏸'; this.say(this.st.paused ? '⏸ 一時停止中（もう一度押すと再開）' : ''); },
@@ -814,8 +814,8 @@
             this.el.skills.querySelectorAll('.td-skill').forEach(b => {
                 const sk = SKILLS.find(s => s.id === b.dataset.id), left = st.skillCd[sk.id];
                 b.classList.toggle('cool', left > 0); b.classList.toggle('aim', st.aiming === sk.id);
-                b.querySelector('.td-skill-cd').style.height = (left > 0 ? left / (sk.cd * st.cdMul) * 100 : 0) + '%';
-                b.querySelector('.td-skill-name').textContent = left > 0 ? `${Math.ceil(left)}秒` : sk.name;
+                const hh = (left > 0 ? Math.round(left / (sk.cd * st.cdMul) * 200) / 2 : 0) + '%', cd = b.querySelector('.td-skill-cd'); if (cd.style.height !== hh) cd.style.height = hh;
+                const nm = b.querySelector('.td-skill-name'), tx = left > 0 ? `${Math.ceil(left)}秒` : sk.name; if (nm.textContent !== tx) nm.textContent = tx;
             });
         },
         useSkill(sk) {
@@ -1116,7 +1116,7 @@
                 st.towers.splice(st.towers.indexOf(tw), 1); this.float(cx, cy - 0.5, '💥 こわされた！', '#ff6b81');
                 if (st.sel === tw) st.sel = null;
             }
-            tw.hitT = 0.3; if (this.el && this.el.panel) this.renderPanel();
+            tw.hitT = 0.3; if (this.el && this.el.panel && this.st.sel === tw) this.renderPanel();
         },
         hit(e, dmg, sp, t) {
             if (e.ghostT > 0) return; // 👻 透明の間は攻撃を受けない
@@ -1215,8 +1215,11 @@
         },
         renderPanel() {
             const st = this.st, P = this.el.panel;
-            P.innerHTML = '';
             const t = st && st.sel;
+            // ⚡ 2026-12-06 軽く: 中身が 前と 同じなら 作りなおさない（当たるたび・3フレームごとに 全部 作りなおしていた）
+            const key = t ? [t.x, t.y, t.lv, t.spec.name, t.spec.ulv, Math.ceil(t.hp || 0), t.maxHp, t.spent, t.o || 0, !!st.pm, st.me].join() : '-';
+            if (key === this._panelKey && P.childNodes.length) return; this._panelKey = key;
+            P.innerHTML = '';
             if (!t) { const h = document.createElement('span'); h.className = 'td-hint'; h.textContent = '塔をタップで、合成・売る'; P.appendChild(h); return; }
             const sp = t.spec;
             const info = document.createElement('div'); info.className = 'td-info';
@@ -1369,7 +1372,8 @@
             if (st.paused) { x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; x.font = `bold ${cs * 0.8}px "DotGothic16", sans-serif`; x.fillText('⏸ 一時停止', c.width / 2, c.height / 2); }
             x.restore();
             const next = !st.waveActive && st.wave > 0 ? `（次まで ${Math.ceil(st.auto)}秒）` : '';
-            this.el.hud.textContent = `🏰 ウェーブ ${st.wave}${next}　❤ ${Math.max(0, st.lives)}/${st.maxLives}　💧 ${Math.floor(st.mana)}`;
+            const hudT = `🏰 ウェーブ ${st.wave}${next}　❤ ${Math.max(0, st.lives)}/${st.maxLives}　💧 ${Math.floor(st.mana)}`;
+            if (this._hudT !== hudT || !this.el.hud.childNodes.length) { this._hudT = hudT; this.el.hud.textContent = hudT; } // ⚡ 2026-12-06: 変わったときだけ（毎フレーム 書きなおすと 絵文字の 絵を 作りなおして 重い）
             if (this.net && this._t % 15 === 0) this.renderNet();
             if ((this._t = (this._t || 0) + 1) % 10 === 0) { this.renderBar(); this.renderSkills(); if (st.sel && st.sel.spec.kind === 'block') this.renderPanel(); }
         }

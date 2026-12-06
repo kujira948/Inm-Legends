@@ -37,7 +37,9 @@
         fx() { return this.lv === 'high' ? 1 : this.lv === 'mid' ? 0.6 : 0.3; },
         low() { return this.lv === 'low'; },
         // 粒を出すか（量を fx() の割合にへらす）
-        keep() { return this.lv === 'high' || Math.random() < this.fx(); }
+        keep() { return this.lv === 'high' || Math.random() < this.fx(); },
+        // ⚡ 低: 絵は 2回に 1回だけ 描く（1秒に 30回）。動きは いつもどおり。o: 世界ごとの 数える 所
+        drawNow(o) { if (this.lv !== 'low') return true; o._gfxF = !o._gfxF; return o._gfxF; }
     };
     window.Gfx = Gfx;
     Gfx.load();

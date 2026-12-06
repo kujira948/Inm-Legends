@@ -3389,3 +3389,13 @@ x-ic.ic-raw { filter: saturate(0.5) brightness(0.96); font-style: normal; }
 /* 🖥 画質（2026-12-06・gfx.js）: 中は ぼかしをやめる・低は 影も やめる */
 body.gfx-mid *, body.gfx-low * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 body.gfx-low *, body.gfx-low *::before, body.gfx-low *::after { box-shadow: none !important; }
+body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { animation-iteration-count: 1 !important; } /* ⚡ 低: ずっと 動く 飾りは 1回だけ */
+
+/* 🧠 いま できること（いなむ～ しつけ） */
+.cl-iqcan { display: grid; gap: 3px; margin: 4px 0 8px; }
+.cl-iqrow { display: grid; grid-template-columns: 22px 42px 1fr; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 8px; background: #1a2238; color: #7f8aa6; font-size: 0.8rem; }
+.cl-iqrow.on { background: #1f3326; color: #d8f5dc; }
+.cl-iqrow b { font-weight: normal; text-align: center; }
+.cl-iqrow span { font-weight: bold; color: #ffd94a; }
+.cl-iqrow:not(.on) span { color: #7f8aa6; }
+.cl-iqrow i { font-style: normal; }

@@ -21,9 +21,12 @@
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const lerp = (a, b, k) => a + (b - a) * k;
     const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-    const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-    const mix = (a, b, k) => { const A = hex(a), B = hex(b); return `rgb(${Math.round(lerp(A[0], B[0], k))},${Math.round(lerp(A[1], B[1], k))},${Math.round(lerp(A[2], B[2], k))})`; };
-    const rgba = (h, a) => { const A = hex(h); return `rgba(${A[0]},${A[1]},${A[2]},${a})`; };
+    // ⚡ 2026-12-06 軽く: 色の 文字は おぼえておく（毎フレーム 同じ 色を 作りなおさない）
+    const HEXC = new Map(), COLC = new Map();
+    const hex = h => { let v = HEXC.get(h); if (!v) { v = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; HEXC.set(h, v); } return v; };
+    const memo = (key, make) => { let v = COLC.get(key); if (v === undefined) { if (COLC.size > 3000) COLC.clear(); v = make(); COLC.set(key, v); } return v; };
+    const mix = (a, b, k) => memo(a + b + (Math.round(k * 1000) / 1000), () => { const A = hex(a), B = hex(b); return `rgb(${Math.round(lerp(A[0], B[0], k))},${Math.round(lerp(A[1], B[1], k))},${Math.round(lerp(A[2], B[2], k))})`; });
+    const rgba = (h, a) => { a = Math.round(a * 1000) / 1000; return memo(h + '/' + a, () => { const A = hex(h); return `rgba(${A[0]},${A[1]},${A[2]},${a})`; }); };
 
     // ---------------- 力（2026-12-05: 宝箱を なくしたので、ふつうは ふえない。テストや これからのために のこす） ----------------
     const PASSIVES = {
@@ -566,7 +569,7 @@
                 const n = dt > 1 / 50 ? 2 : 1;
                 for (let i = 0; i < n; i++) this.update(dt / n);
             }
-            this.draw();
+            if (!window.Gfx || Gfx.drawNow(this)) this.draw(); // ⚡ 画質 低は 1秒に 30回
         },
         // ---------------- うごき ----------------
         update(dt) {
@@ -1917,15 +1920,18 @@
             const A = AREAS[ai], B = this.bgs[ai], g = this.g, t = g.t, top = camY, ceil = GROUND - 470;
             c.globalAlpha = alpha;
             c.setTransform(1, 0, 0, 1, 0, 0);
-            const bgG = c.createLinearGradient(0, 0, 0, H); bgG.addColorStop(0, A.sky[0]); bgG.addColorStop(0.6, A.sky[1]); bgG.addColorStop(1, A.sky[2]);
+            const GC = this._gc && this._gc.c === c ? this._gc : (this._gc = { c }); // ⚡ グラデーションは 場所ごとに おぼえる
+            const bgG = GC['bg' + ai + ':' + H] || (GC['bg' + ai + ':' + H] = (() => { const q = c.createLinearGradient(0, 0, 0, H); q.addColorStop(0, A.sky[0]); q.addColorStop(0.6, A.sky[1]); q.addColorStop(1, A.sky[2]); return q; })());
             c.fillStyle = bgG; c.fillRect(0, 0, W, H);
+            const L0 = cam - 160, R0 = cam + v.w + 160; // ⚡ 見えない ものは 描かない
             c.setTransform(v.s, 0, 0, v.s, (-cam + sx) * v.s, (-camY + sy) * v.s);
             // 光のすじ（天井のすきまから）
-            for (const [x, w, k] of B.shafts) { const X = x + cam * 0.7, sway = Math.sin(t * 0.3 + k * 6) * 10; const gr = c.createLinearGradient(0, ceil, 0, GROUND); gr.addColorStop(0, rgba(A.glow, 0.09)); gr.addColorStop(1, rgba(A.glow, 0)); c.fillStyle = gr; c.beginPath(); c.moveTo(X - w * 0.3, ceil - 40); c.lineTo(X + w * 0.3, ceil - 40); c.lineTo(X + w + 120 + sway, GROUND); c.lineTo(X - w + 120 + sway, GROUND); c.fill(); }
+            const shG = GC['sh' + ai] || (GC['sh' + ai] = (() => { const q = c.createLinearGradient(0, ceil, 0, GROUND); q.addColorStop(0, rgba(A.glow, 0.09)); q.addColorStop(1, rgba(A.glow, 0)); return q; })());
+            for (const [x, w, k] of B.shafts) { const X = x + cam * 0.7; if (X + w + 140 < L0 || X - w > R0) continue; const sway = Math.sin(t * 0.3 + k * 6) * 10; c.fillStyle = shG; c.beginPath(); c.moveTo(X - w * 0.3, ceil - 40); c.lineTo(X + w * 0.3, ceil - 40); c.lineTo(X + w + 120 + sway, GROUND); c.lineTo(X - w + 120 + sway, GROUND); c.fill(); }
             // 遠くの岩・塔・結晶（ゆっくり動く）
             c.fillStyle = A.far;
             for (const [x, h, w, k] of B.far) {
-                const X = x + cam * 0.6;
+                const X = x + cam * 0.6; if (X + w < L0 || X - w > R0) continue;
                 if (A.prop === 'ruin') { c.fillRect(X - w * 0.4, GROUND - 230 - h, w * 0.8, 230 + h); c.beginPath(); c.moveTo(X - w * 0.55, GROUND - 230 - h); c.lineTo(X, GROUND - 270 - h - k * 40); c.lineTo(X + w * 0.55, GROUND - 230 - h); c.fill(); }
                 else if (A.prop === 'crystal') { c.beginPath(); c.moveTo(X - w * 0.5, GROUND); c.lineTo(X - w * 0.3, GROUND - 260 - h); c.lineTo(X, GROUND - 300 - h); c.lineTo(X + w * 0.3, GROUND - 250 - h); c.lineTo(X + w * 0.5, GROUND); c.fill(); }
                 else { c.beginPath(); c.moveTo(X - w, GROUND); c.lineTo(X - w * 0.6, GROUND - 260 - h); c.lineTo(X + w * 0.6, GROUND - 260 - h); c.lineTo(X + w, GROUND); c.fill(); }
@@ -1933,16 +1939,16 @@
             }
             // つらら（先が光る）
             c.fillStyle = A.mid;
-            for (const [x, h, w, k] of B.mid) { const X = x + cam * 0.3; c.beginPath(); c.moveTo(X - w, ceil - 400); c.quadraticCurveTo(X - w * 0.3, ceil + h * 0.5, X, ceil + h); c.quadraticCurveTo(X + w * 0.3, ceil + h * 0.5, X + w, ceil - 400); c.fill(); if (k > 0.55) { c.fillStyle = rgba(A.glow, 0.35 + Math.sin(t * 2 + k * 9) * 0.15); c.beginPath(); c.arc(X, ceil + h + 8 + Math.sin(t + k * 5) * 2, 3, 0, 7); c.fill(); c.fillStyle = A.mid; } }
+            for (const [x, h, w, k] of B.mid) { const X = x + cam * 0.3; if (X + w < L0 || X - w > R0) continue; c.beginPath(); c.moveTo(X - w, ceil - 400); c.quadraticCurveTo(X - w * 0.3, ceil + h * 0.5, X, ceil + h); c.quadraticCurveTo(X + w * 0.3, ceil + h * 0.5, X + w, ceil - 400); c.fill(); if (k > 0.55) { c.fillStyle = rgba(A.glow, 0.35 + Math.sin(t * 2 + k * 9) * 0.15); c.beginPath(); c.arc(X, ceil + h + 8 + Math.sin(t + k * 5) * 2, 3, 0, 7); c.fill(); c.fillStyle = A.mid; } }
             // 天井からたれるもの（根・くさり）
             c.strokeStyle = rgba(A.edge, 0.35); c.lineWidth = 1.5;
             for (const [x, h, k] of B.hang) { if (x < cam - 40 || x > cam + v.w + 40) continue; const sw = Math.sin(t * 1.2 + k * 7) * 4; c.beginPath(); c.moveTo(x, top - 20); c.quadraticCurveTo(x + sw, top + h * 0.5, x + sw * 1.5, top + h); c.stroke(); if (k > 0.5) { c.fillStyle = rgba(A.glow, 0.6); c.beginPath(); c.arc(x + sw * 1.5, top + h + 3, 2.5, 0, 7); c.fill(); } }
             // きり
-            const fog = c.createLinearGradient(0, GROUND - 200, 0, GROUND); fog.addColorStop(0, rgba(A.glow, 0)); fog.addColorStop(1, rgba(A.glow, 0.08));
+            const fog = GC['fog' + ai] || (GC['fog' + ai] = (() => { const q = c.createLinearGradient(0, GROUND - 200, 0, GROUND); q.addColorStop(0, rgba(A.glow, 0)); q.addColorStop(1, rgba(A.glow, 0.08)); return q; })());
             c.fillStyle = fog; c.fillRect(cam - 50, GROUND - 200, v.w + 100, 200);
             // ただよう光（場所の色）
             if (!this.motes) { this.motes = []; for (let i = 0; i < 60; i++) this.motes.push({ x: rnd(0, WORLD_W), y: rnd(GROUND - 450, GROUND), s: rnd(0.5, 2.2), p: rnd(0, 6), up: A.prop === 'ruin' }); }
-            for (const m of this.motes) { if (alpha === 1) m.p += 0.01; const y = A.prop === 'ruin' ? GROUND - ((GROUND - m.y + t * 25 * m.s) % 450) : m.y + Math.sin(m.p) * 10, a = 0.25 + Math.sin(m.p * 2) * 0.2; c.fillStyle = rgba(A.glow, a); c.beginPath(); c.arc(m.x + Math.sin(m.p * 0.7) * 20, y, m.s, 0, 7); c.fill(); }
+            for (const m of this.motes) { if (alpha === 1) m.p += 0.01; if (m.x < L0 || m.x > R0) continue; const y = A.prop === 'ruin' ? GROUND - ((GROUND - m.y + t * 25 * m.s) % 450) : m.y + Math.sin(m.p) * 10, a = 0.25 + Math.sin(m.p * 2) * 0.2; c.fillStyle = rgba(A.glow, a); c.beginPath(); c.arc(m.x + Math.sin(m.p * 0.7) * 20, y, m.s, 0, 7); c.fill(); }
             // 場所のもの（光るきのこ・結晶・こわれた柱とランタン）
             for (const [x, s, k] of B.props) {
                 if (x < cam - 80 || x > cam + v.w + 80) continue;

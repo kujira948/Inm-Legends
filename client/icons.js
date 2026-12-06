@@ -343,15 +343,18 @@
     if (C2D) {
         const fill = C2D.fillText, stroke = C2D.strokeText, measure = C2D.measureText;
         rawFill = fill; rawStroke = stroke;
-        const sizeOf = ctx => { const m = /(\d+(?:\.\d+)?)px/.exec(ctx.font || ''); return m ? +m[1] : 10; };
+        // ⚡ 2026-12-06 軽く: 字の大きさ・文字と絵の 分け方・絵文字の 絵を おぼえておく（毎フレーム 同じ 字を 調べなおさない）
+        const FS = new Map(), SPLIT = new Map(), RAWC = new Map();
+        const sizeOf = ctx => { const f = ctx.font || ''; let v = FS.get(f); if (v === undefined) { const m = /(\d+(?:\.\d+)?)px/.exec(f); v = m ? +m[1] : 10; if (FS.size > 200) FS.clear(); FS.set(f, v); } return v; };
+        const split = s => { let v = SPLIT.get(s); if (v !== undefined) return v; if (!TEST.test(s)) v = null; else { v = []; let last = 0, m; const RE = ALL; RE.lastIndex = 0; while ((m = RE.exec(s))) { if (m.index > last) v.push({ t: s.slice(last, m.index) }); v.push(KNOWN.test(m[0]) ? { e: nameOf(m[0]) } : { t: m[0], raw: true }); last = m.index + m[0].length; } if (last < s.length) v.push({ t: s.slice(last) }); } if (SPLIT.size > 2000) SPLIT.clear(); SPLIT.set(s, v); return v; };
+        // アイコンのない 絵文字: 色を おちつかせた 絵を 1回だけ 作って 貼る（canvas の filter は 重い）
+        const rawPic = (ctx, t, fs) => { const font = ctx.font, key = font + '|' + t; let v = RAWC.get(key); if (v) return v; const k = 2, cv = document.createElement('canvas'), x = cv.getContext('2d'); x.font = font; const w = Math.ceil(measure.call(x, t).width) + 4; cv.width = w * k; cv.height = Math.ceil(fs * 1.5) * k; x.scale(k, k); x.font = font; x.textBaseline = 'alphabetic'; x.filter = 'saturate(0.5) brightness(0.95)'; fill.call(x, t, 2, fs * 1.15); v = { cv, w, h: cv.height / k, base: fs * 1.15 }; if (RAWC.size > 300) RAWC.clear(); RAWC.set(key, v); return v; };
         // 文字と絵に分けて、並べて描く
         function draw(ctx, text, x, y, maxW, isStroke) {
-            const s = String(text);
-            if (!TEST.test(s)) return isStroke ? stroke.apply(ctx, Array.prototype.slice.call(arguments, 1, maxW === undefined ? 4 : 5)) : fill.apply(ctx, Array.prototype.slice.call(arguments, 1, maxW === undefined ? 4 : 5));
+            const s = String(text), sp = split(s);
+            if (!sp) return isStroke ? (maxW === undefined ? stroke.call(ctx, s, x, y) : stroke.call(ctx, s, x, y, maxW)) : (maxW === undefined ? fill.call(ctx, s, x, y) : fill.call(ctx, s, x, y, maxW));
             const fs = sizeOf(ctx), isz = fs * 1.05, gap = fs * 0.06;
-            const parts = []; let last = 0, m; const RE = ALL; RE.lastIndex = 0;
-            while ((m = RE.exec(s))) { if (m.index > last) parts.push({ t: s.slice(last, m.index) }); parts.push(KNOWN.test(m[0]) ? { e: nameOf(m[0]) } : { t: m[0], raw: true }); last = m.index + m[0].length; }
-            if (last < s.length) parts.push({ t: s.slice(last) });
+            const parts = sp.map(p => Object.assign({}, p));
             let total = 0;
             for (const p of parts) { p.w = p.t !== undefined ? measure.call(ctx, p.t).width : isz + gap; total += p.w; }
             const sc = maxW !== undefined && total > maxW && maxW > 0 ? maxW / total : 1;
@@ -365,7 +368,7 @@
             if (sc !== 1) { ctx.translate(x0, 0); ctx.scale(sc, 1); ctx.translate(-x0, 0); }
             let cx = x0;
             for (const p of parts) {
-                if (p.raw) { if (!isStroke) { ctx.save(); ctx.filter = 'saturate(0.5) brightness(0.95)'; fill.call(ctx, p.t, cx, y); ctx.restore(); } }
+                if (p.raw) { if (!isStroke) { const rp = rawPic(ctx, p.t, fs), by = bl === 'top' || bl === 'hanging' ? y + fs * 0.85 : bl === 'middle' ? y + fs * 0.35 : bl === 'bottom' || bl === 'ideographic' ? y - fs * 0.2 : y; ctx.drawImage(rp.cv, cx - 2, by - rp.base, rp.w, rp.h); } }
                 else if (p.t !== undefined) (isStroke ? stroke : fill).call(ctx, p.t, cx, y);
                 else if (!isStroke) {
                     const im = img(p.e);

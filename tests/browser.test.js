@@ -56,7 +56,7 @@ module.exports = async function browserTest() {
             const r = [Gfx.lv === 'high', Gfx.dpr(2) === d0, Gfx.fx() === 1, sel.options.length === 3, getComputedStyle(sec).display !== 'none'];
             sel.value = 'mid'; sel.dispatchEvent(new Event('change'));
             r.push(Gfx.lv === 'mid', localStorage.getItem('inamu_gfx') === 'mid', document.body.classList.contains('gfx-mid'), Math.abs(Gfx.dpr(2) - Math.max(0.75, d0 * 0.75)) < 1e-9, Gfx.fx() === 0.6);
-            Gfx.set('low');
+            Gfx.set('low'); const fo = {}; r.push([Gfx.drawNow(fo), Gfx.drawNow(fo), Gfx.drawNow(fo)].join() === 'true,false,true');
             r.push(document.body.classList.contains('gfx-low'), !document.body.classList.contains('gfx-mid'), sel.value === 'low', Gfx.dpr(2) < d0, Gfx.fx() === 0.3, Graphics.light);
             Gfx.set('high');
             r.push(!/gfx-/.test(document.body.className), Gfx.dpr(2) === d0, !Graphics.light, localStorage.getItem('inamu_gfx') === 'high');
@@ -756,6 +756,10 @@ module.exports = async function browserTest() {
         await A(`BlockGame.close(); TowerDefense.open(); document.getElementById('td-btn-start').click(); 1`);
         await A(`(() => { const T = TowerDefense, st = T.st; st.pick = 'TRI_FIRE'; const r = T.el.canvas.getBoundingClientRect(); T.clickCanvas({ clientX: r.left + 4.5 * r.width / 16, clientY: r.top + 2.5 * r.height / 9 }); st.pick = null; T.nextWave(true); T.speed = 3; })(); 1`); await sleep(2500);
         ok(await A(`TowerDefense.st.towers.length === 1 && TowerDefense.st.wave === 1 && TowerDefense.st.enemies.length + TowerDefense.st.spawnQ.length >= 0`), 'タワーディフェンス: 塔を置いてウェーブが始まる');
+        // ⚡ 軽く（2026-12-06）: 上の 字は 変わったときだけ 書きなおす・塔の 中身が 同じなら 作りなおさない
+        ok(await A(`(() => { const T = TowerDefense, st = T.st, h = T.el.hud; T.draw(); const n0 = h.firstChild; T.draw(); T.draw(); const same = h.firstChild === n0 && h.textContent.includes('ウェーブ');
+            st.sel = st.towers[0]; T.renderPanel(); const p0 = T.el.panel.firstChild; T.renderPanel(); const keep = T.el.panel.firstChild === p0; st.sel.lv++; T.renderPanel(); const redo = T.el.panel.firstChild !== p0; st.sel.lv--; st.sel = null; T.renderPanel();
+            return same && keep && redo; })()`), 'タワーディフェンス: 上の字・塔の中身は 変わったときだけ 書きなおす（軽く）');
         ok(await A(`(() => { const T = TowerDefense; T.toSetup(); T.tab = 'gacha'; const s = T.meta(); s.coins = 2000; T.writeSave(s); const out = T.doPull(10) || T.lastPull; const s2 = T.meta(); return out.length === 10 && out.some(o => o.rar >= 2) && s2.coins === 1100 && s2.deck.length >= 5 && s2.deck.length <= 6 && document.querySelectorAll('.td-gcard').length === 10; })()`), 'キングディフェンス: 10回ガチャ（★★以上1体・デッキは6体まで）');
         ok(await A(`(() => { const T = TowerDefense, s = T.meta(); s.coins = 5000; s.units.TRI_FIRE.shards = 5; T.writeSave(s); T.tab = 'book'; T.bookSel = 'TRI_FIRE'; T.renderSetup(); T.upUnit('TRI_FIRE'); T.buyGup({ id: 'atk', max: 20, base: 120 }); const s2 = T.meta(); T.tab = 'up'; T.renderSetup(); const ups = document.querySelectorAll('.td-gup').length; T.tab = 'stage'; T.renderSetup(); return s2.units.TRI_FIRE.lv === 1 && s2.gups.atk === 1 && ups === 7 && document.querySelectorAll('.td-map').length === 5; })()`), 'キングディフェンス: ユニット強化・全体強化・タブ');
         // 🔥💧🌿 属性・マップの難しさ★・前のマップをクリアすると次が開く（2026-11-29 作り直し）
@@ -1127,6 +1131,8 @@ module.exports = async function browserTest() {
                 const i0 = st.iq || 0; C.dawn(); out.dawn = st.iq > i0; st.iq = 300; out.fast = Math.abs(C.workMul(p) / C.workMul() - 1.21) < 0.001;
                 // 人の画面に 頭の良さ
                 C.sel = { p: p.id }; C.tab = 'sel'; C._pk = ''; C.renderPanel(); out.panel = !!document.querySelector('.cl-iq') && document.querySelector('.cl-iq').textContent.includes('頭の良さ Lv7');
+                C.tab = 'brain'; C._pk = ''; C.renderPanel(); const cr = [...document.querySelectorAll('#cl-panel .cl-iqrow')]; out.can = cr.length === 5 && cr.every(r => r.classList.contains('on')) && cr[4].textContent.includes('+21%'); // 🧠 いま できること（Lv7）
+                st.iq = 30; C._pk = ''; C.renderPanel(); const cr2 = [...document.querySelectorAll('#cl-panel .cl-iqrow')]; out.can2 = cr2.filter(r => r.classList.contains('on')).length === 2 && cr2[1].textContent.includes('🔒'); st.iq = 300; C.tab = null;
                 C.save(); out.save = JSON.parse(localStorage.getItem('inamu_colony')).brain.tpl.length >= 1 && C.load() && C.st.iq === 300;
                 C.sel = null; C.tab = null; C.st.brain = null; C.st.iq = 0;
                 C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
@@ -1235,6 +1241,8 @@ module.exports = async function browserTest() {
                 st.ask = null; let k6 = 0; for (let rr = 2; rr < 12 && k6 < 3; rr++) for (let dx = -rr; dx <= rr && k6 < 3; dx++) { const x = c.x + dx, y = c.y + rr, i = y * N + x; if (!C.occ[i] && !st.obj[i] && st.ter[i] !== 2) { st.obj[i] = 6; k6++; } }
                 C.autoTidy(); out.tidyAsk = !!st.ask && st.ask.key === 'tidy:6' && /切り株を/.test(st.ask.text); C.askAns('always'); out.tidy = st.tidy.length >= 3 && C.brain().trust['tidy:6'] === 'ok' && C.trustName('tidy:6').includes('切り株');
                 st.ppl.forEach(q => { q.hp = C.maxHp(q); C.order(q, null); }); C.step(40); out.tidied = st.tidy.filter(i => st.obj[i] === 6).length === 0;
+                // 🌙 夜でも 聞く・夜になっても 消えない（2026-12-06）
+                st.t = D.DAY + 5; st.mons = []; st.spawnQ = []; st.ask = null; st.prop = null; delete C.brain().trust['sell:fang']; st.askCD = {}; c.inv.fang = 2; C.autoSell(); const nK = st.ask && st.ask.k === 'sell' ? st.ask.key : ''; C.update(0.1); out.nightAsk = C.isNight() && !!nK && !!st.ask && st.ask.key === nK; C.askAns('yes'); st.t = 10;
                 // 🧠 みんなで 1つの 頭の良さ・しつけは コアが こわされても 次の 回へ（2026-12-06）
                 st.iq = 150; const l5 = C.iqLv(st.ppl[0]) === C.iqLv(st.ppl[1]) && C.iqLv() === 5; C.brain().tpl.push({ id: 777, items: [['wall', 0, 0], ['wall', 1, 0]], n: 2, s: 3, bad: [[1, 1]] });
                 C.core().hp = 0; C.update(0.1); const mind = JSON.parse(localStorage.getItem('inamu_colony_mind') || '{}'); C.el.dialog.hidden = true;

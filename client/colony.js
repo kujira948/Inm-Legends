@@ -742,7 +742,7 @@
             return best;
         },
         autoSell() {
-            const st = this.st; if (!st || st.over || this.isNight()) return null;
+            const st = this.st; if (!st || st.over) return null; // 🌙 夜でも 聞く（2026-12-06）
             const c = this.sellCand(); if (!c) return null;
             const D = I[c.item], a = this.allow('sell', 'sell:' + c.item, `${D.ic}${D.n} ×${c.n}を 売って いい？ 💰+${c.n * this.sellPrice(c.item)}`, { item: c.item, n: c.n }, 'haul');
             if (a === true) { this.doSell(c.item, c.n); return c.item; }
@@ -772,7 +772,7 @@
         },
         // 👥 人を やとう（ねどこが あいていて お金が あるとき・2人まで）
         autoHire() {
-            const st = this.st; if (!st || st.over || this.isNight()) return null;
+            const st = this.st; if (!st || st.over) return null; // 🌙 夜でも 聞く（2026-12-06）
             const free = this.bedSlots().length - st.ppl.length; if (free <= 0) return null;
             let n = 0, cost = 0, h = st.hires; while (n < Math.min(2, free)) { const c = Math.round(40 * Math.pow(1.4, h)); if (st.coin < cost + c) break; cost += c; h++; n++; }
             if (!n) return null;
@@ -782,7 +782,7 @@
         doHire(n) { let k = 0; for (let i = 0; i < n; i++) if (this.hire()) k++; return k; },
         // 🧹 コアの まわりの 切り株・かれたしげみ・がれきを かたづけて いい？（種類ごと）
         autoTidy() {
-            const st = this.st; if (!st || st.over || this.isNight()) return null;
+            const st = this.st; if (!st || st.over) return null; // 🌙 夜でも 聞く（2026-12-06）
             const c = this.core(); if (!c) return null;
             const cnt = {}; for (let y = Math.max(0, c.y - 12); y <= Math.min(N - 1, c.y + 12); y++) for (let x = Math.max(0, c.x - 12); x <= Math.min(N - 1, c.x + 12); x++) { const i = idx(x, y), o = st.obj[i]; if (CLEARABLE.has(o) && !(st.tidy || []).includes(i)) cnt[o] = (cnt[o] || 0) + 1; }
             const o = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (!o) return null;
@@ -818,8 +818,8 @@
             this._ahT = (this._ahT || 0) - dt; if (this._ahT <= 0) { this._ahT = 20; this.autoHire(); this.autoTidy(); } // 👥 やとう・🧹 かたづける
             if (st.askCD) for (const k in st.askCD) if ((st.askCD[k] -= dt) <= 0) delete st.askCD[k];
             if (st.sellQ && st.sellQ.length) { const T = this.total(); st.sellQ = st.sellQ.filter(q => q.n > 0 && ((T[q.item] || 0) > 0 || st.ppl.some(o => (o.inv[q.item] || 0) > 0))); }
-            if (st.ask && ((st.ask.age += dt) > 90 || this.isNight())) { st.ask = null; this._hk = null; this._pk = ''; this.renderHint(); } // 🙋 返事が ないまま → やめる
-            if (st.prop && ((st.prop.age += dt) > 90 || this.isNight())) { st.prop = null; this._hk = null; this._pk = ''; this.renderHint(); } // 返事が ないまま → 聞くのを やめる
+            if (st.ask && (st.ask.age += dt) > 120) { st.ask = null; this._hk = null; this._pk = ''; this.renderHint(); } // 🙋 返事が ないまま → やめる
+            if (st.prop && (st.prop.age += dt) > 120) { st.prop = null; this._hk = null; this._pk = ''; this.renderHint(); } // 返事が ないまま → 聞くのを やめる
             for (const p of st.ppl) this.person(p, dt);
             this.idleCheck(dt);
             this.separate(dt);
@@ -1405,6 +1405,14 @@
             const st = this.st; if (!st) return; const l0 = this.iqLv(); st.iq = Math.min(IQ_LV[IQ_LV.length - 1], (st.iq || 0) + n); const l1 = this.iqLv();
             if (l1 > l0) { this.log(`🧠 みんなの 頭の良さが Lv${l1}${{ 1: '。指示が なくても 動く', 3: '。自分で 考えて 建てる', 4: '。学んだことを 先に する' }[l1] || ''}`); this.saveMind(); }
         },
+        // 🧠 いま できること（2026-12-06「今できることを簡単に見れる部分」）: Lv ごとの できること（✅ できる・🔒 まだ）と、Lv で ふえるもの
+        IQ_CAN: [[1, '指示が なくても 教わった 仕事を する'], [3, 'おぼえた 形を 自分で 建てる'], [4, 'よく 言われる 仕事を 先に する'], [6, '1回 建てた 形でも 自分で 建てる']],
+        iqCan() {
+            const lv = this.iqLv(), box = mk('div', 'cl-iqcan');
+            this.IQ_CAN.forEach(([l, t]) => { const r = mk('div', 'cl-iqrow' + (lv >= l ? ' on' : '')); r.dataset.lv = l; r.append(mk('b', '', lv >= l ? '✅' : '🔒'), mk('span', '', `Lv${l}`), mk('i', '', t)); box.appendChild(r); });
+            const r = mk('div', 'cl-iqrow on cl-iqnum'); r.append(mk('b', '', '⚡'), mk('span', '', `Lv${lv}`), mk('i', '', `仕事が +${lv * 3}% はやい・夜は ${6 + 2 * lv}マス先の 敵に 気づく`)); box.appendChild(r);
+            return box;
+        },
         brain() {
             const st = this.st; if (!st.brain) st.brain = { acts: {}, tpl: [] }; const Bn = st.brain;
             if (!Bn.nid) { Bn.nid = 1; Bn.tpl.forEach(q => { q.id = Bn.nid++; if (q.s === undefined) q.s = q.n || 0; }); } // 前の 保存にも 番号と 👍 を つける
@@ -1536,7 +1544,7 @@
         autoBuild() {
             const st = this.st; if (!st || st.over) return false;
             if (this._rec && Date.now() - this._rec.t > 8000) this.flushRec();
-            if (this.isNight() || st.prop || st.blds.some(b => b.ai && !b.done)) return false;
+            if (st.prop || st.blds.some(b => b.ai && !b.done)) return false; // 🌙 夜でも 聞く（建てるのは 朝から）
             const smart = st.ppl.filter(p => !p.down && this.iqLv(p) >= 3).sort((a, b) => this.iqLv(b) - this.iqLv(a))[0]; if (!smart) return false;
             const lv = this.iqLv(smart), T0 = this.total(), Bn = this.brain();
             const tod = Math.min(1, st.t / DAY), rec = q => (q.s || 0) + (q.last ? Math.max(0, 3 - (st.day - q.last)) * 0.5 : 0); // 🕐 さいきん 建てた 形を 少し 先に
@@ -2327,7 +2335,7 @@
                 if (this.st && !this.st.over && this.speed > 0 && this.el.dialog.hidden) { for (let i = 0; i < this.speed; i++) this.update(rdt); }
                 this.coreHit = Math.max(0, (this.coreHit || 0) - rdt);
                 if (this.st) this.st.ppl.forEach(p => { p.hurt = Math.max(0, (p.hurt || 0) - rdt); });
-                this.draw();
+                if (!window.Gfx || Gfx.drawNow(this)) this.draw(); // ⚡ 画質 低は 1秒に 30回
                 if ((this._uiT = (this._uiT || 0) + rdt) > 0.3) { this._uiT = 0; this.renderTop(); if (this.tab && this.tab !== 'build') this.renderPanel(true); }
                 if ((this._saveT = (this._saveT || 0) + rdt) > AUTOSAVE) this.save(); // 💾 オートセーブ
             };
@@ -2508,7 +2516,7 @@
             } else if (tab === 'brain') {
                 const Bn = this.brain(), smart = st.ppl.filter(p => !p.down && this.iqLv(p) >= 3);
                 head(`🧠 しつけ・設計図（${Bn.tpl.length}）`);
-                { const lv = this.iqLv(), nx = IQ_LV[lv + 1]; const iqN = mk('div', 'cl-note cl-iqall', `🧠 みんなの 頭の良さ Lv${lv}${nx ? `・つぎまで ${Math.ceil(nx - (st.iq || 0))}` : ''}・しつけと いっしょに 次の 回へ ひきつぐ`); P.appendChild(iqN); }
+                { const lv = this.iqLv(), nx = IQ_LV[lv + 1]; const iqN = mk('div', 'cl-note cl-iqall', `🧠 みんなの 頭の良さ Lv${lv}${nx ? `・つぎまで ${Math.ceil(nx - (st.iq || 0))}` : ''}・しつけと いっしょに 次の 回へ ひきつぐ`); P.appendChild(iqN); P.appendChild(this.iqCan()); }
                 if (st.prop) { const q = this.tplOf(st.prop.q), who = st.ppl.find(p => p.id === st.prop.by); if (q) {
                     const box = mk('div', 'cl-prop'); box.append(mk('b', '', `🧠 ${who ? who.name : ''}「${this.tplName(q)}を ここに 建てて いい？」`));
                     const y = mk('button', 'cl-yes', '✅ いい'), n = mk('button', 'cl-no', '❌ だめ'), al = mk('button', 'cl-yes', '♾ 聞かずに いい'), nv = mk('button', 'cl-no', '🚫 もう しない'); y.onclick = () => this.propAns(true); n.onclick = () => this.propAns(false); al.onclick = () => this.propAns('always'); nv.onclick = () => this.propAns('never'); box.append(y, n, al, nv); P.appendChild(box); } }
