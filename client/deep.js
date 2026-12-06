@@ -1342,10 +1342,12 @@
             else if (e.st === 'sweep') {
                 { const x1 = e.face > 0 ? e.x : e.x - e.r - 110, x2 = e.face > 0 ? e.x + e.r + 110 : e.x; this.hitAll(e, 2, q => q.x + 10 > x1 && q.x - 10 < x2 && q.y > e.y - 90); }
                 if (e.st === 'sweep' && (e.stT -= dt) <= 0) { e.st = 'walk'; e.cd = rnd(0.36, 0.65); }
-            } else if (e.st === 'cwind') { e.vx = 0; if ((e.stT -= dt) <= 0) { e.st = 'charge'; e.stT = 1.1; } }
+            } else if (e.st === 'cwind') { e.vx = 0; if ((e.stT -= dt) <= 0) { e.st = 'charge'; e.stT = 1.1; e.hitDone = false; } }
             else if (e.st === 'charge') {
                 e.vx = e.face * 560; if (Math.random() < 0.5) this.puff(e.x - e.face * e.r, e.y - 6, 1, '#6d5a4a');
-                if (e.x <= 50 || e.x >= WORLD_W - 50) { e.st = 'stun'; e.stun = 1.4; e.vx = 0; g.shake = 10; sfx('boom'); }
+                this.hitAll(e, 1, q => Math.abs(q.x - e.x) < e.r + 14 && q.y > e.y - e.r * 2 - 10 && q.y - 44 < e.y); // 2026-12-06 突進にも ダメージ・パリィすると ひるんで 止まる（incoming が st = 'stun'）
+                if (e.st !== 'charge') { /* パリィで 止まった */ }
+                else if (e.x <= 50 || e.x >= WORLD_W - 50) { e.st = 'stun'; e.stun = 1.4; e.vx = 0; g.shake = 10; sfx('boom'); }
                 else if ((e.stT -= dt) <= 0) { e.st = 'walk'; e.cd = rnd(0.36, 0.7); }
             } else if (e.st === 'jwind') { e.vx = 0; if ((e.stT -= dt) <= 0) { e.st = 'jump'; e.vy = -900; e.vx = clamp((p.x - e.x) * 1.1, -520, 520); } }
             else if (e.st === 'jump') {
@@ -1744,6 +1746,20 @@
         },
         // ---------------- 🟥 攻撃のとどく所（赤く光る） ----------------
         //   返すもの: { k: 'rect', x1, x2, y1, y2, a } / { k: 'ray', x, y, ang, len, a } / { k: 'land', x, w, a }。a は 0〜1（1 = もうすぐ当たる・当たっている）
+        // 🟥 弾の 通る所: (x,y) から ang へ。dist = 弾が 消えるまでに すすむ長さ（速さ×のこりの時間）。地面・かべで 止める
+        shotZ(x, y, ang, dist, r, a) {
+            if (!Number.isFinite(ang)) ang = 0; const ca = Math.cos(ang), sa = Math.sin(ang), ok = this.g && this.g.tut ? 1 : ORB_K; let len = dist * ok;
+            if (ca > 1e-3) len = Math.min(len, (WORLD_W + 20 - x) / ca); else if (ca < -1e-3) len = Math.min(len, (x + 20) / -ca);
+            if (sa > 1e-3) len = Math.min(len, (GROUND + 10 - y) / sa);
+            return { k: 'ray', x, y, ang, len: Math.max(0, len), w: 2 * r + 16, shot: 1, a };
+        },
+        // 🟥 とんでいる 弾・地面を 走る波の 通る所（2026-12-06）
+        shotZones() {
+            const g = this.g, out = [];
+            for (const o of g.orbs) if (o.foe && !o.dead) { const sp = Math.hypot(o.vx, o.vy); if (sp > 1) out.push(this.shotZ(o.x, o.y, Math.atan2(o.vy, o.vx), sp * (o.life != null ? Math.max(0, o.life) : 4), o.r || 8, 1)); }
+            for (const w of g.waves) if (w.life > 0) { const x2 = clamp(w.x + w.dir * 420 * w.life, 0, WORLD_W); out.push({ k: 'rect', x1: Math.min(w.x, x2), x2: Math.max(w.x, x2), y1: GROUND - 30, y2: GROUND, a: Math.min(1, 0.4 + w.life) }); }
+            return out;
+        },
         dangerZones(e) {
             const g = this.g, p = g.p, F = FOES[e.t], out = [], f = e.face, side = (x, len) => f > 0 ? [x, x + len] : [x - len, x];
             if (e.dead || e.hide || e.stun > 0) return out;
@@ -1752,9 +1768,10 @@
                 const ST = e.mv.m.steps, S = ST[e.mv.i];
                 if (S.st === 'act') return S.zone && !e.hitDone ? S.zone(e, p).map(z => Object.assign(z, { a: 1 })) : out;
                 if (S.st !== 'wind' && S.st !== 'air') return out;
-                const N = ST.slice(e.mv.i + 1).find(q => q.zone || q.aim); if (!N || !N.zone) return out; // 2026-12-05 弾の ねらいの 赤い線は 出さない
+                const N = ST.slice(e.mv.i + 1).find(q => q.zone || q.aim); if (!N) return out;
                 const a = S.st === 'wind' ? 0.25 + 0.65 * clamp(1 - e.stT / (e.stD || 1), 0, 1) : 0.85;
-                return N.zone(e, p).map(z => Object.assign(z, { a }));
+                // 2026-12-06「弾が 通る所 すべてに 長い 赤い帯」: 弾の ねらい（aim の ray）は 地面・かべまで のばす
+                return (N.aim ? N.aim(e, p) : N.zone(e, p)).map(z => z.k === 'ray' ? this.shotZ(z.x, z.y, z.ang, 760, 8, a) : Object.assign(z, { a }));
             }
             if (F.atk && !F.boss) {
                 const A = F.atk, [x1, x2] = side(e.x, e.r + A.reach + (e.st === 'wind' ? 20 : 0));
@@ -1764,12 +1781,13 @@
                 out.push({ k: 'land', x: e.lx, w: e.r + 22, a: e.st === 'act' ? 1 : 0.25 + 0.65 * clamp(1 - e.stT / 0.5, 0, 1) });
             } else if (F.dive && e.kind === 'dive' && (e.st === 'wind' || (e.st === 'act' && !e.hitDone))) {
                 out.push({ k: 'ray', x: e.x0, y: e.y0, ang: e.dang, len: e.dlen, a: e.st === 'act' ? 1 : 0.25 + 0.65 * clamp(1 - e.stT / F.dive.wind, 0, 1) });
-            } else if (F.shoot && e.st === 'wind') { // 弾の ねらいは 出さない
+            } else if (F.shoot && e.st === 'wind') { // 🟥 弾が 通る所（2026-12-06）
+                const sp = g.tut ? 120 : 170; out.push(this.shotZ(e.x, e.y, Math.atan2(p.y - 24 - e.y, p.x - e.x), sp * 4, 8, 0.25 + 0.65 * clamp(1 - e.stT / F.shoot.wind, 0, 1)));
             } else if (F.boss === 1) {
                 const k = st => clamp(1 - e.stT / st, 0, 1);
                 if (e.st === 'qwind' || (e.st === 'quake' && !e.hitDone)) out.push({ k: 'rect', x1: e.x - BOSS_AOE, x2: e.x + BOSS_AOE, y1: GROUND - 70, y2: GROUND, a: e.st === 'quake' ? 1 : 0.25 + 0.65 * k(0.75) });
                 else if (e.st === 'swind' || (e.st === 'sweep' && !e.hitDone)) { const [x1, x2] = side(e.x, e.r + 110); out.push({ k: 'rect', x1, x2, y1: e.y - 95, y2: e.y, a: e.st === 'sweep' ? 1 : 0.25 + 0.65 * k(0.7) }); }
-                else if (e.st === 'cwind' || e.st === 'charge') { const len = e.st === 'cwind' ? 560 * 1.1 : 560 * Math.max(0, e.stT); const [x1, x2] = side(e.x, e.r + len); out.push({ k: 'rect', x1: clamp(x1, 0, WORLD_W), x2: clamp(x2, 0, WORLD_W), y1: e.y - e.r * 2, y2: e.y, a: e.st === 'charge' ? 1 : 0.25 + 0.65 * k(0.8) }); }
+                else if (e.st === 'cwind' || (e.st === 'charge' && !e.hitDone)) { const len = e.st === 'cwind' ? 560 * 1.1 : 560 * Math.max(0, e.stT); const [x1, x2] = side(e.x, e.r + len); out.push({ k: 'rect', x1: clamp(x1, 0, WORLD_W), x2: clamp(x2, 0, WORLD_W), y1: e.y - e.r * 2, y2: e.y, a: e.st === 'charge' ? 1 : 0.25 + 0.65 * k(0.8) }); }
                 else if (e.st === 'jwind' || e.st === 'jump') {
                     let lx;
                     if (e.st === 'jwind') lx = e.x + clamp((p.x - e.x) * 1.1, -520, 520) * (2 * 900 / GRAV);
@@ -1778,7 +1796,8 @@
                     out.push({ k: 'land', x: lx, w: e.r + 30, a: e.st === 'jump' ? 1 : 0.3 + 0.6 * k(0.5) });
                     out.push({ k: 'rect', x1: lx - e.r - 420 * 1.2, x2: lx + e.r + 420 * 1.2, y1: GROUND - 30, y2: GROUND, a: (e.st === 'jump' ? 0.6 : 0.3) });
                 }
-            } else if (F.boss === 2) { // 弾の ねらい（fwind）は 出さない
+            } else if (F.boss === 2) {
+                if (e.st === 'fwind') { const base = Math.atan2(p.y - 24 - e.y, p.x - e.x), a = 0.25 + 0.65 * clamp(1 - e.stT / 0.6, 0, 1); for (let i = -2; i <= 2; i++) out.push(this.shotZ(e.x, e.y, base + i * 0.22, 800, 9, a)); }
                 if (e.st === 'nwind' || (e.st === 'nova' && !e.hitDone)) out.push({ k: 'circ', x: e.x, y: e.y, r: BOSS_NOVA, a: e.st === 'nova' ? 1 : 0.25 + 0.65 * clamp(1 - e.stT / 0.8, 0, 1) });
                 if (e.st === 'bwind' || (e.st === 'slash' && !e.hitDone)) { const [x1, x2] = side(e.x, e.r + 100); out.push({ k: 'rect', x1, x2, y1: e.y - 90, y2: Math.min(GROUND, e.y + 150), a: e.st === 'slash' ? 1 : 0.3 + 0.6 * clamp(1 - e.stT / 0.5, 0, 1) }); }
                 else if (e.st === 'blink' && e.stT < 0.3) { const bx = clamp(p.x - p.face * 110, 40, WORLD_W - 40); out.push({ k: 'land', x: bx, w: 34, a: 0.5 }); }
@@ -1792,6 +1811,10 @@
                 c.fillStyle = gr; c.fillRect(z.x1, z.y1, z.x2 - z.x1, z.y2 - z.y1);
                 c.strokeStyle = `rgba(255,90,70,${0.35 + a * 0.6})`; c.lineWidth = z.a >= 1 ? 3 : 2; c.strokeRect(z.x1, z.y1, z.x2 - z.x1, z.y2 - z.y1);
                 c.fillStyle = `rgba(255,70,60,${0.4 + a * 0.5})`; c.fillRect(z.x1, z.y2 - 3, z.x2 - z.x1, 3);
+            } else if (z.k === 'ray' && z.shot) { // 弾の 通る所: はっきりした 長い 帯
+                const ex = z.x + Math.cos(z.ang) * z.len, ey = z.y + Math.sin(z.ang) * z.len;
+                c.lineCap = 'round'; c.strokeStyle = `rgba(255,40,40,${0.12 + a * 0.22})`; c.lineWidth = z.w; c.beginPath(); c.moveTo(z.x, z.y); c.lineTo(ex, ey); c.stroke();
+                c.strokeStyle = `rgba(255,90,70,${0.35 + a * 0.55})`; c.lineWidth = 2; c.beginPath(); c.moveTo(z.x, z.y); c.lineTo(ex, ey); c.stroke(); c.lineCap = 'butt';
             } else if (z.k === 'ray') {
                 const ex = z.x + Math.cos(z.ang) * z.len, ey = z.y + Math.sin(z.ang) * z.len;
                 c.lineCap = 'round'; c.strokeStyle = `rgba(255,40,40,${0.08 + a * 0.2})`; c.lineWidth = 18; c.beginPath(); c.moveTo(z.x, z.y); c.lineTo(ex, ey); c.stroke();
@@ -1842,8 +1865,7 @@
             // 地面の波
             // 🟥 攻撃のとどく所
             for (const e of g.foes) if (e.x > cam - 700 && e.x < cam + v.w + 700) for (const z of this.dangerZones(e)) this.drawDanger(c, z, g.t);
-            for (const w of g.waves) { const x2 = w.x + w.dir * 110; c.fillStyle = `rgba(255,40,40,${0.25 * Math.min(1, w.life)})`; c.fillRect(Math.min(w.x, x2), GROUND - 30, 110, 30); }
-            for (const o of g.orbs) if (o.foe) { c.strokeStyle = 'rgba(255,70,60,0.35)'; c.lineWidth = o.r * 1.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(o.x, o.y); c.lineTo(o.x + o.vx * 0.3, o.y + o.vy * 0.3); c.stroke(); c.lineCap = 'butt'; }
+            for (const z of this.shotZones()) this.drawDanger(c, z, g.t);
             if (g.tut && !g.over) { const S = this.tutSteps()[g.tut.i], tg = S && S.target && S.target(g); if (tg) { const by = Math.sin(g.t * 6) * 6; c.fillStyle = '#b5ffcf'; c.shadowColor = '#b5ffcf'; c.shadowBlur = 12; c.beginPath(); c.moveTo(tg[0] - 12, tg[1] - 30 + by); c.lineTo(tg[0] + 12, tg[1] - 30 + by); c.lineTo(tg[0], tg[1] - 12 + by); c.closePath(); c.fill(); c.shadowBlur = 0; } }
             for (const w of g.waves) { c.fillStyle = `rgba(255,140,110,${Math.min(1, w.life)})`; c.beginPath(); c.moveTo(w.x - 16, GROUND); c.lineTo(w.x, GROUND - 26); c.lineTo(w.x + 16, GROUND); c.fill(); }
             // たおれたむし

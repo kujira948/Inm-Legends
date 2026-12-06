@@ -1364,8 +1364,8 @@ module.exports = async function browserTest() {
                 p.parryT = 0.2; W.incoming(ln, 1); run(2); out.parry = g.tut.ok > 0;
                 p.parryT = 0; p.inv = 0; p.dodgeT = 0; p.hp = 1; W.hurtPlayer(3); out.noDie = p.hp === 1 && !g.over;
                 const b1 = W.addFoe('boss1', p.x + 300); b1.st = 'jwind'; b1.stT = 0.4; z = W.dangerZones(b1); out.boss1 = z.some(q => q.k === 'land') && z.some(q => q.k === 'rect');
-                const wg = W.addFoe('wing', p.x + 200); wg.st = 'wind'; wg.stT = 0.2; z = W.dangerZones(wg); out.wing = !z.some(q => q.k === 'ray');
-                const b2 = W.addFoe('boss2', p.x + 200); b2.st = 'fwind'; b2.stT = 0.3; out.boss2 = W.dangerZones(b2).filter(q => q.k === 'ray').length === 0;
+                const wg = W.addFoe('wing', p.x + 200); wg.st = 'wind'; wg.stT = 0.2; z = W.dangerZones(wg); out.wing = z.some(q => q.k === 'ray' && q.shot && q.len > 300);
+                const b2 = W.addFoe('boss2', p.x + 200); b2.st = 'fwind'; b2.stT = 0.3; out.boss2 = W.dangerZones(b2).filter(q => q.k === 'ray' && q.shot).length === 5;
                 W.draw(); out.draw = true;
                 document.getElementById('dp-tut-skip').click(); out.skip = g.tut.i === 7;
                 for (let i = 0; i < 20 && !g.over; i++) W.tutNext();
@@ -1378,7 +1378,7 @@ module.exports = async function browserTest() {
             const o = /^\{/.test(r) ? JSON.parse(r) : {};
             ok(o.menuNew && o.first && o.start && o.move && o.next && o.jump && o.dj && o.drop && o.dummy && o.atk && o.undying && o.back, '灯の底 📘 チュートリアル: はじめての人にすすめる・1つずつできたら次へ・わらのむしはたおれない ' + r);
             ok(o.lance && o.parry && o.noDie && o.skip && o.end && o.menuDone && o.noAsk && o.closeNoRec, '灯の底 📘 チュートリアル: パリィ・とばす・記録はしない ' + r);
-            ok(o.zone && o.zoneAct && o.zoneDone && o.zoneWalk && o.boss1 && o.wing && o.boss2 && o.draw, '灯の底 🟥 攻撃のとどく所が赤く光る（かまえ → 当たる瞬間に強く）・弾の ねらいの線は出ない ' + r);
+            ok(o.zone && o.zoneAct && o.zoneDone && o.zoneWalk && o.boss1 && o.wing && o.boss2 && o.draw, '灯の底 🟥 攻撃のとどく所が赤く光る（かまえ → 当たる瞬間に強く）・弾の ねらいも 長い 赤い帯 ' + r);
         }
         // 🕯 灯の底（2026-12-05 その9）: さすは はなしたときに出る（溜めのとき先に出ない）・スペース / クリックで さす・二段ジャンプ・小さく速く
         {
@@ -1401,6 +1401,31 @@ module.exports = async function browserTest() {
             ok(o.notOnPress && o.onRelease && o.tap && o.chargeNoTap, '灯の底: さすは はなしたときに出る（溜め突きの前に ふつうのさすが出ない） ' + r);
             ok(o.space && o.spaceUp && o.ke && o.click && o.clickUp && o.rclick, '灯の底: スペースで とぶ・K とクリックで さす・E と右クリックで パリィ ' + r);
             ok(o.dj && o.noTriple && o.reset && o.fast && o.draw, '灯の底: 二段ジャンプ（空中で1回）・速く走る ' + r);
+        }
+        // 🕯 灯の底（2026-12-06）: 突進は パリィで 止まる・番人の 突進も 当たる・弾の 通る所は 長い 赤い帯
+        {
+            const r = await A(`(() => { try { const W = DeepWorld, out = {}, D = W.DATA; const keep = localStorage.getItem('inamu_deep'); localStorage.removeItem('inamu_deep'); W._d = null;
+                W.open(); W.start(); const g = W.g, p = g.p; W.stop(); g.weapons = {}; g.spawnT = 1e9;
+                const reset = () => { g.foes = []; g.orbs = []; g.waves = []; p.x = 700; p.y = D.GROUND; p.vx = 0; p.vy = 0; p.onGround = true; p.inv = 0; p.dodgeT = 0; p.lungeT = 0; p.parryT = 0; p.parryCD = 0; p.hurtT = 0; p.hp = p.maxHp = 9; };
+                const charge = () => { const b = W.addFoe('boss1', 560); b.face = 1; b.st = 'cwind'; b.stT = 0.001; b.cd = 99; return b; };
+                reset(); let b = charge(), hp0 = p.hp; out.zone = W.dangerZones(b).length === 1;
+                for (let i = 0; i < 30; i++) W.foeStep(b, 0.016); out.bHit = p.hp === hp0 - 1 && W.dangerZones(b).length === 0;
+                reset(); b = charge(); p.parryT = p.parryMax = 0.2; hp0 = p.hp; let xs = null;
+                for (let i = 0; i < 60; i++) { W.foeStep(b, 0.016); if (b.st === 'stun' && xs === null) xs = b.x; }
+                out.bStop = p.hp === hp0 && g.parries >= 1 && xs !== null && b.x <= xs + 1 && b.x < 700;
+                reset(); const e = W.addFoe('mantis', 420); e.face = 1; e.pa = null; W.animFoe(e, 0.016); e.x0 = 420; e.mv = { m: D.MOVES.mantis[2], i: 1 }; W.nextStep(e); p.parryT = p.parryMax = 0.2; hp0 = p.hp; xs = null;
+                for (let i = 0; i < 60; i++) { W.foeStep(e, 0.016); if (e.stun > 0 && xs === null) xs = e.x; }
+                out.mStop = p.hp === hp0 && xs !== null && e.x <= xs + 1 && e.x < 700 && !e.mv;
+                reset(); g.orbs.push({ x: 300, y: D.GROUND - 120, vx: 170, vy: 0, r: 8, foe: true, life: 4, src: null }); g.waves.push({ x: 400, dir: 1, life: 1, hit: false });
+                const Z = W.shotZones(), o = Z.find(q => q.k === 'ray'), w = Z.find(q => q.k === 'rect');
+                out.orb = !!o && o.shot && o.a === 1 && o.len > 900 && o.w >= 24; out.wave = !!w && w.x1 === 400 && w.x2 >= 800;
+                g.orbs.push({ x: 300, y: D.GROUND - 120, vx: 0, vy: 170, r: 8, foe: true, life: 4 }); out.ground = W.shotZones().some(q => q.k === 'ray' && Math.abs(q.len - 130) < 2);
+                W.draw(); out.draw = true;
+                W.close(); if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            const o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.zone && o.bHit && o.bStop && o.mStop, '灯の底 💥 番人の 突進も 当たる・突進は パリィで 止まる ' + r);
+            ok(o.orb && o.wave && o.ground && o.draw, '灯の底 🟥 とんでいる 弾・波の 通る所に 長い 赤い帯 ' + r);
         }
         // 🕯 灯の底（2026-12-05 その11）: 強いむしが1体ずつ・わざの赤い所と当たりが同じ・見切りで ゆっくり → 影返し・ざこは ときどき・ぬしは 強いむしの あと
         {
@@ -1452,10 +1477,10 @@ module.exports = async function browserTest() {
                 // パリィでも ダメージ・ダメージは 数字だけ（細い字）
                 const ln = W.addFoe('lance', 560); ln.face = -1; const lhp = ln.hp; p.parryT = 0.2; g.texts = []; W.incoming(ln, 1);
                 out.parryDmg = ln.hp < lhp && ln.stun > 0 && g.texts.some(t => /^[0-9]+$/.test(t.text) && t.thin) && !g.texts.some(t => t.thin && !/^[0-9]+$/.test(t.text));
-                // 弾の ねらいの 赤い線は 出さない（2026-12-05）・弾は 速い
-                g.foes = []; const spd2 = W.addFoe('spider', 700); spd2.y = D.HANG; spd2.mv = { m: D.MOVES.spider[1], i: -1 }; W.nextStep(spd2); const zw2 = W.dangerZones(spd2).length; W.nextStep(spd2);
+                // 弾の ねらいは 長い 赤い帯（2026-12-06）・弾は 速い
+                g.foes = []; const spd2 = W.addFoe('spider', 700); spd2.y = D.HANG; spd2.mv = { m: D.MOVES.spider[1], i: -1 }; W.nextStep(spd2); const zw2 = W.dangerZones(spd2).filter(q => q.k === 'ray' && q.shot && q.len > 300).length; W.nextStep(spd2);
                 const n3 = g.orbs.length, ob = { foe: true, x: p.x + 400, y: p.y - 200, vx: -100, vy: 0, r: 6, life: 3 }; g.foes = []; g.orbs = [ob]; W.updateOrbs(0.1);
-                out.noShotZone = zw2 === 0 && W.dangerZones(spd2).length === 0 && n3 === 3 && D.ORB_K > 1 && Math.abs(ob.x - (p.x + 400 - 10 * D.ORB_K)) < 0.01; g.foes = []; g.orbs = [];
+                out.noShotZone = zw2 === 3 && W.dangerZones(spd2).length === 0 && n3 === 3 && D.ORB_K > 1 && Math.abs(ob.x - (p.x + 400 - 10 * D.ORB_K)) < 0.01; g.foes = []; g.orbs = [];
                 // さや: しばらく たたかわないと しまう → さすと 抜き打ち
                 g.foes = []; p.webT = 0; p.parryT = 0; p.parryFx = 0; p.hurtT = 0; p.atkT = 0; p.charge = 0; p.hold = false; W.keys = {}; W.press = {}; for (let i = 0; i < 200; i++) W.updatePlayer(0.016);
                 const sh = p.sheath; p.atkCD = 0; p.atkBuf = 0.2; W.updatePlayer(0.016); out.sheath = sh === 1 && p.drawCut === true && p.sheath === 0 && p.atkT > 0; W.draw();
