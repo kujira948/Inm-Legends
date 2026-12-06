@@ -110,7 +110,7 @@
         layout() {
             const cv = this.el.cv, wrap = cv.parentElement, r = wrap.getBoundingClientRect();
             const w = Math.max(240, Math.floor(r.width)), h = Math.max(220, Math.floor(window.innerHeight - r.top - 12));
-            const d = Math.min(2, window.devicePixelRatio || 1);
+            const d = window.Gfx ? Gfx.dpr(2) : Math.min(2, window.devicePixelRatio || 1);
             cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = w * d; cv.height = h * d; this.dpr = d; this.W = w; this.H = h;
             this.draw();
         },

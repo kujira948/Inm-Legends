@@ -212,7 +212,7 @@
             const cv = document.createElement('canvas'); cv.id = id; cv.setAttribute('aria-hidden', 'true');
             document.body.appendChild(cv);
             const L = this.layers[id] = { cv, x: cv.getContext('2d'), back };
-            const fit = () => { const d = Math.min(2, window.devicePixelRatio || 1); cv.width = innerWidth * d; cv.height = innerHeight * d; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; L.d = d; };
+            const fit = () => { const d = window.Gfx ? Gfx.dpr(2) : Math.min(2, window.devicePixelRatio || 1); cv.width = innerWidth * d; cv.height = innerHeight * d; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; L.d = d; };
             fit(); window.addEventListener('resize', fit);
             return L;
         },
@@ -238,7 +238,7 @@
         burst(th, x, y, sc) {
             if (!th || this.reduce()) return;
             sc = sc || 1;
-            for (let i = 0; i < Math.round(th.n * Math.min(1.5, sc)); i++) this.parts.push(this.make(th, x, y, sc, false, false));
+            for (let i = 0; i < Math.round(th.n * Math.min(1.5, sc) * (window.Gfx ? Gfx.fx() : 1)); i++) this.parts.push(this.make(th, x, y, sc, false, false));
             if (th.s === 'spark' && sc >= 1) for (let i = 0; i < 6; i++) this.parts.push(Object.assign(this.make(th, x, y, sc * 0.6, false, false), { col: '#ffffff' }));
             if (this.parts.length > 900) this.parts.splice(0, this.parts.length - 900);
             this.go();
@@ -252,7 +252,7 @@
             // ずっと出すもの
             this.amb = this.amb.filter(a => {
                 const r = a.rect(); if (r === null) return false; a.live = !!r; if (!r) return true; // null: やめる・false: いまは休む
-                a.acc += dt * a.rate;
+                a.acc += dt * a.rate * (window.Gfx ? Gfx.fx() : 1); // 🖥 画質 中・低は へらす
                 if (a.th.s === 'spark' && a.back) { a.fw -= dt; if (a.fw <= 0) { a.fw = 1.2 + Math.random() * 2.2; const x = r.left + r.width * (0.1 + Math.random() * 0.8), y = r.top + r.height * (0.1 + Math.random() * 0.4); for (let i = 0; i < a.th.n; i++) this.parts.push(this.make(a.th, x, y, 1.2, true, false)); } return true; }
                 while (a.acc >= 1) {
                     a.acc -= 1;

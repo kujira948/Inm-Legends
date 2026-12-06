@@ -1739,7 +1739,7 @@
             else if (this.dirtyTiles && this.dirtyTiles.length) { this.dirtyTiles.forEach(i => this.drawTile(x0, i)); this.dirtyTiles = []; }
         },
         layout() {
-            const c = this.el.cv, r = this.el.view.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+            const c = this.el.cv, r = this.el.view.getBoundingClientRect(), dpr = window.Gfx ? Gfx.dpr(2) : Math.min(2, window.devicePixelRatio || 1);
             const w = Math.max(200, Math.floor(r.width)), h = Math.max(150, Math.floor(r.height));
             if (this.W === w && this.H === h && this.dpr === dpr) return;
             c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px';

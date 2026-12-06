@@ -1049,32 +1049,20 @@ const Graphics = {
     setting: 'auto', // 'auto' | 'high' | 'mid' | 'low'
     autoLevel: 'high',
     light: false,    // 光る効果・パーティクルを減らす
-    load() {
-        try { this.setting = localStorage.getItem('inamu_quality') || 'auto'; } catch (e) {}
-        try { this.autoLevel = localStorage.getItem('inamu_quality_auto') || 'high'; } catch (e) {}
-        if (!['auto', 'high', 'mid', 'low'].includes(this.setting)) this.setting = 'auto';
-        if (!['high', 'mid', 'low'].includes(this.autoLevel)) this.autoLevel = 'high';
-        this.apply();
-    },
-    level() { return this.setting === 'auto' ? this.autoLevel : this.setting; },
-    set(v) {
-        this.setting = v;
-        try { localStorage.setItem('inamu_quality', v); } catch (e) {}
-        if (v === 'auto') { this.autoLevel = 'high'; try { localStorage.setItem('inamu_quality_auto', 'high'); } catch (e) {} }
-        this.apply();
-    },
+    // 2026-12-06: サイト全体の画質（gfx.js の Gfx）にしたがう。自動はやめた
+    load() { this.setting = window.Gfx ? Gfx.lv : 'high'; this.apply(); },
+    level() { return window.Gfx ? Gfx.lv : this.setting; },
+    set(v) { if (window.Gfx) Gfx.set(v); this.apply(); },
     apply() {
-        this.light = this.level() === 'low';
-        Particles.MAX = this.light ? 120 : 400;
-        document.body.classList.toggle('gfx-low', this.light);
-        const lbl = document.getElementById('quality-auto-note');
-        if (lbl) lbl.textContent = this.setting === 'auto' ? `（いま: ${({ high: '高', mid: '中', low: '低' })[this.autoLevel]}）` : '';
+        this.setting = this.level();
+        this.light = this.setting === 'low';
+        Particles.MAX = this.light ? 120 : this.setting === 'mid' ? 240 : 400;
     },
     maxScale() { const l = this.level(); return l === 'low' ? 1 : l === 'mid' ? 1.5 : 6; },
     // 自動: 試合中の描けた回数を数える
     _t0: 0, _n: 0,
     tick(now) {
-        if (this.setting !== 'auto' || this.autoLevel === 'low') return;
+        if (this.setting !== 'auto' || this.autoLevel === 'low') return; // 自動はもうない（なにもしない）
         if (!gameState.isPlaying || document.hidden) { this._t0 = 0; return; }
         if (!this._t0) { this._t0 = now; this._n = 0; return; }
         this._n++;
@@ -2233,11 +2221,7 @@ function init() {
 
     // 🖥 画質
     Graphics.load();
-    const qSel = document.getElementById('quality-select');
-    if (qSel) {
-        qSel.value = Graphics.setting;
-        qSel.addEventListener('change', () => { Graphics.set(qSel.value); fitCanvasResolution(); });
-    }
+    window.addEventListener('gfx', () => { Graphics.apply(); fitCanvasResolution(); });
 
     // パーティクルのON/OFF設定（最初はON）
     const checkParticles = document.getElementById('check-particles');

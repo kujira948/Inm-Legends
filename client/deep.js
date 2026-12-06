@@ -60,6 +60,7 @@
     const KS = 0.8; // 灯もりの大きさ（2026-12-05 背を小さく）
     const SHEATH_A = Math.PI - 0.62; // 腰の さやの向き（うしろ下）
     const DUEL_REST = 8, BOSS_REST = 10; // ⏳ 強いむし・ぬしを たおしてから 次が 来るまで（2026-12-06 3 → 8・3.5 → 10）
+    const SMALL_FX = new Set(['dot', 'ink', 'shard', 'spark', 'rise', 'ghost']); // 🖥 画質 中・低で へらす 小さな粒
     const REJOIN_KEY = 'inamu_dp_rejoin'; // ↩ 切れたあと もどるため（部屋・席・key）
     const RAISE_SEC = 2, RAISE_R = 70, MATE_EV = ['nPar', 'nMik', 'nHurt', 'nCtr', 'nHeal', 'nAtk', 'nRaise']; // 👥 たおれた なかまの そばで 🫙 を 長おしすると おこせる（2026-12-06）
     const BOSS_AOE = 240, BOSS_NOVA = 200, DODGE_SEC = 0.2, MIKIRI_WIN = 0.12; // 💨 回避の長さ・見切りは 回避の はじめ〜まんなか MIKIRI_WIN 秒だけ。回避を はじめた所に いても 当たっていた わざだけ（わざへ つっこんだだけは だめ）
@@ -492,7 +493,7 @@
                 <p>強いむしと ぬしが じゅんばんに ${LADDER_N}体。さいごの 底の主を たおすと 夜明け。</p>`, [['とじる', () => { this.el.dialog.hidden = true; }]]);
         },
         layout() {
-            const c = this.el.canvas, w = window.innerWidth, h = window.innerHeight, dpr = Math.min(1.5, window.devicePixelRatio || 1); // ⚡ 2026-12-06 軽く（2 → 1.5）
+            const c = this.el.canvas, w = window.innerWidth, h = window.innerHeight, dpr = this.dpr = window.Gfx ? Gfx.dpr(1.5) : Math.min(1.5, window.devicePixelRatio || 1); // ⚡ 2026-12-06 軽く（2 → 1.5）・画質で へる
             c.style.width = w + 'px'; c.style.height = h + 'px'; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
             this.touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
             this.el.pad.hidden = !this.touch;
@@ -581,8 +582,9 @@
             this.updateCam(dt);
             this.updateOrbs(dt);
             if (!this.isGuest()) this.updateGems(dt);
-            for (const f of g.fx) f.life -= dt;
-            g.fx = g.fx.filter(f => f.life > 0); if (g.fx.length > 220) g.fx.splice(0, g.fx.length - 220); // ⚡ 多すぎたら 古いものから けす
+            const FXK = window.Gfx ? Gfx.fx() : 1; // 🖥 画質: 中・低は 小さな粒を へらす
+            for (const f of g.fx) { if (FXK < 1 && !f.seen) { f.seen = 1; if (SMALL_FX.has(f.k) && Math.random() > FXK) f.life = 0; } f.life -= dt; }
+            g.fx = g.fx.filter(f => f.life > 0); const FXM = Math.round(220 * FXK); if (g.fx.length > FXM) g.fx.splice(0, g.fx.length - FXM); // ⚡ 多すぎたら 古いものから けす
             for (const t of g.texts) { t.life -= dt; t.y -= 30 * dt; }
             g.texts = g.texts.filter(t => t.life > 0);
             for (const e of g.dead) { e.life -= dt; e.vy += GRAV * 0.5 * dt; e.y = Math.min(GROUND, e.y + e.vy * dt); e.x += e.vx * dt; e.rot += e.spin * dt; }
@@ -2222,7 +2224,7 @@
             return Math.max(0, g.duelRest || 0);
         },
         drawHud(c, W, H, A) {
-            const g = this.g, k = Math.min(1.5, window.devicePixelRatio || 1), p = g.p, CH = this.ch();
+            const g = this.g, k = this.dpr || Math.min(1.5, window.devicePixelRatio || 1), p = g.p, CH = this.ch();
             // 🛡 パリィの ボタンにも 待ち時間（暗い所が へっていく）
             const pb = this.el.parryBtn || (this.el.parryBtn = this.el.pad.querySelector('[data-k="parry"]')), cdK = p.parryCD > 0.04 && p.parryCDMax > 0.2 ? Math.round(clamp(p.parryCD / p.parryCDMax, 0, 1) * 40) / 40 : 0;
             if (pb && pb._cd !== cdK) { pb._cd = cdK; pb.style.setProperty('--cd', cdK); pb.classList.toggle('cd', cdK > 0); }

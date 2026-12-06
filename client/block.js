@@ -683,7 +683,7 @@
             this.cell = Math.max(12, Math.floor(Math.min(availH / (VIS + TOP_ROWS), (Math.min(vw, 1200) - 24) / widthCells)));
             const c = this.el.main, cs = this.cell;
             // 🖥 高解像度の画面では、こまかく描く（ぼやけない）
-            const dpr = this.dpr = Math.min(2, window.devicePixelRatio || 1), cw = Math.round((W + this.side * 2) * cs), ch = (VIS + TOP_ROWS) * cs + 4;
+            const dpr = this.dpr = window.Gfx ? Gfx.dpr(2) : Math.min(2, window.devicePixelRatio || 1), cw = Math.round((W + this.side * 2) * cs), ch = (VIS + TOP_ROWS) * cs + 4;
             c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); c.style.width = cw + 'px'; c.style.height = ch + 'px';
             this.el.opps.innerHTML = '';
             this.oppCanvas = {};
@@ -1102,11 +1102,11 @@
     const SPR = new Map();
     function block(x, px, py, cs, color) {
         if (STYLE === 'img') { const im = SHEET && window.Skins && Skins.image(SHEET), i = SHEET_IDX[color]; if (im && i !== undefined) { const c = im.naturalHeight; x.drawImage(im, i * c, 0, c, c, px, py, cs, cs); return; } }
-        const key = STYLE + color + cs;
+        const key = STYLE + color + cs + (window.Gfx ? Gfx.lv : '');
         let sp = SPR.get(key);
         if (!sp) {
             if (SPR.size > 500) SPR.clear();
-            const d = Math.min(2, window.devicePixelRatio || 1); sp = document.createElement('canvas'); sp.width = sp.height = Math.max(1, Math.ceil(cs * d));
+            const d = window.Gfx ? Gfx.dpr(2) : Math.min(2, window.devicePixelRatio || 1); sp = document.createElement('canvas'); sp.width = sp.height = Math.max(1, Math.ceil(cs * d));
             const sx = sp.getContext('2d'); sx.scale(d, d); rawBlock(sx, 0, 0, cs, color); SPR.set(key, sp);
         }
         x.drawImage(sp, px, py, cs, cs);

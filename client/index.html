@@ -106,19 +106,17 @@
             </div>
         </div>
 
-        <div class="sidebar-section inamu-only">
-            <div class="sidebar-title">画質・軽さ</div>
+        <div class="sidebar-section">
+            <div class="sidebar-title">画質</div>
             <div style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem;">
                 <label for="quality-select" style="color: #ddd;">画質:</label>
                 <select id="quality-select" class="settings-select">
-                    <option value="auto">自動（おすすめ）</option>
-                    <option value="high">高（きれい）</option>
+                    <option value="high">高</option>
                     <option value="mid">中</option>
-                    <option value="low">低（いちばん軽い）</option>
+                    <option value="low">低</option>
                 </select>
-                <span id="quality-auto-note" style="color: #8cf; font-size: 0.7rem;"></span>
             </div>
-            <div style="color: #888; font-size: 0.7rem; margin-top: 4px;">重いときは「低」にすると、盤を小さく描いて引きのばし、光る効果やパーティクルを減らします。「自動」は重いと気づいたら自分で下げます。</div>
+            <div style="color: #888; font-size: 0.7rem; margin-top: 4px;">重いときは 中 か 低。絵をあらく描いて、光や粒をへらします。</div>
         </div>
 
         <div class="sidebar-section inamu-only">
@@ -591,6 +589,7 @@
         </div>
     </div>
 
+    <script src="gfx.js"></script>
     <script src="icons.js"></script>
     <script src="account.js"></script>
     <script src="sfx.js"></script>

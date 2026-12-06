@@ -3385,3 +3385,7 @@ x-ic.ic-raw { filter: saturate(0.5) brightness(0.96); font-style: normal; }
 .cl-tpli small { font-size: 0.8rem; color: #c3cfe6; }
 .cl-forget { padding: 4px 9px !important; }
 @media (max-width: 520px) { .cl-tpl { grid-template-columns: 56px 1fr; } .cl-tplb { grid-column: 1 / 3; } }
+
+/* 🖥 画質（2026-12-06・gfx.js）: 中は ぼかしをやめる・低は 影も やめる */
+body.gfx-mid *, body.gfx-low * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+body.gfx-low *, body.gfx-low *::before, body.gfx-low *::after { box-shadow: none !important; }

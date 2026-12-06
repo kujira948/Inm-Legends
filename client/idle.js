@@ -771,7 +771,7 @@
         close() { this.save(); cancelAnimationFrame(this.raf); this.raf = 0; if (this.el.root) this.el.root.hidden = true; if (window.Hub && Hub.current === 'farm') Hub.renderRecords(); },
         layout() {
             const c = this.el.scene, w = Math.min(window.innerWidth - 16, 1000), h = Math.round(Math.max(170, Math.min(300, w * 0.36)));
-            const dpr = Math.min(2, window.devicePixelRatio || 1);
+            const dpr = window.Gfx ? Gfx.dpr(2) : Math.min(2, window.devicePixelRatio || 1);
             c.style.width = w + 'px'; c.style.height = h + 'px'; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
             this.W = w; this.H = h; this.dpr = dpr; this.plants = null;
         },

@@ -49,7 +49,19 @@ module.exports = async function browserTest() {
         // 画質「低」・盤のテーマ
         await A(`Graphics.set('low'); BoardTheme.set('space'); startBotMatch(); gameState.prepTimer = 0; 1`); await sleep(1500);
         ok(await A(`canvas.width === CONFIG.SCREEN_WIDTH && Graphics.light`), '画質「低」で軽く描く');
-        await A(`endGame('left'); Graphics.set('auto'); BoardTheme.set('classic'); document.getElementById('result-screen').classList.add('hidden'); 1`);
+        await A(`endGame('left'); Graphics.set('high'); BoardTheme.set('classic'); document.getElementById('result-screen').classList.add('hidden'); 1`);
+        // 🖥 サイト全体の画質 3段（2026-12-06）: 高=今まで・中・低。保存・body のしるし・こまかさ・粒の量
+        ok(await A(`(function () {
+            const d0 = Math.min(2, window.devicePixelRatio || 1), sel = document.getElementById('quality-select'), sec = sel.closest('.sidebar-section');
+            const r = [Gfx.lv === 'high', Gfx.dpr(2) === d0, Gfx.fx() === 1, sel.options.length === 3, getComputedStyle(sec).display !== 'none'];
+            sel.value = 'mid'; sel.dispatchEvent(new Event('change'));
+            r.push(Gfx.lv === 'mid', localStorage.getItem('inamu_gfx') === 'mid', document.body.classList.contains('gfx-mid'), Math.abs(Gfx.dpr(2) - Math.max(0.75, d0 * 0.75)) < 1e-9, Gfx.fx() === 0.6);
+            Gfx.set('low');
+            r.push(document.body.classList.contains('gfx-low'), !document.body.classList.contains('gfx-mid'), sel.value === 'low', Gfx.dpr(2) < d0, Gfx.fx() === 0.3, Graphics.light);
+            Gfx.set('high');
+            r.push(!/gfx-/.test(document.body.className), Gfx.dpr(2) === d0, !Graphics.light, localStorage.getItem('inamu_gfx') === 'high');
+            return r.every(Boolean) || JSON.stringify(r);
+        })()`) === true, '画質 高・中・低（サイト全体・高は今まで）');
         // ボスラッシュ
         await A(`BossRush.start(); gameState.prepTimer = 0; 1`); await sleep(300);
         ok(await A(`gameState.bossStage === 1 && gameState.players.right.name.includes('1/10')`), 'ボスラッシュが始まる');
