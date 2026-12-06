@@ -1139,11 +1139,11 @@ module.exports = async function browserTest() {
                 q0.ok = false; out.deny = C.autoBuild() === false && !st.prop; q0.ok = true;
                 const bq = C.makeBp([{ type: 'wall', x: 40, y: 40 }, { type: 'door', x: 41, y: 40 }, { type: 'wall', x: 42, y: 40 }]);
                 out.bp = !!bq && bq.bp && bq.s === 3 && bq.n === 0 && JSON.stringify(bq.items) === '[["wall",0,0],["door",1,0],["wall",2,0]]' && C.tab === 'brain';
-                C._pk = ''; C.renderPanel(); out.list = document.querySelectorAll('#cl-panel .cl-tpl').length === st.brain.tpl.length && !!document.querySelector('#cl-panel .cl-tpl canvas.cl-tplpic') && /📐/.test(document.querySelector('#cl-panel .cl-tpl').textContent);
-                document.querySelector('#cl-panel .cl-tpl[data-tq="' + bq.id + '"] button[data-ok="0"]').click(); out.toggle = bq.ok === false && !!document.querySelector('#cl-panel .cl-tpl.off[data-tq="' + bq.id + '"]');
+                // 2026-12-06「人に 建築を できないように」: 自分で 建てるのは やめた → しつけの 画面に 形の 一覧・設計図・建てて いい？ は 出ない・ふだんは autoBuild を よばない
+                st.prop = { q: bq.id, x: 40, y: 40, by: p.id, age: 0 }; C._pk = ''; C.renderPanel(); out.noTpl = !document.querySelector('#cl-panel .cl-tpl') && !document.querySelector('#cl-panel [data-bp]') && !document.querySelector('#cl-panel .cl-prop') && !/設計図/.test(document.getElementById('cl-panel').textContent);
+                C.update(0.1); out.noProp = !st.prop; C._abT = 0; const nb3 = st.blds.length; for (let i = 0; i < 20; i++) C.update(0.7); out.noSelf = !st.prop && !st.blds.slice(nb3).some(b => b.ai);
                 document.querySelector('#cl-panel [data-ask="0"]').click(); out.askOff = st.brain.ask === false; document.querySelector('#cl-panel [data-ask="1"]').click();
-                document.querySelector('#cl-panel [data-bp]').click(); out.bpTool = C.tool === 'bp' && /設計図/.test(C.el.tb.textContent); C.setTool(null);
-                out.tab = !!document.querySelector('#cl-bar [data-t="brain"]') && /昼の/.test((document.querySelector('#cl-panel .cl-ctx') || {}).textContent || '');
+                out.tab = !!document.querySelector('#cl-bar [data-t="brain"]') && !!document.querySelector('#cl-panel .cl-iqcan');
                 q0.s = 0; C.tplScore(q0.id, -1, 'test'); out.forget = !st.brain.tpl.includes(q0) && st.brain.tpl.includes(bq);
                 bq.ok = true; C.tplScore(bq.id, -5, 'test'); out.bpKeep = st.brain.tpl.includes(bq) && bq.ok === false && bq.s === 0;
                 C.tab = null; C._pk = ''; C.renderPanel();
@@ -1151,7 +1151,7 @@ module.exports = async function browserTest() {
                 const i0 = st.iq || 0; C.dawn(); out.dawn = st.iq > i0; st.iq = 300; out.fast = Math.abs(C.workMul(p) / C.workMul() - 1.21) < 0.001;
                 // 人の画面に 頭の良さ
                 C.sel = { p: p.id }; C.tab = 'sel'; C._pk = ''; C.renderPanel(); out.panel = !!document.querySelector('.cl-iq') && document.querySelector('.cl-iq').textContent.includes('頭の良さ Lv7');
-                C.tab = 'brain'; C._pk = ''; C.renderPanel(); const cr = [...document.querySelectorAll('#cl-panel .cl-iqrow')]; out.can = cr.length === 5 && cr.every(r => r.classList.contains('on')) && cr[4].textContent.includes('+21%'); // 🧠 いま できること（Lv7）
+                C.tab = 'brain'; C._pk = ''; C.renderPanel(); const cr = [...document.querySelectorAll('#cl-panel .cl-iqrow')]; out.can = cr.length === 3 && cr.every(r => r.classList.contains('on')) && cr[2].textContent.includes('+21%') && !/自分で 建てる/.test(cr.map(r => r.textContent).join()); // 🧠 いま できること（Lv7）
                 st.iq = 30; C._pk = ''; C.renderPanel(); const cr2 = [...document.querySelectorAll('#cl-panel .cl-iqrow')]; out.can2 = cr2.filter(r => r.classList.contains('on')).length === 2 && cr2[1].textContent.includes('🔒'); st.iq = 300; C.tab = null;
                 C.save(); out.save = JSON.parse(localStorage.getItem('inamu_colony')).brain.tpl.length >= 1 && C.load() && C.st.iq === 300;
                 C.sel = null; C.tab = null; C.st.brain = null; C.st.iq = 0;
@@ -1237,9 +1237,13 @@ module.exports = async function browserTest() {
                 w.got = Object.assign({}, D.B.wall.cost); bd.got = Object.assign({}, D.B.bed.cost); j = C.jobOf('build', p); out.build = !!j && j.b === bd.id;
                 st.blds = st.blds.filter(b => b !== bd); C.rebuildOcc(); st.t = D.DAY * 0.7; j = C.jobOf('build', p);
                 out.late = C.bPri(w) === 3 && C.bPri(tc) === 2 && !!j && j.b === w.id;
+                // 👥 多く やとえる（2026-12-06）: やとう 値段の ふえ方を ひくく・人が 多いと かんたんな 絵・はなす 計算は となりの マスだけ
+                const h0 = st.hires; st.hires = 19; out.cheap = C.hireCost() < 250; st.hires = h0;
+                for (let i = 0; i < 40; i++) { st.coin = 1e9; C.hire(); } st.ppl.forEach(q => { q.x = c.x + 0.5 + (q.id % 7) * 0.3; q.y = c.y + 1.5 + (q.id % 5) * 0.3; }); C.cam.x = c.x; C.cam.y = c.y; C.draw(); out.lite = C._lite === true;
+                const A = st.ppl[0], Bq = st.ppl[1]; A.path = null; Bq.path = null; A.x = Bq.x = c.x + 3.5; A.y = Bq.y = c.y + 3.5; for (let i = 0; i < 30; i++) C.separate(0.016); out.sep = Math.hypot(A.x - Bq.x, A.y - Bq.y) > 0.2;
                 st.t = 10; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 🔺 建てるのは いる 建物から（寝床が たりない → 寝床・夕方 → 守りと 明かり） ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 👥 やとう 値段は ゆっくり 上がる・人が 多いと かんたんな 絵・🔺 建てるのは いる 建物から（寝床が たりない → 寝床・夕方 → 守りと 明かり） ' + r);
         }
         // 🏕 いなむ～（2026-12-06 その2）: 木や 岩の 上に おける・研究まちの 予定地・🌱 苗・ドラッグで 一気に・🙋 やとう・休む・かたづける
         {
