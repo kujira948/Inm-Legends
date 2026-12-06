@@ -429,6 +429,21 @@ module.exports = async function serverTest() {
                 ok(M3.msgs.some(x => x.type === 'fb_new' && x.late && x.item.text === 'オフラインのあいだの意見'), '📮 意見箱: オフラインだった権限のある人には、次につないだときに届く');
                 await adm(M, 'role', { pid: pM2.pid, role: '' }); F.close(); F2.close(); M3.close();
             }
+            // 📊 アンケート: つないだとき まだの ものを 知らせる・えらべるのは 3つまで・1人1回・🛠 で 数が 見える（権限の ある人だけ）
+            {
+                const tokQ = 'acc_q_' + Date.now(), Q = await client('Anke', tokQ); await sleep(250);
+                const st0 = last(Q, 'survey_state') || {};
+                Q.send(JSON.stringify({ type: 'survey', id: 'fun1', picks: ['king', 'deep', 'colony', 'farm'] })); await sleep(200);
+                const bad = last(Q, 'survey_res') || {};
+                Q.send(JSON.stringify({ type: 'survey', id: 'fun1', picks: ['deep', 'colony', 'zzz'] })); await sleep(200);
+                const good = last(Q, 'survey_res') || {};
+                Q.send(JSON.stringify({ type: 'survey', id: 'fun1', picks: ['king'] })); await sleep(200);
+                const S = ((await adm(M, 'survey')).survey || []).find(x => x.id === 'fun1') || {}, me = (S.recent || []).find(x => x.name === 'Anke');
+                ok(Array.isArray(st0.done) && !st0.done.includes('fun1') && bad.ok === false && good.ok === true && S.n === 1 && S.count.deep === 1 && S.count.king === 0 && me && me.picks.join() === 'deep,colony' && !/acc_q_/.test(JSON.stringify(S)), '📊 アンケート: 3つまで・1人1回・🛠 で 数と 答えが 見える ' + JSON.stringify(S).slice(0, 300));
+                Q.close(); await sleep(150); const Q2 = await client('Anke', tokQ); await sleep(250);
+                ok(((last(Q2, 'survey_state') || {}).done || []).includes('fun1') && (await adm(N, 'survey')).ok === false, '📊 アンケート: 答えた人には もう 聞かない・結果は 権限の ある人だけ');
+                Q2.close();
+            }
             // 名前の変更・データ消去・アカウント消去・キック
             ok((await adm(M, 'rename', { pid: pN.pid, name: 'へんこう' })).ok && (last(N, 'adm_rename') || {}).name === 'へんこう', '開発者のツール: 名前を変えられる');
             ok((await adm(M, 'wipe', { pid: pN.pid })).ok && !!last(N, 'adm_wipe'), '開発者のツール: データ消去（本人の端末にも消すように知らせる）');

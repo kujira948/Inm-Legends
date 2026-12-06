@@ -155,7 +155,7 @@
     };
 
     const Hub = {
-        current: 'king',
+        current: 'king', games: GAMES, // 📊 アンケート（survey.js）が 名前と アイコンを 使う
         init() {
             const menu = document.getElementById('menu');
             if (!menu) return;

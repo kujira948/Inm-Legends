@@ -3657,6 +3657,9 @@ function handleServerMessage(data) {
         case 'fb_new': case 'fb_res': // 📮 意見箱（dm.js）
             if (window.Feedback) Feedback.onServer(data);
             break;
+        case 'survey_state': case 'survey_res': // 📊 アンケート（survey.js）
+            if (window.Survey) Survey.onServer(data);
+            break;
         case 'offline_players':
             updateOfflinePlayersUI(Array.isArray(data.players) ? data.players : [], data.now);
             break;

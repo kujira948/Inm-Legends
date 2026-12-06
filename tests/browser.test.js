@@ -379,12 +379,15 @@ module.exports = async function browserTest() {
         // 🛠 開発者のツール（画面）: 権限があると🛠が出る・モデレーターには「この端末」のタブがない・サーバーが断ると知らせる
         {
             const r = await A(`(async () => {
-                const out = { fab0: document.getElementById('dbg-fab').hidden };
+                const out = { fab0: !document.querySelector('#home-btns .hb-dbg') && !document.getElementById('dbg-fab') };
                 Debug.onServer({ type: 'adm_role', role: 'mod' }); await new Promise(r => setTimeout(r, 1100));
-                out.fab1 = !document.getElementById('dbg-fab').hidden;
+                out.fab1 = !!document.querySelector('#home-btns .hb-dbg');
+                Debug.fbUnread = 3; Debug.renderBadge(); out.badge = (document.querySelector('#home-btns .hb-dbg .hb-badge') || {}).textContent === '3'; Debug.fbUnread = 0; Debug.renderBadge();
                 Debug.open(); await new Promise(r => setTimeout(r, 500));
                 const tabs = [...document.querySelectorAll('#dbg-popup .dbg-tabs button')].map(b => b.textContent);
-                out.tabs = tabs.length === 4 && tabs.some(t => t.includes('意見箱')) && !tabs.some(t => t.includes('この端末'));
+                out.tabs = tabs.length === 5 && tabs.some(t => t.includes('意見箱')) && tabs.some(t => t.includes('アンケート')) && !tabs.some(t => t.includes('この端末'));
+                Debug.onServer({ type: 'adm_res', ok: true, survey: [{ id: 'fun1', q: 'Q', max: 3, n: 2, count: { king: 2, deep: 1, farm: 0 }, recent: [{ name: 'A', picks: ['king', 'deep'], at: Date.now() }] }] }); Debug.tab = 'survey'; Debug.render();
+                const rows = [...document.querySelectorAll('#dbg-popup .dbg-svrow')]; out.svTab = rows.length === 3 && rows[0].textContent.includes('キング') && rows[0].querySelector('.dbg-svbar i').style.width === '100%' && rows[0].textContent.includes('100%'); Debug.tab = 'players';
                 out.denied = /権限がありません/.test(document.querySelector('#dbg-popup .dbg-note').textContent);
                 Debug.close(); Debug.onServer({ type: 'adm_role', role: null });
                 // チャットを消す知らせ・長すぎるチャット
@@ -399,9 +402,26 @@ module.exports = async function browserTest() {
                 Debug.onServer({ type: 'adm_wipe' });
                 out.wipe = !localStorage.getItem('inamu_zz_test') && localStorage.getItem('inamu_user_token') === tok && !!localStorage.getItem('inamu_player_name');
                 return out; })()`);
-            ok(r.fab0 && r.fab1 && r.tabs && r.denied, '開発者のツール: 権限があると🛠が出る（モデレーターは「この端末」なし・サーバーが断ると知らせる） ' + JSON.stringify(r));
+            ok(r.fab0 && r.fab1 && r.badge && r.tabs && r.svTab && r.denied, '開発者のツール: 権限があると ホームの 左に 🛠 が出る（📮 の 数・📊 アンケートの タブ）（モデレーターは「この端末」なし・サーバーが断ると知らせる） ' + JSON.stringify(r));
             ok(r.chatDel && r.long, '全体チャット: 開発者が消すと画面からも消える・50文字より長いと送らずに知らせる');
             ok(r.wipe, '開発者のデータ消去: この端末のゲームの記録が消える（端末の番号・名前は残る）');
+        }
+        // 📊 アンケート: サイトを 開いたとき 1回だけ 聞く・3つまで・送ると とじる・もう 聞かない
+        {
+            const r = await A(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), out = {};
+                localStorage.removeItem('inamu_survey'); const m0 = document.getElementById('hub-popup'); if (m0) m0.classList.add('hidden'); if (DM.isOpen()) DM.close();
+                Survey.onServer({ type: 'survey_state', done: [] }); await w(3500);
+                const m = document.getElementById('hub-popup');
+                out.show = !!m && !m.classList.contains('hidden') && m.dataset.kind === 'survey' && m.querySelectorAll('.sv-opt').length === 10 && JSON.parse(localStorage.getItem('inamu_survey')).fun1 === 1;
+                if (!out.show) return out;
+                out.off = m.querySelector('.sv-go').disabled;
+                [...m.querySelectorAll('.sv-opt')].slice(0, 4).forEach(b => b.click());
+                out.max3 = m.querySelectorAll('.sv-opt.on').length === 3 && m.querySelector('.sv-cnt').textContent === '3 / 3' && !m.querySelector('.sv-go').disabled && m.querySelector('.sv-opt.on .sv-n').textContent === '1';
+                m.querySelector('.sv-go').click(); await w(500); out.sent = /ありがとう/.test(m.querySelector('.sv-note').textContent); await w(1100); out.closed = m.classList.contains('hidden');
+                Survey.onServer({ type: 'survey_state', done: [] }); await w(3500); out.once = m.classList.contains('hidden') || m.dataset.kind !== 'survey';
+                localStorage.setItem('inamu_survey', JSON.stringify({ off: 1 }));
+                return out; })()`);
+            ok(r && r.show && r.off && r.max3 && r.sent && r.closed && r.once, '📊 アンケート: 開いたとき 1回だけ 聞く・3つまで えらべる・送ると とじる ' + JSON.stringify(r));
         }
         // 📱 同じアカウントを あとから開いた端末: 「どちらで遊ぶ」を聞かずに いまの端末で遊ぶ・前の端末の記録が うつる（2026-12-06）
         {
@@ -1204,6 +1224,22 @@ module.exports = async function browserTest() {
                 C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: いらない 材料は とらない・だれの 役わりにも ない 仕事は みんなが する・手が いっぱいでも 建てる 材料を 運ぶ・武器や 防具を 自分で 作る ' + r);
+        }
+        // 🏕 いなむ～（2026-12-06 その3）: 🔺 建てるのは いる 建物から（寝床が たりない・夕方の 守り）
+        {
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA, N = D.N;
+                st.t = 10; st.mons = []; st.spawnQ = []; st.ask = null; st.prop = null; C.brain().ask = false;
+                const spot = (t, r0, r1) => { for (let r = r0; r <= r1; r++) for (let dx = -r; dx <= r; dx++) for (const dy of [-r, r]) { const x = c.x + dx, y = c.y + dy; if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1 || st.obj[y * N + x] || C.canPlace(t, x, y)) continue; if (C.place(t, x, y) === '') return st.blds[st.blds.length - 1]; } return null; };
+                const w = spot('wall', 2, 4), bd = spot('bed', 9, 14), tc = spot('torch', 5, 8);
+                out.pri = C.bNeed().bed && C.bPri(bd) === 5 && C.bPri(w) === 1 && C.bPri(tc) === 1;
+                const p = st.ppl[0]; C.order(p, null); p.x = c.x; p.y = c.y; p.inv = {};
+                c.inv = { wood: 30, fiber: 10, coal: 5 }; let j = C.jobOf('deliverB', p); out.deliver = !!j && j.to === bd.id;
+                w.got = Object.assign({}, D.B.wall.cost); bd.got = Object.assign({}, D.B.bed.cost); j = C.jobOf('build', p); out.build = !!j && j.b === bd.id;
+                st.blds = st.blds.filter(b => b !== bd); C.rebuildOcc(); st.t = D.DAY * 0.7; j = C.jobOf('build', p);
+                out.late = C.bPri(w) === 3 && C.bPri(tc) === 2 && !!j && j.b === w.id;
+                st.t = 10; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 🔺 建てるのは いる 建物から（寝床が たりない → 寝床・夕方 → 守りと 明かり） ' + r);
         }
         // 🏕 いなむ～（2026-12-06 その2）: 木や 岩の 上に おける・研究まちの 予定地・🌱 苗・ドラッグで 一気に・🙋 やとう・休む・かたづける
         {

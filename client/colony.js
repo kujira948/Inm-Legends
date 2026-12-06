@@ -1050,7 +1050,7 @@
                         if (!from) continue;
                         if (this.room(p) <= 0 && !this.nearStore(p, b => this.free(b) > 0)) { this.pile(p.x, p.y, p.inv); p.inv = {}; } // ✋ 手が いっぱいで しまえない → その場に おいて 建てる 材料を 運ぶ（2026-12-06「建築を してくれない」）
                         const n = Math.min(this.missing(s, item), out ? this.availOut(from, item) : this.avail(from, item), this.room(p)); if (n <= 0) continue;
-                        const d = Math.hypot(from.x - p.x, from.y - p.y) + Math.hypot(s.b.x - from.x, s.b.y - from.y);
+                        const d = Math.hypot(from.x - p.x, from.y - p.y) + Math.hypot(s.b.x - from.x, s.b.y - from.y) - (k === 'deliverB' ? 1000 * this.bPri(s.b) : 0); // 🔺 いる 建物から
                         if (!best || d < best.d) best = { d, j: Object.assign({ k: 'fetch', item, n, from: from.id, to: s.b.id }, out ? { out: true } : {}) };
                     }
                 }
@@ -1066,7 +1066,7 @@
                     if (k === 'build' && !b.done && (this.needRes(b) || this.nodesUnder(b).length)) continue; // 🧪 研究が まだ・🪓 下の 木や 岩を とってから
                     const key = 'b' + b.id; if (st.ppl.filter(q => q !== p && q.job && q.job.key === key).length >= 2) continue;
                     if (!this.access(b).size) continue;
-                    const d = Math.hypot(b.x - p.x, b.y - p.y); if (!best || d < best.d) best = { b, d, key };
+                    const d = Math.hypot(b.x - p.x, b.y - p.y) - (k === 'build' ? 1000 * this.bPri(b) : 0); if (!best || d < best.d) best = { b, d, key }; // 🔺 いる 建物から
                 }
                 return best ? { k, b: best.b.id, key: best.key } : null;
             }
@@ -1089,7 +1089,7 @@
             if (k === 'site') { // 🪓 予定地の 下の 木や 岩を とる（とれたものは しまう）
                 if (this.isNight() && st.mons.length) return null;
                 let best = null;
-                for (const b of st.blds) { if (b.done || this.needRes(b)) continue; for (const i of this.nodesUnder(b)) { const key = 'n' + i; if (this.reserved(key, p) || !this.canHit(p, st.obj[i]) || (this.bad && this.bad[key] > Date.now())) continue; const x = i % N, y = (i - x) / N, d = Math.hypot(x - p.x, y - p.y); if (!best || d < best.d) best = { i, d, key }; } }
+                for (const b of st.blds) { if (b.done || this.needRes(b)) continue; const pr = 1000 * this.bPri(b); for (const i of this.nodesUnder(b)) { const key = 'n' + i; if (this.reserved(key, p) || !this.canHit(p, st.obj[i]) || (this.bad && this.bad[key] > Date.now())) continue; const x = i % N, y = (i - x) / N, d = Math.hypot(x - p.x, y - p.y) - pr; if (!best || d < best.d) best = { i, d, key }; } }
                 if (!best) return null; if (this.room(p) <= 0) return this.nearStore(p, s => this.free(s) > 0) ? { k: 'store' } : null;
                 return { k: 'node', i: best.i, key: best.key, site: true };
             }
@@ -1530,6 +1530,26 @@
             if (R0.list.length >= 2) learn(R0.list);
             const one = new Set(); for (const a of R0.list) { if (B[a[0]].paint || one.has(a[0])) continue; one.add(a[0]); learn([a]); }
             if (R0.list.length >= 2 || one.size) this.gainIq(null, 2);
+        },
+        // 🔺 建てる じゅんばん（2026-12-06「建築も 必要なものを 優先的に」）: 大きいほど 先（近さより 先に 見る）
+        //   寝床が たりない 5・しまう場所が いっぱいに 近い 4・たりないものを 作る 場所が まだ ない 4・研究所が まだ ない 3・夕方〜夜・敵が いる ときの 守り 3・そのときの 明かり 2・ほか 1・グレードアップ 0.5・苗 0
+        bNeed() {
+            const st = this.st; if (this._bn && this._bn.t === st.t && this._bn.st === st) return this._bn;
+            const [u, a] = this.totalCap(), L = this.lacks(), mk = new Set();
+            for (const k in L) if (!RAW[k]) for (const r of RC) if (r.out[k] && (!r.need || this.done(r.need)) && !st.blds.some(b => b.done && b.type === r.at)) mk.add(r.at);
+            return (this._bn = { t: st.t, st, bed: this.bedSlots().length < st.ppl.length, store: a <= 0 || u / a > 0.8, mk, lab: !this.lab(), late: st.t > DAY * 0.6 || st.mons.some(m => m.hp > 0) });
+        },
+        bPri(b) {
+            if (b.done) return b.up ? 0.5 : 0;
+            const D = B[b.type], n = this.bNeed();
+            if (D.plant) return 0;
+            if (D.beds && n.bed) return 5;
+            if (D.cap && n.store) return 4;
+            if (n.mk.has(b.type)) return 4;
+            if (b.type === 'lab' && n.lab) return 3;
+            if (D.cat === 'def' && n.late) return 3;
+            if (D.light && !D.prod && n.late) return 2;
+            return 1;
         },
         // 1つずつの 形は、いるときだけ 建てる: 寝床が たりない・しまう場所が いっぱいに 近い・作る場所が ない（たりないものを 作るのに いる）・ほかは 前より 少ないとき（こわれた など）
         wantOne(t) {

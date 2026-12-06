@@ -12,18 +12,22 @@
 //     権限のある人（管理者・副管理者・モデレーター）がオンラインなら、すぐ { type: 'fb_new' } で届ける（個人チャットに出る）。
 //     オフラインだった人には、次につないだとき（onRegister）に、まだ見ていない分を届ける（seen: 見た人の pid）。
 //     30秒に1回・1日10回まで。🛠 の「📮 意見箱」タブで一覧（action 'fb'）・消す（'fbdel'・副管理者から）
+//   📊 アンケート（2026-12-06）: { type: 'survey', id, picks } で答える。1人（token）1回だけ。答えは その人の 記録の survey[id] に 残す。
+//     つないだとき { type: 'survey_state', done: [答えた id] } を 送る（まだなら 画面が 1回だけ 聞く）。🛠 の「📊 アンケート」タブで 数（action 'survey'）
 // =====================================================================
 const crypto = require('crypto');
 const WebSocket = require('ws');
 
 const LEVEL = { owner: 3, sub: 2, mod: 1 };
 const ROLE_JP = { owner: '管理者', sub: '副管理者', mod: 'モデレーター' };
-const NEED = { rankself: 1, list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, role: 3, rankset: 3, mktest: 3 };
+const NEED = { survey: 1, rankself: 1, list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, role: 3, rankset: 3, mktest: 3 };
 //   🏆 rankset（管理者）: その人をランキングに出すか（show 出す・hide 出さない・auto ふつう＝権限のある人とテストは出さない）
 //   🧪 mktest（管理者）: テストアカウントを作る（名前とパスワードを返す）。使い捨て: だれもつないでいなくなって10分たつか、作って24時間で消す
 const TEST_IDLE_MS = +process.env.TEST_IDLE_MS || 10 * 60 * 1000, TEST_MAX_MS = 24 * 3600 * 1000, TEST_SWEEP_MS = +process.env.TEST_SWEEP_MS || 60 * 1000; // （テストでは短くする）
 const FB_CAT = { bug: '🐞 不具合', idea: '💡 要望', review: '⭐ レビュー', other: '💬 その他' };
 const FB_MAX = 300, FB_GAP_MS = 30000, FB_PER_DAY = 10;
+// 📊 アンケート（id → 何こまで えらべるか・えらべるもの）。画面（client/survey.js）と そろえる
+const SURVEYS = { fun1: { q: 'どの世界が おもしろい？', max: 3, opts: ['king', 'farm', 'colony', 'deep', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'] } };
 
 module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, startElo, chat, onlineChanged }) {
     const send = (ws, o) => { try { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(o)); } catch (e) {} };
@@ -76,6 +80,7 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
             const n = chat.remove(m => m.id === data.id);
             if (n) record(ws, 'チャットを1つ消した'); reply(ws, n > 0, n ? 'チャットを消しました。' : 'そのチャットはもうありません。'); return true;
         }
+        if (act === 'survey') { reply(ws, true, '', { survey: surveyStats() }); return true; }
         if (act === 'fb') { reply(ws, true, '', { fb: Store.getFeedback().slice(-100).reverse().map(fbOut) }); return true; }
         if (act === 'fbdel') {
             const list = Store.getFeedback(), n = list.length, next = list.filter(i => i.id !== data.id);
@@ -149,7 +154,7 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
                 const r = data.role === 'sub' || data.role === 'mod' ? data.role : null;
                 if (r) d.role = r; else delete d.role;
                 Store.setUser(t, d); tellRole(t);
-                socketsOf(t).forEach(w => send(w, { type: 'adm_notice', text: r ? `🛠 「${ROLE_JP[r]}」になりました。左下の🛠から開発者のツールが使えます。` : '🛠 開発者のツールの権限がなくなりました。' }));
+                socketsOf(t).forEach(w => send(w, { type: 'adm_notice', text: r ? `🛠 「${ROLE_JP[r]}」になりました。ホームの 左の「🛠 開発者のツール」から使えます。` : '🛠 開発者のツールの権限がなくなりました。' }));
                 record(ws, `「${who}」を${r ? ROLE_JP[r] : '権限なし'}に`); reply(ws, true, `「${who}」を${r ? '「' + ROLE_JP[r] + '」' : '権限なし'}にしました。`); break;
             }
         }
@@ -185,6 +190,32 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         return true;
     }
 
+    // ---------------- 📊 アンケート ----------------
+    function survey(ws, data) {
+        if (data.type !== 'survey') return false;
+        const t = ws.userToken, d = t && Store.getUser(t), S = SURVEYS[data.id];
+        const res = (ok, text) => { send(ws, { type: 'survey_res', ok, id: String(data.id || ''), text }); return true; };
+        if (!d) return res(false, 'サーバーに つながってから 送ってください。');
+        if (!S) return res(false, 'その アンケートは ありません。');
+        const picks = [...new Set(Array.isArray(data.picks) ? data.picks.map(String) : [])].filter(k => S.opts.includes(k));
+        if (!picks.length || picks.length > S.max) return res(false, `1〜${S.max}こ えらんでください。`);
+        d.survey = d.survey || {};
+        if (d.survey[data.id]) return res(true, 'もう 答えています。ありがとう！');
+        d.survey[data.id] = { picks, at: Date.now() }; Store.setUser(t, d);
+        console.log(`[アンケート] ${ws.playerName || 'ゲスト'}: ${data.id} ${picks.join(',')}`);
+        return res(true, '📊 送りました。ありがとう！');
+    }
+    function surveyStats() {
+        const out = [];
+        for (const id in SURVEYS) {
+            const S = SURVEYS[id], count = {}, recent = []; let n = 0;
+            S.opts.forEach(k => { count[k] = 0; });
+            for (const [t, d] of Store.users) { const a = d && d.survey && d.survey[id]; if (!a) continue; n++; a.picks.forEach(k => { if (k in count) count[k]++; }); recent.push({ name: d.name || 'ゲスト', pid: pidOf(t), picks: a.picks, at: a.at }); }
+            recent.sort((a, b) => b.at - a.at);
+            out.push({ id, q: S.q, max: S.max, n, count, recent: recent.slice(0, 50) });
+        }
+        return out;
+    }
     // つないだとき: 権限を知らせる・オフラインの間に消されたものを片づける・まだ見ていない意見を届ける
     function onRegister(ws) {
         const t = ws.userToken; if (!t) return;
@@ -194,6 +225,7 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
             if (unseen.length) { unseen.forEach(i => fbDeliver(ws, i, true)); Store.setFeedback(list); }
         }
         const d = Store.getUser(t); if (!d) return;
+        send(ws, { type: 'survey_state', done: Object.keys(d.survey || {}) }); // 📊 まだ 答えていない アンケートは 画面が 1回 聞く
         if (d.wipePending) { d.wipePending = false; Store.setUser(t, d); send(ws, { type: 'adm_wipe' }); }
         if (d.acctRemoved) { d.acctRemoved = false; Store.setUser(t, d); send(ws, { type: 'adm_acct_removed' }); }
     }
@@ -214,5 +246,5 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
     setInterval(sweepTests, TEST_SWEEP_MS).unref();
     // チャット・個人チャットが書けないとき、その理由
     function muted(ws) { const ms = muteLeft(ws.userToken); return ms ? `タイムアウト中なので、チャットは書けません（あと${fmtLeft(ms)}）。` : null; }
-    return { handle, feedback, onRegister, muted, roleOf, sweepTests, _pidOf: pidOf };
+    return { handle, feedback, survey, onRegister, muted, roleOf, sweepTests, _pidOf: pidOf };
 };

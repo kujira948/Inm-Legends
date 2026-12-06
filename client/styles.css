@@ -3399,3 +3399,27 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
 .cl-iqrow span { font-weight: bold; color: #ffd94a; }
 .cl-iqrow:not(.on) span { color: #7f8aa6; }
 .cl-iqrow i { font-style: normal; }
+
+/* 📊 アンケート（survey.js）・🛠 の 結果（2026-12-06） */
+.sv-box { display: flex; flex-direction: column; gap: 10px; min-width: min(420px, 80vw); }
+.sv-q { font-size: 1.15rem; color: #ffd700; text-align: center; }
+.sv-sub { text-align: center; color: #aab4cc; font-size: 0.9rem; margin-top: -6px; }
+.sv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.sv-opt { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 10px; border: 1px solid #2c3550; background: #161c2c; color: #e8ecf6; cursor: pointer; text-align: left; font: inherit; }
+.sv-opt:hover { border-color: #4a5a85; }
+.sv-opt.on { border-color: #ffd700; background: #2a2614; }
+.sv-ic { font-size: 1.2rem; width: 1.5em; text-align: center; }
+.sv-name { flex: 1; font-weight: bold; }
+.sv-n { min-width: 1.4em; height: 1.4em; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: bold; }
+.sv-opt.on .sv-n { background: #ffd700; color: #1a1a1a; }
+.sv-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sv-cnt { color: #aab4cc; font-weight: bold; }
+.sv-go { padding: 9px 26px; border-radius: 10px; border: none; background: #d4a514; color: #1a1a1a; font: inherit; font-weight: bold; cursor: pointer; }
+.sv-go:disabled { opacity: 0.4; cursor: default; }
+.sv-note { min-height: 1.2em; text-align: center; color: #8fe3a8; font-size: 0.9rem; }
+.sv-note.bad { color: #ff8a8a; }
+.dbg-svrow { display: grid; grid-template-columns: 9em 1fr 2.5em 3em; align-items: center; gap: 8px; padding: 4px 6px; }
+.dbg-svname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dbg-svbar { height: 10px; border-radius: 5px; background: #1c2335; overflow: hidden; }
+.dbg-svbar i { display: block; height: 100%; background: #d4a514; border-radius: 5px; }
+.dbg-svpct { color: #aab4cc; font-size: 0.85rem; text-align: right; }

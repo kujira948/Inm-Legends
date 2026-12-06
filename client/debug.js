@@ -1,8 +1,8 @@
 // =====================================================================
 // 🛠 開発者のツール（2026-11-28 / 2026-11-29 に作り直し）
-//   左下の「🛠」ボタン。出るのは、アカウント「管理者」と、管理者に権限をもらった人（副管理者・モデレーター）だけ
+//   ホームの 左の「🛠 開発者のツール」（2026-12-06 左下の 🛠 から うつした・home.js の renderBtns）。出るのは、アカウント「管理者」と、管理者に権限をもらった人（副管理者・モデレーター）だけ
 //   👥 プレイヤー: さがす・タイムアウト（チャットだけ止める）・キック・名前を変える・データ消去・アカウント消去・権限
-//   💬 チャット: 1つずつ消す・全部消す・お知らせ　📜 記録: だれが何をしたか
+//   💬 チャット: 1つずつ消す・全部消す・お知らせ　📜 記録: だれが何をしたか　📊 アンケート: 答えの 数（survey.js）
 //   🧪 この端末: この端末の記録を変える（スター・農園・キングなど。管理者だけ）
 //   どれができるかはサーバー（server/admin-tools.js）が決める。ここはボタンを出すだけ
 // =====================================================================
@@ -24,13 +24,10 @@
         lv() { return Math.max(LV[this.role] || 0, window.Account && Account.isAdmin && Account.isAdmin() ? 3 : 0); },
         isAdmin() { return this.lv() >= 3; },   // 管理者（この端末の記録も変えられる）
         canUse() { return this.lv() > 0; },
-        init() {
-            const f = mk('button', 'dbg-fab', '🛠'); f.id = 'dbg-fab'; f.title = '開発者のツール'; f.hidden = true;
-            f.onclick = () => this.open();
-            this.badge = mk('span', 'dbg-fab-badge'); this.badge.hidden = true; f.appendChild(this.badge); // 📮 まだ見ていない意見の数
-            document.body.appendChild(f); this.fab = f;
-            setInterval(() => { f.hidden = !this.canUse(); if (!this.canUse() && this.isShown()) this.close(); }, 1000);
+        init() { // 権限が 変わったら ホームの 左の ボタンを 出す・けす
+            setInterval(() => { const c = this.canUse(); if (c !== this._can) { this._can = c; this.homeBtns(); } if (!c && this.isShown()) this.close(); }, 1000);
         },
+        homeBtns() { try { if (window.Home && Home.renderBtns) Home.renderBtns(); } catch (e) {} },
         say(t, bad) { this.note = t; const n = this.box && this.box.querySelector('.dbg-note'); if (n) { n.textContent = t; n.classList.toggle('bad', !!bad); } },
         req(action, o) { if (!send(Object.assign({ type: 'adm', action }, o || {}))) this.say('⚠ サーバーにつながっていません', true); },
         refresh() { this.req('list', { q: this.q }); },
@@ -41,6 +38,7 @@
                 case 'adm_role': this.role = d.role || null; break;
                 case 'adm_res':
                     if (d.fb) { this.fb = d.fb; if (this.isShown()) this.render(); break; }
+                    if (d.survey) { this.survey = d.survey; if (this.isShown()) this.render(); break; }
                     if (d.rankSelf && !d.players) { if (this.data) this.data.rankSelf = d.rankSelf; this.say('✅ ' + d.text); if (this.isShown()) this.render(); break; }
                     if (d.test) { this.lastTest = d.test; this.say('✅ ' + d.text); try { prompt('🧪 テストアカウント（コピーして、べつのブラウザやシークレットウィンドウでログイン）', `ログイン名: ${d.test.name}　パスワード: ${d.test.pass}`); } catch (e) {} this.refresh(); break; }
                     if (d.players) { this.data = d; if (d.role) this.role = d.role; if (this.isShown()) this.render(); }
@@ -92,13 +90,14 @@
             const rb = this.btn(rs ? '🏆 自分をランキングに出す: ON' : '🙈 自分をランキングに出さない', () => this.req('rankself', { mode: rs ? 'hide' : 'show' }), rs ? 'ok small' : 'small');
             rb.title = '押すと切りかわります'; who.appendChild(rb);
             const tabs = mk('div', 'dbg-tabs');
-            [['players', '👥 プレイヤー'], ['chat', '💬 チャット'], ['fb', '📮 意見箱'], ['log', '📜 記録']].concat(this.isAdmin() ? [['local', '🧪 この端末']] : []).forEach(([k, l]) => { const b = mk('button', k === this.tab ? 'on' : '', l + (k === 'fb' && this.fbUnread ? ` (${this.fbUnread})` : '')); b.onclick = () => { this.tab = k; if (k === 'fb') { this.req('fb'); this.fbUnread = 0; this.renderBadge(); } this.render(); }; tabs.appendChild(b); });
+            [['players', '👥 プレイヤー'], ['chat', '💬 チャット'], ['fb', '📮 意見箱'], ['survey', '📊 アンケート'], ['log', '📜 記録']].concat(this.isAdmin() ? [['local', '🧪 この端末']] : []).forEach(([k, l]) => { const b = mk('button', k === this.tab ? 'on' : '', l + (k === 'fb' && this.fbUnread ? ` (${this.fbUnread})` : '')); b.onclick = () => { this.tab = k; if (k === 'fb') { this.req('fb'); this.fbUnread = 0; this.renderBadge(); } if (k === 'survey') this.req('survey'); this.render(); }; tabs.appendChild(b); });
             B.append(who, tabs);
             const body = mk('div', 'dbg-body'); B.appendChild(body);
             if (this.tab === 'players') this.renderPlayers(body);
             else if (this.tab === 'chat') this.renderChat(body);
             else if (this.tab === 'log') this.renderLog(body);
             else if (this.tab === 'fb') this.renderFb(body);
+            else if (this.tab === 'survey') this.renderSurvey(body);
             else this.renderLocal(body);
             B.appendChild(mk('div', 'dbg-note' + (/^⚠/.test(this.note) ? ' bad' : ''), this.note || 'ボタンを押すと、サーバーに頼みます'));
         },
@@ -185,7 +184,26 @@
             if (this.fb && !this.fb.some(x => x.id === it.id)) this.fb.unshift(it);
             if (this.isShown() && this.tab === 'fb') this.render(); else { this.fbUnread = (this.fbUnread || 0) + 1; this.renderBadge(); }
         },
-        renderBadge() { if (!this.badge) return; const n = this.fbUnread || 0; this.badge.hidden = !n; this.badge.textContent = n > 99 ? '99+' : String(n); this.badge.title = `📮 意見箱に ${n}件`; },
+        renderBadge() { this.homeBtns(); }, // 📮 まだ 見ていない 意見の 数は ホームの 左の ボタンに
+        // 📊 アンケート: えらばれた 数（多い順・棒）と さいきんの 答え
+        renderSurvey(P) {
+            const all = this.survey;
+            if (!all) { P.appendChild(mk('div', 'dbg-empty', '読みこみ中…')); return; }
+            const gm = id => window.Survey ? Survey.game(id) : { ic: '', n: id };
+            all.forEach(S => {
+                P.appendChild(mk('div', 'dbg-count', `${S.q}（${S.max}つまで）・${S.n}人`));
+                const L = mk('div', 'dbg-list dbg-sv'), top = Math.max(1, ...Object.values(S.count));
+                Object.keys(S.count).sort((a, b) => S.count[b] - S.count[a]).forEach(k => {
+                    const g = gm(k), r = mk('div', 'dbg-svrow'), bar = mk('span', 'dbg-svbar'), fill = mk('i');
+                    fill.style.width = (S.count[k] / top * 100) + '%'; bar.appendChild(fill);
+                    r.append(mk('span', 'dbg-svname', `${g.ic} ${g.n}`), bar, mk('b', '', `${S.count[k]}`), mk('span', 'dbg-svpct', S.n ? Math.round(S.count[k] / S.n * 100) + '%' : '－'));
+                    L.appendChild(r);
+                });
+                if (S.recent.length) { L.appendChild(mk('div', 'dbg-count', 'さいきんの 答え')); S.recent.forEach(x => { const r = mk('div', 'dbg-chatrow'); r.append(mk('span', 'dbg-ctime', ago(x.at)), mk('b', '', x.name), mk('span', 'dbg-ctext', x.picks.map(k => gm(k).ic + gm(k).n).join('・'))); L.appendChild(r); }); }
+                P.appendChild(L);
+            });
+            P.appendChild(this.btn('🔄', () => this.req('survey'), 'small'));
+        },
         renderFb(P) {
             const L = mk('div', 'dbg-list'), list = this.fb || [];
             P.appendChild(mk('div', 'dbg-count', `意見 ${list.length}件（新しい順）`));

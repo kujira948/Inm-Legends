@@ -649,6 +649,8 @@ wss.on('connection', (ws) => {
             if (AdminTools.handle(ws, data)) return;
             // 📮 意見箱（権限のある人へ届ける）
             if (AdminTools.feedback(ws, data)) return;
+            // 📊 アンケート（1人1回）
+            if (AdminTools.survey(ws, data)) return;
 
             switch (data.type) {
                 case 'register_player': {
