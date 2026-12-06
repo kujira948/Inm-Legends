@@ -195,7 +195,7 @@
     const SQ_N = 5, SQC = [['赤', '#c8504a'], ['青', '#4a78c8'], ['緑', '#4f9a52'], ['黄', '#d2aa3a'], ['紫', '#8a5ab8'], ['白', '#e2ddd0'], ['橙', '#d27a3a'], ['桃', '#d0789a'], ['水', '#5ab0c0'], ['黒', '#4a4a52']];
     const sqName = i => SQC[i % SQC.length][0] + (i >= SQC.length ? Math.floor(i / SQC.length) + 1 : '') + '班', sqCol = i => i < 0 ? '#e8c050' : SQC[i % SQC.length][1];
     // 📣 指図の 種類（アイコン・ことば・色）。朝の 報告の 色分けにも つかう
-    const JOBN = { gather: ['🌲', 'とる', '#6abe45'], mine: ['⛏', 'ほる', '#9aa3b2'], haul: ['📦', '運ぶ', '#c8893c'], build: ['🔨', '建てる', '#e0a100'], repair: ['🔧', 'なおす', '#d4b060'], craft: ['⚒', '作る', '#ff8a3d'], research: ['🧪', '研究', '#5fd8ff'], sell: ['💰', '売る', '#f1c40f'], tidy: ['🧹', 'かたづけ', '#b0a080'], equip: ['🗡', '装備', '#c0c8d8'], guard: ['⚔', '守る', '#ff5a6e'], rest: ['🛏', '休む', '#8a9bd0'], home: ['🏠', '家へ', '#7a7fa8'], move: ['📍', 'たのまれた', '#e8e8f0'], idle: ['💤', 'ひま', '#555a66'] };
+    const JOBN = { gather: ['🌲', 'とる', '#6abe45'], mine: ['⛏', 'ほる', '#9aa3b2'], haul: ['📦', '運ぶ', '#c8893c'], build: ['🔨', '建てる', '#e0a100'], repair: ['🔧', 'なおす', '#d4b060'], craft: ['⚒', '作る', '#ff8a3d'], research: ['🧪', '研究', '#5fd8ff'], sell: ['💰', '売る', '#f1c40f'], tidy: ['🧹', 'かたづけ', '#b0a080'], equip: ['🗡', '装備', '#c0c8d8'], guard: ['⚔', '守る', '#ff5a6e'], rest: ['🛏', '休む', '#8a9bd0'], home: ['🏠', '家へ', '#7a7fa8'], meet: ['🙌', '集まり', '#e8c050'], relay: ['🔗', 'リレー', '#c8893c'], move: ['📍', 'たのまれた', '#e8e8f0'], idle: ['💤', 'ひま', '#555a66'] };
     const HELP = ['deliver', 'build', 'repair', 'craft', 'research', 'take', 'pickup', 'lack'];
     const ORDER = { auto: ['equip', 'deliver', 'site', 'build', 'repair', 'craft', 'research', 'lack', 'pickup', 'take', 'sell', 'tidy', 'need'], gather: ['equip', 'lackA', 'gather'], mine: ['equip', 'lackP', 'mine'], build: ['equip', 'deliverB', 'site', 'build', 'repair', 'tidy', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'sell', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'lack', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] };
     const FIGHT = [['hunt', '🎯 一番近い敵をねらう'], ['near', '🛡 近くに来た敵だけ'], ['none', '🏃 戦わない']];
@@ -462,6 +462,7 @@
             if (k === 'fetch' || k === 'deliver' || k === 'take' || k === 'pickup' || k === 'store') return 'haul';
             if (k === 'build' || k === 'repair' || k === 'craft' || k === 'research' || k === 'equip' || k === 'move') return k;
             if (k === 'clear') return 'tidy';
+            if (k === 'meet' || k === 'chain') return k === 'meet' ? 'meet' : 'relay';
             if (k === 'fight' || k === 'patrol' || (k === 'camp' && j.arm)) return 'guard';
             if (k === 'camp' || (k === 'sleep' && j.night)) return 'home';
             if (k === 'sleep') return 'rest';
@@ -488,7 +489,7 @@
         command(p) {
             const j = this.findJob(p); if (!j) return null;
             const cat = this.jobCat(j), R = this.rep(), S = this.repSq(p.sq || 0), again = (j.k === 'camp' || j.k === 'sleep') && p.lastCat === cat; p.lastCat = cat; if (!again) { R.n++; S.ord[cat] = (S.ord[cat] || 0) + 1; } // 旗で 待つ・寝るの くりかえしは 1回
-            if (!j.fol && !p.cmd && this.leaderOf(p) === p && !['home', 'rest', 'idle'].includes(cat)) {
+            if (!j.fol && !p.cmd && j.k !== 'camp' && this.leaderOf(p) === p && !['home', 'rest', 'idle', 'meet'].includes(cat)) {
                 const N0 = JOBN[cat], c = this.core(), xy = this.jobXY(j);
                 this.say = { text: `${sqName(p.sq)} ${N0[0]} ${N0[1]}`, col: sqCol(p.sq), t: 2.4 };
                 if (c && xy) { this.cmdLines = (this.cmdLines || []).filter(l => l.t > 0).slice(-8); this.cmdLines.push({ x: xy[0], y: xy[1], col: sqCol(p.sq), t: 1.6 }); }
@@ -881,6 +882,7 @@
         update(dt) {
             const st = this.st; if (!st || st.over) return;
             if (st.ppl.length && st.ppl.every(p => p.down)) { this.gameOver(); return; } // 🛡 みんな たおれたら 終わり（2026-12-07）
+            if (st.meet > 0) { st.meet -= dt; if (st.meet <= 0) { st.ppl.forEach(q => { if (q.job && q.job.k === 'meet') { if (q.job.at) q.jumpT = 0.7; q.job = null; q.path = null; } }); this.say = { text: '🙌 きょうも たのむ！', col: '#e8c050', t: 2.5 }; } }
             this._tlT = (this._tlT || 0) - dt; if (this._tlT <= 0) { this._tlT = (DAY + NIGHT) / 18; this.snapTl(); } // 📒 いま 何を しているか（朝の 報告の 表）
             if (this.say && (this.say.t -= dt) <= 0) this.say = null; if (this.cmdLines) this.cmdLines.forEach(l => { l.t -= dt; });
             this._fT = (this._fT || 0) - dt; if (st.mons.length && (!this.fdist || this._fT <= 0)) { this.flow(); this._fT = 0.5; } // 👾 人へ 向かう 道（人が 動くので 0.5秒ごと）
@@ -954,11 +956,13 @@
             st.spawnQ = list.map((k, i) => ({ k, at: DAY + 2 + (i / list.length) * NIGHT * 0.55, a: base + (i % dirs) * Math.PI * 2 / dirs + (r() - 0.5) * 0.7, r: r() }));
             this.log(`🌙 ${day}日目の夜。👾 ${list.length}体 来る！${day % 5 === 0 ? ' 👑 まおうも いる！' : ''} 🏠 みんな 家へ 帰る`);
             st.ppl.forEach(p => { if (!p.down && !p.cmd && p.job && !['fight', 'sleep'].includes(p.job.k)) { p.job = null; p.path = null; p.working = false; p.think = 0; } }); // 🏃 仕事を やめて 帰る
+            this.say = { text: '🌙 みんな 家へ！', col: '#7a7fa8', t: 3 }; st.meet = 0;
             snd('count', { gap: 0 });
         },
         dawn() {
             const st = this.st;
             this.snapTl(); const rep = this.rep(); st.lastRep = rep; // 📜 きのうの 記録
+            st.meet = 7; this.say = { text: '☀ 朝の 集まり！', col: '#e8c050', t: 4 }; // 🙌 朝は 旗の まわりに 集まってから 仕事へ（2026-12-07）
             st.day++;
             st.mons.forEach(m => st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.6 })); st.mons = []; st.spawnQ = [];
             this.gainIq(null, 1 + st.ppl.filter(p => !p.down).length * 0.5); // 🧠 夜を こえると 少し かしこく（みんなで 1つ）
@@ -1001,7 +1005,9 @@
         emitStat() { try { const st = this.st; if (window.Meta) Meta.emit(KIND, 'stat', { ppl: st.ppl.length, built: st.stats.built, kills: st.stats.kills, research: Object.keys(st.research.done).length, crafted: st.stats.crafted, sold: st.stats.sold, boss: st.stats.bossKills }); } catch (e) {} },
 
         // ---------------- 👤 人の仕事 ----------------
-        speedOf(p) { return 3.2 * (1 + ((I[p.eq.boots] || {}).spd || 0)) * (this.done('march') ? 1.15 : 1); },
+        speedOf(p) { return 3.2 * (1 + ((I[p.eq.boots] || {}).spd || 0)) * (this.done('march') ? 1.15 : 1) * (this.running(p) ? 1.4 : 1); },
+        // 🏃 夜に 家へ 帰る・旗へ 集まる ときは 走る（2026-12-07）
+        running(p) { const j = p.job; return !!j && this.isNight() && ((j.k === 'sleep' && j.night) || (j.k === 'camp' && !j.arm)); },
         workMul(p) { return (this.done('tools') ? 1.3 : 1) * (p ? 1 + 0.03 * this.iqLv(p) : 1); }, // 🧠 1Lv ごとに 3% はやい
         carried(p) { return sum(p.inv); },
         room(p) { return this.capP(p) - this.carried(p); },
@@ -1062,6 +1068,7 @@
             // 🩹 自動で休憩: 体力が ○% 以下なら、満タンまで休む（モンスターに起こされたら、しばらくはしない）
             if (this.needRest(p) && this.restOk(p)) return Object.assign(this.restJob(p), { auto: true }); // 🙋 休んで いい？
             if (!this.needRest(p)) p.restOK = false;
+            if (st.meet > 0 && !this.isNight()) { const c0 = this.core(); if (c0 && Math.hypot(p.x - c0.x, p.y - c0.y) < 22) return { k: 'meet' }; } // 🙌 朝の 集まり
             const levels = this.rolesOf(p);
             if (this.isNight() && levels[0].includes('guard')) return this.guardJob(p);
             // 🌙 守る人（寝ている人・旗の まわりの 人）の 近く（8マス）に 敵が 来たら、仕事より先に 守る（「戦わない」の人はのぞく）
@@ -1289,7 +1296,7 @@
         person(p, dt) {
             const st = this.st;
             if (p.down) return;
-            p.cd = Math.max(0, p.cd - dt);
+            p.cd = Math.max(0, p.cd - dt); if (p.jumpT > 0) p.jumpT -= dt;
             const mh = this.maxHp(p); if (p.hp > mh) p.hp = mh;
             // 癒しの泉
             if (p.hp < mh) for (const b of st.blds) { const H = B[b.type].heal; if (H && b.done && Math.hypot(b.x + 0.5 - p.x, b.y + 0.5 - p.y) <= 3) { p.hp = Math.min(mh, p.hp + H * dt); break; } }
@@ -1321,7 +1328,7 @@
                 // とちゅうのマスは、まん中の近く（0.3）まで来たら次へ（すれちがう人とまん中を取り合わない）
                 // 最後のマスも、ほかの人がいて混んでいたら、まん中の近く（0.35）で着いたことにする（まん中に入れず、まわりを回りつづけないように）
                 if (d <= sp) { p.x = gx; p.y = gy; p.path.shift(); } else if (d < 0.3 && p.path.length > 1) p.path.shift(); else if (d < 0.35 && p.path.length === 1 && this.st.ppl.some(q => q !== p && !q.down && Math.hypot(q.x - p.x, q.y - p.y) < 0.6)) p.path.shift(); else { p.x += dx / d * sp; p.y += dy / d * sp; }
-                if (Math.abs(dx) > d * 0.35) p.face = dx < 0 ? -1 : 1; p.walkT = (p.walkT || 0) + dt; p.working = false; p.wd = (p.wd || 0) + sp;
+                if (Math.abs(dx) > d * 0.35) p.face = dx < 0 ? -1 : 1; p.walkT = (p.walkT || 0) + dt * (this.running(p) ? 1.6 : 1); p.working = false; p.wd = (p.wd || 0) + sp;
                 { const tx2 = Math.floor(p.x), ty2 = Math.floor(p.y), ct = ty2 * N + tx2; if (p.trI !== ct) { p.trI = ct; (p.trail || (p.trail = [])).push([tx2, ty2]); if (p.trail.length > 14) p.trail.shift(); } } // 🚶 歩いた あと（班の 人が ついて 歩く）
                 return;
             }
@@ -1426,7 +1433,7 @@
                         const D = B[b.type]; if (!this.ready({ need: D.cost, got: b.got })) return done();
                         b.prog += w; b.hp = Math.min(b.maxHp, Math.round(D.hp * (0.3 + 0.7 * b.prog / D.work)));
                         if (b.prog >= D.work && D.plant) { const ii = idx(b.x, b.y); st.blds = st.blds.filter(q => q !== b); st.obj[ii] = O_SPROUT; st.regrow[ii] = { o: O_TREE, d: 1 }; this.tileDirty(ii); this.rebuildOcc(); st.fx.push({ k: 'txt', x: b.x + 0.5, y: b.y, text: '🌱', t: 0, dur: 0.9 }); snd('click', { gap: 40 }); done(); } // 🌱 植えた → 1日で 木
-                        else if (b.prog >= D.work) { b.done = true; b.hp = b.maxHp; b.got = {}; st.stats.built++; this.repSq(p.sq || 0).built++; this.ev(`🔨 ${D.name}が できた・${sqName(p.sq || 0)}`); this.rebuildOcc(); this.assignBeds(); snd('click', { gap: 40 }); this.emitStat(); done(); }
+                        else if (b.prog >= D.work) { b.done = true; b.hp = b.maxHp; b.got = {}; st.stats.built++; this.repSq(p.sq || 0).built++; this.ev(`🔨 ${D.name}が できた・${sqName(p.sq || 0)}`); st.ppl.forEach(q => { if (!q.down && !q.sleeping && Math.hypot(q.x - b.x, q.y - b.y) < 7) q.jumpT = 0.7; }); this.rebuildOcc(); this.assignBeds(); snd('click', { gap: 40 }); this.emitStat(); done(); } // 🎉 できたら まわりの 人が ジャンプ
                     } else if (b.up) {
                         const T = B[b.up.to]; if (!this.ready({ need: T.cost, got: b.up.got })) return done();
                         b.up.prog += w;
@@ -1480,11 +1487,28 @@
                     p.sleeping = true; p.restBed = b ? b.id : 0; p.working = false; p.path = null; p.shelter = !!j.night;
                     return;
                 }
+                case 'meet': { // 🙌 朝: 旗の まわりに 輪に なる → おわったら みんなで ジャンプして 仕事へ
+                    const c = this.core(); if (!c || !(st.meet > 0)) return done();
+                    const a = p.id * 2.39996, rr = 2.2 + (p.id % 3) * 0.9, gx = Math.floor(c.x + 0.5 + Math.cos(a) * rr), gy = Math.floor(c.y + 0.5 + Math.sin(a) * rr);
+                    const g = (x, y) => Math.max(Math.abs(x - gx), Math.abs(y - gy)) <= 1 && this.walk(x, y) && !this.occ[idx(x, y)];
+                    if (!g(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, g, gx, gy)) return; }
+                    p.face = c.x + 0.5 < p.x ? -1 : 1; j.at = true;
+                    return;
+                }
                 case 'camp': { // 🚩 夜: 旗の まわり（2マス）に 集まって 少し 待つ（2秒ごとに また 考える）
                     const c = this.core(); if (!c || !this.isNight()) return done();
-                    const g = (x, y) => Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) <= (j.arm ? 3 : 2) && this.walk(x, y) && !this.occ[idx(x, y)];
+                    let g = (x, y) => Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) <= (j.arm ? 3 : 2) && this.walk(x, y) && !this.occ[idx(x, y)], face = c.x + 0.5;
+                    if (j.arm && st.mons.length) { // ⚔ 敵が 来たら 敵の 方を 向いて 横 1列に ならぶ（弓の 人が 前で うてる）
+                        let m0 = null; for (const m of st.mons) { const d = Math.hypot(m.x - c.x, m.y - c.y); if (m.hp > 0 && (!m0 || d < m0.d)) m0 = { m, d }; }
+                        if (m0 && m0.d < 24) {
+                            const Ls = st.ppl.filter(q => !q.down && q.job && q.job.k === 'camp' && q.job.arm).sort((a, b) => a.id - b.id), k = Ls.indexOf(p), n = Ls.length, a = Math.atan2(m0.m.y - c.y - 0.5, m0.m.x - c.x - 0.5);
+                            const lx = Math.round(c.x + 0.5 + Math.cos(a) * 2.6 - Math.sin(a) * (k - (n - 1) / 2) - 0.5), ly = Math.round(c.y + 0.5 + Math.sin(a) * 2.6 + Math.cos(a) * (k - (n - 1) / 2) - 0.5);
+                            g = (x, y) => Math.max(Math.abs(x - lx), Math.abs(y - ly)) <= (this.walk(lx, ly) && !this.occ[idx(lx, ly)] ? 0 : 1) && this.walk(x, y) && !this.occ[idx(x, y)]; face = m0.m.x; j.line = true;
+                            if (n >= 2 && this._rally !== st.day) { this._rally = st.day; this.say = { text: '⚔ 横に ならべ！', col: '#ff5a6e', t: 2.5 }; }
+                        }
+                    }
                     if (!g(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, g, c.x, c.y)) return; }
-                    p.face = c.x + 0.5 < p.x ? -1 : 1; j.t = (j.t || 0) + dt; if (j.t >= 2) done();
+                    p.face = face < p.x ? -1 : 1; j.t = (j.t || 0) + dt; if (j.t >= 2) done();
                     return;
                 }
                 case 'fight': case 'patrol': {
@@ -2150,11 +2174,11 @@
             if (b.hitT > 0) { x.fillStyle = 'rgba(255,80,80,0.4)'; x.fillRect(sx, sy, w, h); }
         },
         drawP(x, p, S, now) {
-            const [sx, sy] = this.toScreen(p.x, p.y), r = S * 0.3;
+            const [sx, sy0] = this.toScreen(p.x, p.y), r = S * 0.3, sy = sy0 - (p.jumpT > 0 ? Math.sin(Math.max(0, 1 - p.jumpT / 0.7) * Math.PI) * r * 1.2 : 0); // 🎉 ジャンプ
             if (this.safe(p)) return; // 家の中
             const swim = this.swim(p), selp0 = this.sel && (this.sel.p === p.id || (this.sel.ps && this.sel.ps.includes(p.id)));
             if (selp0) { x.fillStyle = 'rgba(255,215,0,0.22)'; x.strokeStyle = '#ffd700'; x.lineWidth = 2; x.beginPath(); x.ellipse(sx, sy + r * 1.1, r * 1.35, r * 0.55, 0, 0, Math.PI * 2); x.fill(); x.stroke(); } // 選んでいる人: 足もとが光る
-            if (!swim) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.ellipse(sx, sy + r * 1.1, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); x.fill(); }
+            if (!swim) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.ellipse(sx, sy0 + r * 1.1, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); x.fill(); }
             if (this._lite && !selp0 && !p.down && !p.sleeping) return this.drawPLite(x, p, S, now, sx, sy, r, swim);
             if (p.down || p.sleeping) { x.fillStyle = ROLE_COL[p.role]; x.beginPath(); x.ellipse(sx, sy + r * 0.4, r * 1.2, r * 0.55, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = p.col; x.beginPath(); x.arc(sx - r * 0.9, sy + r * 0.2, r * 0.55, 0, Math.PI * 2); x.fill(); x.font = `bold ${Math.max(9, r * 1.2)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText(p.down ? '💫' : '💤', sx + r * 0.9, sy - r * 0.6 - Math.sin(now * 2) * r * 0.3); if (p.sleeping && p.hp < this.maxHp(p)) this.bar(x, sx - r, sy - r * 1.6, r * 2, p.hp / this.maxHp(p), '#7bed9f'); return; }
             const walking = (p.path && p.path.length) || p.marW, ph = (p.walkT || 0) * 10, bob = walking && !swim ? Math.abs(Math.sin(ph)) * r * 0.22 : swim ? Math.sin(now * 3 + p.id) * r * 0.08 : 0, wk = p.working ? Math.sin(now * 10) * r * 0.35 : 0;

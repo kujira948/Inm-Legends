@@ -1101,6 +1101,32 @@ module.exports = async function browserTest() {
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '📣 いなむ～: 5人ずつの 班・班長と 同じ 仕事・後ろに ならんで 歩く・司令官の 吹き出しと 線・記録・📜 朝の 報告（班の カード・時間の 表・⭐で くせが 変わる・つづける） ' + r);
         }
+        // 🙌 いなむ～: みんなで 動く（朝の 集まり・夜は 走って 帰る・敵が 来たら 横 1列・できたら ジャンプ）（2026-12-07）
+        {
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA, N = D.N;
+                C.REPORT = false; st.t = 10; st.mons = []; st.spawnQ = []; while (st.ppl.length < 6) C.addPerson(c.x + 0.5, c.y + 1.5);
+                st.ppl.forEach(q => { C.order(q, null); q.inv = {}; q.hp = C.maxHp(q); q.job = null; q.path = null; q.eq.weapon = null; q.x = c.x + 0.5 + (q.id % 5) - 2; q.y = c.y + 4.5; });
+                // 🙌 朝の 集まり
+                st.t = D.DAY + D.NIGHT - 0.05; C.step(0.1); out.meetOn = st.meet > 0 && /集まり/.test(C.say.text);
+                C.step(4); const inRing = st.ppl.filter(q => q.job && q.job.k === 'meet' && q.job.at && Math.hypot(q.x - c.x - 0.5, q.y - c.y - 0.5) < 5).length; out.ring = inRing >= 4;
+                C.step(3.5); out.meetEnd = !(st.meet > 0) && st.ppl.some(q => q.jumpT > 0) && !st.ppl.some(q => q.job && q.job.k === 'meet');
+                // 🏃 夜は 走って 帰る
+                const a = st.ppl[0]; const day = C.speedOf(a); a.job = { k: 'camp' }; st.t = D.DAY + 1; out.run = C.running(a) && C.speedOf(a) > day * 1.3; a.job = null;
+                // ⚔ 横 1列
+                st.ppl.slice(0, 4).forEach(q => { q.eq.weapon = 'wsword'; q.fight = 'near'; q.job = null; q.path = null; q.x = c.x + 0.5; q.y = c.y + 1.5; });
+                const m = { id: 951, k: 'slime', x: c.x + 0.5 + 14, y: c.y + 0.5, hp: 9999, maxHp: 9999, cd: 99, anim: 0, tgT: 99, tg: { x: c.x + 30, y: c.y + 0.5, i: -1 } }; st.mons = [m]; st.spawnQ = [];
+                C._rally = 0; for (let i = 0; i < 40; i++) { m.x = c.x + 0.5 + 14; m.y = c.y + 0.5; C.step(0.25); }
+                const arm = st.ppl.slice(0, 4);
+                out.line = arm.length >= 3 && arm.every(q => q.x > c.x + 1.2 && q.x < c.x + 4.6 && Math.abs(q.y - c.y - 0.5) < 3.5) && new Set(arm.map(q => Math.floor(q.y))).size >= 3 && C._rally === st.day || (out.lineDbg = arm.map(q => [q.x.toFixed(1), q.y.toFixed(1)]).join(' ')) && false;
+                st.mons = []; st.t = 10; st.ppl.forEach(q => { q.job = null; q.path = null; q.jumpT = 0; });
+                // 🎉 できたら ジャンプ
+                const at = C.fitSpot([['box', 0, 0]]); C.place('box', at[0], at[1]); const bx = st.blds[st.blds.length - 1]; bx.got = Object.assign({}, D.B.box.cost); bx.prog = D.B.box.work - 0.01;
+                const w = st.ppl[1]; w.x = bx.x + 1.5; w.y = bx.y + 0.5; const f2 = st.ppl[2]; f2.x = bx.x - 1.5; f2.y = bx.y + 1.5; w.job = { k: 'build', b: bx.id }; C.person(w, 0.5); C.person(w, 0.5);
+                out.jump = bx.done && f2.jumpT > 0 && w.jumpT > 0;
+                C.draw(); C.REPORT = true; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🙌 いなむ～: 朝は 旗の まわりに 集まって ジャンプ・夜は 走って 帰る・敵が 来たら 戦える人は 横 1列・建物が できたら まわりの 人が ジャンプ ' + r);
+        }
         // 🏕 いなむ～: 製造の材料が たりないと、人が自分で とりに行く・作るもの（布 など）は 作る順番に 自分で入れる（2026-12-05）
         {
             const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA;
