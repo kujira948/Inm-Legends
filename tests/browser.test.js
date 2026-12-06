@@ -403,6 +403,20 @@ module.exports = async function browserTest() {
             ok(r.chatDel && r.long, '全体チャット: 開発者が消すと画面からも消える・50文字より長いと送らずに知らせる');
             ok(r.wipe, '開発者のデータ消去: この端末のゲームの記録が消える（端末の番号・名前は残る）');
         }
+        // 📱 同じアカウントを あとから開いた端末: 「どちらで遊ぶ」を聞かずに いまの端末で遊ぶ・前の端末の記録が うつる（2026-12-06）
+        {
+            const D1 = await br.open(url, { name: 'Dv1' });
+            const acc = await D1(`localStorage.setItem('inamu_records_zz', 'dv4321'); Account.info().name`);
+            const D2 = await br.open(url, { name: '', keepGate: true });
+            await D2(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 60 && !(socket && socket.readyState === 1); i++) await w(100);
+                Account.send({ type: 'acct_login', name: '` + acc + `', pass: 'testpass1' }); return 1; })()`).catch(() => {});
+            let r2 = '';
+            for (let i = 0; i < 30; i++) { await sleep(500); r2 = await D2(`window.Account ? JSON.stringify({ st: Account.state, v: localStorage.getItem('inamu_records_zz'), ov: !!document.getElementById('acct-overlay') && !document.getElementById('acct-overlay').hidden, q: /どちらの端末/.test(document.body.textContent) }) : ''`).catch(() => ''); if (/"st":"active"/.test(r2) && /dv4321/.test(r2)) break; }
+            ok(/"st":"active"/.test(r2) && /"v":"dv4321"/.test(r2) && /"ov":false/.test(r2) && /"q":false/.test(r2), 'あとから開いた端末: 聞かずに この端末で遊ぶ・前の端末の記録が うつる ' + r2);
+            const r1 = await D1(`JSON.stringify({ st: Account.state, ov: !document.getElementById('acct-overlay').hidden })`);
+            ok(/"st":"yielded"/.test(r1) && /"ov":true/.test(r1), '前の端末: ゆずったと 知らせる ' + r1);
+            await br.call('Page.navigate', { url: 'about:blank' }, D1.sessionId); await br.call('Page.navigate', { url: 'about:blank' }, D2.sessionId);
+        }
         // 🚪 ログアウトすると、この端末のゲームの記録が消える・アカウントの画面が出る
         {
             const L = await br.open(url, { name: 'Lo' });

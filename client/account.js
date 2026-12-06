@@ -7,6 +7,8 @@
 //   2026-12-05: サーバーの「受け取った」（cloud_saved の seq）が来たときだけ「送れた」とする（前は送っただけで送れたことにしていて、
 //     切れかけ・つなぎ直しのときに送れなかった分が、二度と送られないことがあった）。2回目からは変わったキーだけ送る（patch・base）
 //   同じアカウントで2台オンライン: あとの端末で「どちらで遊ぶか」を選ぶ
+//   2026-12-06: 選ばずに、あとから開いた端末（いまの端末）で遊ぶ。前の端末に最新の記録を送ってもらってから読みこむ（acct_take）。
+//     前の端末にゆずったあと（yielded・waiting）は、つなぎ直しても自分から取りかえさない（2つ開いていても取り合わない）
 //   main.js より先に読み込む（受け取った記録を、ほかのファイルが読む前に入れるため）
 //   🔒 2026-11-29: アカウントがないと遊べない（アカウントの画面を閉じられないように出す。gateCheck）。
 //      ログアウトすると、この端末の記録（SYNC）も消す（前は残っていて、次のゲストや次に作ったアカウントに受け継がれていた）
@@ -47,7 +49,7 @@
     const sameData = (a, b) => { const ka = Object.keys(a || {}).sort(), kb = Object.keys(b || {}).sort(); return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]); };
 
     const A = {
-        state: 'none',      // none: 連携していない / active: この端末で遊んでいる / choose・waiting・yielded・switching: ほかの端末で遊んでいる
+        state: 'none',      // none: 連携していない / active: この端末で遊んでいる / waiting・yielded・switching: ほかの端末で遊んでいる（choose は 2026-12-06 になくした）
         other: '', note: '', busy: false,
         acked: null, ackAt: 0, inflight: null, seq: 0, // ☁ サーバーが受け取ったと言った記録・その時刻／返事を待っている送信
         isAdmin() { const i = this.info(); return !!(i && i.admin); }, // サーバーが「管理者」のアカウントと言ったときだけ
@@ -111,7 +113,11 @@
                         this.state = 'active'; this.hideOverlay();
                         if (d.cloudAt > ((info && info.syncAt) || 0) && !(DEV && d.cloudDev === DEV)) this.send({ type: 'cloud_get' });
                         else { this.markSynced(d.cloudAt); this.upload(); }
-                    } else { this.state = 'choose'; this.other = d.other || 'ほかの端末'; this.showOverlay(); }
+                    } else {
+                        this.other = d.other || 'ほかの端末';
+                        if (['yielded', 'waiting'].includes(this.state)) this.showOverlay(); // ゆずったあと: 取りかえさない
+                        else { this.state = 'switching'; this.showOverlay(); this.send({ type: 'acct_take' }); } // 📱 いまの端末で遊ぶ（前の端末から記録をうつす）
+                    }
                     break;
                 case 'cloud_data':
                     if (d.cloud && d.cloud.at > ((info && info.syncAt) || 0) && !this.mine(d.cloud)) this.reloadWith({ cloud: d.cloud, name: info && info.name, msg: '☁ ほかの端末で遊んだ記録を読みこみました' });
@@ -132,7 +138,7 @@
                     break;
                 case 'acct_error':
                     this.busy = false;
-                    if (d.quiet) { if (this.state === 'active') { this.state = 'choose'; this.showOverlay(); } break; }
+                    if (d.quiet) { if (this.state === 'active') { this.state = 'waiting'; this.showOverlay(); } break; } // ほかの端末で遊んでいた: 聞かずに知らせるだけ
                     this.note = d.reason; this.renderPanel();
                     break;
                 case 'acct_yield':
@@ -271,19 +277,13 @@
             box.appendChild(mk('div', 'acct-big', '📱'));
             const here = mk('button', 'acct-create', '📱 この端末で遊ぶ');
             here.onclick = () => { this.state = 'switching'; this.showOverlay(); this.send({ type: 'acct_take' }); };
-            if (this.state === 'choose') {
-                box.appendChild(mk('h3', '', `アカウント「${info.name || ''}」は、${this.other} で遊んでいます`));
-                box.appendChild(mk('p', '', 'どちらの端末で遊びますか？（記録は、遊ぶほうの端末に引きつぎます）'));
-                const there = mk('button', 'acct-cancel', `💻 ${this.other} で遊ぶ`);
-                there.onclick = () => { this.state = 'waiting'; this.showOverlay(); };
-                const row = mk('div', 'acct-btns'); row.append(here, there); box.appendChild(row);
-            } else if (this.state === 'waiting' || this.state === 'yielded') {
+            if (this.state === 'waiting' || this.state === 'yielded') {
                 box.appendChild(mk('h3', '', this.state === 'yielded' ? `${this.other} で遊ぶことになりました` : `${this.other} で遊んでいます`));
                 box.appendChild(mk('p', '', this.state === 'yielded' ? '記録は、あっちの端末に引きつぎました。この端末で遊ぶときは、下のボタンを押してください。' : 'あっちの端末を閉じると、自動でこの端末で遊べるようになります。'));
                 const row = mk('div', 'acct-btns'); row.append(here); box.appendChild(row);
             } else {
-                box.appendChild(mk('h3', '', '入れかわっています…'));
-                box.appendChild(mk('p', '', 'あっちの端末から最新の記録をもらっています。'));
+                box.appendChild(mk('h3', '', '📱 この端末で遊びます'));
+                box.appendChild(mk('p', '', '前の端末から 記録を うつしています'));
             }
             o.appendChild(box);
         },
