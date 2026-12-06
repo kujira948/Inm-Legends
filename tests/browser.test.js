@@ -1038,6 +1038,12 @@ module.exports = async function browserTest() {
                 p.iq = 10; st.blds.filter(b => b.ai).forEach(b => C.remove(b)); out.lowNo = C.autoBuild() === false; st.blds.filter(b => b.ai).forEach(b => C.remove(b));
                 // 🧠 しつけ（2026-12-06）: 建てる前に 聞く・✅で 建てて 👍・すぐ こわすと 👎・❌で 👎 と その場所を さける・夜を こえると 👍・だめ は 建てない・設計図・0より下は わすれる
                 const q0 = st.brain.tpl.find(t => t.items.length === 3); out.delOnce = q0.s === 1; // 3こ こわしても 👎 は 1回
+                // 🕐 時と まわりを 軽く おぼえる（2026-12-06）: 昼の どのころ・何日目・まわりの 木・岩・水・建物・コアからの 遠さ。ちがう ころには 建てない
+                out.ctx = q0.cn === 2 && !!q0.env && typeof q0.env.dist === 'number' && q0.tod <= 0.1 && q0.last === st.day;
+                p.iq = 60; q0.s = 2; st.t = 150; out.timeNo = C.autoBuild() === false && !st.prop; st.t = 10;
+                { const sp = C.fitSpot([['bed', 0, 0], ['bed', 1, 0], ['bed', 2, 0]]); [0, 1, 2].forEach(i => C.place('bed', sp[0] + i, sp[1])); const beds = st.blds.slice(-3);
+                  const tq = { id: 999, items: [['wall', 0, 0]], n: 1, s: 3 }; C.learnCtx(tq, sp[0] + 1, sp[1] + 1); const at = C.fitSpot(tq.items, tq);
+                  out.near = tq.env.b.life === 3 && !!at && Math.abs(at[0] - (sp[0] + 1)) <= 3 && Math.abs(at[1] - sp[1]) <= 3; beds.forEach(b => C.remove(b)); }
                 C.brain().ask = true; p.iq = 60; q0.s = 2; const nb2 = st.blds.length;
                 out.ask = C.autoBuild() === true && !!st.prop && st.prop.q === q0.id && st.blds.length === nb2;
                 { const fav = C.favDir(q0), o = C.octOf(st.prop.x + 1.5, st.prop.y + 0.5), d = Math.abs(o - fav); out.dir = fav >= 0 && Math.min(d, 8 - d) <= 1; }
@@ -1055,7 +1061,7 @@ module.exports = async function browserTest() {
                 document.querySelector('#cl-panel .cl-tpl[data-tq="' + bq.id + '"] button[data-ok="0"]').click(); out.toggle = bq.ok === false && !!document.querySelector('#cl-panel .cl-tpl.off[data-tq="' + bq.id + '"]');
                 document.querySelector('#cl-panel [data-ask="0"]').click(); out.askOff = st.brain.ask === false; document.querySelector('#cl-panel [data-ask="1"]').click();
                 document.querySelector('#cl-panel [data-bp]').click(); out.bpTool = C.tool === 'bp' && /設計図/.test(C.el.tb.textContent); C.setTool(null);
-                out.tab = !!document.querySelector('#cl-bar [data-t="brain"]');
+                out.tab = !!document.querySelector('#cl-bar [data-t="brain"]') && /昼の/.test((document.querySelector('#cl-panel .cl-ctx') || {}).textContent || '');
                 q0.s = 0; C.tplScore(q0.id, -1, 'test'); out.forget = !st.brain.tpl.includes(q0) && st.brain.tpl.includes(bq);
                 bq.ok = true; C.tplScore(bq.id, -5, 'test'); out.bpKeep = st.brain.tpl.includes(bq) && bq.ok === false && bq.s === 0;
                 C.tab = null; C._pk = ''; C.renderPanel();
@@ -1089,7 +1095,7 @@ module.exports = async function browserTest() {
                 out.one = C.brain().tpl.some(q => q.items.length === 1 && q.items[0][0] === 'bed');
                 C.learnPlace('wall', 20, 20); C.learnPlace('wall', 21, 20); C.learnPlace('bed', 22, 20); C.flushRec();
                 const T = C.brain().tpl; out.both = T.some(q => q.items.length === 3) && T.find(q => q.items.length === 1 && q.items[0][0] === 'bed').n === 2 && !T.some(q => q.items.length === 1 && q.items[0][0] === 'wall');
-                out.wantBed = C.wantOne('bed') === true; // 2回 建てたのに 0こ → また 建てる
+                out.wantBed = !!C.wantOne('bed'); // 2回 建てたのに 0こ → また 建てる
                 st.brain = null; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 建てるのに いる 板を 自分で 作って 建てる・たりない 材料を 先に とる・ひとつの 建物も おぼえる ' + r);

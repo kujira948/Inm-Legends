@@ -1259,6 +1259,53 @@
         octOf(x, y) { const c = this.core(); if (!c) return -1; const [w, h] = this.dims(c); return (Math.round(Math.atan2(y - c.y - h / 2, x - c.x - w / 2) / (Math.PI / 4)) + 8) % 8; },
         addDir(q, x, y) { const o = this.octOf(x, y); if (o < 0) return; q.dir = q.dir || [0, 0, 0, 0, 0, 0, 0, 0]; q.dir[o] = Math.min(99, q.dir[o] + 1); },
         favDir(q) { let m = -1, v = 0; (q.dir || []).forEach((n, i) => { if (n > v) { v = n; m = i; } }); return m; },
+        // 🕐 時と まわりを 軽く おぼえる（2026-12-06「時と周りのものを軽く覚えておくように」）
+        //   q.tod = 昼の どのころ（0〜1）・q.last = 何日目・q.env = { tree, rock, water, dist: コアから, b: { 建物の なかま: 数 } }。
+        //   新しいほど 強く（4回目からは 1/4 ずつ 近づく）・数は 小数1けた・建物の なかまは 4つ（CATS）だけ
+        around(x, y, w, h, skip) {
+            const st = this.st, c = this.core(), R0 = 3, x0 = x - R0, y0 = y - R0, x1 = x + w + R0, y1 = y + h + R0;
+            const o = { b: {}, tree: 0, rock: 0, water: 0, dist: c ? Math.round(Math.hypot(x + w / 2 - c.x - 0.5, y + h / 2 - c.y - 0.5) * 10) / 10 : 0 };
+            for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) {
+                if (!inb(xx, yy)) continue; const i = idx(xx, yy), ob = st.obj[i];
+                if (st.ter[i] === T_WATER) o.water++;
+                if (ob === O_TREE || ob === O_BUSH) o.tree++; else if (NODE[ob] && NODE[ob].tool === 'pick') o.rock++;
+            }
+            for (const b of st.blds) {
+                if (b.type === 'core' || (skip && skip.has(b.x + ',' + b.y))) continue; const [bw, bh] = this.dims(b);
+                if (b.x + bw > x0 && b.x < x1 && b.y + bh > y0 && b.y < y1) { const k = B[b.type].cat; if (k) o.b[k] = (o.b[k] || 0) + 1; }
+            }
+            return o;
+        },
+        learnCtx(q, x, y) {
+            const st = this.st; if (!st || !this.core()) return;
+            const [w, h] = this.tplSize(q), skip = new Set(q.items.map(([, dx, dy]) => (x + dx) + ',' + (y + dy))), a = this.around(x, y, w, h, skip);
+            const k = q.cn ? Math.max(0.25, 1 / (q.cn + 1)) : 1; q.cn = Math.min(20, (q.cn || 0) + 1);
+            const L = (v0, v) => Math.round((v0 === undefined ? v : v0 + (v - v0) * k) * 10) / 10;
+            const E = q.env || (q.env = {}); E.tree = L(E.tree, Math.min(a.tree, 30)); E.rock = L(E.rock, a.rock); E.water = L(E.water, a.water); E.dist = L(E.dist, a.dist);
+            const nb = E.b || (E.b = {}); for (const c of new Set(Object.keys(nb).concat(Object.keys(a.b)))) { const v = L(nb[c] || 0, a.b[c] || 0); if (v >= 0.1) nb[c] = v; else delete nb[c]; }
+            q.tod = L(q.tod, Math.min(1, st.t / DAY)); q.last = st.day;
+        },
+        // おぼえた まわりと どれだけ にているか（大きいほど にている）
+        ctxScore(q, x, y) {
+            const E = q.env; if (!E) return 0;
+            const [w, h] = this.tplSize(q), a = this.around(x, y, w, h);
+            let v = -Math.abs(a.dist - E.dist) * 0.6 - Math.abs(Math.min(a.tree, 30) - E.tree) * 0.15 - Math.abs(a.rock - E.rock) * 0.2 - Math.abs(a.water - E.water) * 0.3;
+            for (const c in E.b || {}) v -= Math.abs((a.b[c] || 0) - E.b[c]) * 0.8;
+            for (const c in a.b) if (!(E.b || {})[c]) v -= a.b[c] * 0.3;
+            return v;
+        },
+        // 一覧に 出す ことば
+        ctxLabel(q) {
+            const out = [], E = q.env;
+            if (q.tod !== undefined) out.push('☀ 昼の ' + (q.tod < 0.34 ? 'はじめ' : q.tod < 0.67 ? 'まんなか' : 'おわり'));
+            if (E) {
+                const c = Object.keys(E.b || {}).sort((a, b) => E.b[b] - E.b[a])[0];
+                if (c && E.b[c] >= 1) out.push(((CATS.find(x => x[0] === c) || [])[1] || c) + 'の 近く');
+                else if (E.water >= 3) out.push('💧 水の 近く'); else if (E.tree >= 8) out.push('🌲 木の 近く'); else if (E.rock >= 4) out.push('🪨 岩の 近く');
+                out.push(E.dist < 7 ? 'コアの 近く' : E.dist > 14 ? 'コアから 遠く' : 'コアから 少し はなれて');
+            }
+            return out.join('・');
+        },
         sit() {
             const T = this.total(), L = this.lacks(), low = Object.keys(L).find(k => RAW[k]) || ['wood', 'stone', 'fiber', 'coal'].find(k => (T[k] || 0) < 15) || 'ok';
             return (this.isNight() ? 'n' : 'd') + '|' + low;
@@ -1303,8 +1350,8 @@
                 const items = list.map(([t, x, y]) => [t, x - mx, y - my]).sort((a, b) => a[2] - b[2] || a[1] - b[1] || (a[0] < b[0] ? -1 : 1)), sig = JSON.stringify(items);
                 const f = T.find(q => JSON.stringify(q.items) === sig);
                 const cx = (mx + Math.max(...list.map(([t, x]) => x + (B[t].w || 1)))) / 2, cy = (my + Math.max(...list.map(([t, , y]) => y + (B[t].h || 1)))) / 2;
-                if (f) { f.n = (f.n || 0) + 1; f.s = Math.min(20, (f.s || 0) + 1); this.addDir(f, cx, cy); }
-                else { const q = { id: Bn.nid++, items, n: 1, s: 1 }; this.addDir(q, cx, cy); T.push(q); this.trimTpl(); }
+                if (f) { f.n = (f.n || 0) + 1; f.s = Math.min(20, (f.s || 0) + 1); this.addDir(f, cx, cy); this.learnCtx(f, mx, my); }
+                else { const q = { id: Bn.nid++, items, n: 1, s: 1 }; this.addDir(q, cx, cy); this.learnCtx(q, mx, my); T.push(q); this.trimTpl(); }
             };
             if (R0.list.length >= 2) learn(R0.list);
             const one = new Set(); for (const a of R0.list) { if (B[a[0]].paint || one.has(a[0])) continue; one.add(a[0]); learn([a]); }
@@ -1313,9 +1360,9 @@
         // 1つずつの 形は、いるときだけ 建てる: 寝床が たりない・しまう場所が いっぱいに 近い・作る場所が ない（たりないものを 作るのに いる）・ほかは 前より 少ないとき（こわれた など）
         wantOne(t) {
             const st = this.st, D = B[t], have = st.blds.filter(b => b.type === t || (b.up && b.up.to === t)).length;
-            if (D.beds && this.bedSlots().length + st.blds.filter(b => !b.done && B[b.type].beds).reduce((n, b) => n + B[b.type].beds, 0) < st.ppl.length) return true;
-            if (D.cap) { const [u, a] = this.totalCap(); if (a <= 0 || u / a > 0.8) return !st.blds.some(b => !b.done && B[b.type].cap); }
-            if (D.prod && !have) { const L = this.lacks(); if (Object.keys(L).some(k => !RAW[k] && RC.some(r => r.at === t && r.out[k] && (!r.need || this.done(r.need))))) return true; }
+            if (D.beds && this.bedSlots().length + st.blds.filter(b => !b.done && B[b.type].beds).reduce((n, b) => n + B[b.type].beds, 0) < st.ppl.length) return 'need';
+            if (D.cap) { const [u, a] = this.totalCap(); if (a <= 0 || u / a > 0.8) return st.blds.some(b => !b.done && B[b.type].cap) ? false : 'need'; }
+            if (D.prod && !have) { const L = this.lacks(); if (Object.keys(L).some(k => !RAW[k] && RC.some(r => r.at === t && r.out[k] && (!r.need || this.done(r.need))))) return 'need'; }
             const q = this.brain().tpl.find(x => x.items.length === 1 && x.items[0][0] === t);
             return !!q && have < (q.n || 0) + (q.yes || 0) + (q.bp ? 1 : 0);
         },
@@ -1326,9 +1373,11 @@
             if (this.isNight() || st.prop || st.blds.some(b => b.ai && !b.done)) return false;
             const smart = st.ppl.filter(p => !p.down && this.iqLv(p) >= 3).sort((a, b) => this.iqLv(b) - this.iqLv(a))[0]; if (!smart) return false;
             const lv = this.iqLv(smart), T0 = this.total(), Bn = this.brain();
-            for (const q of Bn.tpl.filter(q => q.ok !== false && (q.bp || q.s >= (lv >= 6 ? 1 : 2))).sort((a, b) => !!b.bp - !!a.bp || b.s - a.s)) {
+            const tod = Math.min(1, st.t / DAY), rec = q => (q.s || 0) + (q.last ? Math.max(0, 3 - (st.day - q.last)) * 0.5 : 0); // 🕐 さいきん 建てた 形を 少し 先に
+            for (const q of Bn.tpl.filter(q => q.ok !== false && (q.bp || q.s >= (lv >= 6 ? 1 : 2))).sort((a, b) => !!b.bp - !!a.bp || rec(b) - rec(a))) {
                 if (q.items.some(([t]) => !B[t] || (B[t].need && !this.done(B[t].need)))) continue;
-                if (q.items.length === 1 && !this.wantOne(q.items[0][0])) continue; // 1つずつの 形は いるときだけ
+                const want = q.items.length === 1 ? this.wantOne(q.items[0][0]) : true; if (!want) continue; // 1つずつの 形は いるときだけ
+                if (want !== 'need' && q.tod !== undefined && (q.cn || 0) >= 2 && Math.abs(tod - q.tod) > 0.35) continue; // 🕐 いつも 建てる ころ だけ（どうしても いる ときは いつでも）
                 const cost = {}; q.items.forEach(([t]) => { for (const k in B[t].cost) addTo(cost, k, B[t].cost[k]); });
                 if (Object.keys(cost).some(k => (T0[k] || 0) < cost[k] * 1.2)) continue;
                 const at = this.fitSpot(q.items, q); if (!at) continue;
@@ -1346,10 +1395,15 @@
             const c = this.core(); if (!c) return null;
             const fav = q ? this.favDir(q) : -1, bad = (q && q.bad) || [], [w, h] = q ? this.tplSize(q) : [1, 1];
             const ok = (x, y) => !bad.some(([bx, by]) => Math.abs(bx - x) <= 2 && Math.abs(by - y) <= 2) && items.every(([t, dx, dy]) => !this.canPlace(t, x + dx, y + dy));
-            const look = strict => { let k = 0; for (let r = 3; r <= 22; r++) for (let i = -r; i <= r; i++) for (const [x, y] of [[c.x + i, c.y - r], [c.x + i, c.y + r], [c.x - r, c.y + i], [c.x + r, c.y + i]]) {
-                if (strict) { const d = Math.abs(this.octOf(x + w / 2, y + h / 2) - fav); if (Math.min(d, 8 - d) > 1) continue; }
-                if (++k > 600) return null; if (ok(x, y)) return [x, y];
-            } return null; };
+            //   まわりを おぼえていれば（q.env）入る 場所を いくつも 見つけて、いちばん にている 所（160こまで くらべる）
+            const ctx = !!(q && q.env), MAXK = ctx ? 1500 : 600;
+            const look = strict => { let k = 0; const fits = [];
+                const pick = () => { if (!fits.length) return null; if (!ctx) return fits[0]; const step = Math.max(1, Math.ceil(fits.length / 160)); let best = null; for (let i = 0; i < fits.length; i += step) { const v = this.ctxScore(q, fits[i][0], fits[i][1]); if (!best || v > best.v) best = { v, at: fits[i] }; } return best.at; };
+                for (let r = 3; r <= 22; r++) for (let i = -r; i <= r; i++) for (const [x, y] of [[c.x + i, c.y - r], [c.x + i, c.y + r], [c.x - r, c.y + i], [c.x + r, c.y + i]]) {
+                    if (strict) { const d = Math.abs(this.octOf(x + w / 2, y + h / 2) - fav); if (Math.min(d, 8 - d) > 1) continue; }
+                    if (++k > MAXK) return pick(); if (ok(x, y)) { fits.push([x, y]); if (!ctx || fits.length >= 160) return pick(); }
+                }
+                return pick(); };
             return (fav >= 0 && look(true)) || look(false);
         },
         buildTpl(q, at) {
@@ -1364,7 +1418,7 @@
             const q = this.tplOf(P.q), who = st.ppl.find(p => p.id === P.by);
             if (q && yes) {
                 if (q.items.some(([t, dx, dy]) => this.canPlace(t, P.x + dx, P.y + dy))) this.flash('もう ここには 建てられない');
-                else { const [w, h] = this.tplSize(q); this.buildTpl(q, [P.x, P.y]); q.yes = (q.yes || 0) + 1; this.tplScore(q.id, 1); this.addDir(q, P.x + w / 2, P.y + h / 2); if (who) this.gainIq(who, 2); this.flash(`✅ ${who ? who.name + 'が ' : ''}建てる`); }
+                else { const [w, h] = this.tplSize(q); this.buildTpl(q, [P.x, P.y]); q.yes = (q.yes || 0) + 1; this.learnCtx(q, P.x, P.y); this.tplScore(q.id, 1); this.addDir(q, P.x + w / 2, P.y + h / 2); if (who) this.gainIq(who, 2); this.flash(`✅ ${who ? who.name + 'が ' : ''}建てる`); }
             } else if (q) {
                 q.bad = (q.bad || []).concat([[P.x, P.y]]).slice(-6); this.tplScore(q.id, -2, '❌ だめ'); this.flash('❌ やめる。おぼえておく');
                 this._abT = Math.max(this._abT || 0, 30); // すぐ また 聞かない
@@ -1379,7 +1433,7 @@
             const Bn = this.brain(); let q = Bn.tpl.find(t => JSON.stringify(t.items) === sig);
             if (q) { q.bp = true; q.ok = true; q.s = Math.max(q.s || 0, 3); }
             else { q = { id: Bn.nid++, items, n: 0, s: 3, bp: true }; Bn.tpl.unshift(q); this.trimTpl(); }
-            const [w, h] = this.tplSize(q); this.addDir(q, mx + w / 2, my + h / 2);
+            const [w, h] = this.tplSize(q); this.addDir(q, mx + w / 2, my + h / 2); this.learnCtx(q, mx, my);
             this.setTool(null); this.tab = 'brain'; this._pk = ''; this.flash(`📐 ${L.length}この 形を 設計図に した`); this.renderAll();
             return q;
         },
@@ -1405,7 +1459,7 @@
         },
         tplRow(q) {
             const st = this.st, r = mk('div', 'cl-tpl' + (q.ok === false ? ' off' : '')), fav = this.favDir(q); r.dataset.tq = q.id;
-            const info = mk('div', 'cl-tpli'); info.append(mk('b', '', (q.bp ? '📐 ' : '') + this.tplName(q)), mk('small', '', `${q.items.length === 1 ? 'ひとつ' : 'かたまり'}・👍 ${Math.round(q.s * 10) / 10}${fav >= 0 ? '・コアの ' + DIRJ[fav] : ''}${q.n ? `・${q.n}回 建てた` : ''}`));
+            const info = mk('div', 'cl-tpli'); info.append(mk('b', '', (q.bp ? '📐 ' : '') + this.tplName(q)), mk('small', '', `${q.items.length === 1 ? 'ひとつ' : 'かたまり'}・👍 ${Math.round(q.s * 10) / 10}${fav >= 0 ? '・コアの ' + DIRJ[fav] : ''}${q.n ? `・${q.n}回 建てた` : ''}`)); { const cl = this.ctxLabel(q); if (cl) info.appendChild(mk('small', 'cl-ctx', '🕐 ' + cl)); }
             const bt = mk('div', 'cl-tplb');
             [[true, '建ててよい'], [false, 'だめ']].forEach(([v, n]) => { const b = mk('button', (q.ok !== false) === v ? 'on' : '', n); b.dataset.ok = v ? '1' : '0'; b.onclick = () => { q.ok = v; if (!v && st.prop && st.prop.q === q.id) { st.prop = null; this._hk = null; this.renderHint(); } this._pk = ''; this.renderPanel(); }; bt.appendChild(b); });
             const del = mk('button', 'cl-forget', '🗑'); del.title = 'わすれる'; del.onclick = () => { this.brain().tpl = this.brain().tpl.filter(t => t !== q); if (st.prop && st.prop.q === q.id) { st.prop = null; this._hk = null; this.renderHint(); } this._pk = ''; this.renderPanel(); }; bt.appendChild(del);

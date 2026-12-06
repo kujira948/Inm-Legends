@@ -621,6 +621,11 @@ R8-main/
 - **🖥 ホームの先の 画面を 広く（2026-12-06）**: `window.wideSetup(panel, rightSel, { inner, top, bot })`（main.js）。panel の 子を `.ws-body > .ws-l / .ws-r` に 分ける（`rightSel` に 合うものが 右）。h2・`.bg-resume` は 上、`.bg-back` などは 下に のこす。id は そのままなので 今までの コードは かわらず 動く。
   - 900px 以上で 2列（右は sticky）・ボタンと 見出しを 大きく。それより 小さい 画面は 今までどおり 1列。
   - 使っている所: 将棋・チェス・リバーシ・麻雀（`.bg-modes`）・ブロック（`.bk-online, .bk-row`）・リズム（スタート・クリエイト・記録）・キングディフェンス（ステージの タブの 中だけ `inner`）。
+- **🕐 いなむ～ 時と まわり（2026-12-06「時と周りのものを軽く覚えておくように」）**: 形ごとに `learnCtx(q, x, y)`（`flushRec`・✅・設計図で）。
+  - `q.tod`（昼の どのころ 0〜1）・`q.last`（何日目）・`q.cn`（おぼえた 回数・20まで）・`q.env = { tree, rock, water, dist, b: { CATS の なかま: 数 } }`。`around(x, y, w, h, skip)` は 形の まわり 3マス。新しいほど 強く（`1/(cn+1)`・4回目からは 1/4）。小数1けた。
+  - `fitSpot(items, q)`: `q.env` が あれば 入る 場所を 160こまで（さがすのは 1500マスまで）あつめて `ctxScore` が いちばん 大きい 所。なければ 今までどおり 最初の 所。
+  - `autoBuild()`: `cn >= 2` の 形は 今の ころが `q.tod ± 0.35` の ときだけ。`wantOne()` が `'need'`（寝床・しまう場所・作る場所が どうしても いる）なら いつでも。ならびは 👍 ＋ さいきん（3日いない）の 分。
+  - 一覧に `ctxLabel(q)`（`.cl-ctx`）: 「☀ 昼の はじめ・🛏 くらしの 近く・コアの 近く」など。
 - **🌐 灯の底 みんなでの 記録（2026-12-06「オンラインで遊んでもミッションにカウントされない・スコアも加算されない」）**:
   - `start()` で みんなでなら `g.online = 人数`。`finish()` の `Meta.emit('deep', 'result', …)` に `mode: 'online', n` を つける（とちゅうで ぬけて `this.net` が 先に 消えても 数える）。ミッション `online` / `w_online` は `d.mode === 'online'` を 見ている。
   - meta.js の `deep.result` で `online` を 数え、点（`score()`）に `online × 3` を 足した。`SCORE_VER` は 上げていない（足すだけで、みんな 0 から）。
