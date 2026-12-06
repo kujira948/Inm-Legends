@@ -825,6 +825,20 @@
             if (!p.cmd) { p.job = null; p.path = null; } p.working = false;
         },
         hasRole(p, k) { return this.rolesOf(p).some(lv => lv.includes(k)); },
+        // 🧰 だれの 役わりにも ない 仕事（2026-12-06「人が一応すべてできるように」）: その仕事は みんなが 自分の 役わりより 先に する
+        uncovered() {
+            const st = this.st; if (this._unc && this._unc.t === st.t && this._unc.st === st) return this._unc.v;
+            const live = st.ppl.filter(q => !q.down), has = k => live.some(q => this.rolesOf(q).some(lv => lv.some(r => (ORDER[r] || []).some(x => x === k || (k.startsWith('deliver') && x === 'deliver')))));
+            const v = ['deliverB', 'build', 'deliverC', 'craft', 'deliverR', 'research'].filter(k => !has(k));
+            this._unc = { t: st.t, st, v }; return v;
+        },
+        // 🌲 ふだんの 材料を どこまで ためるか: しまう場所の 30%（20より 少なくしない）。いっぱいに 近い（85%）ときは たりないもの だけ
+        stockCap() { const [, a] = this.totalCap(); return Math.max(20, Math.round(a * 0.3)); },
+        wantRes(r) {
+            if (!r) return false; const L = this.lacks(); if (L[r] > 0) return true;
+            const [u, a] = this.totalCap(); if (a > 0 && u / a > 0.85) return false;
+            return (this.total()[r] || 0) < this.stockCap();
+        },
         findJob(p) {
             const st = this.st, c = p.cmd;
             if (c) {
@@ -853,6 +867,7 @@
             if (this.carried(p) > 0 && this.nearStore(p, s => this.free(s) > 0)) return { k: 'store' }; // 持っているものは、まずしまう（しまう場所がいっぱいなら、持ったままほかの仕事）
             const iq = this.iqLv(p);
             if (iq >= 4) { const j = this.habitJob(p, 4); if (j) return j; } // 🧠 Lv4〜: よく言われる ことを 先に
+            if (!(this.isNight() && st.mons.length)) for (const k of this.uncovered()) { const j = this.jobOf(k, p); if (j) return Object.assign(j, { help: true }); } // 🧰 だれの 役わりにも ない 仕事
             // 順位の高い役わりから。同じ順位の役わりは、かわりばんこ（20秒ごとに始めを変える）
             for (const lv of levels) {
                 if (this.isNight() && lv.includes('guard')) return this.guardJob(p);
@@ -918,6 +933,7 @@
                         let from = this.nearStore(p, b => b !== s.b && this.avail(b, item) > 0), out = false;
                         if (!from) { from = this.outFrom(p, item, s.b); out = !!from; } // 🔧 しまう前の 作ったものも そのまま 運ぶ（しまう場所が いっぱいでも 止まらない）
                         if (!from) continue;
+                        if (this.room(p) <= 0 && !this.nearStore(p, b => this.free(b) > 0)) { this.pile(p.x, p.y, p.inv); p.inv = {}; } // ✋ 手が いっぱいで しまえない → その場に おいて 建てる 材料を 運ぶ（2026-12-06「建築を してくれない」）
                         const n = Math.min(this.missing(s, item), out ? this.availOut(from, item) : this.avail(from, item), this.room(p)); if (n <= 0) continue;
                         const d = Math.hypot(from.x - p.x, from.y - p.y) + Math.hypot(s.b.x - from.x, s.b.y - from.y);
                         if (!best || d < best.d) best = { d, j: Object.assign({ k: 'fetch', item, n, from: from.id, to: s.b.id }, out ? { out: true } : {}) };
@@ -979,6 +995,7 @@
             else if (k === 'mine') { const tier = (I[p.eq.pick] || {}).tier || 0; want = [lo('coal', 8) ? O_COAL : null, tier >= 4 ? O_CRYS : null, tier >= 3 && lo('goldore', 10) ? O_GOLD : null, tier >= 2 && lo('ironore', 16) ? O_IRON : null, O_ROCK, O_COAL, tier >= 2 ? O_IRON : null].filter(Boolean); }
             else want = lo('wood', 30) ? [O_TREE, O_ROCK] : lo('stone', 25) ? [O_ROCK, O_TREE] : lo('fiber', 12) ? [O_BUSH, O_TREE] : (p.id % 3 === 0 ? [O_ROCK, O_COAL, O_TREE] : p.id % 3 === 1 ? [O_TREE, O_BUSH] : [O_COAL, O_ROCK, O_TREE]);
             const VEIN_OF = { [O_ROCK]: O_VSTONE, [O_COAL]: O_VCOAL, [O_IRON]: O_VIRON, [O_GOLD]: O_VGOLD, [O_CRYS]: O_VCRYS };
+            want = want.filter(o => this.wantRes((NODE[o] || {}).res)); // 🌲 いらないものは とらない（2026-12-06「木は要らないのにずっと木を取って」）→ ほかの 仕事を 手伝う
             for (const o of want.flatMap(o => VEIN_OF[o] ? [o, VEIN_OF[o]] : [o])) { const j = this.nearestNode(p, o); if (j) return j; } // 岩がなくなったら ⛰ 鉱脈へ
             return null;
         },
@@ -1327,7 +1344,7 @@
             const list = Object.keys(row).filter(a => row[a] >= min).sort((a, b) => row[b] - row[a]).slice(0, 3);
             for (const a of list) {
                 let j = null;
-                if (a.startsWith('g:')) { if (!this.nearStore(p, s => this.free(s) > 0)) continue; for (const o of RAW[a.slice(2)] || []) { j = this.nearestNode(p, o); if (j) break; } }
+                if (a.startsWith('g:')) { if (!this.nearStore(p, s => this.free(s) > 0) || !this.wantRes(a.slice(2))) continue; for (const o of RAW[a.slice(2)] || []) { j = this.nearestNode(p, o); if (j) break; } }
                 else if (a === 'r') j = this.jobOf('repair', p);
                 else if (a === 'h') j = this.jobOf('take', p) || this.jobOf('pickup', p);
                 else if (a === 'a') { if (this.isNight() && (p.fight || 'near') !== 'none') { const m = this.nearMon(p, 6 + 2 * this.iqLv(p)); if (m && this.seenMon(m)) j = { k: 'fight', m: m.id }; } }

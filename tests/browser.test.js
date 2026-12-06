@@ -1100,6 +1100,27 @@ module.exports = async function browserTest() {
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 建てるのに いる 板を 自分で 作って 建てる・たりない 材料を 先に とる・ひとつの 建物も おぼえる ' + r);
         }
+        // 🧰 いなむ～（2026-12-06「人が一応すべてできるように・木は要らないのにずっと木を取って・グレードアップや建築をしてくれない」）
+        {
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {};
+                st.t = 10; st.mons = []; st.spawnQ = []; st.piles = []; st.brain = null; st.blds.filter(b => b.type !== 'core').forEach(b => C.remove(b)); st.piles = [];
+                st.ppl.forEach(q => { C.order(q, null); q.inv = {}; q.role = 'gather'; q.pri = { gather: 1 }; q.job = null; q.path = null; q.hp = C.maxHp(q); });
+                C.stores().forEach(b => { b.inv = {}; }); c.inv = { wood: 60, fiber: 30, stone: 10 }; const p = st.ppl[0];
+                // いらないものは とらない（木も 繊維も たりている・しまう場所が いっぱい）
+                out.noGather = C.jobOf('gather', p) === null && C.jobOf('need', p) === null;
+                // だれの 役わりにも ない 建てる・研究は みんなが する
+                const u = C.uncovered(); out.uncovered = u.includes('build') && u.includes('deliverB') && u.includes('research') && u.includes('craft');
+                const at = C.fitSpot([['swall', 0, 0]]); C.place('swall', at[0], at[1]); const sw = st.blds[st.blds.length - 1];
+                const j = C.findJob(p); out.help = !!j && j.k === 'fetch' && j.item === 'stone' && j.to === sw.id;
+                // 手が いっぱいで しまえない → その場に おいて 運ぶ
+                p.inv = { fiber: C.capP(p) }; const j2 = C.jobOf('deliverB', p); out.drop = !!j2 && j2.k === 'fetch' && j2.item === 'stone' && !Object.keys(p.inv).length && st.piles.some(q => q.inv.fiber > 0);
+                p.inv = {}; st.piles = []; st.ppl.forEach(q => { q.job = null; q.path = null; });
+                for (let k = 0; k < 60 * 60 && !sw.done; k++) C.update(1 / 60);
+                out.built = sw.done && (c.inv.wood || 0) <= 60;
+                C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: いらない 材料は とらない・だれの 役わりにも ない 仕事は みんなが する・手が いっぱいでも 建てる 材料を 運ぶ ' + r);
+        }
         // 🕯 灯の底（2026-12-05 その5）: ふいうち・パリィ・回避・宝箱だけで強くなる・記録
         {
             const r = await A(`(() => { try { const W = DeepWorld, out = {}, D5 = W.DATA; const keep = localStorage.getItem('inamu_deep'), prevHub = Hub.current; localStorage.removeItem('inamu_deep'); W._d = null;
