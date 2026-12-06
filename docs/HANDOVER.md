@@ -621,6 +621,14 @@ R8-main/
 - **🖥 ホームの先の 画面を 広く（2026-12-06）**: `window.wideSetup(panel, rightSel, { inner, top, bot })`（main.js）。panel の 子を `.ws-body > .ws-l / .ws-r` に 分ける（`rightSel` に 合うものが 右）。h2・`.bg-resume` は 上、`.bg-back` などは 下に のこす。id は そのままなので 今までの コードは かわらず 動く。
   - 900px 以上で 2列（右は sticky）・ボタンと 見出しを 大きく。それより 小さい 画面は 今までどおり 1列。
   - 使っている所: 将棋・チェス・リバーシ・麻雀（`.bg-modes`）・ブロック（`.bk-online, .bk-row`）・リズム（スタート・クリエイト・記録）・キングディフェンス（ステージの タブの 中だけ `inner`）。
+- **🗡 いなむ～ 装備を 自分で（2026-12-06）**: `autoGear()`（5秒ごと）。SLOTS の じゅんに、生きている人で いちばん よわい 装備（`t`・弓は +0.5）より 強い ものが しまってあれば 作らない（`equip` で つける）。なければ 作る場所・研究が あり、材料が `in + lacks()` ぶん しまう場所に ある いちばん 強い ものを 1つ `{ auto, gear }` で 入れる。`gear` の ものが 順番に あるうちは 次を 入れない。
+- **🤖 灯の底 CPU の なかま・とちゅうから もどる（2026-12-06）**:
+  - サーバー（deep-server.js）: `min: 1`。`n` 席の うち 人の いない 席は CPU（`bots`・名前 `CPU n`）。席ごとに `key`。`dp_start` に `bots / room / key / mid`。`dp_bot`（host だけ・人の いない 席）→ みんなへ `dp_me`。`dp_raise` が 人の いない 席あてなら host へ `{ from, to }`。`dp_rejoin { room, seat, key }` → 席が あいていて key が 合えば その席に もどして `dp_start { mid: true }`・ほかの人へ `dp_join`。合わなければ `dp_nojoin`。
+  - ブラウザ: `localStorage 'inamu_dp_rejoin'`（`dp_start` で 入れる・`finish / leaveNet / dp_nojoin` で 消す・15分まで）。`welcome` の あと `DeepWorld.tryRejoin()`。灯の底の とちゅうで 切れたら 1秒で つなぎ直す（main.js `inDeep`）。`mid` の `dp_start` は 前の ようすを 送らずに すてて すぐ `start`。host は `dp_join` で その席の CPU を 人に もどし、`_last` を 空に して つぎの `dp_snap` を ぜんぶ 送る。
+  - CPU: host の 画面だけ（`bots() / makeBot / updateBots / botThink / asBot / botIncoming / reviveBot / mateHit`）。`asBot` で `g.p`・`keys`・`press`・`g.char` を 入れかえて `updatePlayer` を そのまま 使う。音は `MUTE`、画面の ゆれ・ゆっくり・パリィなどの 記録は もとに もどす。ようすは `dp_bot`。むしの わざ・弾・地ゆれは host が CPU に 当てる（`hitAll` で CPU は zone も 見る）。強いむし・ぬしを たおすと CPU も もどる。だれかが そばで 🫙 長おしでも もどる。
+  - `botThink`: いちばん 近い むしへ 行って さす・かまえ（`wind` など）を 見たら パリィ か 回避・むしが とおくて 灯が へっていれば いやす・むしが いなければ 人に ついていく。
+  - じゅんび: `teamWait()`（人の 席で じゅんびOK で ない 数）が 0 に なるまで host の 出発は おせない。CPU と ぬけた 席は 数えない。ぬけた 席は 出発で CPU に なる。
+- **🕯 灯の底 ほか（2026-12-06）**: たおれた 灯もり（みんなで・CPU）は `dropBody` で 地面（`GROUND`）まで おちる（足場も ぬける）。ざこは `mobT 12〜19`・4ひきまで・2ひき目 3びき目の たまに を へらした。むしどうしの おしあいを なくした。灯もりに `yari`（reach ×1.35）・`kaze`（sta ×0.6）・`iya`（heal ×0.55・raise ×0.5）。`dodgeCost() / raiseSec()`。
 - **🧰 いなむ～ みんな なんでも（2026-12-06「人が一応すべてできるように・木は要らないのにずっと木を取って…建築をしてくれない」）**:
   - `wantRes(r)`: たりない（`lacks()`）なら とる。しまう場所が 85% より いっぱいなら たりないもの だけ。ほかは 今の 数が `stockCap()`（しまう場所の 30%・20より 少なくしない）より 少ないとき だけ。採取・採掘・`need` の ノードと、学んだ 採取（`habitJob` の `g:`）に つかう。とるものが ないと 役わりの 仕事が なくなり、HELP（運ぶ・建てる・作る・研究）へ。
   - `uncovered()`: 生きている人の だれの 役わりにも ない `deliverB / build / deliverC / craft / deliverR / research`。`findJob` で 役わりより 先に する（夜に 敵が いるときは のぞく）。

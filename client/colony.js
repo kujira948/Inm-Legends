@@ -686,6 +686,23 @@
                 this.log(`🔧 ${I[k].n}が たりないので、${B[b.type].name}で つくる`);
             }
         },
+        // 🗡 人が 自分で 武器・防具・道具を 作る（2026-12-06「武器や防具も自分で作るように」）
+        //   いちばん よわい 人より 強くて、作る場所・研究が あり、材料が しまう場所に そろっている（ほかに たりない分を のこして）ものを 1つずつ。しまってある よいものが あれば 作らない（equip で つける）
+        autoGear() {
+            const st = this.st, live = st.ppl.filter(p => !p.down); if (!live.length) return null;
+            if (st.blds.some(b => (b.q || []).some(q => q.gear))) return null;
+            const T = this.total(), L = this.lacks(), val = k => k ? (I[k].t || 0) + (I[k].rng ? 0.5 : 0) : 0;
+            for (const [slot] of SLOTS) {
+                const worst = Math.min(...live.map(p => val(p.eq[slot])));
+                if (Object.keys(T).some(k => I[k] && I[k].slot === slot && val(k) > worst && T[k] > 0)) continue;
+                const r = RC.filter(r => { const k = Object.keys(r.out)[0]; return I[k] && I[k].slot === slot && val(k) > worst && (!r.need || this.done(r.need)) && st.blds.some(b => b.type === r.at && b.done && !b.up) && Object.keys(r.in).every(m => (T[m] || 0) >= r.in[m] + (L[m] || 0)); })
+                    .sort((a, b) => val(Object.keys(b.out)[0]) - val(Object.keys(a.out)[0]))[0];
+                if (!r) continue;
+                const b = st.blds.find(x => x.type === r.at && x.done && !x.up); b.q = b.q || []; b.q.push({ r: r.id, n: 1, auto: true, gear: true });
+                this.log(`🗡 ${I[Object.keys(r.out)[0]].n}を 自分で 作る`); return r.id;
+            }
+            return null;
+        },
         queueCraft(b, rid, n) {
             const r = RC.find(x => x.id === rid); if (!r || !b || r.at !== b.type || (r.need && !this.done(r.need))) return false;
             const q = b.q.find(x => x.r === rid); if (q) q.n += n; else b.q.push({ r: rid, n });
@@ -705,6 +722,7 @@
             // 製造: 次に作るものを決める（できたものが8こたまったら止まる）
             for (const b of st.blds) if (B[b.type].prod && b.done && !b.up && !b.batch && b.q && b.q.length && sum(b.out) < 8) { const q = b.q[0], r = RC.find(x => x.id === q.r); if (r && (!r.need || this.done(r.need))) b.batch = { r: q.r, got: {}, prog: 0 }; else b.q.shift(); }
             this._acT = (this._acT || 0) - dt; if (this._acT <= 0) { this._acT = 1; this.autoCraft(); }
+            this._agT = (this._agT || 0) - dt; if (this._agT <= 0) { this._agT = 5; this.autoGear(); } // 🗡 武器・防具・道具を 自分で
             this._abT = (this._abT || 0) - dt; if (this._abT <= 0) { this._abT = 12; this.autoBuild(); } // 🧠 考えて建てる（12秒に1回だけ）
             if (st.prop && ((st.prop.age += dt) > 90 || this.isNight())) { st.prop = null; this._hk = null; this._pk = ''; this.renderHint(); } // 返事が ないまま → 聞くのを やめる
             for (const p of st.ppl) this.person(p, dt);

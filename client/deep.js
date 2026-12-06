@@ -15,7 +15,8 @@
     const SAVE = 'inamu_deep';
     const GROUND = 440, WORLD_W = 2400, GRAV = 1900, RUN_SEC = 600, BOSS1_AT = 300;
     const PLATS = [[300, 335, 170], [700, 315, 150], [1050, 345, 200], [1400, 310, 160], [1750, 335, 180], [2100, 315, 150]]; // [x, y, 幅]（地面から 95〜130・ジャンプは 136 まで）
-    const sfx = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('dp', k, o || { gap: 40 }); } catch (e) {} };
+    let MUTE = 0; // 🤖 CPU の 動きでは 音を 出さない
+    const sfx = (k, o) => { if (MUTE) return; try { if (window.SoundManager) SoundManager.sfx('dp', k, o || { gap: 40 }); } catch (e) {} };
     const rnd = (a, b) => a + Math.random() * (b - a);
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const lerp = (a, b, k) => a + (b - a) * k;
@@ -41,7 +42,11 @@
     const CHARS = {
         akari: { name: '灯もり', icon: '🕯', desc: 'ふつう', hp: 0, spd: 1, back: 0, parry: 0, cloak: '#26324f', trim: '#8aa2c8', lamp: '#ffcf6b' },
         kage: { name: '影ぬい', icon: '🌑', desc: '速い・ふいうち ×4・灯 −1', hp: -1, spd: 1.15, back: 1, parry: 0, cloak: '#2b2140', trim: '#b48cff', lamp: '#c9a4ff' },
-        tate: { name: '盾もち', icon: '🛡', desc: 'パリィしやすい・灯 +1・少しおそい', hp: 1, spd: 0.92, back: 0, parry: 0.08, cloak: '#3b3023', trim: '#ffd98a', lamp: '#ffb070' }
+        tate: { name: '盾もち', icon: '🛡', desc: 'パリィしやすい・灯 +1・少しおそい', hp: 1, spd: 0.92, back: 0, parry: 0.08, cloak: '#3b3023', trim: '#ffd98a', lamp: '#ffb070' },
+        // 2026-12-06「役職をもう少し追加して」: reach 剣の長さ ×・sta 回避の スタミナ ×・heal いやす 時間 ×・raise おこす 時間 ×
+        yari: { name: '槍もち', icon: '🔱', desc: '剣が とどく・少しおそい', hp: 0, spd: 0.94, back: 0, parry: 0, reach: 1.35, cloak: '#24382f', trim: '#8fd6a8', lamp: '#c8f0a8' },
+        kaze: { name: '風きり', icon: '🍃', desc: '回避の スタミナが 少ない・灯 −1', hp: -1, spd: 1.08, back: 0, parry: 0, sta: 0.6, cloak: '#1f3340', trim: '#8fd8ff', lamp: '#bfe8ff' },
+        iya: { name: '癒し手', icon: '🌿', desc: 'いやすのも おこすのも はやい', hp: 0, spd: 1, back: 0, parry: 0, heal: 0.55, raise: 0.5, cloak: '#3a2a33', trim: '#ffb3c8', lamp: '#ffd0dc' }
     };
     // ⚖ むずかしさ（2026-12-05: 「難易度を複数用意して」「ひらくを無くして プレイスキルで戦う」→ 深さと ひらくを やめて、はじめから 5つ 選べる）
     //   hp: むしの体力 ×・wind: かまえの長さ ×・cd: わざの あいだ ×・life: 灯 +
@@ -55,6 +60,7 @@
     const KS = 0.8; // 灯もりの大きさ（2026-12-05 背を小さく）
     const SHEATH_A = Math.PI - 0.62; // 腰の さやの向き（うしろ下）
     const DUEL_REST = 8, BOSS_REST = 10; // ⏳ 強いむし・ぬしを たおしてから 次が 来るまで（2026-12-06 3 → 8・3.5 → 10）
+    const REJOIN_KEY = 'inamu_dp_rejoin'; // ↩ 切れたあと もどるため（部屋・席・key）
     const RAISE_SEC = 2, RAISE_R = 70, MATE_EV = ['nPar', 'nMik', 'nHurt', 'nCtr', 'nHeal', 'nAtk', 'nRaise']; // 👥 たおれた なかまの そばで 🫙 を 長おしすると おこせる（2026-12-06）
     const BOSS_AOE = 240, BOSS_NOVA = 200, DODGE_SEC = 0.2, MIKIRI_WIN = 0.12; // 💨 回避の長さ・見切りは 回避の はじめ〜まんなか MIKIRI_WIN 秒だけ。回避を はじめた所に いても 当たっていた わざだけ（わざへ つっこんだだけは だめ）
     const STA_MAX = 100, DODGE_STA = 30, STA_REGEN = 55, STA_WAIT = 0.45; // 🟢 スタミナ（2026-12-06）: 回避で へる・少し まつと もどる
@@ -414,14 +420,17 @@
             if (!N) { E.go.textContent = '▶ 出発する'; return; }
             E.team.innerHTML = ''; const h = document.createElement('b'); h.textContent = `👥 みんなで ${N.n}人・⚖ ${DIFFS[N.diff].name}`; E.team.appendChild(h);
             const row = document.createElement('div'); row.className = 'dp-team-row';
-            for (let i = 0; i < N.n; i++) { const sp = document.createElement('span'); sp.dataset.seat = i; const st = N.left[i] ? '🚪' : i === 0 ? '👑' : N.ready[i] ? '✅' : '⌛'; sp.textContent = `${st} ${N.names[i] || ''}`; sp.className = N.ready[i] || i === 0 ? 'ok' : ''; row.appendChild(sp); }
+            for (let i = 0; i < N.n; i++) { const sp = document.createElement('span'); sp.dataset.seat = i; const bot = (N.bots || []).includes(i), st = N.left[i] ? '🚪' : bot ? '🤖' : i === 0 ? '👑' : N.ready[i] ? '✅' : '⌛'; sp.textContent = `${st} ${N.names[i] || ''}`; sp.className = N.ready[i] || i === 0 || N.left[i] ? 'ok' : ''; row.appendChild(sp); }
             E.team.appendChild(row);
-            if (N.host) E.go.textContent = '▶ みんなで 出発';
+            const wait = this.teamWait(); // 2026-12-06「全員が準備完了しないとはじめられない」
+            if (N.host) { E.go.textContent = wait ? `⌛ みんなの じゅんびを まっている（${wait}人）` : '▶ みんなで 出発'; E.go.disabled = !!wait; }
             else if (N.ready[N.seat]) { E.go.textContent = '⌛ 出発を まっている'; E.go.disabled = true; }
             else E.go.textContent = '✅ じゅんびOK';
         },
+        teamWait() { const N = this.net; if (!N) return 0; let w = 0; for (let i = 1; i < N.n; i++) if (!N.ready[i] && !N.left[i] && !(N.bots || []).includes(i)) w++; return w; },
         teamGo() {
             const N = this.net; if (!N || this.g) return false;
+            if (N.host && this.teamWait()) return false;
             if (N.host) { this.netSend({ type: 'dp_go' }); this.start(N.diff); }
             else if (!N.ready[N.seat]) { N.ready[N.seat] = 1; this.netSend({ type: 'dp_ready' }); sfx('pickc', { gap: 0 }); this.renderRec(); }
             return true;
@@ -508,7 +517,8 @@
                 passives: {}, spawnT: 1, boss1: false, boss2: false, bossKills: 0, clear: false, swarm: {}, areaI: 0, stage: 0, stageArea: 0, ladder: null, areaStart: 0, duelRest: 2, mobT: 14, cam: null, zoom: 0, slowT: 0, slowK: 1, tint: 0, counters: 0
             };
             this.keys = {}; this.press = {};
-            if (this.net) { const N = this.net; Object.assign(this.g, { mates: {}, fid: 0, oid: 0, rev: 0, online: N.n || 2 }); p.seat = N.seat; p.name = N.names[N.seat]; this._snapT = 0; this._meT = 0; this._last = new WeakMap(); }
+            if (this.net) { const N = this.net; Object.assign(this.g, { mates: {}, fid: 0, oid: 0, rev: 0, online: N.n || 2 }); p.seat = N.seat; p.name = N.names[N.seat]; this._snapT = 0; this._meT = 0; this._last = new WeakMap();
+                if (N.host) for (let i = 1; i < N.n; i++) if ((N.bots || []).includes(i) || N.left[i]) this.makeBot(i); } // 🤖 空いた席・ぬけた人は CPU
             cancelAnimationFrame(this.heroRaf); this.heroRaf = 0;
             this.el.menu.hidden = true; this.el.dialog.hidden = true; this.el.game.hidden = false;
             this.layout(); this.motes = null; this.el.tut.hidden = true; this.el.pad.querySelectorAll('button').forEach(b => b.classList.remove('hint'));
@@ -525,6 +535,8 @@
             return k * (1 + 0.2 * this.pl('parry'));
         },
         ch() { return CHARS[(this.g && this.g.char) || 'akari'] || CHARS.akari; },
+        dodgeCost() { return Math.round(DODGE_STA * (this.ch().sta || 1)); },
+        raiseSec() { return RAISE_SEC * (this.ch().raise || 1); },
         pause() {
             const g = this.g; if (!g || g.over || g.choose) return;
             if (this.net) { this.keys = {}; this.dialog('👥 みんなで あそんでいる', '<p>みんなで あそんでいる間は 止まらない</p>', [['▶ つづける', () => { this.el.dialog.hidden = true; }, 'bg-big'], ['🚪 ぬける', () => { this.el.dialog.hidden = true; this.finish(false, true); }]]); return; }
@@ -561,6 +573,8 @@
             const ai = g.stageArea || 0; if (ai !== g.areaI) { g.areaI = ai; g.areaStart = g.t; g.areaT = 4; g.areaFrom = ai - 1; g.areaText = AREAS[ai].name; sfx('alarm', { gap: 0 }); }
             if (g.areaT > 0) g.areaT -= dt;
             if (!(this.net && p.hp <= 0)) this.updatePlayer(dt); // 👥 たおれた人は 見ているだけ
+            else this.dropBody(p, dt); // 🕯 空中・足場で たおれたら 地面へ おちる（2026-12-06）
+            if (this.isHost()) this.updateBots(dt);
             if (g.tut) this.tutUpdate(dt); if (g.over) return;
             if (this.isGuest()) this.guestFoes(dt);
             else { this.spawn(dt); this.updateFoes(dt); this.updatePlats(dt); }
@@ -576,6 +590,7 @@
             g.shake = Math.max(0, g.shake - dt * 30); g.flash = Math.max(0, g.flash - dt * 3);
             if (p.hp <= 0) { if (this.net) this.netDown(); else this.finish(false); }
         },
+        dropBody(p, dt) { p.vx = 0; p.dodgeT = 0; p.lungeT = 0; if (p.y < GROUND) { p.vy = Math.max(0, p.vy || 0) + GRAV * dt; p.y = Math.min(GROUND, p.y + p.vy * dt); p.onGround = p.y >= GROUND; } else { p.y = GROUND; p.vy = 0; p.onGround = true; } },
         pressed(k, win) { const t = this.press[k]; if (t && performance.now() - t <= (win || 130)) { this.press[k] = 0; return true; } return false; },
         updatePlayer(dt) {
             const g = this.g, p = g.p, K = this.keys, CH = this.ch();
@@ -587,8 +602,8 @@
             const vx0 = p.vx;
             // 💨 回避
             //   2026-12-05: 「どの操作も、ほかの操作をしたら とりけして 次を出す」→ cancelActs。同じ操作は とりけさない
-            if (p.dodgeCD <= 0 && p.dodgeT <= 0 && this.pressed('dodge', BUF)) if (p.sta < DODGE_STA) { p.staFlash = 0.5; sfx('clank', { gap: 200 }); } else { // 🟢 スタミナが たりないと 回避できない
-                this.cancelActs('dodge'); p.sta -= DODGE_STA; p.staWait = STA_WAIT; p.dx0 = p.x; p.dy0 = p.y;
+            if (p.dodgeCD <= 0 && p.dodgeT <= 0 && this.pressed('dodge', BUF)) if (p.sta < this.dodgeCost()) { p.staFlash = 0.5; sfx('clank', { gap: 200 }); } else { // 🟢 スタミナが たりないと 回避できない
+                this.cancelActs('dodge'); p.sta -= this.dodgeCost(); p.staWait = STA_WAIT; p.dx0 = p.x; p.dy0 = p.y;
                 p.dodgeDir = K.left && !K.right ? -1 : K.right && !K.left ? 1 : p.face; p.face = p.dodgeDir;
                 p.dodgeT = DODGE_SEC; p.inv = Math.max(p.inv, 0.28); p.dodgeCD = 0.42 * Math.pow(0.88, this.pl('step')); p.mikiriShown = false; g.dodges++; p.healT = 0; p.charge = 0;
                 sfx('dodge'); this.puff(p.x, p.y - 4, 8, '#9fc3ff');
@@ -646,12 +661,12 @@
             const down = this.downMate();
             if (down && K.heal && p.hp > 0 && p.onGround && p.dodgeT <= 0 && p.lungeT <= 0 && p.atkT <= 0 && !K.left && !K.right) {
                 p.raiseT = (p.raiseT || 0) + dt; p.healT = 0; if (Math.random() < 0.5) g.fx.push({ k: 'rise', x: down.x + rnd(-16, 16), y: down.y - rnd(0, 24), life: 0.7, max: 0.7, col: '#ffcf6b' });
-                if (p.raiseT >= RAISE_SEC) { p.raiseT = 0; down.raised = 3; p.nRaise = (p.nRaise || 0) + 1; p.raiseTo = down.seat; this.netSend({ type: 'dp_raise', to: down.seat }); sfx('heal', { gap: 0 }); g.texts.push({ x: down.x, y: down.y - 70, text: '🕯 おこした', col: '#ffcf6b', life: 1.2, size: 18 }); g.fx.push({ k: 'ring', x: down.x, y: down.y - 26, life: 0.5, max: 0.5, col: '#ffcf6b' }); }
+                if (p.raiseT >= this.raiseSec()) { p.raiseT = 0; down.raised = 3; p.nRaise = (p.nRaise || 0) + 1; p.raiseTo = down.seat; if (down.bot && this.isHost()) this.reviveBot(down); else this.netSend({ type: 'dp_raise', to: down.seat }); sfx('heal', { gap: 0 }); g.texts.push({ x: down.x, y: down.y - 70, text: '🕯 おこした', col: '#ffcf6b', life: 1.2, size: 18 }); g.fx.push({ k: 'ring', x: down.x, y: down.y - 26, life: 0.5, max: 0.5, col: '#ffcf6b' }); }
             } else p.raiseT = 0;
             const canHeal = !(down && K.heal) && K.heal && p.onGround && p.oil >= HEAL_COST && p.hp < p.maxHp && p.dodgeT <= 0 && p.lungeT <= 0 && p.atkT <= 0 && !K.left && !K.right;
             if (canHeal) {
                 p.healT += dt; if (Math.random() < 0.5) g.fx.push({ k: 'rise', x: p.x + rnd(-14, 14), y: p.y - rnd(0, 20), life: 0.7, max: 0.7, col: CH.lamp });
-                if (p.healT >= HEAL_SEC) { p.healT = 0; p.oil -= HEAL_COST; if (g.tut) g.tut.healed++; p.hp = Math.min(p.maxHp, p.hp + 1); p.nHeal = (p.nHeal || 0) + 1; sfx('heal', { gap: 0 }); g.texts.push({ x: p.x, y: p.y - 64, text: '🕯 +1', col: '#ffcf6b', life: 0.9, size: 17 }); g.fx.push({ k: 'ring', x: p.x, y: p.y - 26, life: 0.4, max: 0.4, col: CH.lamp }); }
+                if (p.healT >= HEAL_SEC * (CH.heal || 1)) { p.healT = 0; p.oil -= HEAL_COST; if (g.tut) g.tut.healed++; p.hp = Math.min(p.maxHp, p.hp + 1); p.nHeal = (p.nHeal || 0) + 1; sfx('heal', { gap: 0 }); g.texts.push({ x: p.x, y: p.y - 64, text: '🕯 +1', col: '#ffcf6b', life: 0.9, size: 17 }); g.fx.push({ k: 'ring', x: p.x, y: p.y - 26, life: 0.4, max: 0.4, col: CH.lamp }); }
             } else p.healT = 0;
             // 動く・落ちる
             const py0 = p.y;
@@ -702,7 +717,7 @@
             }
         },
         // さす: 前の細い四角
-        thrustBox() { const p = this.g.p, L = REACH * (1 + 0.12 * this.pl('reach')); return { x1: p.face > 0 ? p.x - 4 : p.x - L, x2: p.face > 0 ? p.x + L : p.x + 4, y1: p.y - 46, y2: p.y + 2 }; }, // 2026-12-06 当たりを 大きく
+        thrustBox() { const p = this.g.p, L = REACH * (this.ch().reach || 1) * (1 + 0.12 * this.pl('reach')); return { x1: p.face > 0 ? p.x - 4 : p.x - L, x2: p.face > 0 ? p.x + L : p.x + 4, y1: p.y - 46, y2: p.y + 2 }; }, // 2026-12-06 当たりを 大きく
         // ダメージの倍（ふいうち・すき・見切り・こうら）を決めて当てる
         strike(e, base, kind) {
             const g = this.g, p = g.p, CH = this.ch(), F = FOES[e.t], lunge = kind === true || kind === 'lunge', ctr = kind === 'counter';
@@ -758,7 +773,7 @@
             e.dead = true; g.kills++;
             this.puff(e.x, e.y - e.r, F.boss ? 40 : e.elite ? 24 : 10, F.col);
             g.dead.push({ t: e.t, pa: e.pa, x: e.x, y: e.y, r: e.r, face: e.face, elite: e.elite, life: F.boss ? 1.4 : 0.6, max: F.boss ? 1.4 : 0.6, vy: F.fly ? 0 : -220, vx: (e.x < g.p.x ? -1 : 1) * 60, rot: 0, spin: (e.x < g.p.x ? -1 : 1) * (F.boss ? 1 : 6) });
-            if (F.duel || F.boss) { g.rev = (g.rev || 0) + 1; this.revive(); } // 👥 たおれた なかまが もどる
+            if (F.duel || F.boss) { g.rev = (g.rev || 0) + 1; this.revive(); this.bots().forEach(b => this.reviveBot(b)); } // 👥 たおれた なかまが もどる
             if (F.duel) { // ⚔ 強いむしを たおした: ゆっくり・光・かけら
                 g.eliteKills++; g.cleared = (g.cleared || 0) + 1; g.duelRest = DUEL_REST;
                 g.slowT = 0.8; g.slowK = 0.25; g.zoom = 0.2; g.flash = 0.55; g.shake = 12; g.stop = 0.15; sfx('boss', { gap: 0 });
@@ -787,7 +802,7 @@
             const real = this._meG === g && this._meP ? this._meP : me, L = this.isHost() ? [real].concat(this.mates()) : [me];
             let hit = false;
             for (const q of L) {
-                if (q.hp <= 0 || q.gone || (q.mate && zone)) continue;
+                if (q.hp <= 0 || q.gone || (q.mate && zone && !q.bot)) continue; // 🤖 CPU は host の 画面で 当てる
                 const sid = q.mate ? q.seat : -1; if (e.hitBy[sid]) continue;
                 const P = q.mate ? { x: q.tx != null ? q.tx : q.x, y: q.ty != null ? q.ty : q.y } : q;
                 if (!test(P)) continue;
@@ -808,6 +823,7 @@
         // 攻撃が来た: パリィ → はじく / 回避中 → 見切り / ほかは当たる。返すのは 'parry' | 'dodge' | 'hit' | ''
         incoming(e, dmg, src, test, lag) {
             const g = this.g, p = g.p;
+            if (p.mate && p.bot) return this.isHost() ? this.botIncoming(p, e, dmg, src, test, lag) : '';
             if (p.mate) { if (this.isHost() && p.hp > 0) this.netSend({ type: 'dp_hit', to: p.seat, foe: e ? e.id : 0, dmg: dmg || 0, k: 'atk' }); return p.hp > 0 ? 'hit' : ''; } // 👥 パリィ・回避は その人の画面で 見る
             if (p.parryT > 0) {
                 p.parryOK = true; this.setParryCD(0.15); p.inv = Math.max(p.inv, 0.35); p.parryFx = 0.3; g.parries++;
@@ -862,10 +878,10 @@
                 return;
             }
             g.mobT -= dt; if (g.mobT > 0) return;
-            g.mobT = rnd(9, 15) * this.dif().cd / Math.sqrt(this.net ? this.net.n : 1); // 👥 人数が多いと ざこも 多い
-            const room = 5 - (alive.length - 1); if (room <= 0) return;
+            g.mobT = rnd(12, 19) * this.dif().cd / Math.sqrt(this.net ? this.net.n : 1); // 👥 人数が多いと ざこも 多い・2026-12-06 少し へらす（前は 9〜15・5ひきまで）
+            const room = 4 - (alive.length - 1); if (room <= 0) return;
             const st = g.stage || 0, pool = ['crawl', 'crawl'].concat(st >= 2 ? ['hop'] : [], st >= 3 ? ['lance', 'wing'] : [], st >= 6 ? ['shell'] : []);
-            const n = 1 + (Math.random() < 0.35 + 0.2 * (g.areaI || 0) ? 1 : 0) + ((g.areaI || 0) >= 2 && Math.random() < 0.3 ? 1 : 0);
+            const n = 1 + (Math.random() < 0.25 + 0.15 * (g.areaI || 0) ? 1 : 0) + ((g.areaI || 0) >= 2 && Math.random() < 0.2 ? 1 : 0);
             for (let i = 0; i < Math.min(n, room); i++) this.addFoe(pool[Math.floor(Math.random() * pool.length)], this.edgeX(cam, v));
         },
         makeElite(e) { e.elite = true; e.hp = e.max = e.hp * 5; e.r = e.r * 1.35; return e; },
@@ -890,9 +906,7 @@
                 if (e.st !== e._pst) { e._pst = e.st; e.stAt = g.t; } // ⚔ わざごとに 1回: いまの ようすに なった 時間
                 try { this.foeStep(e, dt); } finally { g.p = me; }
             }
-            // むしどうしが重なりすぎないように
-            const L = g.foes.filter(e => !e.dead && !FOES[e.t].fly).sort((a, b) => a.x - b.x);
-            for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], d = b.x - a.x, m = (a.r + b.r) * 0.7; if (d < m) { const s = (m - d) / 2; a.x -= s * 0.5; b.x += s * 0.5; } }
+            // 2026-12-06「mob同士の当たり判定を無くして重なるように」: むしどうしは おしあわない
             g.foes = g.foes.filter(e => !e.dead);
             if (g.bannerT > 0) g.bannerT -= dt;
         },
@@ -1372,14 +1386,14 @@
                         else if (r === 'hit') { o.dead = true; this.puff(o.x, o.y, 6, '#b9b0c8'); }
                         else if (r !== 'dodge') o.dead = true;
                     }
-                    for (const m of mates) { const mx = m.tx != null ? m.tx : m.x, my = m.ty != null ? m.ty : m.y; if (!o.dead && o.foe && Math.abs(o.x - mx) < o.r + 10 && o.y > my - 38 - o.r && o.y < my + o.r) { this.netSend({ type: 'dp_hit', to: m.seat, foe: 0, dmg: 1, k: 'orb' }); o.dead = true; } }
+                    for (const m of mates) { const mx = m.tx != null ? m.tx : m.x, my = m.ty != null ? m.ty : m.y; if (!o.dead && o.foe && Math.abs(o.x - mx) < o.r + 10 && o.y > my - 38 - o.r && o.y < my + o.r) { this.mateHit(m, 'orb'); o.dead = true; } }
                 } else for (const e of g.foes) if (!e.dead && Math.abs(e.x - o.x) < e.r + o.r && Math.abs(e.y - e.r - o.y) < e.r * 1.4 + o.r) { if (g.tut) g.tut.reflect++; this.hurtFoe(e, o.dmg, 'はね返し', '#8fd8ff'); if (!e.dead) { e.stun = Math.max(e.stun, 0.8); e.st = 'stun'; } o.dead = true; break; }
             }
             g.orbs = g.orbs.filter(o => !o.dead);
             for (const w of g.waves) {
                 w.x += w.dir * 420 * dt; w.life -= dt;
                 if (!w.hit && Math.abs(w.x - p.x) < 22 && p.y > GROUND - 30) { const r = this.incoming(null, 1, w.src); if (r) w.hit = true; }
-                for (const m of mates) { w.hitM = w.hitM || {}; const mx = m.tx != null ? m.tx : m.x, my = m.ty != null ? m.ty : m.y; if (!w.hitM[m.seat] && Math.abs(w.x - mx) < 22 && my > GROUND - 30) { w.hitM[m.seat] = 1; this.netSend({ type: 'dp_hit', to: m.seat, foe: 0, dmg: 1, k: 'wave' }); } }
+                for (const m of mates) { w.hitM = w.hitM || {}; const mx = m.tx != null ? m.tx : m.x, my = m.ty != null ? m.ty : m.y; if (!w.hitM[m.seat] && Math.abs(w.x - mx) < 22 && my > GROUND - 30) { w.hitM[m.seat] = 1; this.mateHit(m, 'wave'); } }
             }
             g.waves = g.waves.filter(w => w.life > 0);
         },
@@ -1430,14 +1444,67 @@
             if (!p.downed) { p.downed = true; p.hp = 0; g.bannerT = 2.5; g.bannerText = '🕯 灯が消えた… なかまが そばで 🫙 長おし か 強いむしを たおすと もどる'; sfx('die', { gap: 0 }); }
             if (this.isHost() && !this.players().some(q => q.hp > 0)) this.finish(false);
         },
-        leaveNet() { if (!this.net) return; this.netSend({ type: 'dp_leave' }); this.net = null; },
+        leaveNet() { if (!this.net) return; this.netSend({ type: 'dp_leave' }); this.net = null; try { localStorage.removeItem(REJOIN_KEY); } catch (e) {} },
+        // ↩ 切れたあと つなぎ直したら、前の 部屋へ もどる（15分いない・dp_start の key）
+        tryRejoin() { let r = null; try { r = JSON.parse(localStorage.getItem(REJOIN_KEY) || 'null'); } catch (e) {} if (!r || !r.room || Date.now() - (r.at || 0) > 15 * 60000 || !(r.seat > 0)) return false; this.netSend({ type: 'dp_rejoin', room: r.room, seat: r.seat, key: r.key }); return true; },
+        // ---------------- 🤖 CPU の なかま（2026-12-06「灯にCPUがいない」「切断された間は代わりのCPU」）----------------
+        //   host の 画面だけが 動かす。自分の 灯もりと 同じ updatePlayer を、g.p と キーを 入れかえて 使う（音・画面の ゆれ・記録は 入れない）。ようすは dp_bot で みんなへ
+        bots() { const g = this.g; return g && g.mates ? Object.values(g.mates).filter(m => m.bot && !m.gone) : []; },
+        makeBot(seat, from) {
+            const g = this.g, N = this.net; if (!g || !N) return null;
+            const ids = Object.keys(CHARS), b = from || this.newPlayer(ids[seat % ids.length]);
+            if (!from) { b.x = b.tx = clamp(g.p.x + (seat % 2 ? -60 : 60) * seat, 40, WORLD_W - 40); b.y = b.ty = GROUND; b.char = ids[seat % ids.length]; }
+            Object.assign(b, { mate: true, bot: true, gone: false, seat, name: N.names[seat] || 'CPU', keys: {}, press: {}, ai: { t: 0, atk: 0 } }); b.ch = CHARS[b.char] || CHARS.akari;
+            if (!from || !b.maxHp) { const CH = b.ch, DF = DIFFS[g.diff] || DIFFS[1]; b.maxHp = Math.max(2, 5 + CH.hp + DF.life); if (!from) b.hp = b.maxHp; }
+            if (b.sta == null) b.sta = STA_MAX; if (b.oil == null) b.oil = 0;
+            g.mates[seat] = b; return b;
+        },
+        reviveBot(b) { if (!b || !b.bot || b.hp > 0) return; b.hp = Math.ceil(b.maxHp / 2); b.downed = false; b.inv = 1.5; this.g.texts.push({ x: b.x, y: b.y - 70, text: '🕯 灯が もどった', col: '#ffcf6b', life: 1.2, size: 16 }); },
+        mateHit(m, k) { if (m.bot) { if (this.isHost() && m.hp > 0) this.botIncoming(m, null, 1, true, null, 0.08); } else this.netSend({ type: 'dp_hit', to: m.seat, foe: 0, dmg: 1, k }); },
+        // g.p・キー・灯もりを CPU に 入れかえて 動かす（画面の ゆれ・ゆっくり・記録は もとに もどす）
+        asBot(b, fn) {
+            const g = this.g, me = g.p, K = this.keys, P = this.press, ch = g.char, keep = {};
+            for (const k of ['parries', 'backs', 'mikiris', 'dodges', 'shake', 'flash', 'stop', 'slowT', 'slowK', 'zoom']) keep[k] = g[k];
+            g.p = b; this.keys = b.keys; this.press = b.press; g.char = b.char; b.mate = false; MUTE++;
+            try { return fn(); } finally { MUTE--; b.mate = true; g.p = me; this.keys = K; this.press = P; g.char = ch; Object.assign(g, keep); }
+        },
+        botIncoming(b, e, dmg, src, test, lag) { return this.asBot(b, () => { const r = this.incoming(e, dmg, src, test, lag); if (b.hp <= 0) { b.hp = 0; b.downed = true; } return r; }); },
+        updateBots(dt) {
+            const g = this.g;
+            for (const b of this.bots()) {
+                if (b.hp <= 0) { b.downed = true; this.dropBody(b, dt); b.tx = b.x; b.ty = b.y; continue; }
+                this.botThink(b, dt);
+                this.asBot(b, () => this.updatePlayer(dt));
+                b.tx = b.x; b.ty = b.y;
+                if (b.hp <= 0) b.downed = true;
+            }
+        },
+        // 🤖 考える: いちばん 近い むしへ 行って さす・かまえを 見たら パリィか 回避・すいていたら いやす・むしが いなければ 人に ついていく
+        botThink(b, dt) {
+            const g = this.g, K = b.keys, A = b.ai, now = performance.now(); A.t -= dt; A.atk -= dt;
+            K.left = K.right = K.jump = K.down = K.heal = K.attack = false;
+            const foes = g.foes.filter(e => !e.dead && e.hp > 0), near = foes.sort((a, c) => Math.abs(a.x - b.x) - Math.abs(c.x - b.x))[0];
+            const human = [g.p].concat(this.mates().filter(m => !m.bot)).filter(q => q.hp > 0).sort((a, c) => Math.abs(a.x - b.x) - Math.abs(c.x - b.x))[0];
+            const far = !near || Math.abs(near.x - b.x) > 420;
+            if (far && b.hp < b.maxHp && b.oil >= HEAL_COST && b.onGround) { K.heal = true; return; }
+            if (!near) { if (human && Math.abs(human.x - b.x) > 140) (human.x > b.x ? K.right = true : K.left = true); return; }
+            const dx = near.x - b.x, ad = Math.abs(dx), dir = dx > 0 ? 1 : -1, F = FOES[near.t] || {}, reach = REACH * ((b.ch || CHARS.akari).reach || 1) * 0.85;
+            const winding = /wind|aim|charge|pre/.test(near.st || '') || (near.mv && near.mv.m && near.mv.m.steps && /wind/.test(((near.mv.m.steps[near.mv.i] || {}).st) || ''));
+            if (winding && ad < 260 && A.t <= 0) { A.t = 0.6; const r = Math.random(); if (r < 0.45) b.press.parry = now; else if (r < 0.8 && b.sta >= DODGE_STA) { b.press.dodge = now; (dir > 0 ? K.left = true : K.right = true); return; } }
+            if (ad > reach) (dir > 0 ? K.right = true : K.left = true);
+            else if (ad < reach * 0.35) (dir > 0 ? K.left = true : K.right = true);
+            else if (b.face !== dir) (dir > 0 ? K.right = true : K.left = true);
+            if (F.fly && near.y < b.y - 90 && b.onGround && ad < reach * 1.2 && A.t <= 0) { b.press.jump = now; K.jump = true; }
+            if (ad <= reach * 1.05 && A.atk <= 0 && !(near.stun > 0 && Math.random() < 0.2)) { b.press.attack = now; A.atk = 0.32 + Math.random() * 0.25; }
+        },
         // 自分の灯もりの ようす（数・文字・はい/いいえ だけ）
-        meState() { const p = this.g.p, o = {}; for (const k in p) { const v = p[k], t = typeof v; if (t === 'number') o[k] = Math.round(v * 10) / 10; else if (t === 'boolean' || (t === 'string' && v.length < 20)) o[k] = v; } return o; },
+        meState(p) { p = p || this.g.p; const o = {}; for (const k in p) { const v = p[k], t = typeof v; if (t === 'number') o[k] = Math.round(v * 10) / 10; else if (t === 'boolean' || (t === 'string' && v.length < 20)) o[k] = v; } return o; },
         netTick(dt) {
             const g = this.g;
-            if ((this._meT -= dt) <= 0) { this._meT = 0.066; this.netSend({ type: 'dp_me', s: this.meState() }); }
+            if ((this._meT -= dt) <= 0) { this._meT = 0.066; this.netSend({ type: 'dp_me', s: this.meState() }); if (this.isHost()) for (const b of this.bots()) this.netSend({ type: 'dp_bot', seat: b.seat, s: this.meState(b) }); }
             if (this.isHost()) { if ((this._snapT -= dt) <= 0) { this._snapT = 0.066; this.netSend({ type: 'dp_snap', s: this.snap() }); } if (!this.players().some(q => q.hp > 0) && !g.over) this.finish(false); }
             for (const m of this.mates()) { // なめらかに 近づける・マントなどは この画面で
+                if (m.bot && this.isHost()) continue; // 🤖 CPU は この画面で 動かしている
                 if (m.raised > 0) m.raised = m.hp > 0 ? 0 : m.raised - dt;
                 const k = Math.min(1, dt * 14), x0 = m.x; if (Math.abs(m.tx - m.x) > 240) m.x = m.tx; else m.x += (m.tx - m.x) * k; m.y += (m.ty - m.y) * k;
                 this.stepCosmetic(m, dt, 0); if (Math.abs(m.x - x0) > 0.2 && m.onGround) m.walk = (m.walk || 0) + Math.abs(m.x - x0) * 0.05;
@@ -1461,7 +1528,8 @@
             else if (k === 'nCtr') { g.fx.push({ k: 'ring', x, y: y - 26, life: 0.4, max: 0.4, col: '#c9a4ff' }); this.puff(x, y - 26, 10, '#c9a4ff'); g.texts.push({ x, y: y - 64, text: '影返し！', col: '#c9a4ff', life: 0.8, size: 15, pop: 0.15 }); }
             else if (k === 'nHeal') { g.fx.push({ k: 'ring', x, y: y - 26, life: 0.4, max: 0.4, col: (m.ch || CHARS.akari).lamp }); }
             else if (k === 'nAtk') { g.fx.push({ k: 'arc', x: x + f * 34, y: y - 22, face: f, r: 40, life: 0.17, max: 0.17, col: 'rgba(225,235,255,0.6)', ell: true }); }
-            else if (k === 'nRaise' && this.net && m.raiseTo === this.net.seat) this.raisedBy(m.seat); // 👥 おこされた（dp_raise が とどかなくても ここで もどる）
+            else if (k === 'nRaise' && this.net && m.raiseTo === this.net.seat) this.raisedBy(m.seat);
+            else if (k === 'nRaise' && this.isHost() && this.g.mates[m.raiseTo] && this.g.mates[m.raiseTo].bot) this.reviveBot(this.g.mates[m.raiseTo]); // 👥 おこされた（dp_raise が とどかなくても ここで もどる）
         },
         // むしの ようす: 前に送ったものと ちがう所だけ
         snap() {
@@ -1535,11 +1603,16 @@
         },
         onServer(d) {
             if (!d || typeof d.type !== 'string' || !d.type.startsWith('dp_')) return;
+            if (d.type === 'dp_nojoin') { try { localStorage.removeItem(REJOIN_KEY); } catch (e) {} return; }
             if (d.type === 'dp_start') {
                 if (!this.el.root) this.init();
                 if (window.Lobby && Lobby.started) Lobby.started(); if (window.RoomsUI) RoomsUI.close();
-                if (this.net) this.leaveNet(); if (this.g && !this.g.over) this.finish(false, true);
-                this.open(); this.net = { seat: d.seat, host: d.seat === d.host, names: Array.isArray(d.names) ? d.names.map(String) : [], n: clamp(d.n | 0, 1, 4), diff: clamp(d.diff | 0, 0, 4), ready: {}, left: {} };
+                if (d.mid) { this.net = null; if (this.g) this.g.over = true; this.g = null; } // ↩ もどった: 前の ようすは 送らずに すてる（dp_leave を 送ると また ぬけてしまう）
+                else { if (this.net) this.leaveNet(); if (this.g && !this.g.over) this.finish(false, true); }
+                this.open(); this.net = { seat: d.seat, host: d.seat === d.host, names: Array.isArray(d.names) ? d.names.map(String) : [], n: clamp(d.n | 0, 1, 4), diff: clamp(d.diff | 0, 0, 4), ready: {}, left: {}, bots: Array.isArray(d.bots) ? d.bots.map(Number) : [] };
+                this.net.bots.forEach(i => { this.net.ready[i] = 1; });
+                if (d.room && d.key) try { localStorage.setItem(REJOIN_KEY, JSON.stringify({ room: d.room, seat: d.seat, key: d.key, at: Date.now() })); } catch (e) {}
+                if (d.mid) { this.start(this.net.diff); this.g.bannerT = 2.5; this.g.bannerText = '↩ もどった'; return; } // ↩ とちゅうから
                 this.renderRec(); return; // 👥 まず じゅんびの画面（灯もりを 選ぶ）
             }
             if (this.net && !this.g) { // 👥 じゅんびの あいだ
@@ -1555,13 +1628,15 @@
             else if (d.type === 'dp_snap' && !N.host) this.applySnap(d.s);
             else if (d.type === 'dp_hit' && !N.host) this.onHit(d);
             else if (d.type === 'dp_ev' && N.host) this.onEv(d.seat, d.e);
-            else if (d.type === 'dp_raise') this.raisedBy(d.from);
-            else if (d.type === 'dp_left') { const m = g.mates[d.seat]; if (m) m.gone = true; g.bannerT = 2; g.bannerText = `🚪 ${N.names[d.seat] || ''} が ぬけた`; if (N.host && !this.players().some(q => q.hp > 0)) this.finish(false); }
+            else if (d.type === 'dp_raise') { if (d.to != null && N.host) this.reviveBot(g.mates[d.to]); else this.raisedBy(d.from); }
+            else if (d.type === 'dp_join') { N.names[d.seat] = String(d.name || N.names[d.seat] || ''); delete N.left[d.seat]; const m = g.mates[d.seat]; if (m) { m.bot = false; m.gone = false; m.name = N.names[d.seat]; } if (N.host) this._last = new WeakMap(); g.bannerT = 2; g.bannerText = `↩ ${N.names[d.seat]} が もどった`; } // ↩ もどった: host は つぎの ようすを ぜんぶ 送る
+            else if (d.type === 'dp_left') { N.left[d.seat] = 1; const m = g.mates[d.seat]; if (N.host) this.makeBot(d.seat, m); else if (m) m.gone = false; g.bannerT = 2; g.bannerText = `🚪 ${N.names[d.seat] || ''} が ぬけた・🤖 CPU が かわりに`; if (N.host && !this.players().some(q => q.hp > 0)) this.finish(false); }
             else if (d.type === 'dp_end') { if (!g.over) this.finish(!!d.clear, false, !!d.hostLeft); }
         },
         // ---------------- 終わり ----------------
         finish(clear, quit, hostLeft) {
             const g = this.g; if (!g || g.over) return;
+            if (this.net) try { localStorage.removeItem(REJOIN_KEY); } catch (e) {}
             if (g.tut) { g.over = true; return; } // チュートリアルは記録しない
             const N = this.net;
             if (N && N.host && !quit) this.netSend({ type: 'dp_end', clear: !!clear }); // 👥 host が おわりを みんなへ
@@ -1767,7 +1842,7 @@
             // 👥 なかまの 灯もり（名前つき・たおれていると うすい）
             if (this.net) for (const m of this.mates()) { const al = m.hp > 0 ? 1 : 0.3; c.globalAlpha = al; this.drawKnight(c, m, m.ch, al); c.globalAlpha = 1; c.font = '13px "DotGothic16", sans-serif'; c.textAlign = 'center'; c.fillStyle = m.hp > 0 ? '#cfe0ff' : '#777'; c.fillText(m.name || '', m.x, m.y - 78); for (let i = 0; i < m.maxHp; i++) { c.fillStyle = i < m.hp ? '#ffcf6b' : 'rgba(255,255,255,0.18)'; c.fillRect(m.x - m.maxHp * 6 + i * 12, m.y - 74, 9, 5); }
                 if (m.hp <= 0 && g.p.hp > 0 && Math.abs(m.x - g.p.x) < RAISE_R * 2.5) { // 👥 おこせる: 長おしの わ
-                    const k = this.downMate() === m ? clamp((g.p.raiseT || 0) / RAISE_SEC, 0, 1) : 0;
+                    const k = this.downMate() === m ? clamp((g.p.raiseT || 0) / this.raiseSec(), 0, 1) : 0;
                     c.strokeStyle = 'rgba(255,255,255,0.2)'; c.lineWidth = 4; c.beginPath(); c.arc(m.x, m.y - 100, 13, 0, 7); c.stroke();
                     if (k > 0) { c.strokeStyle = '#ffcf6b'; c.beginPath(); c.arc(m.x, m.y - 100, 13, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); }
                     c.font = '14px "DotGothic16", sans-serif'; c.fillStyle = '#ffcf6b'; c.fillText('🫙', m.x, m.y - 95);
@@ -2158,14 +2233,14 @@
             for (let i = 0; i < p.maxHp; i++) { const on = i < p.hp, x = 14 + LW / 2 + i * LW, y = 18 + 11 * HS; c.fillStyle = '#3a2e22'; c.fillRect(x - 6 * HS, y - 11 * HS, 12 * HS, 2.5 * HS); c.fillRect(x - 6 * HS, y + 8 * HS, 12 * HS, 2.5 * HS); c.fillStyle = on ? CH.lamp : 'rgba(255,255,255,0.12)'; if (on) { c.shadowColor = CH.lamp; c.shadowBlur = 12; } c.fillRect(x - 4.5 * HS, y - 8.5 * HS, 9 * HS, 16.5 * HS); c.shadowBlur = 0; if (on) { c.fillStyle = '#fff6d8'; c.fillRect(x - 1 * HS, y + (-2 + Math.sin(g.t * 9 + i) * 1) * HS, 2 * HS, 6 * HS); } }
             const by0 = 18 + 22 * HS + 8, ow = Math.max(160, p.maxHp * LW - 4);
             // 🟢 スタミナ（回避で へる）
-            { const sk = clamp((p.sta == null ? STA_MAX : p.sta) / STA_MAX, 0, 1), low = (p.sta == null ? STA_MAX : p.sta) < DODGE_STA; c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(12, by0, ow, 8); c.fillStyle = p.staFlash > 0 && Math.sin(g.t * 40) > 0 ? '#ff6a5a' : low ? '#5f8f6a' : '#8fe3a0'; c.fillRect(12, by0, ow * sk, 8);
-              c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 1; for (let m = DODGE_STA; m < STA_MAX; m += DODGE_STA) { c.beginPath(); c.moveTo(12 + ow * m / STA_MAX, by0); c.lineTo(12 + ow * m / STA_MAX, by0 + 8); c.stroke(); }
+            { const sk = clamp((p.sta == null ? STA_MAX : p.sta) / STA_MAX, 0, 1), low = (p.sta == null ? STA_MAX : p.sta) < this.dodgeCost(); c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(12, by0, ow, 8); c.fillStyle = p.staFlash > 0 && Math.sin(g.t * 40) > 0 ? '#ff6a5a' : low ? '#5f8f6a' : '#8fe3a0'; c.fillRect(12, by0, ow * sk, 8);
+              c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 1; for (let m = this.dodgeCost(); m < STA_MAX; m += this.dodgeCost()) { c.beginPath(); c.moveTo(12 + ow * m / STA_MAX, by0); c.lineTo(12 + ow * m / STA_MAX, by0 + 8); c.stroke(); }
               const db = this.el.dodgeBtn || (this.el.dodgeBtn = this.el.pad.querySelector('[data-k="dodge"]')); if (db && db._low !== low) { db._low = low; db.classList.toggle('low', low); } }
             // 🫙 灯の油（いやす）
             const oy = by0 + 12, canHeal = p.oil >= HEAL_COST;
             c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(12, oy, ow, 7); c.fillStyle = canHeal ? '#ffcf6b' : '#a88a4a'; c.fillRect(12, oy, ow * p.oil / 100, 7);
             c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1; for (const m of [HEAL_COST, HEAL_COST * 2, HEAL_COST * 3]) { c.beginPath(); c.moveTo(12 + ow * m / 100, oy); c.lineTo(12 + ow * m / 100, oy + 7); c.stroke(); }
-            if (p.healT > 0) { c.fillStyle = '#fff'; c.fillRect(12, oy + 8, ow * p.healT / HEAL_SEC, 2); }
+            if (p.healT > 0) { c.fillStyle = '#fff'; c.fillRect(12, oy + 8, ow * p.healT / (HEAL_SEC * (CH.heal || 1)), 2); }
             c.font = 'bold 14px "DotGothic16", sans-serif'; c.textAlign = 'left'; c.fillStyle = '#cfe3ff';
             c.fillText(`🗡 ${g.kills}${canHeal && p.hp < p.maxHp ? `　🫙 ${this.touch ? 'いやす' : 'V'}` : ''}`, 14, oy + 26);
             { const rl = this.restLeft(); if (rl > 0.3 && !g.over && !(g.bannerT > 0)) { c.textAlign = 'center'; c.font = 'bold 17px "DotGothic16", sans-serif'; c.fillStyle = 'rgba(207,227,255,0.85)'; c.fillText(`⏳ つぎの 強いむしまで ${Math.ceil(rl)}`, w / 2, 100); c.textAlign = 'left'; } }

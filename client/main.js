@@ -3560,7 +3560,8 @@ function connectToServer() {
             if (inMatch) Reconnect.lost();
             // 🛠 開発者にキックされたあとは、しばらくつなぎ直さない
             const kicked = Math.max(0, (connectToServer.kickedUntil || 0) - Date.now());
-            connectToServer.retryTimer = setTimeout(connectToServer, Math.max(kicked, inMatch ? 1000 : 5000));
+            const inDeep = !!(window.DeepWorld && DeepWorld.net && DeepWorld.g && !DeepWorld.g.over); // 🕯 灯の底 みんなでの とちゅうも 急いで つなぎ直す（もどって つづきから）
+            connectToServer.retryTimer = setTimeout(connectToServer, Math.max(kicked, inMatch || inDeep ? 1000 : 5000));
         };
     } catch (err) {
         console.log('WebSocket接続待機（オフライン）:', err.message);
@@ -3627,6 +3628,7 @@ function handleServerMessage(data) {
             myPlayerId = data.playerId;
             AppInstall.checkVersion(data.version);
             Presence.last = ''; setTimeout(() => { Presence.tick(); requestOfflinePlayers(); }, 300);
+            if (window.DeepWorld && DeepWorld.tryRejoin) setTimeout(() => DeepWorld.tryRejoin(), 800); // 🕯 灯の底: 切れたあと 前の 部屋へ もどる（2026-12-06）
             if (window.DM) DM.reset(); // 💌 個人チャットは消さない（1日分は、つないだあとサーバーから届く）
             // つなぎ直したとき: サーバーでは前の部屋から出ているので、一覧をもう一度受け取る
             if (window.Lobby && Lobby.box) { if (Lobby.room) { Lobby.room = null; Lobby.note = '通信が切れたので、部屋から出ました。'; } Lobby.sendMsg({ type: 'lobby_watch', game: Lobby.game }); Lobby.render(); }

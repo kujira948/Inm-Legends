@@ -232,11 +232,11 @@ module.exports = async function browserTest() {
             const hostA = await A(`!!(DeepWorld.net && DeepWorld.net.host)`), H = hostA ? A : B, C = hostA ? B : A;
             // 👥 まず じゅんびの画面（2026-12-06）: 灯もりを 選ぶ・むずかしさは 部屋のもの・じゅんびOK → host が みんなで 出発
             const prepUI = `(() => { const W = DeepWorld, m = document.getElementById('dp-menu'); return W.isOpen() && !W.g && !!W.net && !m.hidden && !document.getElementById('dp-team').hidden && [...document.querySelectorAll('#dp-depths .dp-depth')].every(b => b.disabled) && document.querySelector('#dp-depths .dp-depth.on').dataset.diff === '1' && document.getElementById('dp-close').textContent.includes('ぬける'); })()`;
-            const prep = await H(prepUI) && await C(prepUI) && await H(`document.getElementById('dp-go').textContent.includes('みんなで 出発')`) && await C(`document.getElementById('dp-go').textContent.includes('じゅんびOK')`);
+            const prep = await H(prepUI) && await C(prepUI) && await H(`document.getElementById('dp-go').disabled && document.getElementById('dp-go').textContent.includes('じゅんびを まっている') && DeepWorld.teamGo() === false`) && await C(`document.getElementById('dp-go').textContent.includes('じゅんびOK')`);
             await C(`document.querySelector('#dp-chars .dp-pick[data-char="kage"]').click(); document.getElementById('dp-go').click(); 1`); await sleep(500);
-            const ready = await C(`document.getElementById('dp-go').disabled && !DeepWorld.g`) && await H(`document.querySelector('#dp-team [data-seat="1"]').textContent.includes('✅')`);
+            const ready = await C(`document.getElementById('dp-go').disabled && !DeepWorld.g`) && await H(`document.querySelector('#dp-team [data-seat="1"]').textContent.includes('✅') && !document.getElementById('dp-go').disabled && document.getElementById('dp-go').textContent.includes('みんなで 出発')`);
             await H(`document.getElementById('dp-go').click(); 1`); await sleep(1000);
-            ok(prep && ready, '灯の底 みんなで: 部屋が はじまると まず じゅんびの画面・じゅんびOK が とどく・host の 出発で みんな はじまる ' + JSON.stringify({ prep, ready }));
+            ok(prep && ready, '灯の底 みんなで: 部屋が はじまると まず じゅんびの画面・みんなが じゅんびOK まで 出発できない・host の 出発で みんな はじまる ' + JSON.stringify({ prep, ready }));
             const started = await H(`DeepWorld.isOpen() && !!DeepWorld.g && DeepWorld.g.diff === 1 && DeepWorld.net.n === 2`) && await C(`DeepWorld.isOpen() && !!DeepWorld.g && DeepWorld.isGuest() && DeepWorld.net.seat === 1 && DeepWorld.g.p.char === 'kage'`);
             await H(`(() => { const g = DeepWorld.g; g.spawnT = 1e9; g.mobT = 1e9; g.foes = []; g.p.hp = g.p.maxHp = 99; return 1; })()`);
             await C(`(() => { const p = DeepWorld.g.p; p.x = 900; return 1; })()`); await sleep(800);
@@ -293,6 +293,37 @@ module.exports = async function browserTest() {
             await C(`(() => { const p = DeepWorld.g.p; p.hp = 0; return 1; })()`); await sleep(400);
             const viaMe = await C(`(() => { const W = DeepWorld, g = W.g, m = g.mates[0], s = W.meState.call({ g: { p: m } }); W.mateState(0, Object.assign({}, s, { nRaise: (m.nRaise || 0) + 1, raiseTo: 1 })); return g.p.hp > 0 && !g.p.downed; })()`);
             ok(fx && viaMe, '灯の底 みんなで: なかまの パリィ・見切り・さすが 見える・おこす 知らせは dp_me でも とどく ' + JSON.stringify({ fx, viaMe }));
+            await A(`DeepWorld.close(); 1`); await B(`DeepWorld.close(); 1`); await sleep(400);
+        }
+        // 🤖 灯の底 みんなで（2026-12-06）: 空いた 席は CPU・CPU が たたかう・たおれた 灯もりは 地面へ・ぬけた人は CPU が かわり・もどると とちゅうから
+        {
+            await A(`RoomsUI.open(); 1`); await B(`RoomsUI.open(); 1`); await sleep(300);
+            await A(`Lobby.create('deep', { n: 3, diff: 1 }); 1`); await sleep(600);
+            await B(`document.querySelector('#rooms-lobby .lb-join').click(); 1`); await sleep(600);
+            await A(`document.querySelector('#rooms-lobby .lb-start').click(); 1`); await sleep(1500);
+            const hostA = await A(`!!(DeepWorld.net && DeepWorld.net.host)`), H = hostA ? A : B, C = hostA ? B : A;
+            const botSeat = await H(`JSON.stringify(DeepWorld.net.bots) === '[2]' && document.querySelector('#dp-team [data-seat="2"]').textContent.includes('🤖')`);
+            await C(`document.getElementById('dp-go').click(); 1`); await sleep(500); await H(`document.getElementById('dp-go').click(); 1`); await sleep(1200);
+            const bot = await H(`(() => { const W = DeepWorld, g = W.g, b = g.mates[2]; g.spawnT = 1e9; g.mobT = 1e9; g.foes = []; g.p.hp = g.p.maxHp = 99; return !!b && b.bot && b.name === 'CPU 3' && b.hp > 0; })()`);
+            await sleep(800);
+            const seen = await C(`!!DeepWorld.g.mates[2] && DeepWorld.g.mates[2].name === 'CPU 3'`);
+            const fid = await H(`(() => { const W = DeepWorld, b = W.g.mates[2], e = W.addFoe('crawl', b.x + 100); e.cd = 99; e.hp = e.max = 999; return e.id; })()`); await sleep(2500);
+            const fight = await H(`(() => { const e = DeepWorld.g.foes.find(f => f.id === ${fid}); return !e || e.hp < e.max; })()`);
+            const hurt = await H(`(() => { const W = DeepWorld, b = W.g.mates[2]; W.g.foes = []; b.inv = 0; b.parryT = 0; b.dodgeT = 0; b.hp = b.maxHp; const h0 = W.g.p.hp, s0 = W.g.shake; W.botIncoming(b, null, 1, true); return b.hp === b.maxHp - 1 && W.g.p.hp === h0 && W.g.shake === s0; })()`);
+            await H(`(() => { const b = DeepWorld.g.mates[2]; b.hp = 0; b.y = DeepWorld.DATA.GROUND - 200; return 1; })()`);
+            await C(`(() => { const p = DeepWorld.g.p; p.y = DeepWorld.DATA.GROUND - 200; p.vy = 0; p.hp = 0; return 1; })()`); await sleep(900);
+            const drop = await H(`DeepWorld.g.mates[2].y === DeepWorld.DATA.GROUND && DeepWorld.g.mates[2].downed`) && await C(`DeepWorld.g.p.y === DeepWorld.DATA.GROUND`);
+            await H(`(() => { const W = DeepWorld; W.reviveBot(W.g.mates[2]); return 1; })()`); await C(`DeepWorld.revive(); 1`); await sleep(300);
+            ok(botSeat && bot && seen && fight && hurt, '灯の底 みんなで: 空いた 席は 🤖 CPU・host の 画面で たたかう・なかまにも 見える・当たると CPU の 灯だけ へる ' + JSON.stringify({ botSeat, bot, seen, fight, hurt }));
+            ok(drop, '灯の底 みんなで: 空中で たおれた 灯もりは 地面へ おちる ' + JSON.stringify({ drop }));
+            // 切れる → CPU が かわりに → つなぎ直すと とちゅうから
+            await C(`socket.close(); 1`); await sleep(1000);
+            const sub = await H(`!!DeepWorld.g.mates[1] && DeepWorld.g.mates[1].bot && !DeepWorld.g.over`);
+            let back = false; for (let i = 0; i < 16 && !back; i++) { await sleep(500); back = await C(`!!(DeepWorld.g && DeepWorld.net && DeepWorld.net.seat === 1 && !DeepWorld.g.over)`) && await H(`!DeepWorld.g.mates[1].bot`); }
+            ok(sub && back, '灯の底 みんなで: 切れた人は 🤖 CPU が かわり・つなぎ直すと とちゅうから もどる ' + JSON.stringify({ sub, back }));
+            await H(`DeepWorld.finish(false); 1`); await sleep(600);
+            const clean = await C(`!localStorage.getItem('inamu_dp_rejoin')`) && await H(`!localStorage.getItem('inamu_dp_rejoin')`);
+            ok(clean, '灯の底 みんなで: おわったら もどるための 記録は 消える');
             await A(`DeepWorld.close(); 1`); await B(`DeepWorld.close(); 1`); await sleep(400);
         }
         await A(`Hub.select('inamu'); 1`); await B(`Hub.select('inamu'); 1`);
@@ -1117,9 +1148,13 @@ module.exports = async function browserTest() {
                 p.inv = {}; st.piles = []; st.ppl.forEach(q => { q.job = null; q.path = null; });
                 for (let k = 0; k < 60 * 60 && !sw.done; k++) C.update(1 / 60);
                 out.built = sw.done && (c.inv.wood || 0) <= 60;
+                // 🗡 武器・防具・道具を 自分で 作る（2026-12-06）: いちばん よわい 人より 強くて、材料が そろっているものを 1つずつ
+                st.blds.filter(b => b.type !== 'core').forEach(b => C.remove(b)); st.piles = []; C.stores().forEach(b => { b.inv = {}; }); c.inv = { wood: 10, stone: 10 }; st.ppl.forEach(q => { q.eq.weapon = null; q.inv = {}; });
+                const bt = C.fitSpot([['bench', 0, 0]]); C.place('bench', bt[0], bt[1]); const bench = st.blds[st.blds.length - 1]; bench.done = true; bench.hp = bench.maxHp; C.rebuildOcc();
+                out.gear = C.autoGear() === 'ssword' && bench.q.some(q => q.r === 'ssword' && q.gear) && C.autoGear() === null;
                 C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: いらない 材料は とらない・だれの 役わりにも ない 仕事は みんなが する・手が いっぱいでも 建てる 材料を 運ぶ ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: いらない 材料は とらない・だれの 役わりにも ない 仕事は みんなが する・手が いっぱいでも 建てる 材料を 運ぶ・武器や 防具を 自分で 作る ' + r);
         }
         // 🕯 灯の底（2026-12-05 その5）: ふいうち・パリィ・回避・宝箱だけで強くなる・記録
         {
@@ -1162,7 +1197,7 @@ module.exports = async function browserTest() {
         // 🕯 灯の底（2026-12-05 その7）: 灯もり・進化と宝箱・いやす・溜め突き・場所・深さ・体の動き
         {
             const r = await A(`(() => { try { const W = DeepWorld, out = {}, D = W.DATA; const keep = localStorage.getItem('inamu_deep'); localStorage.removeItem('inamu_deep'); W._d = null;
-                W.open(); out.chars = document.querySelectorAll('#dp-chars .dp-pick').length === 3 && document.querySelectorAll('#dp-chars .dp-pick.lock').length === 0 && !document.getElementById('dp-depths').hidden && document.querySelectorAll('#dp-depths .dp-depth').length === 5;
+                W.open(); out.chars = document.querySelectorAll('#dp-chars .dp-pick').length === 6 && document.querySelectorAll('#dp-chars .dp-pick.lock').length === 0 && !document.getElementById('dp-depths').hidden && document.querySelectorAll('#dp-depths .dp-depth').length === 5;
                 W.start(); let g = W.g, p = g.p; W.stop(); g.spawnT = 1e9; out.akari = g.char === 'akari' && !Object.keys(g.passives).length && !('weapons' in g) && p.maxHp === 5;
                 // 🎁 宝箱: 力が 2つ 上がる・Lv5 で きわめた力・全部 Lv5 なら 灯のかけら
                 // 🎁 宝箱は ない（2026-12-05）
