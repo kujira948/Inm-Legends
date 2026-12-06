@@ -3221,6 +3221,9 @@ body.afk > *:not(#afk-screen) { visibility: hidden; }
 #cl-dialog-body.cl-stop p { font-size: 1.12em; line-height: 1.7; }
 #cl-dialog-body.cl-stop .bg-choice button { font-size: 1.08em; padding: 10px 16px; }
 #cl-dialog-body .cl-dic { font-size: 64px; line-height: 1.1; }
+/* 👀 いなむ～ 見る（2026-12-07）: 欄を かくして 地図だけ */
+.cl-watching #cl-top, .cl-watching #cl-bar, .cl-watching #cl-panel, .cl-watching #cl-toolbar, .cl-watching #cl-boxbtn, .cl-watching #cl-msg, .cl-watching #cl-saved { display: none !important; }
+#cl-wexit { position: absolute; right: 10px; top: 10px; z-index: 4; background: rgba(10, 14, 30, 0.82); color: #dfe6f5; border: 1px solid #4a5f94; border-radius: 10px; padding: 8px 14px; font-size: 15px; cursor: pointer; }
 /* 📜 いなむ～ 朝の 報告（2026-12-07）: 大きく・見やすく */
 #cl-dialog-body.cl-rep { width: min(96vw, 1180px); max-width: none; background: #1d2130; max-height: 94vh; text-align: left; padding: 18px 22px; border: 3px solid #e8c050; box-shadow: 0 0 40px rgba(232, 192, 80, 0.35); animation: cl-stop-in 0.35s ease-out; }
 .cl-rep h2 { font-size: 2em; margin: 0; color: #ffe07a; }
