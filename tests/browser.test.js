@@ -593,7 +593,7 @@ module.exports = async function browserTest() {
                 const r1 = JSON.stringify(C.rolesOf(a)); C.setRole(a, 'build'); const r2 = JSON.stringify(C.rolesOf(a)); C.setRole(a, 'auto');
                 out.roles = r1 === '[["build"],["haul","mine"]]' && r2 === '[["haul","mine"]]' && a.role === 'auto' && JSON.stringify(C.rolesOf(a)) === '[["auto"]]';
                 // 戦い方: 一番近い敵をねらう（遠くても行く）・戦わない
-                C.order(a, null); a.fight = 'hunt'; st.t = D.DAY + 1; const mk8 = [8, -8, 7, -7, 9, -9, 6, -6, 10, -10].find(k => C.walk(Math.floor(a.x + k), Math.floor(a.y))) || 8; st.mons.push({ id: 9999, k: 'slime', x: a.x + mk8, y: a.y, hp: 999, maxHp: 999, cd: 0, anim: 0 }); C.person(a, 0.1);
+                C.order(a, null); a.job = null; a.path = null; a.inv = {}; a.hp = C.maxHp(a); a.sleeping = false; a.fight = 'hunt'; st.t = D.DAY + 1; const mk8 = [8, -8, 7, -7, 9, -9, 6, -6, 10, -10].find(k => C.walk(Math.floor(a.x + k), Math.floor(a.y))) || 8; st.mons.push({ id: 9999, k: 'slime', x: a.x + mk8, y: a.y, hp: 999, maxHp: 999, cd: 0, anim: 0 }); C.person(a, 0.1);
                 out.hunt = !!(a.job && a.job.k === 'fight' && a.job.hunt); a.fight = 'none'; a.job = null; st.mons[st.mons.length - 1].x = a.x + 0.5; C.person(a, 0.1); out.none = !(a.job && a.job.k === 'fight'); st.mons = []; st.t = 10; a.fight = 'near';
                 // ⬚ 範囲選択 → みんなに指示（ちらばって移動）
                 C.layout(); C.boxSelect([0, 0], [C.W, C.H]); const n = C.selList().length;
@@ -606,7 +606,7 @@ module.exports = async function browserTest() {
         }
         {   // 🏕 いなむ～（2026-12-04 その2）: 人を選んだまま押すだけで指示（木 → とる・地面 → 行く・もう一度押すとやめる）・🛏 休憩はいつでも・🩹 自動で休憩
             const r = await A(`(() => { try {
-                const C = Colony; C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}; st.mons = []; st.t = 10; C.layout();
+                const C = Colony; C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}; st.mons = []; st.t = 10; C.layout(); C.brain().ask = false; // 🩹 休憩を 聞かない（ここでは）
                 const [a, b] = st.ppl, scr = (x, y) => C.toScreen(x, y);
                 C.tap(...scr(a.x, a.y)); out.pick = C.sel && C.sel.p === a.id && !C.el.tb.hidden && /とる/.test(C.el.tb.textContent);
                 const far = i => st.ppl.every(q => Math.hypot(q.x - (i % 96 + 0.5), q.y - (Math.floor(i / 96) + 0.5)) > 2) && !C.bAt(i % 96, Math.floor(i / 96));
@@ -1198,6 +1198,46 @@ module.exports = async function browserTest() {
                 C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: いらない 材料は とらない・だれの 役わりにも ない 仕事は みんなが する・手が いっぱいでも 建てる 材料を 運ぶ・武器や 防具を 自分で 作る ' + r);
+        }
+        // 🏕 いなむ～（2026-12-06 その2）: 木や 岩の 上に おける・研究まちの 予定地・🌱 苗・ドラッグで 一気に・🙋 やとう・休む・かたづける
+        {
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA, N = D.N;
+                st.t = 10; st.mons = []; st.spawnQ = []; st.piles = []; st.ask = null; st.prop = null; st.askCD = {}; C.brain().trust = {}; C.brain().ask = false;
+                st.ppl.forEach(q => { C.order(q, null); q.down = false; q.sleeping = false; q.hp = C.maxHp(q); });
+                // 🪓 木の 上に おく → 人が 木を とってから 建てる（🌱 苗が 落ちる）
+                let ti = -1; for (let rr = 3; rr < 30 && ti < 0; rr++) for (let dx = -rr; dx <= rr && ti < 0; dx++) for (const dy of [-rr, rr]) { const x = c.x + dx, y = c.y + dy, i = y * N + x; if (x >= 0 && y >= 0 && x < N && y < N && st.obj[i] === 1 && !C.occ[i]) { ti = i; break; } }
+                const tx = ti % N, ty = (ti - tx) / N;
+                out.onTree = ti >= 0 && C.place('torch', tx, ty) === '' && st.obj[ti] === 1; const site = st.blds[st.blds.length - 1];
+                out.marked = C.nodesUnder(site).length === 1 && !C.jobOf('build', st.ppl[0]);
+                c.inv = { wood: 40, coal: 10 }; const R0 = Math.random; Math.random = () => 0.1; try { C.step(90); } finally { Math.random = R0; }
+                const sap = (c.inv.sapling || 0) + st.ppl.reduce((a, q) => a + (q.inv.sapling || 0), 0) + st.piles.reduce((a, q) => a + ((q.inv || {}).sapling || 0), 0) + C.stores().reduce((a, b) => a + ((b.inv || {}).sapling || 0), 0) - (c.inv.sapling || 0);
+                out.cleared = !C.nodesUnder(site).length && st.obj[ti] === 0 && site.done && sap + (c.inv.sapling || 0) >= 1;
+                if (!out.cleared) out.clInfo = [C.nodesUnder(site).length, st.obj[ti], site.done, sap, JSON.stringify(c.inv), st.ppl.map(q => q.job && q.job.k).join('/')].join();
+                // 🧪 研究が まだでも 予定地は おける・研究が おわるまで 運ばない
+                const lockT = Object.keys(D.B).find(t => D.B[t].need && !C.done(D.B[t].need) && !D.B[t].plant && (D.B[t].w || 1) === 1);
+                const at = C.fitSpot([[lockT, 0, 0]]); out.lockPlace = !!at && C.place(lockT, at[0], at[1]) === ''; const ls = st.blds[st.blds.length - 1];
+                out.lockWait = C.needRes(ls) && !C.sites().some(q => q.b === ls); st.research.done[D.B[lockT].need] = true; out.lockGo = !C.needRes(ls) && C.sites().some(q => q.b === ls); C.remove(ls);
+                // 🌱 苗を 植える → 苗 → 1日で 木・苗は 売れる
+                c.inv = { sapling: 3 }; const sp = C.fitSpot([['sapling', 0, 0]]), si = sp[1] * N + sp[0]; C.place('sapling', sp[0], sp[1]); C.step(40);
+                out.sprout = st.obj[si] === 17 && !st.blds.some(b => b.type === 'sapling'); C.dawn(); out.grown = st.obj[si] === 1;
+                out.sellSap = C.sell('sapling', 1) === C.sellPrice('sapling') && C.sellPrice('sapling') > 0;
+                // ✋ ドラッグで 一気に おく（どの 建物も）
+                const row = C.fitSpot([['torch', 0, 0], ['torch', 1, 0], ['torch', 2, 0], ['torch', 3, 0]]); C.cam.x = row[0] + 2; C.cam.y = row[1] + 0.5; C.setTool('torch'); const nb = st.blds.length;
+                const ev = (t, X, Y) => { const sc = C.toScreen(X + 0.5, Y + 0.5), RR = C.el.cv.getBoundingClientRect(); C.el.cv.dispatchEvent(new PointerEvent(t, { clientX: RR.left + sc[0], clientY: RR.top + sc[1], pointerId: 7, button: 0, bubbles: true })); };
+                ev('pointerdown', row[0], row[1]); for (let i = 1; i < 4; i++) ev('pointermove', row[0] + i, row[1]); ev('pointerup', row[0] + 3, row[1]);
+                out.drag = st.blds.length - nb === 4 && st.blds.slice(-4).every(b => b.type === 'torch'); C.setTool(null);
+                // 🙋 やとって いい？・休んで いい？・かたづけて いい？
+                C.brain().ask = true; st.ask = null;
+                const bd = C.fitSpot([['bed', 0, 0], ['bed', 1, 0], ['bed', 2, 0], ['bed', 3, 0]]); for (let i = 0; i < 4; i++) { C.place('bed', bd[0] + i, bd[1]); const b = st.blds[st.blds.length - 1]; b.done = true; b.hp = b.maxHp; } C.rebuildOcc(); C.assignBeds();
+                st.coin = 5000; const h0 = st.ppl.length; C.autoHire(); out.hireAsk = !!st.ask && st.ask.k === 'hire' && /2人 やとって いい/.test(st.ask.text) && st.ppl.length === h0; C.askAns('yes'); out.hired = st.ppl.length === h0 + 2;
+                const rp = st.ppl[0]; st.restPct = 30; rp.hp = 1; rp.restCD = 0; rp.restOK = false; rp.job = null;
+                const j1 = C.findJob(rp); out.restAsk = !!st.ask && st.ask.k === 'rest' && st.ask.data.pid === rp.id && !(j1 && j1.k === 'sleep'); C.askAns('yes'); const j2 = C.findJob(rp); out.rest = !!j2 && j2.k === 'sleep';
+                st.ask = null; let k6 = 0; for (let rr = 2; rr < 12 && k6 < 3; rr++) for (let dx = -rr; dx <= rr && k6 < 3; dx++) { const x = c.x + dx, y = c.y + rr, i = y * N + x; if (!C.occ[i] && !st.obj[i] && st.ter[i] !== 2) { st.obj[i] = 6; k6++; } }
+                C.autoTidy(); out.tidyAsk = !!st.ask && st.ask.key === 'tidy:6' && /切り株を/.test(st.ask.text); C.askAns('always'); out.tidy = st.tidy.length >= 3 && C.brain().trust['tidy:6'] === 'ok' && C.trustName('tidy:6').includes('切り株');
+                st.ppl.forEach(q => { q.hp = C.maxHp(q); C.order(q, null); }); C.step(40); out.tidied = st.tidy.filter(i => st.obj[i] === 6).length === 0;
+                C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 木の上にも おける（人が どける）・研究まちの 予定地・🌱 苗を 植えると 木・ドラッグで 一気に・やとう／休む／かたづける 前に 聞く ' + r);
         }
         // 🕯 灯の底（2026-12-05 その5）: ふいうち・パリィ・回避・宝箱だけで強くなる・記録
         {
