@@ -1232,6 +1232,28 @@ module.exports = async function browserTest() {
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏘 いなむ～: ほかの人の 町の 一覧 → 見る 画面で 動く（保存しない）→ 自分の 町へ もどる ' + r);
         }
+        // 🗺 いなむ～: 行けない 所の 建物に 同じ 指図を くりかえさない（水の 向こう）・ほかの 建物は できる・とじこめられた 人は 出る・同じ ことばを つづけて 言わない
+        {
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'), oc = C.command; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, N = C.DATA.N;
+                st.t = 5; st.meet = 0; st.mons = []; while (st.ppl.length < 5) C.addPerson(c.x + 0.5, c.y + 1.5);
+                for (let y = c.y - 14; y <= c.y + 14; y++) for (let x = c.x - 14; x <= c.x + 14; x++) { const i = y * N + x; if (!C.occ[i]) { st.obj[i] = 0; st.ter[i] = 0; } }
+                const W0 = [c.x + 9, c.y], ring = (cx, cy, r, f) => { for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) === r) f(y * N + x); };
+                const water = [...Array(5).keys()].find(v => { const i = (c.y + 9) * N + c.x, o = st.ter[i]; st.ter[i] = v; const w = !C.walk(c.x, c.y + 9); st.ter[i] = o; return w; }); out.water = water !== undefined;
+                ring(W0[0], W0[1], 3, i => { st.ter[i] = water; }); C.rebuildOcc();
+                c.inv = { wood: 60, stone: 30 }; out.put = C.place('box', W0[0], W0[1]) === '' && C.place('box', c.x - 5, c.y) === '';
+                const bad = st.blds.find(b => b.x === W0[0] && b.type === 'box'), good = st.blds.find(b => b.x === c.x - 5 && b.type === 'box');
+                out.noWay = C.noWay(bad) && !C.noWay(good) && C.access(bad).size > 0;
+                bad.got = Object.assign({}, C.DATA.B.box.cost); // 材料は そろっている（前は ここで「建てる」を 1秒ごとに 出しつづけた）
+                let toBad = 0; const says = []; C.command = function (p) { const s0 = this.say, j = oc.call(this, p); if (j && (j.b === bad.id || j.to === bad.id)) toBad++; if (this.say && this.say !== s0) says.push([st.t, this.say.text]); return j; };
+                C.step(60); C.command = oc; out.toBad = toBad === 0; out.good = good.done && !bad.done; out.warn = bad.nw === true;
+                out.say = says.every((a, i) => !says.slice(i + 1).some(b => b[1] === a[1] && b[0] - a[0] < 19.9));
+                ring(W0[0], W0[1], 3, i => { st.ter[i] = 0; }); C.rebuildOcc(); st.t = 20; C.step(50); out.open = bad.done; // 道が できたら 建てる
+                const q = st.ppl[0]; ring(c.x, c.y + 9, 2, i => { st.ter[i] = water; st.obj[i] = 0; }); C.rebuildOcc(); C.order(q, null); q.job = null; q.path = null; q.x = c.x + 0.5; q.y = c.y + 9.5; st.t = 20; const t0 = C.regAt(q.x, q.y) !== C.mainReg(); C.step(5); out.trap = t0 && C.regAt(q.x, q.y) === C.mainReg();
+                C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            const o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.water && o.put && o.noWay && o.toBad && o.good && o.warn && o.say && o.open && o.trap, '🗺 いなむ～: 行けない 建物に 同じ 指図を くりかえさない・ほかは できる・道が できたら 建てる・とじこめられたら 出る・同じ ことばを つづけて 言わない ' + r);
+        }
         // 🏕 いなむ～: 製造の材料が たりないと、人が自分で とりに行く・作るもの（布 など）は 作る順番に 自分で入れる（2026-12-05）
         {
             const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA;

@@ -495,7 +495,8 @@
             const cat = this.jobCat(j), R = this.rep(), S = this.repSq(p.sq || 0), again = (j.k === 'camp' || j.k === 'sleep') && p.lastCat === cat; p.lastCat = cat; if (!again) { R.n++; S.ord[cat] = (S.ord[cat] || 0) + 1; } // 旗で 待つ・寝るの くりかえしは 1回
             if (!p.cmd && j.k === 'fetch' && j.src && j.src.startsWith('deliver') && !j.store && !j.sell && this.leaderOf(p) === p) { p.job = j; if (this.startRelay(p)) return j; } // 🔗
             if (!j.fol && !p.cmd && j.k !== 'camp' && this.leaderOf(p) === p && !['home', 'rest', 'idle', 'meet'].includes(cat)) {
-                const N0 = JOBN[cat], c = this.core(), xy = this.jobXY(j);
+                const N0 = JOBN[cat], c = this.core(), xy = this.jobXY(j), now = this.st.day * (DAY + NIGHT) + this.st.t, sd = p.said; if (sd && sd.c === cat && now - sd.at < 20) return j; // 同じ ことは 20秒 くりかえさない
+                p.said = { c: cat, at: now };
                 this.say = { text: `${sqName(p.sq)} ${N0[0]} ${N0[1]}`, col: sqCol(p.sq), t: 2.4 };
                 if (c && xy) { this.cmdLines = (this.cmdLines || []).filter(l => l.t > 0).slice(-8); this.cmdLines.push({ x: xy[0], y: xy[1], col: sqCol(p.sq), t: 1.6 }); }
             }
@@ -651,6 +652,38 @@
             for (let y = b.y - 1; y <= b.y + h; y++) for (let x = b.x - 1; x <= b.x + w; x++) { if (x >= b.x && x < b.x + w && y >= b.y && y < b.y + h) continue; if (this.walk(x, y)) out.add(idx(x, y)); }
             this.accCache.set(b.id, out); return out;
         },
+        // 🗺 つながっている 所の 地図（2026-12-07「同じ 行動を くりかえす」）: 歩いて 行ける マスに 同じ 番号。行けない 相手を 仕事に えらぶと、失敗 → また 同じ 指図 に なる
+        //   ななめは 両どなりが 通れる ときだけ なので 上下左右だけで 正しい。通れる 所が 変わると accCache が 新しく なる → そのとき 作りなおす
+        regs() {
+            if (this._rg && this._rg.k === this.accCache) return this._rg;
+            const a = new Int32Array(N * N), size = [0], q = new Int32Array(N * N);
+            for (let s0 = 0; s0 < N * N; s0++) {
+                if (a[s0] || !this.walk(s0 % N, (s0 / N) | 0)) continue;
+                const id = size.length; let h = 0, t = 0; q[t++] = s0; a[s0] = id;
+                while (h < t) { const i = q[h++], x = i % N, y = (i - x) / N; for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (!inb(X, Y)) continue; const j = idx(X, Y); if (!a[j] && this.walk(X, Y)) { a[j] = id; q[t++] = j; } } }
+                size.push(t);
+            }
+            return this._rg = { k: this.accCache, a, size };
+        },
+        regAt(x, y) { x = Math.floor(x); y = Math.floor(y); return inb(x, y) ? this.regs().a[idx(x, y)] : 0; },
+        reachSet(p, set) { const r = this.regAt(p.x, p.y); if (!r) return set.size > 0; const a = this.regs().a; for (const i of set) if (a[i] === r) return true; return false; },
+        reach(p, b) { return this.reachSet(p, this.access(b)); },
+        reachXY(p, x, y) { const r = this.regAt(p.x, p.y); if (!r) return true; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (this.regAt(x + dx, y + dy) === r) return true; return false; },
+        // みんなが いる 所（いちばん 人が 多い 番号）
+        mainReg() {
+            const st = this.st, G = this.regs(); if (this._mr && this._mr.G === G && this._mr.st === st && this._mr.t === st.t) return this._mr.v;
+            const n = {}; let v = 0; for (const p of st.ppl) { if (p.down) continue; const r = this.regAt(p.x, p.y); if (r) { n[r] = (n[r] || 0) + 1; if (!v || n[r] > n[v]) v = r; } }
+            this._mr = { G, st, t: st.t, v }; return v;
+        },
+        noWay(b) { const r = this.mainReg(); if (!r) return !this.access(b).size; const a = this.regs().a; for (const i of this.access(b)) if (a[i] === r) return false; return true; },
+        // 🚪 小さな 所に とじこめられた 人（3秒）→ みんなが いる 所の いちばん 近い マスへ
+        freeTrap(p, dt) {
+            const r = this.regAt(p.x, p.y), m = this.mainReg(); if (!r || !m || r === m || p.cmd || this.regs().size[r] >= 60) { p.trapT = 0; return; }
+            if ((p.trapT = (p.trapT || 0) + dt) < 3) return; p.trapT = 0;
+            let best = null; const a = this.regs().a, px = Math.floor(p.x), py = Math.floor(p.y);
+            for (let y = Math.max(0, py - 12); y <= Math.min(N - 1, py + 12); y++) for (let x = Math.max(0, px - 12); x <= Math.min(N - 1, px + 12); x++) if (a[idx(x, y)] === m) { const d = Math.hypot(x - px, y - py); if (!best || d < best[2]) best = [x, y, d]; }
+            if (best) { p.x = best[0] + 0.5; p.y = best[1] + 0.5; p.path = null; p.job = null; p.mar = 0; p.working = false; }
+        },
         nodeAccess(i) { const x = i % N, y = (i - x) / N, out = new Set(); for (const [dx, dy] of DIRS) if (this.walk(x + dx, y + dy)) out.add(idx(x + dx, y + dy)); return out; },
         // ---------------- 🚶 A*（人の道）: goal(x, y) のどれかに着く ----------------
         path(sx, sy, goal, hx, hy, maxN) {
@@ -710,7 +743,7 @@
         outbound(from, item) { let n = 0; for (const p of this.st.ppl) { const j = p.job; if (j && j.k === 'fetch' && j.from === from && j.item === item) n += j.n; else if (j && j.k === 'equip' && j.from === from && j.item === item) n += 1; } return n; },
         avail(b, item) { return ((b.inv || {})[item] || 0) - this.outbound(b.id, item); },
         availOut(b, item) { return ((b.out || {})[item] || 0) - this.outbound(b.id, item); },
-        outFrom(p, item, not) { let best = null; for (const b of this.st.blds) { if (b === not || !b.out || this.availOut(b, item) <= 0 || !this.access(b).size) continue; const d = Math.hypot(b.x - p.x, b.y - p.y); if (!best || d < best.d) best = { b, d }; } return best && best.b; },
+        outFrom(p, item, not) { let best = null; for (const b of this.st.blds) { if (b === not || !b.out || this.availOut(b, item) <= 0 || !this.reach(p, b)) continue; const d = Math.hypot(b.x - p.x, b.y - p.y); if (!best || d < best.d) best = { b, d }; } return best && best.b; },
         // 材料のいる場所（建てる・グレードアップ・作る・研究）
         sites() {
             const st = this.st, out = [];
@@ -728,7 +761,7 @@
         // いちばん近くて、となりに立てるしまう場所
         nearStore(p, test) {
             let best = null;
-            for (const b of this.stores()) { if (!test(b)) continue; if (!this.access(b).size) continue; const d = Math.hypot(b.x - p.x, b.y - p.y); if (!best || d < best.d) best = { b, d }; }
+            for (const b of this.stores()) { if (!test(b)) continue; if (!this.reach(p, b)) continue; const d = Math.hypot(b.x - p.x, b.y - p.y); if (!best || d < best.d) best = { b, d }; }
             return best && best.b;
         },
 
@@ -819,7 +852,8 @@
             const T = Object.assign({}, this.total()), out = {};
             for (const b of st.blds) for (const k in b.out || {}) addTo(T, k, b.out[k]); // 作って まだ とり出していない 分
             const night = this.isNight();
-            for (const s of this.sites()) { if ((night && !s.b.done) || (build && s.craft)) continue; for (const k in s.need) { const m = this.missing(s, k); if (m > 0) addTo(out, k, m); } }
+            for (const b of this.stores()) if (this.noWay(b)) for (const k in b.inv) addTo(T, k, -b.inv[k]); // 行けない 箱の 中身は ないのと 同じ
+            for (const s of this.sites()) { if ((night && !s.b.done) || (build && s.craft) || this.noWay(s.b)) continue; for (const k in s.need) { const m = this.missing(s, k); if (m > 0) addTo(out, k, m); } }
             for (const k in out) { out[k] -= T[k] || 0; if (out[k] <= 0) delete out[k]; }
             this[ck] = { t: st.t, st, v: out }; return out;
         },
@@ -988,6 +1022,7 @@
             if (st.ask && (st.ask.age += dt) > 120) { st.ask = null; this._hk = null; this._pk = ''; this.renderHint(); } // 🙋 返事が ないまま → やめる
             if (st.prop && (st.prop.age += dt) > 120) { st.prop = null; this._hk = null; this._pk = ''; this.renderHint(); } // 返事が ないまま → 聞くのを やめる
             for (const p of st.ppl) this.person(p, dt);
+            this._nwT = (this._nwT || 0) - dt; if (this._nwT <= 0) { this._nwT = 3; for (const b of st.blds) { if (b.done || !this.noWay(b)) { if (b.nw) b.nw = false; } else if (!b.nw) { b.nw = true; this.log(`⚠ ${B[b.type].name}へ 行く 道が ない`); } } }
             this.idleCheck(dt);
             this.separate(dt);
             for (const m of st.mons) this.monster(m, dt);
@@ -1217,10 +1252,10 @@
         shelterJob(p) {
             const b = p.bed && this.bmap.get(p.bed);
             if (p.eq.weapon && (p.fight || 'near') !== 'none') return { k: 'camp', arm: true };
-            if (b && b.done && B[b.type].door) return { k: 'sleep', b: b.id, night: true };
+            if (b && b.done && B[b.type].door && this.reachXY(p, b.x, b.y)) return { k: 'sleep', b: b.id, night: true };
             return { k: 'camp' };
         },
-        restJob(p) { const b = p.bed && this.bmap.get(p.bed); return { k: 'sleep', b: b && b.done ? b.id : 0 }; },
+        restJob(p) { const b = p.bed && this.bmap.get(p.bed); return { k: 'sleep', b: b && b.done && this.reachXY(p, b.x, b.y) ? b.id : 0 }; },
         restPct() { const v = this.st.restPct; return v === undefined ? 30 : v; },
         needRest(p) { const pc = this.restPct(); return pc > 0 && !p.down && p.hp <= this.maxHp(p) * pc / 100 && !((p.restCD || 0) > 0); },
         // 休憩でふえるHP（1秒あたり）: 寝床 18秒で満タン・その場 40秒で満タン
@@ -1232,7 +1267,7 @@
                 for (const [slot] of SLOTS) {
                     const val = D => D ? D.t + (D.rng ? 0.5 : 0) : 0, curT = val(I[p.eq[slot]]); // 🏹 弓は 同じ段の剣より 少し上（2026-12-05 弓も つける）
                     let best = null;
-                    for (const b of this.stores()) for (const it in b.inv) { const D = I[it]; if (!D || D.slot !== slot || val(D) <= curT || this.avail(b, it) <= 0) continue; if (!best || val(D) > val(I[best.it])) best = { b, it }; }
+                    for (const b of this.stores()) if (this.reach(p, b)) for (const it in b.inv) { const D = I[it]; if (!D || D.slot !== slot || val(D) <= curT || this.avail(b, it) <= 0) continue; if (!best || val(D) > val(I[best.it])) best = { b, it }; }
                     if (best && this.access(best.b).size) return { k: 'equip', item: best.it, from: best.b.id };
                 }
                 return null;
@@ -1241,7 +1276,7 @@
                 const want = k === 'deliverB' ? s => !s.craft && !s.research : k === 'deliverC' ? s => s.craft : k === 'deliverR' ? s => s.research : () => true;
                 let best = null;
                 for (const s of this.sites()) {
-                    if (!want(s) || !this.access(s.b).size) continue;
+                    if (!want(s) || !this.reach(p, s.b)) continue;
                     if (this.isNight() && !s.b.done) continue; // 夜は新しく建てない
                     for (const item in s.need) {
                         if (this.missing(s, item) <= 0) continue;
@@ -1266,16 +1301,16 @@
                     if (k === 'build' && this.isNight() && !b.done) continue;
                     if (k === 'build' && !b.done && (this.needRes(b) || this.nodesUnder(b).length)) continue; // 🧪 研究が まだ・🪓 下の 木や 岩を とってから
                     const key = 'b' + b.id; if (st.ppl.filter(q => q !== p && q.job && q.job.key === key).length >= 2) continue;
-                    if (!this.access(b).size) continue;
+                    if (!this.reach(p, b)) continue;
                     const d = Math.hypot(b.x - p.x, b.y - p.y) - (k === 'build' ? 1000 * this.bPri(b) : 0); if (!best || d < best.d) best = { b, d, key }; // 🔺 いる 建物から
                 }
                 return best ? { k, b: best.b.id, key: best.key } : null;
             }
             if (k === 'craft') {
-                for (const b of st.blds) { if (!b.batch || !this.ready({ need: RC.find(r => r.id === b.batch.r).in, got: b.batch.got })) continue; const key = 'c' + b.id; if (this.reserved(key, p) || !this.access(b).size) continue; return { k: 'craft', b: b.id, key }; }
+                for (const b of st.blds) { if (!b.batch || !this.ready({ need: RC.find(r => r.id === b.batch.r).in, got: b.batch.got })) continue; const key = 'c' + b.id; if (this.reserved(key, p) || !this.reach(p, b)) continue; return { k: 'craft', b: b.id, key }; }
                 return null;
             }
-            if (k === 'research') { const lab = this.lab(), cur = st.research.cur && R.find(r => r.id === st.research.cur); if (!lab || !cur || !this.ready({ need: cur.cost, got: st.research.got }) || !this.access(lab).size) return null; return { k: 'research', b: lab.id }; }
+            if (k === 'research') { const lab = this.lab(), cur = st.research.cur && R.find(r => r.id === st.research.cur); if (!lab || !cur || !this.ready({ need: cur.cost, got: st.research.got }) || !this.reach(p, lab)) return null; return { k: 'research', b: lab.id }; }
             if (k === 'lack' || k === 'lackA' || k === 'lackP') { // 🔧 製造で たりない材料を とりに行く（lackA = 木・しげみだけ・lackP = 岩だけ）
                 const L = this.lacks(); if (!Object.keys(L).some(it => RAW[it])) return null;
                 if (!this.nearStore(p, s => this.free(s) > 0)) return null;
@@ -1290,34 +1325,34 @@
             if (k === 'site') { // 🪓 予定地の 下の 木や 岩を とる（とれたものは しまう）
                 if (this.isNight() && st.mons.length) return null;
                 let best = null;
-                for (const b of st.blds) { if (b.done || this.needRes(b)) continue; const pr = 1000 * this.bPri(b); for (const i of this.nodesUnder(b)) { const key = 'n' + i; if (this.reserved(key, p) || !this.canHit(p, st.obj[i]) || (this.bad && this.bad[key] > Date.now())) continue; const x = i % N, y = (i - x) / N, d = Math.hypot(x - p.x, y - p.y) - pr; if (!best || d < best.d) best = { i, d, key }; } }
+                for (const b of st.blds) { if (b.done || this.needRes(b)) continue; const pr = 1000 * this.bPri(b); for (const i of this.nodesUnder(b)) { const key = 'n' + i; if (this.reserved(key, p) || !this.canHit(p, st.obj[i]) || (this.bad && this.bad[key] > Date.now())) continue; const x = i % N, y = (i - x) / N, d = Math.hypot(x - p.x, y - p.y) - pr; if ((!best || d < best.d) && this.reachSet(p, this.nodeAccess(i))) best = { i, d, key }; } }
                 if (!best) return null; if (this.room(p) <= 0) return this.nearStore(p, s => this.free(s) > 0) ? { k: 'store' } : null;
                 return { k: 'node', i: best.i, key: best.key, site: true };
             }
             if (k === 'tidy') { // 🧹 ✅ された 切り株・かれたしげみ・がれきを かたづける（st.tidy）
                 if (!st.tidy || !st.tidy.length || (this.isNight() && st.mons.length)) return null;
                 st.tidy = st.tidy.filter(i => CLEARABLE.has(st.obj[i]) && !this.occ[i]);
-                let best = null; for (const i of st.tidy) { const key = 'c' + i; if (this.reserved(key, p)) continue; const x = i % N, y = (i - x) / N, d = Math.hypot(x - p.x, y - p.y); if (!best || d < best.d) best = { i, d, key }; }
+                let best = null; for (const i of st.tidy) { const key = 'c' + i; if (this.reserved(key, p) || !this.reachXY(p, i % N, Math.floor(i / N))) continue; const x = i % N, y = (i - x) / N, d = Math.hypot(x - p.x, y - p.y); if (!best || d < best.d) best = { i, d, key }; }
                 return best ? { k: 'clear', i: best.i, key: best.key } : null;
             }
             if (k === 'sell') { // 💰 売りに 行く（しまう場所 → 市場 か コア）
                 const Q = st.sellQ; if (!Q || !Q.length || this.isNight()) return null;
-                const to = this.sellAt(); if (!to || !this.access(to).size || this.room(p) <= 0) return null;
+                const to = this.sellAt(); if (!to || !this.reach(p, to) || this.room(p) <= 0) return null;
                 for (const q of Q) {
                     const pend = st.ppl.reduce((n, o) => n + (o !== p && o.job && o.job.sell && o.job.item === q.item ? o.job.n : 0), 0), left = q.n - pend; if (left <= 0) continue;
                     if ((p.inv[q.item] || 0) > 0) return { k: 'deliver', item: q.item, n: Math.min(left, p.inv[q.item]), to: to.id, sell: true };
-                    const from = this.nearStore(p, b => this.avail(b, q.item) > 0 && this.access(b).size); if (!from) continue;
+                    const from = this.nearStore(p, b => this.avail(b, q.item) > 0); if (!from) continue;
                     const n = Math.min(left, this.avail(from, q.item), this.room(p)); if (n > 0) return { k: 'fetch', item: q.item, n, from: from.id, to: to.id, sell: true };
                 }
                 return null;
             }
             if (k === 'take') { // 作ったものを取り出してしまう
-                for (const b of st.blds) { if (!b.out || !sum(b.out)) continue; const key = 'o' + b.id; if (this.reserved(key, p) || !this.access(b).size) continue; if (!this.nearStore(p, s => this.free(s) > 0)) continue; return { k: 'take', b: b.id, key }; }
+                for (const b of st.blds) { if (!b.out || !sum(b.out)) continue; const key = 'o' + b.id; if (this.reserved(key, p) || !this.reach(p, b)) continue; if (!this.nearStore(p, s => this.free(s) > 0)) continue; return { k: 'take', b: b.id, key }; }
                 return null;
             }
             if (k === 'pickup') {
                 if (this.isNight() && st.mons.length) return null;
-                let best = null; for (const q of st.piles) { const key = 'p' + q.id; if (this.reserved(key, p)) continue; const d = Math.hypot(q.x - p.x, q.y - p.y); if (!best || d < best.d) best = { q, d, key }; }
+                let best = null; for (const q of st.piles) { const key = 'p' + q.id; if (this.reserved(key, p) || !this.reachXY(p, q.x, q.y)) continue; const d = Math.hypot(q.x - p.x, q.y - p.y); if (!best || d < best.d) best = { q, d, key }; }
                 if (best && this.nearStore(p, s => this.free(s) > 0)) return { k: 'pickup', id: best.q.id, key: best.key };
                 return null;
             }
@@ -1349,7 +1384,7 @@
                 for (const v of st.veins || []) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
                     const x = v.x + dx, y = v.y + dy, i = idx(x, y); if (st.obj[i] !== o) continue;
                     const key = 'n' + i; if (this.reserved(key, p) || (this.bad && this.bad[key] > Date.now())) continue;
-                    const d = Math.hypot(x - p.x, y - p.y); if (!best || d < best.d) best = { i, d, key };
+                    const d = Math.hypot(x - p.x, y - p.y); if ((!best || d < best.d) && this.reachSet(p, this.nodeAccess(i))) best = { i, d, key };
                 }
                 return best ? { k: 'node', i: best.i, key: best.key } : null;
             }
@@ -1358,7 +1393,7 @@
                     if (Math.max(Math.abs(x - px), Math.abs(y - py)) !== r || !inb(x, y)) continue;
                     const i = idx(x, y); if (st.obj[i] !== o) continue;
                     const key = 'n' + i; if (this.reserved(key, p) || (this.bad && this.bad[key] > Date.now())) continue;
-                    const d = Math.hypot(x - p.x, y - p.y); if (!best || d < best.d) best = { i, d, key };
+                    const d = Math.hypot(x - p.x, y - p.y); if ((!best || d < best.d) && this.reachSet(p, this.nodeAccess(i))) best = { i, d, key };
                 }
             }
             return best ? { k: 'node', i: best.i, key: best.key } : null;
@@ -1377,8 +1412,8 @@
             if (p.path && p.path.length) return false;
             const g = typeof set === 'function' ? set : (x, y) => set.has(idx(x, y));
             if (g(Math.floor(p.x), Math.floor(p.y))) return true;
-            const pa = this.path(p.x, p.y, g, hx, hy);
-            if (!pa) { if (p.job && p.job.key) { this.bad = this.bad || {}; this.bad[p.job.key] = Date.now() + 8000; } if (p.cmd && p.cmd.k !== 'hold') { this.flash(`${p.name}: そこへは行けない`); p.cmd = null; } p.job = null; p.think = 1; return false; }
+            const pa = this.path(p.x, p.y, g, hx, hy, typeof set === 'function' ? 0 : N * N); // 行けると わかっているので さいごまで さがす（広い マップで 遠い とき）
+            if (!pa) { if (p.job && p.job.key) { this.bad = this.bad || {}; this.bad[p.job.key] = Date.now() + 8000; } if (p.cmd && p.cmd.k !== 'hold') { this.flash(`${p.name}: そこへは行けない`); p.cmd = null; } p.think = p.job && ['meet', 'camp'].includes(p.job.k) ? 4 : 1; p.job = null; return false; }
             p.path = pa; return pa.length === 0;
         },
         freeNear(x, y) { for (let r = 1; r <= 6; r++) { let best = null; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const nx = x + dx, ny = y + dy; if (inb(nx, ny) && this.walk(nx, ny)) { const d = dx * dx + dy * dy; if (!best || d < best[2]) best = [nx, ny, d]; } } if (best) return best; } return null; },
@@ -1403,6 +1438,7 @@
             if (!p.cmd && !(p.job && (p.job.k === 'sleep' || p.job.k === 'fight')) && (p.job || (p.path && p.path.length)) && this.needRest(p) && (p.restOK || this.brain().ask === false || (this.brain().trust || {}).rest === 'ok')) { p.job = null; p.path = null; p.working = false; p.think = 0; }
             // 🧱 通れないマスにいる（足もとに建物ができた など）→ 近くの通れるマスへ出る
             { const tx = Math.floor(p.x), ty = Math.floor(p.y); if (!this.walk(tx, ty)) { const e = this.freeNear(tx, ty); if (e) { p.x = e[0] + 0.5; p.y = e[1] + 0.5; p.path = null; } } }
+            this.freeTrap(p, dt);
             // 近くにモンスター: 武器があれば戦う
             const fm = p.fight || 'near';
             if (fm !== 'none' && st.mons.length && (!p.job || p.job.k !== 'fight') && p.eq.weapon && !(p.cmd && p.cmd.k === 'sleep') && !(p.job && p.job.k === 'sleep')) {
@@ -1613,7 +1649,8 @@
                     if (j.arm && st.mons.length) { // ⚔ 敵が 来たら 敵の 方を 向いて 横 1列に ならぶ（弓の 人が 前で うてる）
                         let m0 = null; for (const m of st.mons) { const d = Math.hypot(m.x - c.x, m.y - c.y); if (m.hp > 0 && (!m0 || d < m0.d)) m0 = { m, d }; }
                         if (m0 && m0.d < 24) {
-                            const Ls = st.ppl.filter(q => !q.down && q.job && q.job.k === 'camp' && q.job.arm).sort((a, b) => a.id - b.id), k = Ls.indexOf(p), n = Ls.length, a = Math.atan2(m0.m.y - c.y - 0.5, m0.m.x - c.x - 0.5);
+                            // 考えなおしている 一瞬の 人も 数える（ぬくと 番号が ずれて 同じ マスに 2人 立つ）
+                            const Ls = st.ppl.filter(q => !q.down && (q.job ? q.job.k === 'camp' && q.job.arm : !q.cmd && !q.sleeping && q.eq.weapon && (q.fight || 'near') !== 'none')).sort((a, b) => a.id - b.id), k = Ls.indexOf(p), n = Ls.length, a = Math.atan2(m0.m.y - c.y - 0.5, m0.m.x - c.x - 0.5);
                             const lx = Math.round(c.x + 0.5 + Math.cos(a) * 2.6 - Math.sin(a) * (k - (n - 1) / 2) - 0.5), ly = Math.round(c.y + 0.5 + Math.sin(a) * 2.6 + Math.cos(a) * (k - (n - 1) / 2) - 0.5);
                             g = (x, y) => Math.max(Math.abs(x - lx), Math.abs(y - ly)) <= (this.walk(lx, ly) && !this.occ[idx(lx, ly)] ? 0 : 1) && this.walk(x, y) && !this.occ[idx(x, y)]; face = m0.m.x; j.line = true;
                             if (n >= 2 && this._rally !== st.day) { this._rally = st.day; this.say = { text: '⚔ 横に ならべ！', col: '#ff5a6e', t: 2.5 }; }
@@ -2278,7 +2315,7 @@
                 x.closePath(); x.fillStyle = col; x.fill(); x.strokeStyle = 'rgba(0,0,0,0.45)'; x.lineWidth = Math.max(0.8, S * 0.03); x.stroke();
                 { const lv = this.st.tlv || 0; x.fillStyle = '#fff6d8'; for (let k = 0; k < lv; k++) { const u = (k + 1) / (lv + 1), cx2 = px + fw * u, cy2 = top + S * 0.04 + fh / 2 + Math.sin(now * 4 - u * 4) * S * 0.05 * u, rr = S * 0.07; x.beginPath(); for (let q = 0; q < 10; q++) { const a = -Math.PI / 2 + q * Math.PI / 5, rq = q % 2 ? rr * 0.45 : rr; x.lineTo(cx2 + Math.cos(a) * rq, cy2 + Math.sin(a) * rq); } x.closePath(); x.fill(); } } // 🏘 町に なるたびに 星
                 const f = this.used(b) / B.core.cap; x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(sx - S * 0.2, sy + S * 1.05, S * 1.4, 3); x.fillStyle = f >= 1 ? '#ff6b81' : '#ffd94a'; x.fillRect(sx - S * 0.2, sy + S * 1.05, S * 1.4 * Math.min(1, f), 3);
-                if (!this.access(b).size) { x.font = `${Math.round(S * 0.6)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText('⚠', sx + S / 2, sy - S * 0.5); }
+                if (this.noWay(b)) { x.font = `${Math.round(S * 0.6)}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.fillText('⚠', sx + S / 2, sy - S * 0.5); }
             }
             else if (t === 'torch' && b.done) { const fl = 0.85 + 0.15 * Math.sin(now * 12 + b.id), fx = sx + S / 2, fy = sy + S * 0.3; x.fillStyle = '#ff8a2a'; x.beginPath(); x.ellipse(fx, fy, S * 0.17 * fl, S * 0.22 * fl, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = '#ffe27a'; x.beginPath(); x.ellipse(fx, fy + S * 0.05, S * 0.09 * fl, S * 0.13 * fl, 0, 0, Math.PI * 2); x.fill(); }
             else if (t === 'lamp' && b.done) { const g = x.createRadialGradient(sx + S / 2, sy + S * 0.26, 0, sx + S / 2, sy + S * 0.26, S * 0.5); g.addColorStop(0, `rgba(255,243,160,${0.5 + 0.1 * Math.sin(now * 3 + b.id)})`); g.addColorStop(1, 'rgba(255,243,160,0)'); x.fillStyle = g; x.fillRect(sx, sy - S * 0.25, S, S); }
