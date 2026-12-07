@@ -58,11 +58,6 @@
                     <div class="bg-rule" id="bg-rule"></div>
                     <div class="bg-modes">
                         <div class="bg-mode">
-                            <div class="bg-mode-title">🌐 オンライン（部屋）</div>
-                            <div class="bg-note">部屋を作るか、一覧から入ります。作った人が「開始」を押すと始まり、空いている席にはCPUが入ります。</div>
-                            <div id="bg-lobby"></div>
-                        </div>
-                        <div class="bg-mode">
                             <button id="bg-btn-cpu" class="bg-big">🤖 CPUと対戦</button>
                             <div class="bg-note">自分1人と、ほかの席はすべてCPU。</div>
                         </div>
@@ -70,6 +65,11 @@
                             <button id="bg-btn-local" class="bg-big">👥 交代で遊ぶ</button>
                             <div class="bg-note">1台の画面を回して指します。席ごとにCPUにもできます。</div>
                             <div id="bg-local-seats"></div>
+                        </div>
+                        <div class="bg-mode">
+                            <div class="bg-mode-title">🌐 部屋で対戦</div>
+                            <div class="bg-note">部屋を作るか、一覧から入ります。作った人が「開始」を押すと始まり、空いている席にはCPUが入ります。</div>
+                            <div id="bg-lobby"></div>
                         </div>
                     </div>
                     <button id="bg-btn-close" class="bg-back">🏠 ホーム</button>

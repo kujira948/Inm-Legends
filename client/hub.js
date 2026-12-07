@@ -94,14 +94,14 @@
             records: () => boardRecords('reversi')
         },
         king: {
-            icon: '🏰', name: 'キングディフェンス', sub: '図形のユニットで、王様の城を守るタワーディフェンス（属性の相性が大事）', color: '#e1b12c',
+            icon: '🏰', name: 'キングディフェンス', sub: '図形のユニットで、王様の城を守る', color: '#e1b12c',
             tut: 'king', buttons: [['▶ ステージをえらぶ', 'btn-gold', () => openKing('stage')],
                 ['🎰 ガチャ', 'btn-red', () => openKing('gacha')],
                 ['📖 図鑑・デッキ', 'btn-blue', () => openKing('book')],
                 ['⬆ 強化', 'btn-green', () => openKing('up')],
                 ['🏅 実績', 'btn-purple', () => openKing('ach')],
                 ['🎓 チュートリアル', 'btn-teal', () => window.Coach && Coach.king()],
-                ['🌐 部屋でみんなと（協力・対戦）', 'btn-blue', () => window.RoomsUI && RoomsUI.openFor('king')]],
+                ['🌐 部屋で協力・対戦', 'btn-blue', () => window.RoomsUI && RoomsUI.openFor('king')]],
             howto: '道を通って城をねらうかかし軍団を、いなむーのユニットで止めよう。稲は撃つ、コーラは爆発、ソーダはまわりを強くする、盾は道で足止め。同じユニットを重ねると合成、Lv5で覚醒。王様のスキル（雷・回復・時間停止）も使える。',
             records: () => window.TowerDefense && TowerDefense.homeRecords ? TowerDefense.homeRecords() : []
         },
@@ -118,7 +118,7 @@
         },
         colony: {
             icon: '🏕', name: 'いなむ～', sub: '人を雇って、集めて、運んで、建てて、夜のモンスターから人を守るサンドボックス', color: '#ffb347',
-            tut: 'colony', buttons: [['▶ 遊ぶ（つづきから）', 'btn-gold', () => window.Colony && Colony.open()],
+            tut: 'colony', buttons: [['▶ 続きから遊ぶ', 'btn-gold', () => window.Colony && Colony.open()],
                 ['🆕 はじめから', 'btn-red', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('今のマップは消えます。はじめからにしますか？')) return; Colony.open(true); }],
                 ['🎓 チュートリアル', 'btn-teal', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('チュートリアルは新しいマップで始めます（今のマップは消えます）。')) return; Colony.tutorial(true); }]],
             howto: '💎コアを守る世界。💰お金で人を雇い、木・繊維・石・石炭・鉄などを集めてもらう。アイテムはコア（100こ）と収納箱（50こ）にしまい、建てる・作る・研究するときは人が運んで使う。売ってお金にして、もっと人を雇おう。夜はモンスターが来る。人を押すと指示・装備・持ちものが見られる。',
@@ -153,10 +153,11 @@
             records: () => { const b = read('inamu_rhythm_best', {}); const ks = Object.keys(b); const best = ks.reduce((m, k) => Math.max(m, b[k].score), 0); return [['遊んだ譜面', `${ks.length}つ`], ['最高スコア', best ? best.toLocaleString() : '－'], ['FULL COMBO', `${ks.filter(k => b[k].fc).length}つ`], ['ALL PERFECT', `${ks.filter(k => b[k].ap).length}つ`]]; }
         },
         study: { // 📚 2026-12-07
-            icon: '📚', name: '勉強', sub: '歴史や地理を一問一答で覚える', color: '#8fd3a8', howName: '使い方',
+            icon: '📚', name: '勉強', sub: '英語や社会を一問一答で覚える', color: '#8fd3a8', howName: '使い方',
             buttons: [['▶ 始める', 'btn-gold', () => window.Study && Study.open()],
+                ['💬 みんなの問題', 'btn-blue', () => { if (window.Study) { Study.open(); Study.setTab('board'); } }],
                 ['➕ 問題を追加', 'btn-blue', () => { if (window.Study) { Study.open(); Study.openAdd(); } }]],
-            howto: '科目と問題数を選んで始めます。答えを入力して Enter を押すと答え合わせ、もう一度 Enter を押すと次の問題に進みます。選ぶ問題は数字キーでも答えられます。間違えた問題は「苦手」に残り、「苦手だけ」で正解すると消えます。自分で作った問題も追加できます。',
+            howto: '科目と単元を選んで始めます。答えを入力して Enter を押すと答え合わせ、もう一度 Enter を押すと次の問題に進みます。選ぶ問題は数字キーでも答えられます。間違えた問題は「苦手」に残り、「苦手だけ」で正解すると消えます。自分で作った問題も追加できます。\n\n「みんなの問題」では、自分の問題を投稿したり、ほかの人の問題に回答や質問をしたりできます。',
             records: () => window.Study ? Study.homeRecords() : []
         }
     };
@@ -271,18 +272,18 @@
             ni.oninput = () => { if (pn) { pn.value = ni.value; pn.dispatchEvent(new Event('input')); } };
             ni.onchange = () => { if (pn) pn.dispatchEvent(new Event('change')); };
             nr.append(lab, ni); H.appendChild(nr);
-            const btns = document.createElement('div'); btns.className = 'hub-btns' + ((G.buttons || []).length > 4 ? ' hub-btns-grid' : '');
-            (G.buttons || []).forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.className = 'btn-big hub-btn ' + cls + (G.tut && label.startsWith('🎓') && window.Coach && !Coach.done(G.tut) ? ' hub-new' : ''); b.textContent = label; b.onclick = fn; btns.appendChild(b); });
+            const btns = document.createElement('div'); btns.className = 'hub-btns'; // 2026-12-07 目立つボタンは1つめだけ。ほかは同じ色で2列、ミッションなどは下に小さく
+            (G.buttons || []).forEach(([label, , fn], i, L) => { const b = document.createElement('button'); b.className = 'btn-big hub-btn' + (i ? '' : ' hub-main') + (i && i === L.length - 1 && L.length % 2 === 0 ? ' hub-full' : '') + (G.tut && label.startsWith('🎓') && window.Coach && !Coach.done(G.tut) ? ' hub-new' : ''); b.textContent = label; b.onclick = fn; btns.appendChild(b); });
             const dl = document.createElement('button'); dl.className = 'btn-sub hub-how hub-daily';
             const dc = window.Meta ? Meta.dailyCount() : { done: 0, n: 17, claimable: 0 };
             dl.textContent = `📅 ミッション ${dc.done}/${dc.n}`; dl.classList.toggle('has', dc.claimable > 0);
             dl.onclick = () => window.Meta && Meta.openDaily();
-            btns.appendChild(dl);
-            if (window.Skins && Skins.CAT[this.current]) { const sk = document.createElement('button'); sk.className = 'btn-sub hub-how hub-skin'; sk.textContent = '🎨 スキン'; sk.onclick = () => Skins.open(this.current); btns.appendChild(sk); }
+            const tools = document.createElement('div'); tools.className = 'hub-tools'; tools.appendChild(dl);
+            if (window.Skins && Skins.CAT[this.current]) { const sk = document.createElement('button'); sk.className = 'btn-sub hub-how hub-skin'; sk.textContent = '🎨 スキン'; sk.onclick = () => Skins.open(this.current); tools.appendChild(sk); }
             const how = document.createElement('button'); how.className = 'btn-sub hub-how'; how.textContent = 'ℹ ' + (G.howName || '遊び方');
             how.onclick = () => Hub.popup(`📖 ${G.name}の${G.howName || '遊び方'}`, G.howto || '');
-            btns.appendChild(how);
-            H.append(btns);
+            tools.appendChild(how);
+            H.append(btns, tools);
             const rb = document.createElement('div'); rb.className = 'hub-recbox'; rb.id = 'hub-recbox'; H.appendChild(rb);
             this.renderRecords();
         },

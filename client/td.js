@@ -408,7 +408,7 @@
             root.id = 'td-root'; root.className = 'mg-root'; root.hidden = true;
             root.innerHTML = `
                 <div id="td-setup" class="bg-panel td-setup">
-                    <div class="td-hero"><canvas id="td-hero-cv" width="24" height="24"></canvas><div><h2>🏰 キングディフェンス</h2><div class="td-tag">図形のユニットで、王様の城を守れ！ 属性の相性が勝負のカギ</div></div></div>
+                    <div class="ws-head td-head"><canvas id="td-hero-cv" width="24" height="24"></canvas><h2>キングディフェンス</h2><div class="bg-choice td-sub"><button id="td-btn-help">ℹ 遊び方</button><button id="td-btn-close">🏠 ホーム</button></div></div>
                     <div class="td-wallet"><span id="td-coins" title="コイン">👑 0</span><span id="td-stars" title="★の合計">★ 0</span><span id="td-owned" title="持っているユニット">📖 0</span></div>
                     <div class="td-tabs" id="td-tabs"><button data-tab="stage">⚔<span> ステージ</span></button><button data-tab="gacha">🎰<span> ガチャ</span></button><button data-tab="book">📖<span> 図鑑・デッキ</span></button><button data-tab="up">⬆<span> 強化</span></button><button data-tab="ach" id="td-btn-ach">🏅<span> 実績</span></button></div>
                     <div id="td-tab-stage">
@@ -417,10 +417,9 @@
                         <div id="td-reward" class="td-reward"></div>
                         <div id="td-deck-mini" class="td-deck-mini"></div>
                         <button id="td-btn-start" class="bg-big td-start">▶ 出陣！</button>
-                        <button id="td-btn-room" class="td-room">🌐 部屋でみんなと遊ぶ（🤝 協力・⚔ 対戦）</button>
+                        <button id="td-btn-room" class="td-room">🌐 部屋で協力・対戦</button>
                     </div>
                     <div id="td-tab-other" class="td-tab-body" hidden></div>
-                    <div class="bg-choice td-sub"><button id="td-btn-help">ℹ 遊び方</button><button id="td-btn-close">🏠 ホーム</button></div>
                 </div>
                 <div id="td-game" hidden>
                     <div class="mg-top"><div class="mg-title" id="td-hud"></div>

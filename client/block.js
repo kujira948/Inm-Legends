@@ -479,9 +479,9 @@
                         <div class="bk-mode bk-mode-box"><button id="bk-btn-watch" class="bk-mode-main"><span class="bk-mode-ic">👀</span><b>CPU観戦</b></button>
                             <div class="bg-choice bk-mini" id="bk-watchn"><button data-n="2">2体</button><button data-n="3">3体</button><button data-n="4">4体</button></div></div>
                     </div>
-                    <div class="bg-row bk-row"><span class="bg-label">🤖 強さ</span><div class="bg-choice" id="bk-level"><button data-lv="1">とてもよわい</button><button data-lv="2">よわい</button><button data-lv="3">ふつう</button><button data-lv="4">つよい</button><button data-lv="5">さいきょう</button></div></div>
-                    <div class="bg-mode bk-online"><div class="bg-mode-title">🌐 部屋</div>
-                        <div class="bg-row"><span class="bg-label">👥</span><div class="bg-choice" id="bk-n"><button data-n="2">2人</button><button data-n="3">3人</button><button data-n="4">4人</button></div><span class="bg-note">空いた席は🤖</span></div>
+                    <div class="bg-row bk-row"><span class="bg-label">CPUの強さ</span><div class="bg-choice" id="bk-level"><button data-lv="1">とてもよわい</button><button data-lv="2">よわい</button><button data-lv="3">ふつう</button><button data-lv="4">つよい</button><button data-lv="5">さいきょう</button></div></div>
+                    <div class="bg-mode bk-online"><div class="bg-mode-title">🌐 部屋で対戦</div>
+                        <div class="bg-row"><span class="bg-label">人数</span><div class="bg-choice" id="bk-n"><button data-n="2">2人</button><button data-n="3">3人</button><button data-n="4">4人</button></div></div><div class="bg-note">空いた席にはCPUが入ります。</div>
                         <div id="bk-lobby"></div></div>
                     <div class="bg-choice bk-foot"><button id="bk-btn-set">⚙ 設定・キー</button><button id="bk-btn-help">ℹ 遊び方</button><button id="bk-btn-close">🏠 ホーム</button></div>
                 </div>
@@ -501,7 +501,7 @@
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { bestU: $('bk-best-u'), bestE: $('bk-best-e'), root, setup: $('bk-setup'), game: $('bk-game'), main: $('bk-main'), opps: $('bk-opps'), msg: $('bk-msg'), title: $('bk-title'), banner: $('bk-banner'), lobby: $('bk-lobby'), dialog: $('bk-dialog'), dialogBody: $('bk-dialog-body'), best: $('bk-best') };
-            if (window.wideSetup) wideSetup(this.el.setup, '.bk-online, .bk-row');
+            if (window.wideSetup) wideSetup(this.el.setup, '.bk-online');
             const choice = (id, fn) => { $(id).onclick = e => { const b = e.target.closest('button'); if (b) { fn(b); this.renderSetup(); } }; };
             choice('bk-level', b => { this.level = +b.dataset.lv; });
             choice('bk-n', b => { this.n = +b.dataset.n; });

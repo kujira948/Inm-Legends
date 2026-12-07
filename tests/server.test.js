@@ -447,6 +447,23 @@ module.exports = async function serverTest() {
                     '🏘 いなむ～: ほかの人の 町の 一覧（人数・日・自分と 前の 形は 出ない）・えらぶと 保存が もらえる・つづけて えらぶと まってね');
                 W.close(); V.close();
             }
+            // 💬 勉強「みんなの問題」: 答えは見るまで送らない・ほかの人の回答はかくす・自分の物だけ消せる・続けて投稿できない・番号（token）は出ない
+            {
+                const tA = 'acc_sa_' + Date.now(), tB = 'acc_sb_' + Date.now(), tC = 'acc_sc_' + Date.now(), A1 = await client('Tou', tA), B1 = await client('Kai', tB), C1 = await client('Mit', tC), st = async (w, o) => { w.send(JSON.stringify(Object.assign({ type: 'study' }, o))); await sleep(150); }; await sleep(200);
+                await st(A1, { act: 'post', sj: 'sci', q: 'bad', a: '' }); const bad = last(A1, 'study_error');
+                await st(A1, { act: 'post', sj: 'sci', q: '水は？', a: 'H2O/水分子', note: 'ひみつ' }); const th = (last(A1, 'study_thread') || {}).th || {};
+                await st(A1, { act: 'post', sj: 'sci', q: '2つめ', a: 'b' }); const fast = last(A1, 'study_error') || {};
+                await st(B1, { act: 'list' }); const L = last(B1, 'study_list') || {}, it = (L.list || []).find(x => x.id === th.id) || {};
+                await st(B1, { act: 'open', id: th.id }); const o1 = JSON.stringify(last(B1, 'study_thread'));
+                await st(B1, { act: 'ans', id: th.id, ins: ['ちがう答え'] }); await st(C1, { act: 'open', id: th.id }); const c1 = last(C1, 'study_thread') || {};
+                await st(A1, { act: 'ans', id: th.id, ins: ['H2O'] }); const own = last(A1, 'study_error') || {};
+                await st(C1, { act: 'del', id: th.id }); const nd = last(C1, 'study_error') || {};
+                await st(C1, { act: 'show', id: th.id }); const c2 = last(C1, 'study_thread') || {}; await st(C1, { act: 'ans', id: th.id, ins: ['H2O'] }); const late = last(C1, 'study_error') || {};
+                await st(A1, { act: 'del', id: th.id }); await st(B1, { act: 'list' }); const L2 = last(B1, 'study_list') || {};
+                ok(bad && th.mine && th.ans[0][0] === 'H2O' && /続けて/.test(fast.text) && it.q === '水は？' && !/H2O|ひみつ|水分子/.test(JSON.stringify(L) + o1) && c1.th.posts[0].text === null && c1.th.posts[0].ok === false && /自分の問題/.test(own.text) && /自分の投稿/.test(nd.text) && c2.th.ans && c2.th.note === 'ひみつ' && c2.th.posts[0].text === 'ちがう答え' && /答えを見た/.test(late.text) && !L2.list.some(x => x.id === th.id) && !/acc_s[abc]_/.test(JSON.stringify([L, c1, c2])),
+                    '💬 勉強のみんなの問題: 答えは見るまで送らない・回答はかくす・自分の物だけ消せる・続けて投稿できない');
+                A1.close(); B1.close(); C1.close();
+            }
             // 📊 アンケート: つないだとき まだの ものを 知らせる・えらべるのは 3つまで・1人1回・🛠 で 数が 見える（権限の ある人だけ）
             {
                 const tokQ = 'acc_q_' + Date.now(), Q = await client('Anke', tokQ); await sleep(250);

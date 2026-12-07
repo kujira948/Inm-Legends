@@ -18,3 +18,6 @@ server/feedback.json
 
 # 💌 個人チャット（1日だけ残す・サーバーが自動で作る）
 server/dms.json
+
+# 💬 勉強「みんなの問題」（サーバーが自動で作る）
+server/study.json

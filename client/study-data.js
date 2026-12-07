@@ -3,11 +3,115 @@
 //   もと: https://github.com/y37108279-dot/history-study（作った人の許可をもらって使っている）。誤字・答えの間違いを直し、文をそろえた
 //   1行に1問: 問題,答え,選択肢
 //     答えの | はすべて必要（順番は自由）。/ はどれか1つで正解（いちばん前を正解として見せる）
+//     答えの > もすべて必要で、こちらは書いた順に答える（labels で入力らんの名前を付けられる）
 //     3つ目（選択肢）があると選ぶ問題になる。選択肢は | で区切る
-//   問題文に半角のコンマは使えない（「、」を使う）。科目を足すときは、下の形で STUDY_SETS に足す
+//   問題文に半角のコンマは使えない（「、」を使う）。単元を足すときは、下の形で STUDY_SETS に足す（sj は科目。study-core.js の SUBJECTS）
 // =====================================================================
+// 🔤 英語の動詞（英検3級くらい）: 動詞 意味 過去形 過去分詞。不規則動詞71・規則動詞26を混ぜてある
+const STUDY_VERBS = `
+be ～である was/were been
+become ～になる became become
+begin 始める began begun
+agree 賛成する agreed agreed
+blow 吹く blew blown
+break 壊す broke broken
+bring 持ってくる brought brought
+answer 答える answered answered
+build 建てる built built
+buy 買う bought bought
+catch 捕まえる caught caught
+arrive 到着する arrived arrived
+choose 選ぶ chose chosen
+come 来る came come
+carry 運ぶ carried carried
+cost 費用がかかる cost cost
+cut 切る cut cut
+do する did done
+clean 掃除する cleaned cleaned
+draw 絵をかく drew drawn
+drink 飲む drank drunk
+drive 運転する drove driven
+cry 泣く cried cried
+eat 食べる ate eaten
+fall 落ちる fell fallen
+feel 感じる felt felt
+drop 落とす dropped dropped
+fight 戦う fought fought
+find 見つける found found
+enjoy 楽しむ enjoyed enjoyed
+fly 飛ぶ flew flown
+forget 忘れる forgot forgotten/forgot
+get 手に入れる got gotten/got
+help 手伝う helped helped
+give 与える gave given
+go 行く went gone
+grow 育つ grew grown
+invite 招待する invited invited
+have 持っている had had
+hear 聞こえる heard heard
+hit 打つ hit hit
+learn 学ぶ learned/learnt learned/learnt
+hold 手に持つ held held
+hurt 傷つける hurt hurt
+live 住む lived lived
+keep 保つ kept kept
+know 知っている knew known
+leave 去る left left
+marry 結婚する married married
+lend 貸す lent lent
+lose 失う lost lost
+make 作る made made
+move 動く moved moved
+mean 意味する meant meant
+meet 会う met met
+open 開ける opened opened
+pay 支払う paid paid
+put 置く put put
+read 読む read read
+plan 計画する planned planned
+ride 乗る rode ridden
+rise 昇る rose risen
+run 走る ran run
+play 遊ぶ played played
+say 言う said said
+see 見える saw seen
+sell 売る sold sold
+stay 滞在する stayed stayed
+send 送る sent sent
+show 見せる showed shown/showed
+stop 止まる stopped stopped
+shut 閉める shut shut
+sing 歌う sang sung
+sit 座る sat sat
+study 勉強する studied studied
+sleep 眠る slept slept
+speak 話す spoke spoken
+spend 過ごす spent spent
+try 試す tried tried
+stand 立つ stood stood
+steal 盗む stole stolen
+swim 泳ぐ swam swum
+use 使う used used
+take 取る took taken
+teach 教える taught taught
+visit 訪れる visited visited
+tell 伝える told told
+think 考える thought thought
+throw 投げる threw thrown
+want 欲しい wanted wanted
+understand 理解する understood understood
+wake 目を覚ます woke woken
+wear 身に着けている wore worn
+watch じっと見る watched watched
+win 勝つ won won
+write 書く wrote written
+worry 心配する worried worried
+`.trim().split('\n').map(l => l.split(' '));
 window.STUDY_SETS = [
-    { id: 'history', icon: '📜', name: '歴史', note: '江戸時代の改革と社会', csv: `
+    { id: 'verb_past', sj: 'en', icon: '🕰', name: '動詞の過去形', note: '英検3級くらい', csv: STUDY_VERBS.map(([v, m, p]) => `${v}「${m}」の過去形は？,${p}`).join('\n') },
+    { id: 'verb_pp', sj: 'en', icon: '✅', name: '動詞の過去分詞', note: '英検3級くらい', csv: STUDY_VERBS.map(([v, m, , pp]) => `${v}「${m}」の過去分詞は？,${pp}`).join('\n') },
+    { id: 'verb_both', sj: 'en', icon: '🔁', name: '過去形と過去分詞', note: '英検3級くらい', labels: ['過去形', '過去分詞'], csv: STUDY_VERBS.map(([v, m, p, pp]) => `${v}「${m}」の過去形と過去分詞は？,${p}>${pp}`).join('\n') },
+    { id: 'history', sj: 'soc', icon: '📜', name: '江戸時代', note: '歴史', csv: `
 大阪で力を持った、藩の年貢米や特産物を管理・販売する商人を2つ,蔵元|掛屋
 大阪の蔵元や掛屋が兼ねることの多かった職業は？,両替商
 江戸で大きな力を持った、旗本や御家人の年貢米を管理・販売する商人は？,札差
@@ -150,7 +254,7 @@ window.STUDY_SETS = [
 改革を成功させた西南の藩を4つ,長州藩/長州|薩摩藩/薩摩|土佐藩/土佐|肥前藩/肥前/佐賀藩
 改革を成功させた西南の有力な藩をまとめて何という？,西南雄藩/せいなんゆうはん/雄藩
 ` },
-    { id: 'geography', icon: '🗾', name: '地理', note: '関東地方', csv: `
+    { id: 'geography', sj: 'soc', icon: '🗾', name: '関東地方', note: '地理', csv: `
 関東地方の中央部にある、日本最大の平野は？,関東平野
 関東地方の内陸部や太平洋側の、冬の気候は？,晴れの日が多く乾燥している,雨の日が多く湿っている|晴れの日が多く乾燥している
 関東地方の西部に、南北に連なる山地は？,関東山地

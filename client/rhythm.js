@@ -98,12 +98,12 @@
                     <div class="bg-rule">上から来るノーツが、下の線に重なった瞬間に押す。<b>キーボード</b>: D F J K（APPEND は S D F J K L の6レーン）。<b>スマホ</b>: レーンをタップ、長押しは指をはなさない。ピンクの矢印（フリック）は押すだけでも、上にはらってもOK。曲のメロディやドラムに合わせてノーツが来ます。</div>
                     <div class="bg-row"><span class="bg-label">曲</span><div class="bg-choice" id="rh-songs"></div></div>
                     <div class="bg-row"><span class="bg-label">難しさ</span><div class="bg-choice" id="rh-diffs"></div></div>
-                    <div class="bg-note" id="rh-best"></div>
+                    <div class="bg-mode rh-startbox"><b id="rh-now"></b><div id="rh-best"></div><button id="rh-btn-start" class="bg-big">▶ スタート</button><button id="rh-btn-create" class="bg-back">✏ クリエイト譜面</button></div>
+                    <div class="bg-mode rh-setbox"><div class="bg-mode-title">⚙ 設定</div>
                     <div class="bg-row"><span class="bg-label">ノーツの速さ</span><div class="bg-choice"><button id="rh-spd-down">－</button><b id="rh-spd"></b><button id="rh-spd-up">＋</button></div></div>
-                    <div class="bg-row"><span class="bg-label">ノーツの動き</span><div class="bg-choice" id="rh-ease"><button data-e="1">イージング ON（奥はゆっくり）</button><button data-e="0">OFF（同じ速さ）</button></div></div>
+                    <div class="bg-row"><span class="bg-label">ノーツの動き</span><div class="bg-choice" id="rh-ease"><button data-e="1">奥はゆっくり</button><button data-e="0">同じ速さ</button></div></div>
                     <div class="bg-row"><span class="bg-label">タイミング調整</span><div class="bg-choice"><button id="rh-off-down">早く</button><b id="rh-off"></b><button id="rh-off-up">遅く</button><button id="rh-calib" class="rh-calib-btn">⏱ ずれを測る</button></div></div>
-                    <button id="rh-btn-start" class="bg-big">▶ スタート</button>
-                    <div class="bg-choice rh-create-row"><button id="rh-btn-create">✏ クリエイト譜面（譜面をつくる・自分の譜面で遊ぶ）</button></div>
+                    </div>
                     <button id="rh-btn-close" class="bg-back">🏠 ホーム</button>
                 </div>
                 <div id="rh-game" hidden>
@@ -114,7 +114,7 @@
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
             this.el = { root, setup: $('rh-setup'), game: $('rh-game'), canvas: $('rh-canvas'), title: $('rh-title'), songs: $('rh-songs'), diffs: $('rh-diffs'), best: $('rh-best'), dialog: $('rh-dialog'), dialogBody: $('rh-dialog-body') };
-            if (window.wideSetup) wideSetup(this.el.setup, '#rh-btn-start, .rh-create-row, #rh-best');
+            if (window.wideSetup) wideSetup(this.el.setup, '.rh-startbox, .rh-setbox');
             SONGS.concat([{ id: 'random', name: '🎲 ランダム曲' }]).forEach((s, i) => { const b = document.createElement('button'); b.dataset.i = i; const n = document.createElement('span'); n.textContent = s.name; b.appendChild(n); if (s.id !== 'random') { const lv = document.createElement('small'); lv.className = 'rh-song-lv'; lv.textContent = `${s.genre ? s.genre + '・' : ''}Lv ${levelOf(s, 0)}〜${levelOf(s, APPEND)}・BPM ${s.bpm}`; b.appendChild(lv); } this.el.songs.appendChild(b); });
             DIFFS.forEach((d, i) => { const b = document.createElement('button'); b.textContent = d.name; b.dataset.i = i; b.style.color = d.col; this.el.diffs.appendChild(b); });
             this.el.songs.onclick = e => { const b = e.target.closest('button'); if (b) { this.songIdx = +b.dataset.i; this.renderSetup(); } };
@@ -158,7 +158,8 @@
             r.querySelector('#rh-off').textContent = `${this.offset >= 0 ? '+' : ''}${Math.round(this.offset * 1000)}ms`;
             const song = SONGS[this.songIdx];
             const b = song && this.bests()[song.id + ':' + this.diff];
-            this.el.best.textContent = !song ? '毎回ちがう曲と譜面（記録は残りません）' : b ? `自己ベスト: ${b.score.toLocaleString()}（${b.rank}${b.acc !== undefined ? `・精度 ${b.acc.toFixed(2)}%` : ''}）${b.fc ? ' FULL COMBO' : ''}${b.ap ? ' ALL PERFECT' : ''}` : 'まだ記録がありません';
+            r.querySelector('#rh-now').textContent = `${song ? song.name : '🎲 ランダム曲'}・${DIFFS[this.diff].name}`;
+            this.el.best.textContent = !song ? '毎回違う曲と譜面です。記録は残りません' : b ? `自己ベスト: ${b.score.toLocaleString()}（${b.rank}${b.acc !== undefined ? `・精度 ${b.acc.toFixed(2)}%` : ''}）${b.fc ? ' FULL COMBO' : ''}${b.ap ? ' ALL PERFECT' : ''}` : 'まだ記録がありません';
         },
         layout() {
             const c = this.el.canvas;

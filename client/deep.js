@@ -464,11 +464,10 @@
             const root = document.createElement('div');
             root.id = 'dp-root'; root.className = 'mg-root'; root.hidden = true;
             root.innerHTML = `
-                <div id="dp-menu" class="bg-panel dp-panel"><!-- 2026-12-06 画面いっぱい: 広い画面は 左に 灯もりと 出発・右に 選ぶもの -->
+                <div id="dp-menu" class="bg-panel dp-panel"><!-- 2026-12-07 ほかの準備画面と同じ形: 左に選ぶ物・右に出発 -->
+                    <div class="ws-head"><h2>🕯 灯の底</h2><button id="dp-close" class="bg-back">🏠 ホーム</button></div>
                     <div class="dp-side dp-side-top">
                         <canvas id="dp-hero" width="300" height="150"></canvas>
-                        <h2>🕯 灯の底</h2>
-                        <p class="dp-lead">光の届かない地下の国。攻撃をかわし、はね返しながら、底を目指す。</p>
                         <div class="dp-rec" id="dp-rec"></div>
                     </div>
                     <div class="dp-mainpick">
@@ -481,7 +480,6 @@
                         <div id="dp-team" class="dp-team" hidden></div>
                         <button id="dp-go" class="bg-big">▶ 出発する</button>
                         <div class="bg-choice"><button id="dp-tutgo">📘 チュートリアル</button><button id="dp-pracgo">🎯 練習場</button><button id="dp-howto">📖 戦い方</button><button id="dp-room">👥 みんなで</button></div>
-                        <button id="dp-close" class="bg-back">🏠 ホーム</button>
                     </div>
                 </div>
                 <div id="dp-game" hidden>
@@ -556,7 +554,7 @@
         },
         renderRec() {
             const r = this.el.rec, d = this.data(); r.innerHTML = '';
-            this.homeRecords().forEach(([a, b]) => { const s = document.createElement('span'); s.textContent = `${a} ${b}`; r.appendChild(s); });
+            this.homeRecords().filter(x => x[0] !== '難しさ').forEach(([a, b]) => { const s = document.createElement('span'), v = document.createElement('b'); v.textContent = b; s.append(a + ' ', v); r.appendChild(s); });
             this.el.tutgo.classList.toggle('dp-new', !d.tut); this.el.tutgo.textContent = d.tut ? '📘 チュートリアル' : '📘 初めての人はチュートリアル';
             // 👤 灯もりを選ぶ
             const C = this.el.chars; C.innerHTML = '';

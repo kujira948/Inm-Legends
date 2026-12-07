@@ -3657,6 +3657,9 @@ function handleServerMessage(data) {
         case 'fb_new': case 'fb_res': // 📮 意見箱（dm.js）
             if (window.Feedback) Feedback.onServer(data);
             break;
+        case 'study_list': case 'study_thread': case 'study_error': case 'study_gone': // 💬 勉強「みんなの問題」（study.js）
+            if (window.Study) Study.onServer(data);
+            break;
         case 'town_list': case 'town_data': // 🏘 いなむ～ ほかの人の 町（colony.js）
             if (window.Colony) Colony.onServer(data);
             break;
@@ -7846,9 +7849,10 @@ fireCola = withPowerBuff(fireCola);
     document.addEventListener('pointercancel', end, true);
 })();
 
-// 🖥 ホームの次の 設定画面を 画面いっぱいに（2026-12-06「灯の底のように 空白を 埋めて うまく活用して」）
-//   見出し（o.top）・左（設定）・右（rightSel: 始めるボタンなど）・下（o.bot: ホームへ）に 分ける。広い画面は 左右2列、せまい画面は たて1列
-//   o.inner: 画面の中の 一部だけ 左右に 分ける（パネルの 見た目は かえない）
+// 🖥 ホームの次の準備画面の形をそろえる（2026-12-07 作り直し「無理やり埋めていて見づらい」）
+//   上: 見出しとホームへ戻るボタン（o.bot）。その下に o.top のほかの物。左: 設定（1つの枠）。右: 始めるボタンなど（rightSel）
+//   幅は広げすぎない（styles.css の .ws-panel）。せまい画面は縦1列。長いルール（.bg-rule）は左のいちばん下
+//   o.inner: 画面の中の一部だけを左右に分ける（見出しは作らない）
 window.wideSetup = function (panel, rightSel, o) {
     o = o || {}; if (!panel || panel.dataset.wide) return; panel.dataset.wide = '1';
     if (!o.inner) panel.classList.add('ws-panel');
@@ -7856,6 +7860,8 @@ window.wideSetup = function (panel, rightSel, o) {
     const kids = [...panel.children], top = o.inner ? [] : kids.filter(k => is(k, o.top || 'h2, .bg-resume')), bot = o.inner ? [] : kids.filter(k => is(k, o.bot || '.bg-back, .bk-foot, .td-sub'));
     const body = document.createElement('div'), L = document.createElement('div'), R = document.createElement('div');
     body.className = 'ws-body' + (o.inner ? ' ws-inner' : ''); L.className = 'ws-l'; R.className = 'ws-r';
-    for (const k of kids) { if (top.includes(k) || bot.includes(k)) continue; (is(k, rightSel) ? R : L).appendChild(k); }
-    body.append(L, R); panel.insertBefore(body, bot[0] || null);
+    const rest = kids.filter(k => !top.includes(k) && !bot.includes(k)), rule = k => k.classList.contains('bg-rule');
+    for (const k of rest.filter(k => !rule(k)).concat(rest.filter(rule))) (is(k, rightSel) ? R : L).appendChild(k);
+    if (!o.inner) { const head = document.createElement('div'); head.className = 'ws-head'; head.append(...top.filter(k => k.tagName === 'H2'), ...bot); panel.prepend(head); panel.append(...top.filter(k => k.tagName !== 'H2')); }
+    body.append(L, R); panel.appendChild(body);
 };

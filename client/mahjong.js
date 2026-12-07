@@ -171,18 +171,13 @@
                     <div class="bg-row"><span class="bg-label">人数</span>
                         <div class="bg-choice" id="mj-n"><button data-n="2">2人</button><button data-n="3">3人</button><button data-n="4">4人</button></div></div>
                     <div class="bg-row"><span class="bg-label">長さ</span>
-                        <div class="bg-choice" id="mj-len"><button data-v="east">東風戦（短い）</button><button data-v="south">半荘戦</button></div></div>
+                        <div class="bg-choice" id="mj-len"><button data-v="east">東風戦・短い</button><button data-v="south">半荘戦</button></div></div>
                     <div class="bg-row"><span class="bg-label">CPUの強さ</span>
                         <div class="bg-choice" id="mj-level"><button data-lv="1">とてもよわい</button><button data-lv="2">よわい</button><button data-lv="3">ふつう</button><button data-lv="4">つよい</button><button data-lv="5">さいきょう</button></div></div>
-                    <div class="bg-row"><span class="bg-label">牌の文字</span>
-                        <div class="bg-choice" id="mj-lbl"><button data-v="1">🔤 右上に英数字も出す（1m・5p・E など）</button><button data-v="0">出さない</button></div></div>
+                    <div class="bg-row"><span class="bg-label">牌の英数字</span>
+                        <div class="bg-choice" id="mj-lbl"><button data-v="1">出す</button><button data-v="0">出さない</button></div></div>
                     <div class="bg-rule" id="mj-rule"></div>
                     <div class="bg-modes">
-                        <div class="bg-mode">
-                            <div class="bg-mode-title">🌐 オンライン（部屋）</div>
-                            <div class="bg-note">部屋を作るか、一覧から入ります。作った人が「開始」を押すと始まり、空いている席にはCPUが入ります。</div>
-                            <div id="mj-lobby"></div>
-                        </div>
                         <div class="bg-mode">
                             <button id="mj-btn-cpu" class="bg-big">🤖 CPUと対戦</button>
                             <div class="bg-note">自分1人と、ほかの席はすべてCPU。</div>
@@ -191,6 +186,11 @@
                             <button id="mj-btn-local" class="bg-big">👥 交代で遊ぶ</button>
                             <div class="bg-note">1台を回して打ちます。番が来た人だけが手牌を見られるように、目かくしの画面が出ます。席ごとにCPUにもできます。</div>
                             <div id="mj-local-seats"></div>
+                        </div>
+                        <div class="bg-mode">
+                            <div class="bg-mode-title">🌐 部屋で対戦</div>
+                            <div class="bg-note">部屋を作るか、一覧から入ります。作った人が「開始」を押すと始まり、空いている席にはCPUが入ります。</div>
+                            <div id="mj-lobby"></div>
                         </div>
                     </div>
                     <button id="mj-btn-close" class="bg-back">🏠 ホーム</button>

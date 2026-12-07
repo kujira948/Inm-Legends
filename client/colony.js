@@ -3229,7 +3229,7 @@
         homeRecords() {
             const b = this.best(); let cur = null; try { cur = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
             if (cur && cur.v !== VER) cur = null;
-            return [['守りきった夜（ベスト）', `${b.days || 0}回`], ['いまのマップ', cur ? `${cur.day}日目・👥${(cur.ppl || []).length}人` : 'なし'], ['たおしたモンスター', cur ? `${cur.stats.kills}体` : '－']];
+            return [['守りきった夜の最高', `${b.days || 0}回`], ['いまのマップ', cur ? `${cur.day}日目・👥${(cur.ppl || []).length}人` : 'なし'], ['たおしたモンスター', cur ? `${cur.stats.kills}体` : '－']];
         },
         // テスト用: まとめて時間を進める（描かない）
         step(sec, dt) { dt = dt || 0.1; for (let t = 0; t < sec; t += dt) this.update(dt); }

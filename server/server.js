@@ -28,6 +28,7 @@ app.use(express.json());
 // 📂 ユーザーデータ（レート・デッキ・図鑑）。保存先は store.js（MongoDB またはファイル）
 // ===============================================================
 const Store = require('./store');
+const StudyBoardMake = require('./study-board'); // 💬 勉強「みんなの問題」
 const Towns = require('./towns'); // 🏘 いなむ～ ほかの人の 町（2026-12-07）
 const START_ELO = 1000;
 // レートのシーズン。数字を上げると、全員のレートが START_ELO に戻る
@@ -221,7 +222,7 @@ app.use(compression());
 //   index.html の中の main.js などに ?v=番号 を付けて配る → 古いファイルと新しいファイルがまざらない
 //   sw.js（サービスワーカー）にも同じ番号を入れて配る → 更新すると、端末に覚えたファイルも入れかわる
 const CLIENT_DIR = path.join(__dirname, '../client');
-const VERSIONED_ASSETS = ['styles.css', 'gfx.js', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'colony.js', 'deep.js', 'study-data.js', 'study.js', 'rhythm.js', 'rhythm-edit.js', 'hub.js', 'dm.js', 'coach.js', 'guide.js', 'music-scores.js', 'music.js', 'account.js', 'meta.js', 'home.js', 'icons.js', 'skins.js', 'debug.js', 'afk.js'];
+const VERSIONED_ASSETS = ['styles.css', 'gfx.js', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'colony.js', 'deep.js', 'study-core.js', 'study-data.js', 'study.js', 'rhythm.js', 'rhythm-edit.js', 'hub.js', 'dm.js', 'coach.js', 'guide.js', 'music-scores.js', 'music.js', 'account.js', 'meta.js', 'home.js', 'icons.js', 'skins.js', 'debug.js', 'afk.js'];
 const readClient = f => { try { return fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8'); } catch (e) { return ''; } };
 const CLIENT_VERSION = crypto.createHash('sha1')
     .update(VERSIONED_ASSETS.concat(['index.html', 'sw.js', 'manifest.webmanifest']).map(readClient).join('\n'))
@@ -501,6 +502,7 @@ function removeChat(pred) {
 //   つないだとき（register_player）に dm_history で、自分の1日分を送る
 const DM_KEEP_MS = 24 * 3600 * 1000, DM_MAX = 5000;
 const pidOf = t => (t ? AdminTools._pidOf(t) : null);
+const StudyBoard = StudyBoardMake({ pidOf, muted: ws => AdminTools.muted(ws), roleOf: ws => AdminTools.roleOf(ws), sockets: () => wss.clients });
 const pidCache = new Map(); // pid -> token
 function tokenOfPid(pid) {
     const t = pidCache.get(pid);
@@ -654,6 +656,8 @@ wss.on('connection', (ws) => {
             if (AdminTools.survey(ws, data)) return;
             // 🏘 いなむ～ ほかの人の 町を 見る（towns.js）
             if (Towns.handle(ws, data, pidOf)) return;
+            // 💬 勉強「みんなの問題」（study-board.js）
+            if (StudyBoard.handle(ws, data)) return;
 
             switch (data.type) {
                 case 'register_player': {

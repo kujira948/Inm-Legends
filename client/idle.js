@@ -534,7 +534,7 @@
         homeRecords() {
             if (!this.s) this.load();
             const s = this.s;
-            return [['お米（これまで）', fmt(s.allTime)], ['1秒に', fmt(this.rps())], ['働き手', `${fmt(totalOwned(s))}人`], ['種もみ', `${fmt(s.seeds)}（使った ${fmt(s.spent || 0)}）`], ['転生', `${fmt(s.rebirths)}回`],
+            return [['これまでのお米', fmt(s.allTime)], ['1秒に', fmt(this.rps())], ['働き手', `${fmt(totalOwned(s))}人`], ['種もみ', `${fmt(s.seeds)}・使った ${fmt(s.spent || 0)}`], ['転生', `${fmt(s.rebirths)}回`],
                 ...PRES.slice(1).filter(P => s[P.cnt]).map(P => [P.name, `${fmt(s[P.cnt])}回・${LAYERS[P.T].name} ${fmt(s[LAYERS[P.T].cur] || 0)}`]),
                 ['研究', `Lv ${fmt(resTotal(s))}`], ['チャレンジ', `${Object.keys(s.chals || {}).length} / ${CHALLENGES.length}`], ['実績', `${Object.keys(s.ach || {}).length} / ${ACH.length}`]];
         },

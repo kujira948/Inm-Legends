@@ -2160,16 +2160,21 @@ module.exports = async function browserTest() {
         await A(`try { clearInterval(__rh); } catch (e) {} RhythmGame.close(); 1`);
         // 📚 勉強（2026-12-07）: 全部の問題が読める・採点・苦手・選ぶ問題・自分の問題・記録
         {
-            const r = await A(`(async () => { const out = {}, $ = q => document.querySelector(q), S = Study, sleep = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('inamu_study');
+            const r = await A(`(async () => { const out = {}, $ = q => document.querySelector(q), S = Study, C = StudyCore, sleep = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('inamu_study');
                 Hub.select('study'); out.hub = !!$('.hub-item[data-id="study"]') && [...document.querySelectorAll('.hub-how')].some(b => b.textContent === 'ℹ 使い方'); S.open(); out.open = S.isOpen() && !S.el.setup.hidden;
-                out.data = STUDY_SETS.every(s => { const P = S.parse(s.csv); return !P.bad.length && P.qs.length >= 40 && new Set(P.qs.map(q => q.q)).size === P.qs.length && P.qs.every(q => S.judge(q, q.ans.map(g => g[0]).reverse()) && S.judge(q, q.ans.map(g => g[g.length - 1])) && !S.judge(q, q.ans.map(() => 'zzz')) && !/[（(]/.test(q.q)); });
-                const Q = S.parse('果物を2つ,りんご/林檎|みかん\\nＡは？,ＡＢＣ/エー\\n色は？,赤,赤|青|黄\\n"a,b",c\\nだめな行\\n選択肢に答えがない,赤,青|黄');
+                out.data = STUDY_SETS.every(s => { const P = C.parse(s.csv); return !P.bad.length && P.qs.length >= 40 && new Set(P.qs.map(q => q.q)).size === P.qs.length && P.qs.every(q => C.judge(q, q.ord ? q.ans.map(g => g[0]) : q.ans.map(g => g[0]).reverse()) && C.judge(q, q.ans.map(g => g[g.length - 1])) && !C.judge(q, q.ans.map(() => 'zzz')) && !/[（(]/.test(q.q)); });
+                const Q = C.parse('果物を2つ,りんご/林檎|みかん\\nＡは？,ＡＢＣ/エー\\n色は？,赤,赤|青|黄\\n"a,b",c\\nだめな行\\n選択肢に答えがない,赤,青|黄');
                 out.parse = Q.qs.length === 4 && Q.bad.join() === '5,6' && Q.qs[3].q === 'a,b';
-                out.judge = S.judge(Q.qs[0], ['ミカン', ' 林檎 ']) && !S.judge(Q.qs[0], ['りんご', '林檎']) && !S.judge(Q.qs[0], ['りんご', '']) && S.judge(Q.qs[1], ['abc']) && S.judge(Q.qs[1], ['えー']);
+                out.judge = C.judge(Q.qs[0], ['ミカン', ' 林檎 ']) && !C.judge(Q.qs[0], ['りんご', '林檎']) && !C.judge(Q.qs[0], ['りんご', '']) && C.judge(Q.qs[1], ['abc']) && C.judge(Q.qs[1], ['えー']);
+                const O = C.make('go', 'went>gone', ''), F = C.make('半分は？', '1/2', ''); out.ord = C.judge(O, ['Went', 'gone']) && !C.judge(O, ['gone', 'went']) && C.judge(F, ['１／２']) && C.judge(C.make('x', '1/2 / 0.5', ''), ['0.5']) && !C.judge(F, ['1']);
+                // 科目 → 単元。江戸時代は社会の中・英語は過去形など3つ・問題のない科目は始められない
+                const sj = k => $('#st-sj [data-sj="' + k + '"]').click(), names = () => [...document.querySelectorAll('#st-sets .st-set b')].map(b => b.textContent).join();
+                out.soc = /江戸時代/.test(names()) && /関東地方/.test(names()); sj('en'); out.en = document.querySelectorAll('#st-sets .st-set').length === 3 && /過去分詞/.test(names()) && ['go', 'play', 'stop'].every(v => STUDY_SETS.some(s => s.id === 'verb_both' && s.csv.includes(v + '「'))); sj('math'); out.none = $('#st-go').disabled && !S.cur();
+                sj('soc'); out.dunno = $('#st-show').textContent === 'わからない';
                 // 入力して答え合わせ → Enter で次へ
                 const submit = () => S.el.form.requestSubmit(); $('#st-go').click(); const R = S.run; out.ten = R.deck.length === 10 && S.el.count.textContent === '1 / 10';
                 submit(); out.blank = !R.done; // 空のままでは答え合わせしない
-                const put = ok => { const q = R.deck[R.i]; if (q.opt) { [...S.el.inp.querySelectorAll('.st-opt')].find(b => S.judge(q, [b.dataset.v]) === ok).click(); return; } S.el.inp.querySelectorAll('input').forEach((x, i) => { x.value = ok ? q.ans[i][0] : 'zzz'; }); submit(); };
+                const put = ok => { const q = R.deck[R.i]; if (q.opt) { [...S.el.inp.querySelectorAll('.st-opt')].find(b => C.judge(q, [b.dataset.v]) === ok).click(); return; } S.el.inp.querySelectorAll('input').forEach((x, i) => { x.value = ok ? q.ans[i][0] : 'zzz'; }); submit(); };
                 put(true); out.ok = R.done && R.ok === 1 && S.el.res.textContent.includes('正解！'); submit(); out.next = R.i === 1 && !R.done;
                 put(false); out.ng = S.el.res.textContent.includes('不正解') && S.rec('history').weak[0] === R.deck[1].q; submit(); S.el.show.click(); out.show = R.miss.length === 2; submit();
                 while (S.run) { put(true); submit(); } out.end = !S.el.end.hidden && S.el.end.textContent.includes('8 / 10問正解') && S.el.end.querySelectorAll('.st-row').length === 2;
@@ -2177,13 +2182,31 @@ module.exports = async function browserTest() {
                 // 苦手だけ: 正解すると消える
                 S.toSetup(); $('#st-mode [data-v="weak"]').click(); $('#st-go').click(); { const R2 = S.run; out.weak = R2.deck.length === 2 && R2.review; const q = R2.deck[0]; S.answer(q.ans.map(g => g[0])); out.clear = S.rec('history').weak.length === 1; S.el.root.querySelector('#st-exit').click(); out.quit = S.el.end.textContent.includes('ここまで'); }
                 // 自分の問題・選ぶ問題・数字キー・Shift_JIS
-                S.toSetup(); out.err = /1行目/.test(S.addOwn('算数', 'だめ')) && !!S.addOwn('', 'a,b'); S.openAdd(); $('#st-own-name').value = '<b>色</b>'; $('#st-own-csv').value = '<img src=x>赤い色は？,赤,赤|青|黄'; S.el.body.querySelector('.bg-choice button').click();
+                S.toSetup(); out.err = /1行目/.test(S.addOwn('算数', 'だめ')) && !!S.addOwn('', 'a,b'); S.openAdd(); $('#st-own-name').value = '<b>色</b>'; $('#st-own-csv').value = '<img src=x>赤い色は？,赤,赤|青|黄'; S.el.body.querySelector('.bg-choice:last-child button').click();
                 out.own = S.data().own.length === 1 && S.cur().own && S.el.dialog.hidden && !$('#st-root img') && !$('.st-set b b'); $('#st-go').click();
                 const k = [...S.el.inp.querySelectorAll('.st-opt')].findIndex(b => b.dataset.v === '赤'); window.dispatchEvent(new KeyboardEvent('keydown', { key: String(k + 1) })); out.key = S.run.ok === 1 && S.el.inp.querySelectorAll('.st-opt')[k].classList.contains('ok'); submit();
                 out.sjis = S.decode(new Uint8Array([0x93, 0xfa, 0x96, 0x7b]).buffer) === '日本' && S.decode(new TextEncoder().encode('日本').buffer) === '日本';
-                S.toSetup(); $('#st-del').click(); S.el.body.querySelector('.bg-choice button').click(); out.del = !S.data().own.length && S.cur().id === 'history'; $('#st-reset').click(); S.el.body.querySelector('.bg-choice button').click(); out.reset = !S.rec('history').c;
+                S.toSetup(); $('#st-del').click(); S.el.body.querySelector('.bg-choice button').click(); out.del = !S.data().own.length && !S.cur().own; sj('soc'); $('#st-reset').click(); S.el.body.querySelector('.bg-choice button').click(); out.reset = !S.rec('history').c;
                 out.time = Meta.activeGame() === 'study' && !('study' in Meta.score().parts) && 'study' in Meta.profile().play; S.close(); out.close = !S.isOpen(); Hub.select('king'); return JSON.stringify(out); })()`);
             ok(!/false/.test(r), '勉強: 全部の問題が読める・採点・苦手だけ・選ぶ問題・自分の問題・記録 ' + r);
+        }
+        // 💬 みんなの問題: 投稿 → ほかの人が質問・回答（答えは送られてこない）→ 正解すると答えと回答が見える → 消す
+        {
+            const B = await br.open(url, { name: 'Toku', width: 900, height: 700 }); await sleep(1500);
+            await A(`Study.open(); Study.setTab('board'); 1`); await sleep(300);
+            await A(`(() => { document.querySelector('.st-post').click(); const b = Study.el.body, $ = q => b.querySelector(q); $('[data-sj="math"]').click(); $('#st-p-q').value = '<i>半分</i>を分数で書くと？'; $('.st-pa input').value = '1/2、0.5'; $('#st-p-note').value = '2つに分けた1つ分'; [...b.querySelectorAll('.bg-choice button')].find(x => x.textContent === '投稿する').click(); })(); 1`); await sleep(400);
+            const id = await A(`Study.th && Study.th.id`);
+            await B(`Study.open(); Study.setTab('board'); 1`); await sleep(300); await B(`document.querySelector('.st-th[data-id="${id}"]').click(); 1`); await sleep(300);
+            const r1 = await B(`(() => { const t = Study.th; return { q: t.q.startsWith('<i>') && !document.querySelector('#st-board .st-tq i'), hide: !t.ans && !t.note && !t.open && !JSON.stringify(t).includes('0.5'), sj: t.sj === 'math' }; })()`);
+            await B(`(() => { const f = document.querySelector('.st-say'); f.querySelector('textarea').value = '小数でもいいですか？'; f.requestSubmit(); })(); 1`); await sleep(1700);
+            await A(`(() => { const f = document.querySelector('.st-say'); f.querySelector('textarea').value = 'いいですよ'; f.requestSubmit(); })(); 1`); await sleep(200);
+            await B(`(() => { const f = document.querySelector('.st-tform'); f.querySelector('input').value = '2'; f.requestSubmit(); })(); 1`); await sleep(1700);
+            const r2 = await B(`(() => { const t = Study.th; return { ng: !t.open && t.posts.length === 3 && t.posts[2].k === 'a' && !t.posts[2].ok, reply: t.posts[1].k === 'r' && t.posts[1].text === 'いいですよ', clear: document.querySelector('.st-say textarea').value === '' }; })()`);
+            await B(`(() => { const f = document.querySelector('.st-tform'); f.querySelector('input').value = '１／２'; f.requestSubmit(); })(); 1`); await sleep(300);
+            const r3 = await B(`(() => { const t = Study.th; return { ok: t.open && t.posts[3].ok, ans: document.querySelector('.st-tans').textContent.includes('0.5'), note: t.note === '2つに分けた1つ分', noDel: !t.del }; })()`), r4 = await A(`(() => ({ live: Study.th.posts.length === 4 && document.querySelectorAll('.st-p').length === 4 }))()`);
+            await A(`(() => { [...document.querySelectorAll('#st-board .st-back')].find(b => b.textContent.includes('消す')).click(); Study.el.body.querySelector('.bg-choice button').click(); })(); 1`); await sleep(400);
+            const r5 = await B(`(() => { const o = { gone: !Study.th && !document.querySelector('.st-th[data-id="${id}"]') }; Study.close(); return o; })()`); await A(`Study.close(); 1`);
+            const r = JSON.stringify([r1, r2, r3, r4, r5]); ok(!/false|ERR/.test(r), '💬 みんなの問題: 投稿・質問・返事・回答・正解すると答えが見える・すぐ届く・消す ' + r);
         }
         // 🎓 チュートリアル（農園）: できたら次へ進み、終わると記録される
         await A(`localStorage.removeItem('inamu_idle'); Coach.farm(); 1`); await sleep(300);

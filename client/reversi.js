@@ -26,13 +26,13 @@
                     <div class="bg-row"><span class="bg-label">CPUの強さ</span>
                         <div class="bg-choice" id="rv-level"><button data-lv="1">とてもよわい</button><button data-lv="2">よわい</button><button data-lv="3">ふつう</button><button data-lv="4">つよい</button><button data-lv="5">さいきょう</button></div></div>
                     <div class="bg-row"><span class="bg-label">自分の色</span>
-                        <div class="bg-choice" id="rv-color"><button data-c="black">⚫ 黒（先手）</button><button data-c="white">⚪ 白（後手）</button><button data-c="random">おまかせ</button></div></div>
+                        <div class="bg-choice" id="rv-color"><button data-c="black">⚫ 黒・先手</button><button data-c="white">⚪ 白・後手</button><button data-c="random">おまかせ</button></div></div>
                     <div class="bg-modes">
-                        <div class="bg-mode"><div class="bg-mode-title">🌐 オンライン（部屋）</div>
-                            <div class="bg-note">部屋を作るか、一覧から入ります。2人そろって、作った人が「開始」を押すと始まります（色はくじ引き）。</div>
-                            <div id="rv-lobby"></div></div>
                         <div class="bg-mode"><button id="rv-btn-cpu" class="bg-big">🤖 CPUと対戦</button></div>
                         <div class="bg-mode"><button id="rv-btn-local" class="bg-big">👥 交代で遊ぶ</button></div>
+                        <div class="bg-mode"><div class="bg-mode-title">🌐 部屋で対戦</div>
+                            <div class="bg-note">部屋を作るか、一覧から入ります。2人そろって、作った人が「開始」を押すと始まります。色はくじ引きです。</div>
+                            <div id="rv-lobby"></div></div>
                     </div>
                     <button id="rv-btn-close" class="bg-back">🏠 ホーム</button>
                 </div>
