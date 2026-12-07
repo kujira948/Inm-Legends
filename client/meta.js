@@ -94,7 +94,7 @@
             ['play50', '灯もりの日々', '50回出発する', 3, G => G.played >= 50],
             ['min3', '三分の灯', '1回で3分耐える', 1, G => G.bestSec >= 180],
             ['min5', '番人の前', '1回で5分耐える', 2, G => G.bestSec >= 300],
-            ['boss1', '番人撃破', '大あごの番人を倒す', 2, G => G.bosses >= 1],
+            ['boss1', '番人撃破', 'ぬしを1体倒す', 2, G => G.bosses >= 1],
             ['clear1', '夜明け', '底の主を倒して夜明けにたどり着く', 3, G => G.clears >= 1],
             ['clear5', '夜明けの常連', '夜明けに5回たどり着く', 4, G => G.clears >= 5],
             ['parry1', '初めてのパリィ', 'パリィを決める', 1, G => G.parries >= 1],
@@ -473,7 +473,7 @@
         { id: 'w_online', text: '🌐 オンラインでだれかと5回遊ぶ', target: 5, reward: 60, on: (g, t, d) => t === 'result' && d.mode === 'online' ? 1 : 0 },
         { id: 'w_ach', text: '🏅 実績を5つ解除する', target: 5, reward: 60, on: (g, t) => t === 'ach' ? 1 : 0 },
         { id: 'w_cl_night', text: '🏕 いなむ～で夜を5回守る', target: 5, reward: 60, on: (g, t, d) => g === 'colony' && t === 'result' && d.night ? 1 : 0 },
-        { id: 'w_dp_boss', text: '🕯 灯の底で大あごの番人を倒す', target: 1, reward: 60, on: (g, t, d) => g === 'deep' && t === 'result' ? d.boss || 0 : 0 },
+        { id: 'w_dp_boss', text: '🕯 灯の底でぬしを倒す', target: 1, reward: 60, on: (g, t, d) => g === 'deep' && t === 'result' ? d.boss || 0 : 0 },
         { id: 'w_daily3', text: '📅 デイリーミッションを3日、全部クリアする', target: 3, reward: 80, on: (g, t) => t === 'dailyBonus' ? 1 : 0 }
     ];
     const WEEKLY_N = 8, WEEKLY_BONUS = 1000, WEEKLY_BONUS_COINS = 4000; // ウィークリーを全部クリアのごほうびを大きく
