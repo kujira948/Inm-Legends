@@ -224,8 +224,22 @@ module.exports = async function browserTest() {
                 await C(`(() => { const T = TowerDefense, st = T.st; st.pick = Object.keys(T.specs)[0]; T.clickCell(4.5, 2.5); T.nextWave(true); })(); 1`); await sleep(1500);
                 ok(await H(`TowerDefense.st.towers.some(t => t.x === 4 && t.y === 2 && t.o === 1) && TowerDefense.st.wave === 1 && TowerDefense.st.pm[1] < TowerDefense.st.pm[0]`)
                     && await C(`TowerDefense.isMirror() && TowerDefense.st.towers.length === 1 && TowerDefense.st.wave === 1 && TowerDefense.st.enemies.length > 0`), 'キングの部屋（協力）: ほかの人が置いた塔とウェーブが、みんなの画面に出る（マナは1人ずつ）');
-                await H(`TowerDefense.st.lives = 0; 1`); await sleep(1200);
-                ok(await C(`document.getElementById('td-dialog-body').textContent.includes('ウェーブ 1 まで守りました')`), 'キングの部屋（協力）: 城が落ちると、みんなに結果が出る');
+                // 🔌 通信が切れても、同じ席へもどって続けられる（2026-12-07「友達が何もできなくなった」）
+                const until = async (ev, q, n = 60) => { for (let i = 0; i < n; i++) { if (await ev(q) === true) return true; await sleep(150); } return false; };
+                await H(`TowerDefense.st.lives = TowerDefense.st.maxLives = 999; TowerDefense.st.pm[1] = 999; 1`);
+                await C(`socket.close(); 1`);
+                const cLost = await until(C, `!!TowerDefense.net.lost && !document.getElementById('td-wait').hidden && document.getElementById('td-wait').textContent.includes('つなぎ直しています')`), hAway = await until(H, `!!TowerDefense.net.away[1]`);
+                const cBack = await until(C, `!TowerDefense.net.lost && document.getElementById('td-wait').hidden`) && await until(H, `!TowerDefense.net.away[1]`);
+                await C(`(() => { const T = TowerDefense, st = T.st; st.pick = Object.keys(T.specs)[0]; T.clickCell(6.5, 2.5); return 1; })()`);
+                const cCmd = await until(H, `TowerDefense.st.towers.filter(t => t.o === 1).length === 2`) && await until(C, `TowerDefense.st.towers.length === 2`);
+                ok(cLost && hAway && cBack && cCmd, 'キングの部屋（協力）: ほかの人の通信が切れると知らせが出て、同じ席へもどって また置ける ' + JSON.stringify({ cLost, hAway, cBack, cCmd }));
+                await H(`socket.close(); 1`);
+                const hLost = await until(H, `!!TowerDefense.net.lost`), hold = await H(`(async () => { const a = TowerDefense.st.time; await new Promise(r => setTimeout(r, 300)); return !TowerDefense.net.lost || TowerDefense.st.time === a; })()`), cWait = await until(C, `document.getElementById('td-wait').textContent.includes('待っています')`);
+                const hBack = await until(H, `!TowerDefense.net.lost`) && await until(C, `document.getElementById('td-wait').hidden && performance.now() - TowerDefense.lastSnap < 1000`);
+                ok(hLost && hold && cWait && hBack, 'キングの部屋（協力）: 部屋を作った人の通信が切れると みんな止まって待ち、もどると続く ' + JSON.stringify({ hLost, hold, cWait, hBack }));
+                const w0 = await H(`TowerDefense.st.wave`);
+                const now = await H(`(() => { const T = TowerDefense; T.st.lives = 0; T.update(0.01); return !T.el.dialog.hidden && T.el.dialogBody.textContent.includes('まで守りました'); })()`); await sleep(1200);
+                ok(now && await C(`document.getElementById('td-dialog-body').textContent.includes('ウェーブ ${w0} まで守りました')`), 'キングの部屋（協力）: 城が落ちると、すぐに結果が出て みんなにも出る');
             } else {
                 await H(`(() => { const T = TowerDefense; T.nextWave(true); T.st.spawnQ = []; })(); 1`); await sleep(300);
                 await H(`TowerDefense.st.enemies.forEach(e => e.hp = 0); 1`); await sleep(1500);

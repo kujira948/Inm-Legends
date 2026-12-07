@@ -2403,6 +2403,9 @@ x-ict { display: none !important; }
 #td-net[hidden] { display: none; }
 .td-net-p { background: rgba(0, 0, 0, 0.45); border: 1px solid #4a5d3f; border-radius: 999px; padding: 3px 12px; font-size: 0.82rem; font-weight: bold; color: #e6ebf5; }
 .td-net-p.me { border-color: #ffd700; color: #ffe680; }
+#td-wait { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 5; max-width: 92vw; padding: 10px 18px; border-radius: 12px; background: rgba(20, 14, 8, 0.92); border: 1px solid #c9a24a; color: #ffe9b8; font-weight: bold; text-align: center; pointer-events: none; }
+#td-wait[hidden] { display: none; }
+.td-net-p.away { opacity: 0.6; border-style: dashed; }
 .td-net-p.ko { opacity: 0.5; text-decoration: line-through; }
 
 /* 🌳 種もみの木（何回でも）・大樹・天地返し/創世の必要量 */

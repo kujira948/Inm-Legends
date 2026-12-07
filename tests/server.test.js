@@ -186,6 +186,29 @@ module.exports = async function serverTest() {
             D.send(JSON.stringify({ type: 'lobby_leave' })); await sleep(100);
             D.close(); E2.close();
         }
+        // 🏰 キングの部屋: 切れても席が残り、key で同じ席へもどる・key がちがうと もどれない・読みこみ直した host は ぬけたことになる（2026-12-07）
+        {
+            const K = await client('K', 'ci_K_' + Date.now()), tL = 'ci_L_' + Date.now(), L0 = await client('L', tL); await sleep(150);
+            K.send(JSON.stringify({ type: 'lobby_create', game: 'king', settings: { mode: 'coop', n: 2, map: 0 } })); await sleep(150);
+            L0.send(JSON.stringify({ type: 'lobby_watch', game: 'king' })); await sleep(100);
+            L0.send(JSON.stringify({ type: 'lobby_join', id: last(L0, 'lobby_list').rooms[0].id })); await sleep(150);
+            K.send(JSON.stringify({ type: 'lobby_start' })); await sleep(250);
+            const sk = last(K, 'xg_start'), sl = last(L0, 'xg_start'), H = sk.seat === sk.host ? K : L0, G = H === K ? L0 : K, sh = H === K ? sk : sl, sg = H === K ? sl : sk;
+            G.close(); await sleep(250);
+            const away = (last(H, 'xg_away') || {}).seat === sg.seat && !last(H, 'xg_left');
+            const X = await client('X', 'ci_X_' + Date.now()); await sleep(100);
+            X.send(JSON.stringify({ type: 'xg_rejoin', room: sg.room, seat: sg.seat, key: 'zzz' })); await sleep(120);
+            const bad = !!last(X, 'xg_nojoin') && !last(H, 'xg_back');
+            X.send(JSON.stringify({ type: 'xg_rejoin', room: sg.room, seat: sg.seat, key: sg.key })); await sleep(120);
+            X.send(JSON.stringify({ type: 'xg_cmd', cmd: { a: 'wave' } })); H.send(JSON.stringify({ type: 'xg_snap', s: '{"w":19}' })); await sleep(150);
+            ok(away && bad && (last(H, 'xg_back') || {}).seat === sg.seat && (last(H, 'xg_cmd') || {}).seat === sg.seat && (last(X, 'xg_snap') || {}).s === '{"w":19}', 'キングの部屋: 切れても席が残り、同じ席へもどると 操作もようすも また届く ' + JSON.stringify({ away, bad }));
+            H.close(); await sleep(250);
+            const wait = (last(X, 'xg_away') || {}).seat === sh.seat && !last(X, 'xg_end');
+            const Y = await client('Y', 'ci_Y_' + Date.now()); await sleep(100);
+            Y.send(JSON.stringify({ type: 'xg_rejoin', room: sh.room, seat: sh.seat, key: sh.key, fresh: 1 })); await sleep(150);
+            ok(wait && (last(X, 'xg_end') || {}).hostLeft === true, 'キングの部屋: 部屋を作った人が切れても すぐには終わらない・画面を読みこみ直したら終わる ' + JSON.stringify({ wait }));
+            X.close(); Y.close(); await sleep(100);
+        }
         // 🟦 落ちものパズルの部屋: おじゃまラインが届く・最後に残った人の勝ち
         {
             A.send(JSON.stringify({ type: 'lobby_create', game: 'block', settings: { n: 2 } })); await sleep(150);

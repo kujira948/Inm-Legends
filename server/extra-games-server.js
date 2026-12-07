@@ -8,6 +8,8 @@
 //           それぞれのデッキ・ユニットの強さ xg_hello はみんなへ。host が城を落とされたら xg_over → xg_end。host が抜けたら終わり
 //     対戦: それぞれ自分のマップで守る。ウェーブを守ると xg_attack { n, wave } → 生きている相手1人に xg_garbage。xg_state { wave, lives… } を中継。
 //           城が落ちたら xg_dead、最後に残った人の勝ち
+//     🔌 通信が切れたとき（2026-12-07）: 席を残して待つ（協力の host 90秒・ほかの人 5分・対戦 60秒）。xg_start の room・key を付けた xg_rejoin で同じ席へもどる
+//         ほかの人へ xg_away { seat, sec } → xg_back { seat }、もどれないときは xg_nojoin。読みこみ直した人は fresh: 1（協力の host いがいは xg_start からやり直す・それ以外は ぬけたことにする）
 //   ブラウザ → サーバー: xg_move { move } / xg_resign / xg_leave / xg_state { b, ... } / xg_attack { lines } / xg_dead
 //   サーバー → ブラウザ: xg_start { game, seat, names, seed } / xg_move / xg_end { winner, loser } / xg_state { seat, ... } / xg_garbage { lines, from } / xg_error
 // =====================================================================
@@ -18,6 +20,7 @@ const Resume = require('./resume');
 
 const rooms = new Map();
 const send = (ws, o) => { if (ws && ws.readyState === WebSocket.OPEN) { try { ws.send(JSON.stringify(o)); } catch (e) {} } };
+const KING_WAIT = { host: 90, guest: 300, vs: 60 }; // 🔌 切れた人を待つ秒
 const roomOf = ws => ws.xgRoom ? rooms.get(ws.xgRoom) : null;
 
 function validateReversi() { return { settings: {}, max: 2, min: 2, desc: 'リバーシ 1対1（色はくじ引き）' }; }
@@ -48,18 +51,55 @@ function start(game, people, settings) {
     const cpu = players.map(p => !p);
     let c = 0;
     const id = 'xg' + crypto.randomBytes(4).toString('hex');
-    const room = { id, game, players, cpu, host: 0, level: (settings && settings.level) || 3, names: players.map(p => p ? (p.playerName || 'プレイヤー') : `🤖CPU${++c}`), skins: players.map(p => (p && p.skins && p.skins[game]) || null), alive: players.map(() => true), state: game === 'reversi' ? (snap ? JSON.parse(snap.data.state) : R.create()) : null, over: false, king: game === 'king' ? { mode: settings.mode, map: settings.map } : null };
+    const room = { id, game, players, cpu, host: 0, level: (settings && settings.level) || 3, names: players.map(p => p ? (p.playerName || 'プレイヤー') : `🤖CPU${++c}`), skins: players.map(p => (p && p.skins && p.skins[game]) || null), alive: players.map(() => true), state: game === 'reversi' ? (snap ? JSON.parse(snap.data.state) : R.create()) : null, over: false, king: game === 'king' ? { mode: settings.mode, map: settings.map } : null, keys: players.map(() => crypto.randomBytes(8).toString('hex')), away: {} };
     rooms.set(id, room);
     const seed = crypto.randomInt(1, 2 ** 31 - 1);
     if (snap) Resume.clear(snap.seats.concat(people.map(p => p.userToken)), 'reversi');
-    players.forEach((p, seat) => { if (!p) return; p.xgRoom = id; p.xgSeat = seat; send(p, Object.assign({ type: 'xg_start', game, seat, names: room.names, skins: room.skins, seed, cpu, host: room.host, level: room.level }, room.king || {}, snap ? { state: room.state } : {})); });
+    players.forEach((p, seat) => { if (!p) return; p.xgRoom = id; p.xgSeat = seat; send(p, Object.assign({ type: 'xg_start', game, seat, names: room.names, skins: room.skins, seed, cpu, host: room.host, level: room.level }, room.king ? Object.assign({ room: id, key: room.keys[seat] }, room.king) : {}, snap ? { state: room.state } : {})); });
 }
 
 function end(room, winner, loser, extra) {
     if (room.over) return;
-    room.over = true;
-    room.players.forEach(p => send(p, Object.assign({ type: 'xg_end', game: room.game, winner, loser }, extra || {})));
+    room.over = true; room.result = Object.assign({ type: 'xg_end', game: room.game, winner, loser }, extra || {});
+    room.players.forEach(p => send(p, room.result));
+    if (Object.keys(room.away).length) setTimeout(() => sweep(room, true), 120000).unref(); // 切れている人が もどったら 結果を見せる
 }
+// 人がいなくなった部屋を消す（もどってくるのを待っている人がいる間は残す）
+function sweep(room, force) {
+    if (force) { Object.values(room.away).forEach(clearTimeout); room.away = {}; }
+    if (!Object.keys(room.away).length && !room.players.some(p => p && p.xgRoom === room.id)) rooms.delete(room.id);
+}
+// 🔌 キング: 通信が切れた人の席を残して待つ
+function kingAway(ws, room) {
+    const seat = ws.xgSeat, sec = room.king.mode === 'vs' ? KING_WAIT.vs : seat === room.host ? KING_WAIT.host : KING_WAIT.guest;
+    ws.xgRoom = null; ws.xgSeat = null; room.players[seat] = null;
+    room.away[seat] = setTimeout(() => { delete room.away[seat]; if (!room.over) kingGone(room, seat); sweep(room); }, sec * 1000); room.away[seat].unref();
+    room.players.forEach(p => send(p, { type: 'xg_away', game: 'king', seat, sec }));
+}
+function kingGone(room, seat, ws) {
+    if (room.king.mode !== 'coop') knockOut(room, seat);
+    else if (seat === room.host) end(room, -1, -1, { coop: true, hostLeft: true });
+    else room.players.forEach(p => { if (p && p !== ws) send(p, { type: 'xg_left', game: 'king', seat }); });
+}
+function kingRejoin(ws, data) {
+    const room = rooms.get(String(data.room || '')), seat = Math.floor(+data.seat);
+    if (!room || !room.king || !(seat >= 0) || seat >= room.players.length || room.keys[seat] !== String(data.key || '')) { if (!data.fresh) send(ws, { type: 'xg_nojoin', game: 'king' }); return; }
+    if (room.over) { if (!data.fresh) send(ws, room.result); return; }
+    const old = room.players[seat]; if (old && data.fresh) return; // タブを複製しただけのときは、遊んでいる画面のじゃまをしない
+    if (!old && !room.away[seat]) { if (!data.fresh) send(ws, { type: 'xg_nojoin', game: 'king' }); return; } // 自分で ぬけた・待つ時間が すぎた
+    if (ws.xgRoom && ws.xgRoom !== room.id) leave(ws);
+    if (old && old !== ws) { old.xgRoom = null; old.xgSeat = null; } // 前の通信が 切れたことに サーバーが まだ気づいていない
+    clearTimeout(room.away[seat]); delete room.away[seat];
+    room.players[seat] = ws; ws.xgRoom = room.id; ws.xgSeat = seat;
+    if (data.fresh) {
+        if (room.king.mode !== 'coop' || seat === room.host) { leave(ws); return; } // 画面を読みこみ直すと つづきは作れない
+        send(ws, Object.assign({ type: 'xg_start', game: 'king', seat, names: room.names, skins: room.skins, cpu: room.cpu, host: room.host, room: room.id, key: room.keys[seat], mid: true }, room.king));
+    }
+    room.players.forEach(p => send(p, { type: 'xg_back', game: 'king', seat }));
+    Object.keys(room.away).forEach(s => send(ws, { type: 'xg_away', game: 'king', seat: +s, sec: 0 })); // ほかにも切れている人がいる
+}
+// 💓 キングの部屋に 5秒ごとの合図（端末が「サーバーから何も来ない」で切れたことに気づける）
+setInterval(() => rooms.forEach(r => { if (r.king && !r.over) r.players.forEach(p => send(p, { type: 'xg_hb', game: 'king' })); }), 5000).unref();
 const KING_TYPES = ['xg_hello', 'xg_cmd', 'xg_snap', 'xg_over'];
 // 🏰 キングディフェンス
 function handleKing(ws, room, data) {
@@ -87,7 +127,7 @@ function handleKing(ws, room, data) {
     } else if (data.type === 'xg_attack') {
         const n = Math.max(0, Math.min(30, Math.floor(+data.n) || 0));
         if (!n || !room.alive[seat]) return;
-        const targets = room.players.map((p, i) => i).filter(i => i !== seat && room.alive[i] && room.players[i]);
+        const targets = room.players.map((p, i) => i).filter(i => i !== seat && room.alive[i] && room.players[i]); // 切れている人には送らない
         if (!targets.length) return;
         const to = targets[Math.floor(Math.random() * targets.length)];
         send(room.players[to], { type: 'xg_garbage', game: 'king', n, wave: Math.max(1, Math.min(500, Math.floor(+data.wave) || 1)), from: seat });
@@ -96,7 +136,8 @@ function handleKing(ws, room, data) {
 }
 
 function handle(ws, data) {
-    if (!['xg_move', 'xg_resign', 'xg_leave', 'xg_state', 'xg_attack', 'xg_dead'].concat(KING_TYPES).includes(data.type)) return false;
+    if (!['xg_move', 'xg_resign', 'xg_leave', 'xg_state', 'xg_attack', 'xg_dead', 'xg_rejoin'].concat(KING_TYPES).includes(data.type)) return false;
+    if (data.type === 'xg_rejoin') { kingRejoin(ws, data); return true; }
     const room = roomOf(ws);
     if (data.type === 'xg_leave') { leave(ws); return true; }
     if (!room || room.over) return true;
@@ -153,14 +194,11 @@ function leave(ws) {
     if (!room) return;
     if (!room.over) {
         if (room.game === 'reversi') end(room, 1 - seat, seat);
-        else if (room.game === 'king' && room.king.mode === 'coop') {
-            if (seat === room.host) end(room, -1, -1, { coop: true, hostLeft: true });
-            else room.players.forEach(p => { if (p && p !== ws) send(p, { type: 'xg_left', game: 'king', seat }); });
-        }
+        else if (room.game === 'king') kingGone(room, seat, ws);
         else { knockOut(room, seat); if (seat === room.host) room.cpu.forEach((c, i) => { if (c && !room.over) knockOut(room, i); }); } // CPUを動かしていた人が抜けたら、CPUも脱落
     }
     room.players[seat] = null;
-    if (!room.players.some(p => p && p.xgRoom === room.id)) rooms.delete(room.id);
+    sweep(room);
 }
 function onClose(ws) {
     // 💾 リバーシの途中で通信が切れたら、そのときの盤を残す（次に部屋を作ると、つづきから始められる）
@@ -168,6 +206,7 @@ function onClose(ws) {
     if (room && room.game === 'reversi' && !room.over && room.state && room.state.winner === null) {
         Resume.save('reversi', room.players.map(p => (p && p.userToken) || null), { names: room.names, info: `リバーシ ${(room.state.moves || 0)}手目`, data: { state: JSON.stringify(room.state) } });
     }
+    if (room && room.king && !room.over) { kingAway(ws, room); return; } // 🔌 すぐには ぬけたことにしない
     leave(ws);
 }
 function activity(ws) {
@@ -177,4 +216,4 @@ function activity(ws) {
 }
 function isInRoom(ws) { const r = roomOf(ws); return !!(r && !r.over); }
 
-module.exports = { handle, onClose, activity, isInRoom, leave, validateReversi, validateBlock, validateKing, startReversi: (p, st) => start('reversi', p, st), startBlock: (p, st) => start('block', p, st), startKing: (p, st) => start('king', p, st), _rooms: rooms };
+module.exports = { handle, onClose, activity, isInRoom, leave, validateReversi, validateBlock, validateKing, startReversi: (p, st) => start('reversi', p, st), startBlock: (p, st) => start('block', p, st), startKing: (p, st) => start('king', p, st), _rooms: rooms, KING_WAIT };

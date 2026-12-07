@@ -426,7 +426,7 @@
                         <div class="bg-top-btns"><button id="td-btn-wave" title="次のウェーブ">▶ 次</button><button id="td-btn-speed" title="速さ">×1</button><button id="td-btn-pause" title="一時停止">⏸</button><button id="td-btn-exit" title="やめる">🚪</button></div></div>
                     <div id="td-next"></div>
                     <div id="td-net" hidden></div>
-                    <div id="td-wrap"><canvas id="td-canvas"></canvas><div id="td-banner"></div></div>
+                    <div id="td-wrap"><canvas id="td-canvas"></canvas><div id="td-banner"></div></div><div id="td-wait" hidden></div>
                     <div id="td-skills"></div>
                     <div id="td-panel"></div>
                     <div id="td-bar"></div>
@@ -435,7 +435,7 @@
                 <div id="td-dialog" class="mg-dialog" hidden><div class="bg-panel" id="td-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
-            this.el = { root, setup: $('td-setup'), game: $('td-game'), canvas: $('td-canvas'), hud: $('td-hud'), next: $('td-next'), bar: $('td-bar'), panel: $('td-panel'), skills: $('td-skills'), msg: $('td-msg'), dialog: $('td-dialog'), dialogBody: $('td-dialog-body'), maps: $('td-maps'), diffs: $('td-diffs'), net: $('td-net'), banner: $('td-banner'), coins: $('td-coins'), stars: $('td-stars'), owned: $('td-owned'), tabs: $('td-tabs'), tabStage: $('td-tab-stage'), tabOther: $('td-tab-other'), reward: $('td-reward'), deckMini: $('td-deck-mini') };
+            this.el = { root, setup: $('td-setup'), game: $('td-game'), canvas: $('td-canvas'), hud: $('td-hud'), next: $('td-next'), bar: $('td-bar'), panel: $('td-panel'), skills: $('td-skills'), msg: $('td-msg'), dialog: $('td-dialog'), dialogBody: $('td-dialog-body'), maps: $('td-maps'), diffs: $('td-diffs'), net: $('td-net'), wait: $('td-wait'), banner: $('td-banner'), coins: $('td-coins'), stars: $('td-stars'), owned: $('td-owned'), tabs: $('td-tabs'), tabStage: $('td-tab-stage'), tabOther: $('td-tab-other'), reward: $('td-reward'), deckMini: $('td-deck-mini') };
             if (window.wideSetup) { this.el.setup.classList.add('ws-panel'); wideSetup(this.el.tabStage, '#td-diffs, #td-reward, #td-deck-mini, #td-btn-start, #td-btn-room', { inner: true }); }
             this.el.tabs.onclick = e => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.tab; snd('place', { gap: 0 }); this.renderSetup(); } };
             this.el.maps.onclick = e => { const b = e.target.closest('.td-map'); if (!b) return; const i = +b.dataset.i; if (!this.unlocked(i)) { err(); this.toast(`🔒 「${MAPS[i - 1].name}」をクリアすると開きます`); return; } this.mapIdx = i; this.renderSetup(); };
@@ -770,7 +770,13 @@
             snd('wave', { gap: 0 });
             this.last = performance.now();
             cancelAnimationFrame(this.raf);
-            const loop = now => { this.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; if (!this.st) return; if (this.isMirror()) this.mirrorTick(dt); else if (!this.st.paused) for (let i = 0; i < this.speed; i++) this.update(dt); if (!window.Gfx || Gfx.drawNow(this)) this.draw(dt); if (this.net) this.netLoop(now); }; // ⚡ 画質 低は 絵を 1秒に 30回
+            const loop = now => {
+                this.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; if (!this.st) return;
+                try {
+                    if (this.isMirror()) this.mirrorTick(dt); else if (!this.st.paused && !(this.net && this.net.lost)) for (let i = 0; i < this.speed; i++) this.update(dt); // 🔌 切れている間は止める
+                    if (this.st && (!window.Gfx || Gfx.drawNow(this))) this.draw(dt); // ⚡ 画質 低は 絵を 1秒に 30回
+                } finally { if (this.net) this.netLoop(now); } // 絵でつまずいても、ほかの人への知らせは止めない
+            };
             this.raf = requestAnimationFrame(loop);
         },
         togglePause() { if (!this.st) return; this.st.paused = !this.st.paused; this.el.root.querySelector('#td-btn-pause').textContent = this.st.paused ? '▶' : '⏸'; this.say(this.st.paused ? '⏸ 一時停止中（もう一度押すと再開）' : ''); },
@@ -1382,7 +1388,8 @@
     // =====================================================================
     Object.assign(TD, {
         isMirror() { return !!(this.net && this.net.mode === 'coop' && !this.net.host); },
-        cmd(c) { send({ type: 'xg_cmd', cmd: c }); snd('place', { gap: 60 }); },
+        inNet() { return !!(this.net && !this.net.ended && this.st); },
+        cmd(c) { if (this.net.lost) { err(); return; } send({ type: 'xg_cmd', cmd: c }); snd('place', { gap: 60 }); },
         specFor(seat, key) { const s = this.specsBy && this.specsBy[seat]; return (s && s[key]) || upgradedSpec(key, 0, {}); },
         netSetup() {
             const st = this.st, N = this.net;
@@ -1395,13 +1402,46 @@
                 Object.defineProperty(st, 'skillCd', { get() { return this.pcd[this.me]; }, set(v) { this.pcd[this.me] = v; }, configurable: true });
                 sndHook = N.host ? (k => { if (this.netEv.length < 60 && !this.netEv.some(e => e[0] === 'S' && e[1] === k)) this.netEv.push(['S', k]); }) : null;
             } else { st.sendQ = []; sndHook = null; }
-            send({ type: 'xg_hello', prof: { deck: st.deck, ulv: st.ulv, gups: st.gups } });
+            this.hello();
             this.say(N.mode === 'coop' ? `🤝 ${N.names.length}人で協力！ みんなで城を守ろう（マナは1人ずつ・敵は人数で強い）` : `⚔ ${N.names.length}人で対戦！ ウェーブを守ると相手に敵を送る。最後まで城が残った人の勝ち`);
             this.renderNet();
+            this.lastSnap = performance.now(); this.netWatch();
         },
+        // 🔌 通信の見はり（2026-12-07「何もできなくなった」）: 切れたら知らせて止める → main.js がつなぎ直す → tryRejoin で同じ席へ
+        //   画面がかくれている間は requestAnimationFrame が止まるので、動かす人（host・対戦）は ここで進める（Worker のタイマーは かくれていても おそくならない）
+        netWatch() {
+            if (this._nw) return;
+            const tick = () => this.netTick();
+            try { const u = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)'], { type: 'text/javascript' })), w = new Worker(u); w.onmessage = tick; w.onerror = () => { if (this._nw && !this._nw.t) this._nw.t = setInterval(tick, 500); }; this._nw = { w, u }; } catch (e) { this._nw = { t: setInterval(tick, 500) }; }
+        },
+        netWatchStop() { const q = this._nw; this._nw = null; if (q) { if (q.w) { q.w.terminate(); URL.revokeObjectURL(q.u); } clearInterval(q.t); } if (this.el.wait) this.el.wait.hidden = true; },
+        netTick() {
+            const N = this.net, st = this.st, now = performance.now();
+            if (!N || !st || N.ended) { this.netWatchStop(); return; }
+            const open = typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN;
+            if (!open && !N.lost) { N.lost = now; st.aiming = null; }
+            if (open && !N.lost && typeof Reconnect !== 'undefined' && now - Reconnect.lastMsgAt > 15000) { N.lost = now; try { socket.close(); } catch (e) {} } // つながって見えるのに 何も来ない
+            let m = '';
+            if (N.lost) m = `📡 通信が切れました。つなぎ直しています… ${Math.floor((now - N.lost) / 1000)}秒`;
+            else if (this.isMirror() && !st.over && (N.away[N.hostSeat] || now - this.lastSnap > 3000)) m = `⏳ ${N.names[N.hostSeat]} の画面を待っています…`;
+            const W = this.el.wait; if (W.textContent !== m) W.textContent = m; W.hidden = !m;
+            if (document.hidden && !this.isMirror() && !N.lost && !st.over && !st.paused) {
+                let left = Math.min(3, (now - this.last) / 1000); this.last = now;
+                while (left > 0 && !st.over) { const d = Math.min(0.05, left); this.update(d); left -= d; }
+                this.netLoop(now);
+            }
+        },
+        // サーバーにつながった（main.js の welcome）→ 切れる前の席へもどる。読みこみ直したあとは sessionStorage から（協力の ほかの人だけ つづきができる）
+        tryRejoin() {
+            const N = this.net;
+            if (N) { if (!N.ended && N.room) send({ type: 'xg_rejoin', room: N.room, seat: N.seat, key: N.key }); return; }
+            let r = null; try { r = JSON.parse(sessionStorage.getItem('inamu_td_rejoin') || 'null'); sessionStorage.removeItem('inamu_td_rejoin'); } catch (e) {}
+            if (r && r.room && Date.now() - (r.at || 0) < 3600000) send({ type: 'xg_rejoin', room: r.room, seat: r.seat, key: r.key, fresh: 1 });
+        },
+        hello() { const st = this.st; send({ type: 'xg_hello', prof: { deck: st.deck, ulv: st.ulv, gups: st.gups } }); },
         netLoop(now) {
             const N = this.net, st = this.st;
-            if (!N || !st || N.ended) return;
+            if (!N || !st || N.ended || N.lost) return;
             if (N.mode === 'coop' && N.host && now - this._snapT >= 100) { this._snapT = now; this.netSnap(); }
             if (N.mode === 'vs' && now - this._stateT >= 1000) { this._stateT = now; send({ type: 'xg_state', wave: st.wave, lives: Math.max(0, st.lives), max: st.maxLives, kills: st.kills }); }
         },
@@ -1422,6 +1462,7 @@
         // ほかの人の画面: host から来たようすを入れる（敵は前の場所から次の場所へなめらかに動かす）
         applySnap(s) {
             const st = this.st; if (!st) return;
+            this.lastSnap = performance.now();
             const prevW = st.wave, prevWa = st.waveActive;
             if (s.l < st.lives) { st.castleFlash = 0.35; st.shake = Math.max(st.shake, 0.25); }
             st.wave = s.w; st.lives = s.l; st.maxLives = s.ml; st.waveActive = !!s.wa; st.auto = s.au; st.stopT = s.so; st.kills = s.k;
@@ -1497,12 +1538,21 @@
         },
         netOver() {
             const st = this.st, N = this.net;
-            if (N.mode === 'coop') { if (N.host) send({ type: 'xg_over', wave: st.wave, kills: st.kills }); }
+            if (N.mode === 'coop') { if (N.host) { send({ type: 'xg_over', wave: st.wave, kills: st.kills }); this.coopOver({ wave: st.wave, kills: st.kills }); } } // サーバーの返事を待たずに結果を出す（切れていても固まらない）
             else { send({ type: 'xg_dead' }); this.dialog('🏰 城が落とされた…', `ウェーブ ${st.wave} まで守りました。
 ほかの人の結果を待っています…`, [['ぬける', () => { this.leaveNet(); this.toSetup(); }]]); }
         },
+        netBack() { return [['部屋の一覧へ', () => { this.leaveNet(); this.close(); if (window.RoomsUI) RoomsUI.openFor('king'); }], ['キングへ', () => { this.leaveNet(); this.toSetup(); }]]; },
+        coopOver(d) {
+            const N = this.net, st = this.st; if (!N || !st || N.shown) return; N.shown = true;
+            try { if (window.SoundManager) SoundManager.sfx('ui', d.hostLeft ? 'error' : 'lose', { gap: 0 }); } catch (e) {}
+            this.dialog(d.hostLeft ? '部屋を作った人がぬけました' : '🏰 城が落とされた…', d.hostLeft ? 'ここで終わりです。' : `みんなで ウェーブ ${d.wave} まで守りました！
+たおした敵: ${d.kills}体
+👑 もらったコイン: ${st.earned}`, this.netBack());
+        },
         leaveNet() {
             if (!this.net) return;
+            this.netWatchStop(); try { sessionStorage.removeItem('inamu_td_rejoin'); } catch (e) {}
             if (!this.net.ended) send({ type: 'xg_leave' });
             this.net = null; sndHook = null; remote = false;
             if (this.el.net) this.el.net.hidden = true;
@@ -1511,8 +1561,8 @@
             const N = this.net, st = this.st, box = this.el.net; if (!N || !st || !box) return;
             box.innerHTML = '';
             N.names.forEach((nm, i) => {
-                const d = document.createElement('span'); d.className = 'td-net-p' + (i === N.seat ? ' me' : '');
-                if (N.mode === 'coop') d.textContent = `${i === N.seat ? '👤' : '👥'} ${nm}${i === N.seat ? '（あなた）' : ''}　💧${Math.floor((st.pm || [])[i] || 0)}${N.left && N.left[i] ? '（ぬけた）' : ''}`;
+                const d = document.createElement('span'); d.className = 'td-net-p' + (i === N.seat ? ' me' : '') + (N.away[i] ? ' away' : '');
+                if (N.mode === 'coop') d.textContent = `${i === N.seat ? '👤' : '👥'} ${nm}${i === N.seat ? '（あなた）' : ''}　💧${Math.floor((st.pm || [])[i] || 0)}${N.left && N.left[i] ? '（ぬけた）' : N.away[i] ? '　📡' : ''}`;
                 else { const o = i === N.seat ? { wave: st.wave, lives: Math.max(0, st.lives), max: st.maxLives } : (N.opp[i] || {}); const ko = N.alive[i] === false; d.classList.toggle('ko', ko); d.textContent = `${i === N.seat ? '👤' : '⚔'} ${nm}${i === N.seat ? '（あなた）' : ''}　${ko ? '💀 KO' : `❤ ${o.lives ?? '-'}/${o.max ?? '-'}・ウェーブ ${o.wave ?? 0}`}`; }
                 box.appendChild(d);
             });
@@ -1529,7 +1579,8 @@
                     this.el.root.hidden = false;
                     this.mapIdx = Math.max(0, Math.min(MAPS.length - 1, d.map | 0)); // 部屋では、どのマップも遊べる
                     this.specsBy = {};
-                    this.net = { mode: d.mode === 'vs' ? 'vs' : 'coop', seat: d.seat, host: d.seat === d.host, names: d.names, opp: {}, alive: d.names.map(() => true), left: {}, ended: false };
+                    this.net = { mode: d.mode === 'vs' ? 'vs' : 'coop', seat: d.seat, host: d.seat === d.host, names: d.names, opp: {}, alive: d.names.map(() => true), left: {}, away: {}, hostSeat: d.host, room: d.room, key: d.key, lost: 0, ended: false };
+                    try { sessionStorage.setItem('inamu_td_rejoin', JSON.stringify({ room: d.room, key: d.key, seat: d.seat, at: Date.now() })); } catch (e) {}
                     this.start();
                     break;
                 case 'xg_hello': if (N && d.prof && Array.isArray(d.prof.deck)) { const p = d.prof; this.specsBy[d.seat] = Object.fromEntries(p.deck.filter(k => typeof k === 'string' && UNITS[k]).slice(0, DECK_MAX).map(k => [k, upgradedSpec(k, (p.ulv || {})[k] || 0, p.gups || {})])); if (d.seat === N.seat) this.specsBy[d.seat] = this.specs; } break;
@@ -1539,17 +1590,26 @@
                 case 'xg_garbage': if (N && N.mode === 'vs') this.receive(d.n, d.wave, d.from); break;
                 case 'xg_sent': if (N && d.to !== N.seat) this.say(`⚔ ${N.names[d.from]} → ${N.names[d.to]} に敵 ${d.n}体`); break;
                 case 'xg_ko': if (N) { N.alive[d.seat] = false; if (d.seat !== N.seat) this.banner(`💥 ${N.names[d.seat]} の城が落ちた！`); this.renderNet(); } break;
-                case 'xg_left': if (N) { N.left[d.seat] = true; this.say(`🚪 ${N.names[d.seat]} がぬけました（塔はそのまま）`); this.renderNet(); } break;
+                case 'xg_away': if (N && d.seat !== N.seat) { N.away[d.seat] = true; this.say(`📡 ${N.names[d.seat]} の通信が切れました。もどるのを待っています`); this.renderNet(); } break;
+                case 'xg_back': if (N && this.st) {
+                    delete N.away[d.seat]; delete N.left[d.seat]; this.hello();
+                    if (d.seat !== N.seat) { this.say(`📡 ${N.names[d.seat]} がもどりました`); this.renderNet(); break; }
+                    N.lost = 0; this.lastSnap = performance.now(); this.say('📡 もどりました');
+                    if (this.st.over && !this.isMirror()) send(N.mode === 'coop' ? { type: 'xg_over', wave: this.st.wave, kills: this.st.kills } : { type: 'xg_dead' }); // 切れている間に終わっていた
+                    this.renderNet();
+                } break;
+                case 'xg_nojoin': if (N && this.st && !N.ended) {
+                    N.ended = true; N.lost = 0; this.netWatchStop(); if (N.shown) break;
+                    if (N.mode === 'coop' && N.host && !this.st.over) this.dialog('📡 部屋にもどれませんでした', '1人で続けることもできます。', [['1人で続ける', () => {}]].concat(this.netBack()));
+                    else { this.st.over = true; this.dialog('📡 部屋にもどれませんでした', `ウェーブ ${this.st.wave} まで守りました。\n👑 もらったコイン: ${this.st.earned}`, this.netBack()); }
+                } break;
+                case 'xg_left': if (N) { delete N.away[d.seat]; N.left[d.seat] = true; this.say(`🚪 ${N.names[d.seat]} がぬけました（塔はそのまま）`); this.renderNet(); } break;
                 case 'xg_end': {
                     if (!N || !this.st) return;
                     N.ended = true; this.st.over = true;
-                    const st = this.st, back = [['部屋の一覧へ', () => { this.leaveNet(); this.close(); if (window.RoomsUI) RoomsUI.openFor('king'); }], ['キングへ', () => { this.leaveNet(); this.toSetup(); }]];
-                    if (d.coop) {
-                        try { if (window.SoundManager) SoundManager.sfx('ui', d.hostLeft ? 'error' : 'lose', { gap: 0 }); } catch (e) {}
-                        this.dialog(d.hostLeft ? '部屋を作った人がぬけました' : '🏰 城が落とされた…', d.hostLeft ? 'ここで終わりです。' : `みんなで ウェーブ ${d.wave} まで守りました！
-たおした敵: ${d.kills}体
-👑 もらったコイン: ${st.earned}`, back);
-                    } else {
+                    N.lost = 0; this.netWatchStop(); const st = this.st, back = this.netBack();
+                    if (d.coop) this.coopOver(d);
+                    else {
                         const win = d.winner === N.seat;
                         try { if (window.SoundManager) SoundManager.sfx('ui', win ? 'win' : 'lose', { gap: 0 }); } catch (e) {}
                         if (win) this.addCoins(Math.round(50 * st.mult * 1.2));
