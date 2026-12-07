@@ -243,10 +243,10 @@ module.exports = async function browserTest() {
             await A(`document.querySelector('#rooms-lobby .lb-start').click(); 1`); await sleep(1500);
             const hostA = await A(`!!(DeepWorld.net && DeepWorld.net.host)`), H = hostA ? A : B, C = hostA ? B : A;
             // 👥 まず じゅんびの画面（2026-12-06）: 灯もりを 選ぶ・むずかしさは 部屋のもの・じゅんびOK → host が みんなで 出発
-            const prepUI = `(() => { const W = DeepWorld, m = document.getElementById('dp-menu'); return W.isOpen() && !W.g && !!W.net && !m.hidden && !document.getElementById('dp-team').hidden && [...document.querySelectorAll('#dp-depths .dp-depth')].every(b => b.disabled) && document.querySelector('#dp-depths .dp-depth.on').dataset.diff === '1' && document.getElementById('dp-close').textContent.includes('ぬける'); })()`;
-            const prep = await H(prepUI) && await C(prepUI) && await H(`document.getElementById('dp-go').disabled && document.getElementById('dp-go').textContent.includes('じゅんびを まっている') && DeepWorld.teamGo() === false`) && await C(`document.getElementById('dp-go').textContent.includes('じゅんびOK')`);
+            const prepUI = `(() => { const W = DeepWorld, m = document.getElementById('dp-menu'); return W.isOpen() && !W.g && !!W.net && !m.hidden && !document.getElementById('dp-team').hidden && [...document.querySelectorAll('#dp-depths .dp-depth')].every(b => b.disabled) && document.querySelector('#dp-depths .dp-depth.on').dataset.diff === '1' && document.getElementById('dp-close').textContent.includes('抜ける'); })()`;
+            const prep = await H(prepUI) && await C(prepUI) && await H(`document.getElementById('dp-go').disabled && document.getElementById('dp-go').textContent.includes('準備を待っています') && DeepWorld.teamGo() === false`) && await C(`document.getElementById('dp-go').textContent.includes('準備OK')`);
             await C(`document.querySelector('#dp-chars .dp-pick[data-char="kage"]').click(); document.getElementById('dp-go').click(); 1`); await sleep(500);
-            const ready = await C(`document.getElementById('dp-go').disabled && !DeepWorld.g`) && await H(`document.querySelector('#dp-team [data-seat="1"]').textContent.includes('✅') && !document.getElementById('dp-go').disabled && document.getElementById('dp-go').textContent.includes('みんなで 出発')`);
+            const ready = await C(`document.getElementById('dp-go').disabled && !DeepWorld.g`) && await H(`document.querySelector('#dp-team [data-seat="1"]').textContent.includes('✅') && !document.getElementById('dp-go').disabled && document.getElementById('dp-go').textContent.includes('みんなで出発')`);
             await H(`document.getElementById('dp-go').click(); 1`); await sleep(1000);
             ok(prep && ready, '灯の底 みんなで: 部屋が はじまると まず じゅんびの画面・みんなが じゅんびOK まで 出発できない・host の 出発で みんな はじまる ' + JSON.stringify({ prep, ready }));
             const started = await H(`DeepWorld.isOpen() && !!DeepWorld.g && DeepWorld.g.diff === 1 && DeepWorld.net.n === 2`) && await C(`DeepWorld.isOpen() && !!DeepWorld.g && DeepWorld.isGuest() && DeepWorld.net.seat === 1 && DeepWorld.g.p.char === 'kage'`);
@@ -301,7 +301,7 @@ module.exports = async function browserTest() {
             // 👥 なかまの パリィなどが 見える・おこす 知らせが dp_me だけでも とどく（2026-12-06）
             const fx = await C(`(() => { const W = DeepWorld, g = W.g, m = g.mates[0], s = W.meState.call({ g: { p: m } }); const t0 = g.texts.length, f0 = g.fx.length;
                 W.mateState(0, Object.assign({}, s, { nPar: (m.nPar || 0) + 1, parJ: true, nMik: (m.nMik || 0) + 1, nAtk: (m.nAtk || 0) + 1 }));
-                const tx = g.texts.slice(t0).map(t => t.text); return tx.includes('ジャスト パリィ！') && tx.includes('見切り！') && g.fx.length > f0 + 3; })()`);
+                const tx = g.texts.slice(t0).map(t => t.text); return tx.includes('ジャストパリィ！') && tx.includes('見切り！') && g.fx.length > f0 + 3; })()`);
             await C(`(() => { const p = DeepWorld.g.p; p.hp = 0; return 1; })()`); await sleep(400);
             const viaMe = await C(`(() => { const W = DeepWorld, g = W.g, m = g.mates[0], s = W.meState.call({ g: { p: m } }); W.mateState(0, Object.assign({}, s, { nRaise: (m.nRaise || 0) + 1, raiseTo: 1 })); return g.p.hp > 0 && !g.p.downed; })()`);
             ok(fx && viaMe, '灯の底 みんなで: なかまの パリィ・見切り・さすが 見える・おこす 知らせは dp_me でも とどく ' + JSON.stringify({ fx, viaMe }));
@@ -1514,14 +1514,14 @@ module.exports = async function browserTest() {
                 W.start(); const g = W.g, p = g.p; W.stop(); g.spawnT = 1e9;
                 const hit = (e, face) => { e.hp = 9999; e.face = face; e.stun = e.stun || 0; p.atkHit = new Set(); W.thrust(); return 9999 - e.hp; };
                 const e1 = W.addFoe('crawl', p.x + 40); g.foes = [e1]; e1.x = p.x + 40; p.face = 1;
-                const front = hit(e1, -1), back = hit(e1, 1); out.back = front === 12 && back === 36 && g.backs === 1;
+                const front = hit(e1, -1), back = hit(e1, 1); out.back = front === 14 && back === 42 && g.backs === 1;
                 p.parryT = 0.2; const rp = W.incoming(e1, 1); out.parry = rp === 'parry' && e1.stun > 1 && p.hp === p.maxHp && g.parries === 1;
-                out.stun = hit(e1, -1) === 24 && hit(e1, 1) === 24; e1.stun = 0;
+                out.stun = hit(e1, -1) === 28 && hit(e1, 1) === 28; e1.stun = 0;
                 const o = { foe: true, x: p.x + 5, y: p.y - 20, vx: -200, vy: 0, r: 6, life: 3 }; g.orbs = [o]; p.parryT = 0.2; p.parryCD = 0; W.updateOrbs(0.001); out.reflect = !o.foe && o.vx > 0 && g.parries === 2;
                 p.inv = 0; p.parryT = 0; p.dodgeT = 0.2; p.mikiriShown = false; const hp0 = p.hp; out.dodge = W.incoming(e1, 1) === 'dodge' && p.hp === hp0 && p.mikiri > 0 && g.mikiris === 1;
-                out.mikiri = hit(e1, -1) === 24 && p.mikiri === 0;
+                out.mikiri = hit(e1, -1) === 28 && p.mikiri === 0;
                 p.dodgeT = 0; p.inv = 0; p.dodgeCD = 0; out.hurt = W.incoming(e1, 1) === 'hit' && p.hp === hp0 - 1;
-                const s1 = W.addFoe('shell', p.x + 40); g.foes = [s1]; s1.x = p.x + 40; out.shell = hit(s1, -1) <= 2 && hit(s1, 1) === 36;
+                const s1 = W.addFoe('shell', p.x + 40); g.foes = [s1]; s1.x = p.x + 40; out.shell = hit(s1, -1) <= 2 && hit(s1, 1) === 42;
                 // 🐛 ざこの 上限（2026-12-06）: 自然に出る ざこ MOB_MAX・ぬしが よぶ ざこ SUMMON_MAX（べつべつ）
                 { const big = W.addFoe('mantis', p.x + 600); g.foes = [big]; g.ladder = [{ t: 'mantis', ai: 0 }]; g.stage = 1; g.stageArea = 0; g.areaI = 2;
                   for (let i = 0; i < 20; i++) W.summon('crawl', p.x + 300 + i);
@@ -1540,7 +1540,7 @@ module.exports = async function browserTest() {
                 W.toMenu(); out.unlock = typeof W.openUnlock !== 'function' && !document.getElementById('dp-unlock') && !document.getElementById('dp-menu').textContent.includes('ひらく') && Object.keys(D5.PASSIVES).every(id => W.unlocked(id));
                 out.unlockPick = !document.getElementById('dp-dialog').textContent.includes('ひらく');
                 W.close(); out.close = !W.isOpen() && !W.g;
-                Hub.select('deep'); out.hub = [...document.querySelectorAll('#game-home .hub-btn')].map(b => b.textContent).join('|') === '▶ 出発する|📘 チュートリアル|📖 たたかい方|👥 みんなで' && document.getElementById('hub-recbox').textContent.includes('むずかしさ') && !document.getElementById('hub-recbox').textContent.includes('灯のかけら');
+                Hub.select('deep'); out.hub = [...document.querySelectorAll('#game-home .hub-btn')].map(b => b.textContent).join('|') === '▶ 出発する|📘 チュートリアル|📖 戦い方|👥 みんなで' && document.getElementById('hub-recbox').textContent.includes('難しさ') && !document.getElementById('hub-recbox').textContent.includes('灯のかけら');
                 document.querySelector('#game-home .hub-btn').click(); out.hubGo = W.isOpen() && !W.g && document.getElementById('dp-game').hidden && !document.getElementById('dp-menu').hidden && document.querySelectorAll('#dp-menu .dp-depth').length === 5; W.close();
                 if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null; Hub.select(prevHub);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
@@ -1567,7 +1567,7 @@ module.exports = async function browserTest() {
                 // ⚡ 溜め突き: おしつづけて はなす → とびこんで ×2.5
                 const e2 = W.addFoe('crawl', p.x + 90); g.foes = [e2]; e2.x = p.x + 90; e2.face = -1; e2.hp = e2.max = 9999; p.face = 1; p.atkCD = 0; p.atkT = 0;
                 W.press.attack = performance.now(); W.keys = { attack: true }; let early = false; for (let i = 0; i < 35; i++) { W.updatePlayer(0.016); if (p.atkT > 0) early = true; } out.charge = p.charge >= D.CHARGE_SEC && !early;
-                W.keys = {}; const x0 = p.x; for (let i = 0; i < 12; i++) W.updatePlayer(0.016); out.lunge = p.x > x0 + 60 && 9999 - e2.hp === 30;
+                W.keys = {}; const x0 = p.x; for (let i = 0; i < 12; i++) W.updatePlayer(0.016); out.lunge = p.x > x0 + 60 && 9999 - e2.hp === 35;
                 // 🔪 油は さすとたまる
                 out.oil = p.oil > 10;
                 // 🎁 光るむし → たおすと宝箱
@@ -1584,7 +1584,7 @@ module.exports = async function browserTest() {
                 out.unlockChar = W.hasChar('kage');
                 document.querySelector('#dp-chars .dp-pick[data-char="kage"]').click(); document.querySelector('#dp-depths .dp-depth[data-diff="2"]').click();
                 W.start(); g = W.g; p = g.p; W.stop(); g.spawnT = 1e9; out.kage = g.char === 'kage' && !Object.keys(g.passives).length && p.maxHp === 4 && g.diff === 2;
-                const e3 = W.addFoe('crawl', p.x + 40); out.depthHp = e3.max === Math.round(20 * D.DIFFS[2].hp); g.foes = [e3]; e3.x = p.x + 40; e3.hp = 9999; e3.face = 1; p.face = 1; p.atkHit = new Set(); W.thrust(); out.kageBack = 9999 - e3.hp === 48;
+                const e3 = W.addFoe('crawl', p.x + 40); out.depthHp = e3.max === Math.round(20 * D.DIFFS[2].hp); g.foes = [e3]; e3.x = p.x + 40; e3.hp = 9999; e3.face = 1; p.face = 1; p.atkHit = new Set(); W.thrust(); out.kageBack = 9999 - e3.hp === 56;
                 out.kageStat = !Object.keys(g.passives).length;
                 g.t = 30; g.kills = 0; W.finish(false); W.data().diff = 1; W.saveData(); W.close();
                 if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
@@ -1599,12 +1599,12 @@ module.exports = async function browserTest() {
         {
             const r = await A(`(() => { try { const W = DeepWorld, out = {}; const keep = localStorage.getItem('inamu_deep'); localStorage.removeItem('inamu_deep'); W._d = null;
                 W.open(); out.menuNew = document.getElementById('dp-tutgo').classList.contains('dp-new');
-                document.getElementById('dp-go').click(); out.first = document.getElementById('dp-dialog').textContent.includes('はじめてですか');
-                [...document.querySelectorAll('#dp-dialog button')].find(b => b.textContent.includes('チュートリアルする')).click();
+                document.getElementById('dp-go').click(); out.first = document.getElementById('dp-dialog').textContent.includes('初めてですか');
+                [...document.querySelectorAll('#dp-dialog button')].find(b => b.textContent.includes('チュートリアルを始める')).click();
                 let g = W.g, p = g.p; W.stop(); const tut = document.getElementById('dp-tut');
                 out.start = !!g.tut && g.tut.i === 0 && !tut.hidden && tut.textContent.includes('動く') && tut.textContent.includes('1 / 13') && tut.textContent.includes('チュートリアル') && !('weapons' in g);
                 const run = n => { for (let i = 0; i < n; i++) W.update(0.016); };
-                W.keys = { right: true }; run(100); W.keys = {}; out.move = g.tut.ok > 0 && tut.classList.contains('ok'); run(90); out.next = g.tut.i === 1 && tut.textContent.includes('とぶ');
+                W.keys = { right: true }; run(100); W.keys = {}; out.move = g.tut.ok > 0 && tut.classList.contains('ok'); run(90); out.next = g.tut.i === 1 && tut.textContent.includes('ジャンプ');
                 const tg = W.tutSteps()[1].target(g); p.x = tg[0]; p.y = tg[1] + 10; p.vy = 0; run(3); out.jump = g.tut.ok > 0; run(90);
                 W.press.jump = performance.now(); W.keys = { jump: true }; run(2); W.keys = {}; for (let i = 0; i < 40 && !(g.tut.dj >= 1); i++) { run(1); if (!p.onGround && p.airJ > 0 && !(g.tut.dj >= 1) && i % 5 === 0) W.press.jump = performance.now(); } out.dj = g.tut.dj >= 1 && g.tut.ok > 0; run(90); const P0 = W.tutSteps()[1].target(g); p.x = P0[0]; p.y = P0[1] + 10; p.vy = 0; run(3);
                 W.keys = { down: true }; run(60); W.keys = {}; out.drop = g.tut.ok > 0 || g.tut.i === 3; run(90);
@@ -1612,7 +1612,7 @@ module.exports = async function browserTest() {
                 for (let i = 0; i < 3; i++) { dm.x = p.x + p.face * 40; dm.y = 440; p.atkHit = new Set(); W.thrust(); } run(2); out.atk = g.tut.ok > 0;
                 dm.hp = 1; p.atkHit = new Set(); dm.x = p.x + p.face * 40; W.thrust(); out.undying = !dm.dead && dm.hp === dm.max && g.foes.includes(dm);
                 run(90); out.back = g.tut.i === 5 && g.foes.length === 1 && !g.foes[0].dummy && g.foes[0].tame; W.tutNext();
-                const ln = g.foes.find(e => e.t === 'lance'); out.lance = g.tut.i === 6 && !!ln && tut.textContent.includes('赤い所');
+                const ln = g.foes.find(e => e.t === 'lance'); out.lance = g.tut.i === 6 && !!ln && tut.textContent.includes('赤い範囲');
                 ln.face = 1; ln.x = 500; ln.st = 'wind'; ln.stT = 0.3; let z = W.dangerZones(ln); out.zone = z.length === 1 && z[0].k === 'rect' && z[0].x1 === 500 && z[0].x2 >= 500 + 17 + 78 && z[0].a > 0.25 && z[0].a < 1;
                 ln.st = 'act'; ln.hitDone = false; z = W.dangerZones(ln); out.zoneAct = z[0].a === 1; ln.hitDone = true; out.zoneDone = W.dangerZones(ln).length === 0; ln.st = 'walk'; out.zoneWalk = W.dangerZones(ln).length === 0;
                 p.parryT = 0.2; W.incoming(ln, 1); run(2); out.parry = g.tut.ok > 0;
@@ -1623,7 +1623,7 @@ module.exports = async function browserTest() {
                 W.draw(); out.draw = true;
                 document.getElementById('dp-tut-skip').click(); out.skip = g.tut.i === 7;
                 for (let i = 0; i < 20 && !g.over; i++) W.tutNext();
-                const d = W.data(); out.end = g.over && document.getElementById('dp-dialog').textContent.includes('チュートリアルおわり') && d.tut === 1 && !d.ember && d.runs === 0 && tut.hidden;
+                const d = W.data(); out.end = g.over && document.getElementById('dp-dialog').textContent.includes('チュートリアル完了') && d.tut === 1 && !d.ember && d.runs === 0 && tut.hidden;
                 W.toMenu(); out.menuDone = !document.getElementById('dp-tutgo').classList.contains('dp-new');
                 document.getElementById('dp-go').click(); out.noAsk = !!W.g && !W.g.tut && document.getElementById('dp-dialog').hidden; W.stop();
                 W.startTutorial(); W.stop(); W.close(); out.closeNoRec = W.data().runs === 0 && W.data().tut === 1 && !W.g;
@@ -1648,14 +1648,14 @@ module.exports = async function browserTest() {
                 W.killFoe(e); run(60); out.rest = g.foes.filter(f => !f.dead).length === 0 && g.prac.n === 1; run(100);
                 out.again = g.foes.filter(f => !f.dead && f.prac && f.t === 'mantis').length === 1 && g.foes.length === 1;
                 W.draw(); out.draw = true;
-                W.pause(); out.pause = !!btn('えらびなおす'); btn('えらびなおす').click(); out.repick = !W.g && !dlg().hidden && document.querySelector('#dp-dialog .dp-prac-foe.on').dataset.t === 'mantis' && document.querySelector('#dp-dialog .dp-prac-tier button.on').dataset.tier === '3';
+                W.pause(); out.pause = !!btn('選び直す'); btn('選び直す').click(); out.repick = !W.g && !dlg().hidden && document.querySelector('#dp-dialog .dp-prac-foe.on').dataset.t === 'mantis' && document.querySelector('#dp-dialog .dp-prac-tier button.on').dataset.tier === '3';
                 btn('ふつう').click(); document.querySelector('#dp-dialog .dp-prac-foe[data-t="boss2"]').click(); g = W.g; W.stop(); g.p.hp = g.p.maxHp = 99; run(100);
                 const b2 = g.foes.find(f => f.prac && f.t === 'boss2'); out.boss = !!b2 && g.areaI === 2 && g.prac.tier === 1; W.killFoe(b2); run(10); out.bossNoEnd = !g.over && !g.clear && g.prac.n === 1;
                 W.startPrac('sandking', 1); W.stop(); out.area = W.g.areaI === 2; W.startPrac('rhino', 1); W.stop(); out.area = out.area && W.g.areaI === 1; W.startPrac('crawl', 2); g = W.g; W.stop(); run(100); out.mobs = g.foes.filter(f => f.prac && f.t === 'crawl').length === 3 && g.foes.every(f => f.max > F.crawl.hp);
                 g.p.hp = 0; run(2); out.end = g.over && dlg().textContent.includes('練習場') && !!btn('もう一度') && !!btn('ほかの敵') && W.data().runs === runs0;
                 btn('もう一度').click(); out.retry = !!W.g && W.g !== g && W.g.prac.t === 'crawl' && W.g.prac.tier === 2; W.stop();
                 W.g.p.hp = 0; run(2); btn('ほかの敵').click(); out.other = !W.g && !dlg().hidden && !!document.querySelector('#dp-dialog .dp-prac-foe');
-                btn('もどる').click(); out.back = dlg().hidden && !document.getElementById('dp-menu').hidden;
+                btn('戻る').click(); out.back = dlg().hidden && !document.getElementById('dp-menu').hidden;
                 W.net = { n: 2, seat: 1, names: ['a', 'b'], ready: {}, left: {}, diff: 1 }; W.renderTeam(W.net); out.team = document.getElementById('dp-pracgo').hidden; W.openPrac(); W.startPrac('hop', 1); out.team = out.team && dlg().hidden && !W.g; W.net = null; W.renderTeam(null); out.team = out.team && !document.getElementById('dp-pracgo').hidden;
                 W.startPrac('hop', 1); W.stop(); W.finish(false, true); out.quit = !W.g && W.data().runs === runs0;
                 W.close(); if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
@@ -1667,20 +1667,24 @@ module.exports = async function browserTest() {
         // 🗡 灯の底 わざを ふやす・🔖 しるし（2026-12-07）: どの強いむしも 5つ いじょう・全部 最後まで うごく・全体攻撃は かならず よけられる・紫は パリィできない・無敵の から・しるし 10こ
         {
             const r = await A(`(() => { try { const W = DeepWorld, D = W.DATA, out = {}, bad = []; const keep = localStorage.getItem('inamu_deep'); W._d = null; W.open(); W.startPrac('mantis', 1); W.stop(); const DT = 1 / 60;
-                const fresh = (marks) => { const g = W.g; g.prac = { t: 'mantis', tier: 1, n: 0, wait: 1e9 }; g.foes = []; g.orbs = []; g.waves = []; g.fx = []; g.texts = []; g.over = false; g.slowT = 0; g.stop = 0; g.t = 100; g.diff = 1; g.areaI = g.stageArea = 0; g.marks = marks || []; Object.assign(g.p, { x: 1200, y: D.GROUND, vx: 0, vy: 0, hp: 99, maxHp: 99, inv: 0, dodgeT: 0, dodgeCD: 0, parryT: 0, sta: 100, face: 1, onGround: true, ward: false, wardAt: 0, rallyAt: 0, rallyT: 0, hasteT: 0, mikiri: 0, echoT: 0, lungeT: 0, hold: false, charge: 0, airJ: 1 }); W.keys = {}; W.press = {}; return g; };
+                const fresh = (marks) => { const g = W.g; g.prac = { t: 'mantis', tier: 1, n: 0, wait: 1e9 }; g.foes = []; g.orbs = []; g.waves = []; g.fx = []; g.texts = []; g.over = false; g.slowT = 0; g.stop = 0; g.t = 100; g.diff = 1; g.areaI = g.stageArea = 0; g.ter = null; g.platSt = null; g.marks = marks || []; Object.assign(g.p, { x: 1200, y: D.GROUND, vx: 0, vy: 0, hp: 99, maxHp: 99, inv: 0, dodgeT: 0, dodgeCD: 0, parryT: 0, sta: 100, face: 1, onGround: true, ward: false, wardAt: 0, rallyAt: 0, rallyT: 0, hasteT: 0, mikiri: 0, echoT: 0, lungeT: 0, hold: false, charge: 0, airJ: 1 }); W.keys = {}; W.press = {}; return g; };
                 const foe = (t, dx, tier) => { const e = W.addFoe(t, W.g.p.x + dx), F = D.FOES[t]; e.tier = tier || 1; e.cd = 99; e.face = dx > 0 ? -1 : 1; if (F.hang) e.y = D.HANG; if (F.hover) e.y = D.HOVER; return e; };
                 const go = (e, m) => { e.mv = { m, i: -1 }; W.nextStep(e); };
                 // 5つ いじょう（体力が まんたん・強さ1 でも）。ぬしは もとからの わざも ある
-                fresh(); const few = []; for (const t of Object.keys(D.MOVES)) { W.g.foes = []; const e = foe(t, 200), s = new Set(); for (const d of [60, 160, 300, 500]) D.MOVES[t].forEach(m => { if (W.canMove(e, m, d)) s.add(m.name); }); const big = D.MOVES[t].filter(m => m.big); if (s.size < (D.FOES[t].boss ? 4 : 5) || !(t === 'poisonspider' || big.length) || big.some(m => s.has(m.name))) few.push(t + s.size); e.hp = e.max * 0.5; if (!big.every(m => W.canMove(e, m, 300))) few.push(t + 'big'); }
+                fresh(); const few = []; for (const t of Object.keys(D.MOVES)) { W.g.foes = []; const e = foe(t, 200), s = new Set(); for (const d of [60, 160, 300, 500]) D.MOVES[t].forEach(m => { if (W.canMove(e, m, d)) s.add(m.name); }); const big = D.MOVES[t].filter(m => m.big); if (s.size < (D.FOES[t].boss ? 4 : 5) || !big.length || (!D.FOES[t].boss && big.some(m => s.has(m.name))) || (D.FOES[t].boss && (big.length < 5 || !big.every(m => s.has(m.name))))) few.push(t + s.size); e.hp = e.max * 0.5; if (!big.every(m => W.canMove(e, m, 300))) few.push(t + 'big'); }
                 out.five = few.length === 0; if (few.length) out.few = few.join();
                 // 全部の わざが 最後まで うごいて 絵も 出る
                 let orb = 0; for (const t of Object.keys(D.MOVES)) for (const m of D.MOVES[t]) { const g = fresh(), e = foe(t, 200, 3); go(e, m); let n = 0; while (e.mv && n < 900) { W.update(DT); e.cd = 99; orb = Math.max(orb, g.orbs.length); if (n % 9 === 0) W.draw(); n++; } if (n >= 900 || e.hide || e.iv > 0 || !isFinite(e.x + g.p.x + g.p.y)) bad.push(t + m.name); }
                 out.run = bad.length === 0; out.orbs = orb <= D.ORB_MAX && orb > 12; if (bad.length) out.bad = bad.slice(0, 5).join();
                 // 🟪 マップ全体: いちばん むずかしくても、正しく うごけば 当たらない
-                const hit = []; for (const t of Object.keys(D.MOVES)) for (const m of D.MOVES[t]) if (m.big) for (let q = 0; q < 3; q++) { const g = fresh(), p = g.p; g.diff = 4; g.areaI = g.stageArea = 2; p.x = 60 + Math.random() * 2280; const e = foe(t, 200, 10); go(e, m); let n = 0;
-                    while (e.mv && n < 900) { const S = m.steps[e.mv.i], N = S.st === 'wind' ? m.steps[e.mv.i + 1] : S.st === 'act' ? S : null; W.keys = {}; if (N && N.zone) { const z = N.zone(e, p);
+                const hit = []; for (const t of Object.keys(D.MOVES)) for (const m of D.MOVES[t]) if (m.big) for (let q = 0; q < 3; q++) { const g = fresh(), p = g.p; g.diff = 4; g.areaI = g.stageArea = 2; p.x = 60 + Math.random() * (D.WORLD_W - 120); const e = foe(t, 200, 10); go(e, m); let n = 0;
+                    while ((e.mv || g.ter) && n < 1500) { const S = e.mv ? m.steps[e.mv.i] : {}, N = S.st === 'wind' ? m.steps[e.mv.i + 1] : S.st === 'act' ? S : null; W.keys = {};
+                        if (g.ter) { const T = g.ter, all = T.segs.length === 1 && T.segs[0][1] - T.segs[0][0] > 1000; if (all) { const L = D.PLATS.filter((q, i) => !W.platDown(i)).concat(T.pl), q = L.map(a => a[0] + a[2] / 2).sort((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x))[0], on = p.onGround && p.y < D.GROUND - 10; if (!on || Math.abs(q - p.x) > 50) { if (Math.abs(q - p.x) > 10) W.keys[q > p.x ? 'right' : 'left'] = true; if (Math.abs(q - p.x) < 50 && T.W - T.w > 0.5) { if (p.onGround) W.press.jump = performance.now(); W.keys.jump = true; } } }
+                            else if (W.terBad(p.x - 14, D.GROUND, true) || W.terBad(p.x + 14, D.GROUND, true)) { let d = 0; for (let s = 4; s < 420 && !d; s += 4) for (const k of [1, -1]) if (!d && p.x + k * s > 20 && p.x + k * s < D.WORLD_W - 20 && !W.terBad(p.x + k * s - 14, D.GROUND, true) && !W.terBad(p.x + k * s + 14, D.GROUND, true)) d = k; W.keys[d > 0 ? 'right' : 'left'] = true; } }
+                        else if (N && m.kind === 'sweep') { const z = N.zone(e, p)[0], c = (z.x1 + z.x2) / 2; if (S.st === 'act' && Math.abs(c - p.x) < 200) { if (p.onGround && p.y >= D.GROUND) W.press.jump = performance.now(); W.keys.jump = true; } }
+                        else if (N && N.zone) { const z = N.zone(e, p);
                         if (m.kind === 'layers') { if (z[0].y2 < D.GROUND) { if (p.y < D.GROUND - 10) W.keys.down = true; } else if (S.st === 'act' || e.stT < 0.16) { if (p.onGround) W.press.jump = performance.now(); W.keys.jump = true; } }
-                        else { const safe = x => !z.some(a => W.zoneHit(a, { x, y: p.y })); if (!safe(p.x) || !safe(p.x - 8) || !safe(p.x + 8)) { let d = 0; for (let s = 4; s < 420 && !d; s += 4) for (const k of [1, -1]) if (!d && p.x + k * s > 20 && p.x + k * s < 2380 && safe(p.x + k * s) && safe(p.x + k * (s + 8))) d = k; W.keys[d > 0 ? 'right' : 'left'] = true; } } }
+                        else { const safe = x => !z.some(a => W.zoneHit(a, { x, y: p.y })); if (!safe(p.x) || !safe(p.x - 8) || !safe(p.x + 8)) { let d = 0; for (let s = 4; s < 420 && !d; s += 4) for (const k of [1, -1]) if (!d && p.x + k * s > 20 && p.x + k * s < D.WORLD_W - 20 && safe(p.x + k * s) && safe(p.x + k * (s + 8))) d = k; W.keys[d > 0 ? 'right' : 'left'] = true; } } }
                         e.cd = 99; W.update(DT); n++; } if (p.hp < 99) hit.push(t + m.name); }
                 out.avoid = hit.length === 0; if (hit.length) out.hit = hit.join();
                 // 🟪 紫は パリィ できない・ざこにも 当たる・つかれて 何度も 出さない
@@ -1713,6 +1717,30 @@ module.exports = async function browserTest() {
             ok(o.avoid && o.np && o.canPar && o.gap, '灯の底 🟪 マップ全体の 攻撃: かならず よけられる・パリィできない・ざこにも 当たる・つづけて 出さない ' + r);
             ok(o.iv && o.ivBreak, '灯の底 🛡 無敵の からは はね返した 弾・影返しで われる ' + r);
             ok(o.marks && o.gain && o.max && o.swap && o.prac, '灯の底 🔖 しるし: 10この 効きめ・たおすと もらう・3つまで・練習場で ためせる ' + r);
+        }
+        // 💨 灯の底（2026-12-07 その2）: 見切り・影返しのスローは同じ長さ・どこからでも見切りと影返し・パリィでとてもゆっくり・マップは 1600・🌋 地形（溶岩・奈落・浮き島）
+        {
+            const r = await A(`(() => { try { const W = DeepWorld, D = W.DATA, out = {}; const keep = localStorage.getItem('inamu_deep'); W._d = null; W.open(); W.startPrac('mantis', 1); W.stop(); const DT = 1 / 60, G = D.GROUND;
+                const fresh = () => { const g = W.g; g.prac = { t: 'mantis', tier: 1, n: 0, wait: 1e9 }; g.foes = []; g.orbs = []; g.waves = []; g.slowT = 0; g.stop = 0; g.t += 50; g.ter = null; g.platSt = null; g.marks = []; Object.assign(g.p, { x: 200, y: G, vx: 0, vy: 0, hp: 20, maxHp: 20, inv: 0, dodgeT: 0, dodgeCD: 0, parryT: 0, parryCD: 0, sta: 100, face: 1, onGround: true, mikiri: 0, mikiriSrc: null, mikiriShown: false, lungeT: 0, hold: false, atkBuf: 0, atkCD: 0, atkT: 0, airJ: 1 }); W.keys = {}; W.press = {}; return g; };
+                out.map = D.WORLD_W === 1600 && D.PLATS.every(q => q[0] >= 0 && q[0] + q[2] <= D.WORLD_W);
+                // 遠くの敵が攻撃を出した瞬間に回避 → 見切り。早すぎ・攻撃していないときは ならない
+                const far = (t, wait) => { const g = fresh(), e = W.addFoe(t, 1500); e.cd = 99; e.face = -1; e.y = D.FOES[t].hover ? D.HOVER : e.y; const m = D.MOVES[t][0]; e.mv = { m, i: -1 }; W.nextStep(e); let n = 0; while (e.st === 'wind' && e.stT > wait && n++ < 200) W.update(DT); W.press.dodge = performance.now(); for (let i = 0; i < 12; i++) W.update(DT); return [g, e]; };
+                { const [g, e] = far('mantis', 0.05); out.far = g.p.mikiri > 0 && g.p.mikiriSrc === e && g.p.hp === 20 && g.slowT === D.SLOW.t && g.slowK === D.SLOW.k; e.mv = null; e.st = 'walk'; e.hp = e.max = 9999; g.slowT = 0; g.p.dodgeT = 0; g.p.atkBuf = 0.2; g.p.atkCD = 0; W.updatePlayer(DT); const d = 9999 - e.hp; out.farCtr = Math.abs(g.p.x - e.x) < 90 && d >= 85 && d < 115 && g.slowT === D.SLOW.t && g.slowK === D.SLOW.k; }
+                { const [g] = far('mantis', 0.3); out.early = !(g.p.mikiri > 0); const g2 = fresh(); W.addFoe('mantis', 1500).cd = 99; W.press.dodge = performance.now(); for (let i = 0; i < 12; i++) W.update(DT); out.idle = !(g2.p.mikiri > 0); }
+                // 🛡 パリィは みじかく とても ゆっくり・🗡 強さ
+                { const g = fresh(), e = W.addFoe('mantis', 240); g.p.parryT = 0.2; W.incoming(e, 1); out.parry = g.slowT === D.PARRY_SLOW.t && g.slowK === D.PARRY_SLOW.k && D.PARRY_SLOW.k < D.SLOW.k && D.PARRY_SLOW.t < D.SLOW.t && D.SLOW.k < 0.2; out.atk = D.ATK > 12 && D.ATK * D.CTR_K < 12 * 1.6; }
+                // 🌋 溶岩の床・🏝 浮き島: 予告のあいだは いたくない → 乗ると灯 −1 で はね上がる → 足場の上は安全 → もとにもどる
+                const ter = (t, name) => { const g = fresh(), e = W.addFoe(t, 1200), m = D.MOVES[t].find(q => q.name === name); e.cd = 99; e.mv = { m, i: -1 }; W.nextStep(e); return [g, e]; };
+                { const [g, e] = ter('boss1', '溶岩の床'), s = g.ter.segs.find(q => q[1] - q[0] > 150), p = g.p; p.x = (s[0] + s[1]) / 2; let n = 0; while (g.ter.w > 0 && n++ < 200) { p.inv = 0; W.update(DT); p.x = (s[0] + s[1]) / 2; } const h = p.hp; e.mv = null; e.st = 'walk'; e.cd = 99; W.draw(); for (let i = 0; i < 4; i++) { W.update(DT); e.cd = 99; } out.lava = h === 20 && p.hp === 19 && p.vy < -300 && !!g.ter && g.ter.segs.length >= 4; p.inv = 0; p.x = s[1] + 60; p.y = G; p.vy = 0; for (let i = 0; i < 30; i++) { W.update(DT); e.cd = 99; } out.safe = p.hp === 19; for (let i = 0; i < 600; i++) { p.inv = 1; W.update(DT); e.cd = 99; e.st = 'walk'; e.mv = null; } out.back = !g.ter; }
+                { const [g, e] = ter('boss2', '浮き島'), p = g.p; for (let i = 0; i < 40; i++) W.update(DT); out.isle = g.ter.pl.length === 6 && D.PLATS.every((q, i) => W.platDown(i)) && W.terPl().length === 6; W.draw(); const q = g.ter.pl[2]; p.x = q[0] + q[2] / 2; p.y = q[1] - 20; p.vy = 0; let n = 0; while (g.ter && n++ < 700) { p.inv = 0; g.orbs = []; W.update(DT); e.cd = 99; if (e.st === 'walk') e.mv = null; if (g.ter) out.on = p.y === q[1]; } out.isle = out.isle && out.on && p.hp === 20 && n < 700; for (let i = 0; i < 30; i++) { W.update(DT); e.cd = 99; } out.ret = !W.platDown(0); }
+                { const [g, e] = ter('boss2', '浮き島'); for (let i = 0; i < 20; i++) W.update(DT); e.stun = 1; e.st = 'stun'; e.mv = null; for (let i = 0; i < 60; i++) W.update(DT); out.cancel = !g.ter && !W.platDown(0); }
+                // 👥 みんなで: 地形も送る
+                { const [g] = ter('boss1', '溶岩の海'); W._last = new Map(); const s = JSON.parse(JSON.stringify(W.snap())), q = { foes: [], orbs: [], waves: [], dead: [], t: 0, rev: 1e9 }; W.g = q; W.applySnap(s); out.sync = !!q.ter && q.ter.pl.length === g.ter.pl.length && q.ter.segs.length === 1 && q.ter.k === 0; W.g = g; g.ter = null; W.g = q; W.applySnap({ f: [], g: { tr: 0 } }); out.sync = out.sync && !q.ter; W.g = g; }
+                W.finish(false, true); W.close(); if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            const o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.map && o.far && o.farCtr && o.early && o.idle && o.parry && o.atk, '灯の底 💨 どこからでも見切り → 影返し（どちらも同じスロー）・パリィでとてもゆっくり・攻撃力・マップの幅 ' + r);
+            ok(o.lava && o.safe && o.back && o.isle && o.ret && o.cancel && o.sync, '灯の底 🌋 地形変化: 溶岩の床・浮き島・ひるませると止まる・みんなにも送る ' + r);
         }
         // 🕯 灯の底（2026-12-05 その9）: さすは はなしたときに出る（溜めのとき先に出ない）・スペース / クリックで さす・二段ジャンプ・小さく速く
         {
@@ -1782,7 +1810,7 @@ module.exports = async function browserTest() {
                 p.x = 700; p.inv = 0; p.dodgeT = 0.1; p.mikiriShown = false; p.mikiri = 0; g.slowT = 0; go(D.MOVES.mantis[0], 1); hp0 = p.hp; W.duel(e, 0.016, D.FOES.mantis);
                 out.perfect = p.hp === hp0 && g.slowT > 0 && p.mikiriSrc === e && p.mikiri > 0;
                 p.dodgeT = 0; p.atkCD = 0; p.lungeT = 0; p.atkBuf = 0.2; W.keys = {}; const ehp = e.hp; W.updatePlayer(0.016);
-                out.counter = (p.x - e.x) * e.face < 0 && ehp - e.hp >= 100 && e.stun > 0 && !e.mv && g.counters === 1 && p.ctrT > 0 && g.fx.some(f => f.k === 'streak');
+                out.counter = (p.x - e.x) * e.face < 0 && ehp - e.hp >= 85 && ehp - e.hp < 115 && e.stun > 0 && !e.mv && g.counters === 1 && p.ctrT > 0 && g.fx.some(f => f.k === 'streak');
                 p.atkBuf = 0.2; p.atkCD = 0; p.mikiri = 0; W.updatePlayer(0.016); out.noCounter = g.counters === 1 && p.atkT > 0;
                 // たおすと 宝箱・ゆっくり・次まで少し休む
                 e.hp = 1; e.stun = 0; W.strike(e, 50); out.kill = e.dead && g.eliteKills === 1 && g.slowT > 0 && g.duelRest === D.DUEL_REST && D.DUEL_REST >= 8 && g.fx.some(f => f.k === 'shard');
@@ -1831,7 +1859,7 @@ module.exports = async function browserTest() {
                 W.startTutorial(); for (let i = 0; i < 9; i++) W.tutNext(); const tut = document.getElementById('dp-tut'), m = W.g.foes.find(f => f.t === 'mantis');
                 out.tut = W.g.tut.i === 9 && !!m && tut.textContent.includes('影返し') && tut.textContent.includes('/ 13');
                 const q = W.g.p; q.mikiri = 1; q.mikiriSrc = m; q.atkBuf = 0.2; q.atkCD = 0; q.dodgeT = 0; W.keys = {}; W.updatePlayer(0.016); W.tutUpdate(0.016); out.tutDone = W.g.tut.ok > 0 && !m.dead;
-                out.howto = (W.openHowto(), document.querySelector('.dp-howto').textContent.indexOf('影返し') < document.querySelector('.dp-howto').textContent.indexOf('さす')); W.el.dialog.hidden = true;
+                out.howto = (W.openHowto(), document.querySelector('.dp-howto').textContent.indexOf('影返し') < document.querySelector('.dp-howto').textContent.indexOf('溜め突き')); W.el.dialog.hidden = true;
                 W.stop(); W.g.over = true; W.close();
                 if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
@@ -1954,7 +1982,7 @@ module.exports = async function browserTest() {
                 // 体に ふれても いたくない
                 const c1 = W.addFoe('crawl', p.x); g.foes = [c1]; p.inv = 0; const hp0 = p.hp; for (let i = 0; i < 30; i++) { c1.x = p.x; c1.cd = 9; c1.st = 'walk'; W.updateFoes(0.016); } out.noTouch = p.hp === hp0;
                 // 足場の上にいて、下に 地面のむし → 足場が ゆれて 落ちる → 乗れない → しばらくで もどる
-                const [px, py, pw] = D.PLATS[1]; p.x = px + pw / 2; p.y = py; p.vy = 0; p.onGround = true; g.platSt = null;
+                const [px, py, pw] = D.PLATS[1]; p.x = px + pw / 2; p.y = py; p.vy = 0; p.onGround = true; g.platSt = null; g.ter = null;
                 const c2 = W.addFoe('crawl', p.x); g.foes = [c2]; let t = 0; while (!W.platDown(1) && t < 40) { c2.x = p.x; c2.y = D.GROUND; c2.cd = 9; p.y = py; p.onGround = true; W.updatePlats(0.05); t++; }
                 out.drop = W.platDown(1) && t * 0.05 >= D.PLAT_HP - 0.06 && t * 0.05 < D.PLAT_HP + 0.2;
                 g.foes = []; p.y = py - 4; p.vy = 0; p.onGround = false; for (let i = 0; i < 20; i++) W.updatePlayer(0.016); out.fall = p.y > py + 10;

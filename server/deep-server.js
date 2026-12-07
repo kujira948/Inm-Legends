@@ -25,14 +25,14 @@ const crypto = require('crypto');
 const rooms = new Map();
 const send = (ws, o) => { if (ws && ws.readyState === WebSocket.OPEN) { try { ws.send(JSON.stringify(o)); } catch (e) {} } };
 const roomOf = ws => ws.dpRoom ? rooms.get(ws.dpRoom) : null;
-const DIFF_JP = ['やさしい', 'ふつう', 'むずかしい', 'とても むずかしい', '地獄'];
+const DIFF_JP = ['やさしい', 'ふつう', '難しい', 'とても難しい', '地獄'];
 const TYPES = ['dp_me', 'dp_snap', 'dp_hit', 'dp_ev', 'dp_end', 'dp_leave', 'dp_raise', 'dp_ready', 'dp_go', 'dp_bot', 'dp_rejoin'];
 
 function validate(st) {
     const n = [2, 3, 4].includes(+st.n) ? +st.n : 2;
     const diff = Math.max(0, Math.min(4, Math.floor(+st.diff)));
     const d = Number.isFinite(diff) ? diff : 1;
-    return { settings: { n, diff: d }, max: n, min: 1, desc: `灯の底 ${n}人まで・${DIFF_JP[d]}・空いた席は CPU` };
+    return { settings: { n, diff: d }, max: n, min: 1, desc: `灯の底 ${n}人まで・${DIFF_JP[d]}・空席はCPU` };
 }
 
 function start(people, settings) {
@@ -101,7 +101,7 @@ function leave(ws) {
     if (!room.players.some(p => p && p.dpRoom === room.id)) rooms.delete(room.id);
 }
 function onClose(ws) { leave(ws); }
-function activity(ws) { const r = roomOf(ws); return r && !r.over ? '灯の底（みんなで）' : null; }
+function activity(ws) { const r = roomOf(ws); return r && !r.over ? '灯の底・みんなで' : null; }
 function isInRoom(ws) { const r = roomOf(ws); return !!(r && !r.over); }
 
 module.exports = { handle, onClose, activity, isInRoom, leave, validate, start, _rooms: rooms };

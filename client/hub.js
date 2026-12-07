@@ -125,12 +125,12 @@
             records: () => window.Colony && Colony.homeRecords ? Colony.homeRecords() : []
         },
         deep: {
-            icon: '🕯', name: '灯の底', sub: '暗い地下の国を細い剣で進む。パリィ・回避・ふいうちの うでだけで たたかう', color: '#8fb4ff',
+            icon: '🕯', name: '灯の底', sub: '暗い地下の国を細い剣で進む。パリィ・回避・不意打ちを使いこなして戦う', color: '#8fb4ff',
             buttons: [['▶ 出発する', 'btn-gold', () => { if (window.DeepWorld) DeepWorld.open(); }], // 2026-12-06 すぐ始めず、むずかしさと 灯もりを 選ぶ画面へ
                 ['📘 チュートリアル', 'btn-green', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.startTutorial(); } }],
-                ['📖 たたかい方', 'btn-blue', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openHowto(); } }],
+                ['📖 戦い方', 'btn-blue', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openHowto(); } }],
                 ['👥 みんなで', 'btn-blue', () => window.RoomsUI && RoomsUI.openFor('deep')]],
-            howto: '← → で動く。スペースで とぶ。K か クリックで さす。E か 右クリックで パリィ。Shift で 回避。強いむしと ぬしが 1体ずつ じゅんばんに出てきて、だんだん 強くなる。わざを ぎりぎりで よけて すぐ さすと 影返し。むずかしさは 5つから 選べる。さいごの 底の主を たおすと 夜明け。スマホは 画面のボタンで、横向きが おすすめ。',
+            howto: '← → で移動、スペースでジャンプ、Kかクリックで攻撃、Eか右クリックでパリィ、Shiftで回避。強敵とぬしが1体ずつ順番に現れ、だんだん強くなる。敵が攻撃を出した瞬間に回避して、すぐ攻撃すると影返し。難しさは5段階。最後の底の主を倒すと夜明け。スマホは横向きがおすすめ。',
             records: () => window.DeepWorld ? DeepWorld.homeRecords() : []
         },
         block: {
@@ -320,7 +320,7 @@
         { id: 'mahjong', name: '麻雀', opts: [['n', [[4, '👥4'], [3, '👥3'], [2, '👥2']]], ['length', [['east', '東風'], ['south', '半荘']]]] },
         { id: 'reversi', name: 'リバーシ', opts: [] },
         { id: 'block', name: 'ブロック', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
-        { id: 'deep', name: '灯の底', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]], ['diff', [[1, 'ふつう'], [0, 'やさしい'], [2, 'むずかしい'], [3, 'とても むずかしい'], [4, '地獄']]]] },
+        { id: 'deep', name: '灯の底', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]], ['diff', [[1, 'ふつう'], [0, 'やさしい'], [2, '難しい'], [3, 'とても難しい'], [4, '地獄']]]] },
         { id: 'king', name: 'キング', opts: [['mode', [['coop', '🤝 協力'], ['vs', '⚔ 対戦']]], ['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]], ['map', [[0, '草原の道★1'], [1, '月夜のうずまき★2'], [2, '川ぞいの村★3'], [3, '砂漠のジグザグ★4'], [4, '雪山の近道★5']]]] }
     ];
     const RoomsUI = {

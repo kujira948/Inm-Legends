@@ -13,8 +13,8 @@
 (function () {
     'use strict';
     const SAVE = 'inamu_deep';
-    const GROUND = 440, WORLD_W = 2400, GRAV = 1900, RUN_SEC = 600, BOSS1_AT = 300;
-    const PLATS = [[300, 335, 170], [700, 315, 150], [1050, 345, 200], [1400, 310, 160], [1750, 335, 180], [2100, 315, 150]]; // [x, y, 幅]（地面から 95〜130・ジャンプは 136 まで）
+    const GROUND = 440, WORLD_W = 1600, GRAV = 1900, RUN_SEC = 600, BOSS1_AT = 300;
+    const PLATS = [[170, 335, 170], [560, 315, 150], [900, 345, 180], [1240, 310, 160]]; // [x, y, 幅]（地面から 95〜130・ジャンプは 136 まで）
     let MUTE = 0; // 🤖 CPU の 動きでは 音を 出さない
     const sfx = (k, o) => { if (MUTE) return; try { if (window.SoundManager) SoundManager.sfx('dp', k, o || { gap: 40 }); } catch (e) {} };
     const rnd = (a, b) => a + Math.random() * (b - a);
@@ -30,34 +30,34 @@
 
     // ---------------- 力（2026-12-05: 宝箱を なくしたので、ふつうは ふえない。テストや これからのために のこす） ----------------
     const PASSIVES = {
-        might: { icon: '💪', name: '力の石', desc: 'さす力 +15%' },
-        vigor: { icon: '🕯', name: '灯の器', desc: '灯の最大 +1・1つ回復' },
-        reach: { icon: '📏', name: '長い剣', desc: 'さすの とどく +12%' },
+        might: { icon: '💪', name: '力の石', desc: '攻撃力 +15%' },
+        vigor: { icon: '🕯', name: '灯の器', desc: '灯の最大数 +1・1つ回復' },
+        reach: { icon: '📏', name: '長い剣', desc: '剣の届く距離 +12%' },
         swift: { icon: '🪶', name: '風の羽', desc: '走る速さ +8%' },
-        oilup: { icon: '🫙', name: '油の芯', desc: '灯の油のたまり +15%' },
-        parry: { icon: '🛡', name: '受け流しの心得', desc: 'パリィの受けつけ +0.04秒・ひるみが長く' },
+        oilup: { icon: '🫙', name: '油の芯', desc: '灯の油がたまる量 +15%' },
+        parry: { icon: '🛡', name: '受け流しの心得', desc: 'パリィの受付 +0.04秒・ひるむ時間が長くなる' },
         guard: { icon: '🪨', name: '盾の心得', desc: 'パリィの待ち時間 −15%' },
-        shadow: { icon: '🌑', name: '影の心得', desc: 'ふいうち ×+0.6' },
+        shadow: { icon: '🌑', name: '影の心得', desc: '不意打ちの倍率 +0.6' },
         step: { icon: '💨', name: '風の足', desc: '回避の待ち時間 −12%' },
-        haste: { icon: '⏩', name: '速い手', desc: 'さすの待ち時間 −10%' }
+        haste: { icon: '⏩', name: '速い手', desc: '攻撃の待ち時間 −10%' }
     };
     // 👤 灯もり（ひらくと選べる）
     const CHARS = {
         akari: { name: '灯もり', icon: '🕯', desc: 'ふつう', hp: 0, spd: 1, back: 0, parry: 0, cloak: '#26324f', trim: '#8aa2c8', lamp: '#ffcf6b' },
-        kage: { name: '影ぬい', icon: '🌑', desc: '速い・ふいうち ×4・灯 −1', hp: -1, spd: 1.15, back: 1, parry: 0, cloak: '#2b2140', trim: '#b48cff', lamp: '#c9a4ff' },
-        tate: { name: '盾もち', icon: '🛡', desc: 'パリィしやすい・灯 +1・少しおそい', hp: 1, spd: 0.92, back: 0, parry: 0.08, cloak: '#3b3023', trim: '#ffd98a', lamp: '#ffb070' },
+        kage: { name: '影ぬい', icon: '🌑', desc: '速い・不意打ち ×4・灯 −1', hp: -1, spd: 1.15, back: 1, parry: 0, cloak: '#2b2140', trim: '#b48cff', lamp: '#c9a4ff' },
+        tate: { name: '盾もち', icon: '🛡', desc: 'パリィしやすい・灯 +1・少し遅い', hp: 1, spd: 0.92, back: 0, parry: 0.08, cloak: '#3b3023', trim: '#ffd98a', lamp: '#ffb070' },
         // 2026-12-06「役職をもう少し追加して」: reach 剣の長さ ×・sta 回避の スタミナ ×・heal いやす 時間 ×・raise おこす 時間 ×
-        yari: { name: '槍もち', icon: '🔱', desc: '剣が とどく・少しおそい', hp: 0, spd: 0.94, back: 0, parry: 0, reach: 1.35, cloak: '#24382f', trim: '#8fd6a8', lamp: '#c8f0a8' },
-        kaze: { name: '風きり', icon: '🍃', desc: '回避の スタミナが 少ない・灯 −1', hp: -1, spd: 1.08, back: 0, parry: 0, sta: 0.6, cloak: '#1f3340', trim: '#8fd8ff', lamp: '#bfe8ff' },
-        iya: { name: '癒し手', icon: '🌿', desc: 'いやすのも おこすのも はやい', hp: 0, spd: 1, back: 0, parry: 0, heal: 0.55, raise: 0.5, cloak: '#3a2a33', trim: '#ffb3c8', lamp: '#ffd0dc' }
+        yari: { name: '槍もち', icon: '🔱', desc: '剣が遠くまで届く・少し遅い', hp: 0, spd: 0.94, back: 0, parry: 0, reach: 1.35, cloak: '#24382f', trim: '#8fd6a8', lamp: '#c8f0a8' },
+        kaze: { name: '風きり', icon: '🍃', desc: '回避に使うスタミナが少ない・灯 −1', hp: -1, spd: 1.08, back: 0, parry: 0, sta: 0.6, cloak: '#1f3340', trim: '#8fd8ff', lamp: '#bfe8ff' },
+        iya: { name: '癒し手', icon: '🌿', desc: '回復も仲間を起こすのも早い', hp: 0, spd: 1, back: 0, parry: 0, heal: 0.55, raise: 0.5, cloak: '#3a2a33', trim: '#ffb3c8', lamp: '#ffd0dc' }
     };
     // ⚖ むずかしさ（2026-12-05: 「難易度を複数用意して」「ひらくを無くして プレイスキルで戦う」→ 深さと ひらくを やめて、はじめから 5つ 選べる）
     //   hp: むしの体力 ×・wind: かまえの長さ ×・cd: わざの あいだ ×・life: 灯 +
     const DIFFS = [
         { name: 'やさしい', hp: 0.6, wind: 1.3, cd: 1.4, life: 2 },
         { name: 'ふつう', hp: 1, wind: 1, cd: 1, life: 0 },
-        { name: 'むずかしい', hp: 1.4, wind: 0.85, cd: 0.8, life: 0 },
-        { name: 'とても むずかしい', hp: 1.9, wind: 0.74, cd: 0.65, life: -1 },
+        { name: '難しい', hp: 1.4, wind: 0.85, cd: 0.8, life: 0 },
+        { name: 'とても難しい', hp: 1.9, wind: 0.74, cd: 0.65, life: -1 },
         { name: '地獄', hp: 2.6, wind: 0.64, cd: 0.5, life: -2 }
     ];
     const KS = 0.8; // 灯もりの大きさ（2026-12-05 背を小さく）
@@ -66,6 +66,8 @@
     const SMALL_FX = new Set(['dot', 'ink', 'shard', 'spark', 'rise', 'ghost']); // 🖥 画質 中・低で へらす 小さな粒
     const REJOIN_KEY = 'inamu_dp_rejoin'; // ↩ 切れたあと もどるため（部屋・席・key）
     const RAISE_SEC = 2, RAISE_R = 70, MATE_EV = ['nPar', 'nMik', 'nHurt', 'nCtr', 'nHeal', 'nAtk', 'nRaise']; // 👥 たおれた なかまの そばで 🫙 を 長おしすると おこせる（2026-12-06）
+    const ATK = 14, CTR_K = 1.17, SLOW = { t: 0.75, k: 0.12 }, PARRY_SLOW = { t: 0.3, k: 0.05 }; // 🗡 さす強さ（前は 12）・影返しの倍率（前は 1.6）・見切りと影返しのスロー・パリィのスロー（本当の秒, 速さ）
+    const ATK_ST = new Set(['act', 'quake', 'sweep', 'charge', 'nova', 'slash', 'jump']); // 💨 この形になった瞬間に回避すると、どこからでも見切り
     const BOSS_AOE = 240, BOSS_NOVA = 200, DODGE_SEC = 0.2, MIKIRI_WIN = 0.12; // 💨 回避の長さ・見切りは 回避の はじめ〜まんなか MIKIRI_WIN 秒だけ。回避を はじめた所に いても 当たっていた わざだけ（わざへ つっこんだだけは だめ）
     const STA_H = 18; // 🟢 スタミナの バーの 高さ（HUD）
     const MOB_MAX = 4, SUMMON_MAX = 5; // 🐛 ざこの 上限（2026-12-06）: 自然に出る ざこ・ぬしが よぶ ざこ（べつべつに 数える）
@@ -114,7 +116,7 @@
     const pathZ = (x0, face, len, h) => ({ k: 'rect', x1: clamp(face > 0 ? x0 : x0 - len, 0, WORLD_W), x2: clamp(face > 0 ? x0 + len : x0, 0, WORLD_W), y1: GROUND - h, y2: GROUND });
     const CLIMB = { name: 'のぼる', steps: [{ st: 'move', d: 0.8, pose: 'climb', tick: (W, e, p, dt) => { e.vx = 0; e.y += (HANG - e.y) * Math.min(1, dt * 4.5); } }] };
     const HOVER = GROUND - 165; // はりばちが うかぶ高さ
-    const RISE = { name: 'もどる', steps: [{ st: 'move', d: 0.6, pose: 'walk', tick: (W, e, p, dt) => { e.vx *= 0.9; e.y += (HOVER - e.y) * Math.min(1, dt * 5); } }] };
+    const RISE = { name: '戻る', steps: [{ st: 'move', d: 0.6, pose: 'walk', tick: (W, e, p, dt) => { e.vx *= 0.9; e.y += (HOVER - e.y) * Math.min(1, dt * 5); } }] };
     const jabZ = e => ({ k: 'rect', x1: e.face > 0 ? e.x - 6 : e.x - e.r - 80, x2: e.face > 0 ? e.x + e.r + 80 : e.x + 6, y1: e.y - e.r * 2.2, y2: GROUND });
     const aimDive = (e, p) => { e.x0 = e.x; e.y0 = e.y - e.r; const tx = p.x, ty = p.y - 16; e.dang = Math.atan2(ty - e.y0, tx - e.x0); e.dlen = Math.hypot(tx - e.x0, ty - e.y0) + 70; };
     // 強くなるたびに 名前の前に つく（2026-12-05: 「どんどん強く・同じのが出てきて面白くない」）
@@ -256,7 +258,7 @@
             { st: 'wind', d: 0.5, pose: 'aimweb', tick: (W, e, p) => { e.aim = Math.atan2(p.y - 18 - (e.y - e.r), p.x - e.x); e.vx *= 0.9; } },
             { st: 'act', d: 0.12, pose: 'shoot', init: (W, e) => { for (let i = -2; i <= 2; i++) { const a = e.aim + i * 0.24; W.g.orbs.push({ x: e.x, y: e.y - e.r, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, r: 7, foe: true, life: 4, src: e }); } sfx('shoot'); }, aim: e => [-2, -1, 0, 1, 2].map(i => ({ k: 'ray', x: e.x, y: e.y - e.r, ang: e.aim + i * 0.24, len: 600 })) },
             { st: 'rec', d: 0.45, pose: 'hang' }] },
-        { name: '子ぐもの むれ', w: 1, cond: W => W.g.foes.filter(f => !f.dead && !FOES[f.t].duel && !FOES[f.t].boss).length < 4, steps: [
+        { name: '子ぐもの群れ', w: 1, cond: W => W.g.foes.filter(f => !f.dead && !FOES[f.t].duel && !FOES[f.t].boss).length < 4, steps: [
             { st: 'wind', d: 0.55, pose: 'brood' },
             { st: 'act', d: 0.12, pose: 'brood', init: (W, e) => { for (const dx of [-70, 0, 70]) { const m = W.summon('crawl', clamp(e.x + dx, 30, WORLD_W - 30)); if (m) m.y = e.y; } sfx('wind'); } },
             { st: 'rec', d: 0.5, pose: 'hang' }] }];
@@ -284,7 +286,7 @@
     //   ・big: 体力が 7わりより へってから・14秒に 1回・名前が 出る。all: ざこにも 当たる（無差別）。pull: 灯もりを 引きよせる 速さ
     //   ・e.iv: 無敵の のこり秒。パリィ・はね返した 弾・影返し で われて 大きな すき（breakIv）
     //   ・弾の nb: 弾幕（赤い帯を みじかく）・hm: 追う 秒・gv: 落ちる 強さ・bn: はねる 回数
-    const BOSS_MV = 0.65, ORB_MAX = 80, BIG_GAP = 14, BIG_HP = 0.7, IV_STUN = 1.8; // BOSS_MV: ぬしが ふえた わざを えらぶ 割合
+    const BOSS_MV = 0.7, ORB_MAX = 80, BIG_GAP = 14, BOSS_GAP = 10, BIG_HP = 0.7, IV_STUN = 1.8; // BOSS_MV: ぬしが ふえた わざを えらぶ 割合
     const sdr = (e, i) => { const v = Math.sin((e.sd || 0) * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
     const seed = (W, e) => { e.sd = Math.floor(Math.random() * 1000); };
     const midY = e => FOES[e.t].boss === 2 ? e.y : e.y - e.r;
@@ -383,34 +385,52 @@
         delay: (P, name) => ({ name, w: 2, max: 240, steps: [
             { st: 'wind', d: 0.6, pose: P.up, track: 1, init: (W, e) => { e.stT = e.stD = e.stD * rnd(0.75, 1.9); }, tick: still },
             { st: 'act', d: 0.16, pose: 'slash2', vx: 420, dmg: 1, arc: 2, zone: e => [frontZ(e, -12, e.r + 150, 88)] },
-            { st: 'rec', d: 0.85, pose: P.rec }] })
+            { st: 'rec', d: 0.85, pose: P.rec }] }),
+        // 🌊 マップ全体: 高い波が端から端まで走る（とびこえる・足場・回避ですりぬける）。n 回・左右交互
+        sweep: (P, name, n) => { const z = q => e => { const dir = (e.ed || 1) * (q % 2 ? -1 : 1), k = e.st === 'act' ? clamp(1 - e.stT / (e.stD || 1), 0, 1) : 0, x = dir > 0 ? -240 + k * (WORLD_W + 280) : WORLD_W + 240 - k * (WORLD_W + 280); return [{ k: 'rect', x1: x - 32, x2: x + 32, y1: GROUND - 78, y2: GROUND }]; }; return { name, w: 3, big: 1, steps: [...Array(n).keys()].flatMap(q => [
+            { st: 'wind', d: q ? 0.8 : 1.2, pose: P.up, tick: still, init: (W, e, p) => { if (!q) e.ed = p.x < WORLD_W / 2 ? -1 : 1; } },
+            { st: 'act', d: 2.4, pose: P.hit, dmg: 1, np: 1, all: 1, zone: z(q), aim: e => { const dir = (e.ed || 1) * (q % 2 ? -1 : 1); return [{ k: 'rect', x1: 0, x2: WORLD_W, y1: GROUND - 12, y2: GROUND }, { k: 'rect', x1: dir > 0 ? 0 : WORLD_W - 46, x2: dir > 0 ? 46 : WORLD_W, y1: GROUND - 78, y2: GROUND }]; }, init: W => { W.g.shake = Math.max(W.g.shake, 12); sfx('boom'); }, tick: (W, e) => { e.vx = 0; const a = z(q)(e)[0]; if (Math.random() < 0.6) W.puff((a.x1 + a.x2) / 2, GROUND - rnd(4, 70), 1, '#8d7f9a'); } }]).concat({ st: 'rec', d: 1.0, pose: P.rec }) }; },
+        // ☄ マップ全体: 星や岩が間をあけて落ちる（n 回・前の間に次が落ちる）
+        meteor: (P, name, n) => { const G = 210, z = q => e => { const out = [], o = Math.floor(sdr(e, 2) * G) + (q % 2 ? G / 2 : 0); for (let i = -1; i * G + o < WORLD_W + 60; i++) out.push({ k: 'circ', x: i * G + o + (sdr(e, i + 40 + q * 17) - 0.5) * 28, y: GROUND - 28, r: 60 }); return out; }; return { name, w: 3, big: 1, steps: [...Array(n).keys()].flatMap(q => [
+            { st: 'wind', d: q ? 0.75 : 1.1, pose: P.cast, tick: still, init: q ? null : seed },
+            { st: 'act', d: 0.18, pose: P.hit, dmg: 1, np: 1, all: 1, tick: still, zone: z(q), init: (W, e) => { const L = z(q)(e); for (const a of L) W.g.fx.push({ k: 'streak', x: a.x - 70, y: GROUND - 400, x2: a.x, y2: GROUND - 14, life: 0.28, max: 0.28 }); boomFx(W, e, L); } }]).concat({ st: 'rec', d: 1.0, pose: P.rec }) }; },
+        // 🌋 地形: 床のところどころが変わる（k 0 溶岩 / 1 奈落）。乗ると灯 −1 で、はね上がる
+        floor: (P, name, k, sec) => ({ name, w: 3, big: 1, steps: [
+            { st: 'wind', d: 1.4, pose: P.up, tick: still, init: (W, e) => { seed(W, e); const G = 340, o = Math.floor(sdr(e, 5) * G) - G, segs = []; for (let x = o; x < WORLD_W; x += G) if (x + 200 > 0) segs.push([Math.max(0, x), Math.min(WORLD_W, x + 200)]); W.setTer(e, k, segs, [], sec); } },
+            { st: 'act', d: 0.2, pose: P.hit, tick: still, init: W => { W.g.shake = Math.max(W.g.shake, 12); sfx('boom'); } },
+            { st: 'rec', d: 0.8, pose: P.rec }] }),
+        // 🏝 地形: 床が全部変わり、足場がせり上がる。isle: もとの足場も落ちて、別の並びになる
+        sea: (P, name, k, sec, isle) => ({ name, w: 3, big: 1, steps: [
+            { st: 'wind', d: 2.4, pose: P.up, tick: still, init: (W, e) => { seed(W, e); const pl = []; if (isle) for (let i = 0; i < 6; i++) pl.push([25 + i * 270 + Math.round(sdr(e, i) * 30), i % 2 ? 320 : 345, 150]); else for (const x of [30, 395, 750, 1105, 1450]) pl.push([x, 350, 120]); W.setTer(e, k, [[0, WORLD_W]], pl, sec, isle); } },
+            { st: 'act', d: 0.2, pose: P.hit, tick: still, init: W => { W.g.shake = Math.max(W.g.shake, 14); W.g.flash = Math.max(W.g.flash, 0.3); sfx('boom'); } },
+            { st: 'rec', d: 0.8, pose: P.rec }] })
     };
     const addMoves = (t, L) => { const P = PZ[t] || PZ[BODY(t)]; (MOVES[t] = MOVES[t] || []).push(...L.map(([k, name, ...a]) => Object.assign(M[k](P, name, ...a), { kind: k }))); };
-    addMoves('mantis', [['shade', '影わたり', 2], ['wall', '風の刃', 1], ['delay', 'ひと呼吸'], ['spread', '広がる 斬り', 80], ['pillars', '千の 刃']]);
-    addMoves('rhino', [['rocks', '岩なげ', 3], ['shell', '岩ごもり'], ['spread', '地われ', 80], ['layers', '大地の さけび', 'dd']]);
-    addMoves('spider', [['rain', '糸の雨', 0.12], ['shell', '糸の まゆ'], ['pull', '糸だぐり', 260], ['ring', '糸の 輪', 14], ['dark', '巣の やみ']]);
-    addMoves('hornet', [['spiral', '針の うず', 2, 0.16], ['homing', '追い針', 3], ['beam', '光の 針'], ['rain', '針の 大雨', 0.1], ['pillars', '針の 柱']]);
-    addMoves('scorpion', [['homing', '毒の 玉', 3], ['mines', '砂の 噴き出し'], ['pull', '砂じごく', 190], ['layers', '砂あらし', 'ud']]);
-    addMoves('blademantis', [['shade', '影の 三連', 3], ['wall', '二まいの 刃', 2], ['delay', '長い 呼吸'], ['layers', '上下の 太刀', 'du']]);
-    addMoves('steelbeetle', [['shell', 'はがねの から'], ['rocks', '鉄の 玉', 4], ['spread', '鉄の 地われ', 90], ['layers', '大ふみ', 'ddu']]);
-    addMoves('poisonspider', [['spiral', '毒の うず', 3, 0.2], ['homing', '毒の 子', 4], ['rain', '毒の雨', 0.09], ['shell', '毒の まゆ'], ['dark', '毒の きり']]);
-    addMoves('queenbee', [['spiral', '花の うず', 4, 0.26], ['beam', '女王の 光'], ['wall', '兵の 列', 2], ['shell', 'みつの から'], ['pillars', '女王の 槍']]);
-    addMoves('sandking', [['pull', '大砂じごく', 210], ['mines', '砂の 爆発'], ['spread', '砂の 大波', 90], ['ring', '砂の 輪', 16], ['layers', '王の 砂あらし', 'udu']]);
-    addMoves('boss1', [['spread', '番人の 地われ', 95], ['rocks', '岩くずし', 5], ['shell', '番人の こうら'], ['mines', '火の 噴き出し'], ['layers', '大地の いかり', 'dd'], ['pillars', '天井くずし']]);
-    addMoves('boss2', [['spiral', '星の うず', 4, 0.22], ['rain', '星の雨', 0.08], ['beam', '夜の 光'], ['shell', '夜の から'], ['pull', '底なし', 240], ['homing', 'まよい火', 4], ['dark', '夜の とばり'], ['layers', '天と 地', 'udu'], ['pillars', '夜の 柱']]);
+    addMoves('mantis', [['shade', '影わたり', 2], ['wall', '風の刃', 1], ['delay', 'ひと呼吸'], ['spread', '広がる斬撃', 80], ['pillars', '千の刃']]);
+    addMoves('rhino', [['rocks', '岩投げ', 3], ['shell', '岩ごもり'], ['spread', '地割れ', 80], ['layers', '大地の叫び', 'dd']]);
+    addMoves('spider', [['rain', '糸の雨', 0.12], ['shell', '糸の繭'], ['pull', '糸の引き寄せ', 260], ['ring', '糸の輪', 14], ['dark', '巣の闇']]);
+    addMoves('hornet', [['spiral', '針の渦', 2, 0.16], ['homing', '追い針', 3], ['beam', '光の針'], ['rain', '針の大雨', 0.1], ['pillars', '針の柱']]);
+    addMoves('scorpion', [['homing', '毒の玉', 3], ['mines', '砂の噴出'], ['pull', '砂地獄', 190], ['layers', '砂嵐', 'ud']]);
+    addMoves('blademantis', [['shade', '影の三連撃', 3], ['wall', '二枚の刃', 2], ['delay', '長い呼吸'], ['layers', '上下の太刀', 'du']]);
+    addMoves('steelbeetle', [['shell', '鋼の殻'], ['rocks', '鉄の玉', 4], ['spread', '鉄の地割れ', 90], ['layers', '大踏みつけ', 'ddu']]);
+    addMoves('poisonspider', [['spiral', '毒の渦', 3, 0.2], ['homing', '追う毒', 4], ['rain', '毒の雨', 0.09], ['shell', '毒の繭'], ['dark', '毒の霧']]);
+    addMoves('queenbee', [['spiral', '花の渦', 4, 0.26], ['beam', '女王の光'], ['wall', '兵の列', 2], ['shell', '蜜の殻'], ['pillars', '女王の槍']]);
+    addMoves('sandking', [['pull', '大砂地獄', 210], ['mines', '砂の爆発'], ['spread', '砂の大波', 90], ['ring', '砂の輪', 16], ['layers', '王の砂嵐', 'udu']]);
+    addMoves('boss1', [['spread', '番人の地割れ', 95], ['rocks', '岩崩し', 5], ['shell', '番人の甲羅'], ['mines', '火柱'], ['layers', '大地の怒り', 'dd'], ['pillars', '天井崩し'], ['floor', '溶岩の床', 0, 8], ['sea', '溶岩の海', 0, 5], ['sweep', '大地の波', 2]]);
+    addMoves('boss2', [['spiral', '星の渦', 4, 0.22], ['rain', '星の雨', 0.08], ['beam', '夜の光'], ['shell', '夜の殻'], ['pull', '底なし', 240], ['homing', '迷い火', 4], ['dark', '夜のとばり'], ['layers', '天と地', 'udu'], ['pillars', '夜の柱'], ['floor', '奈落', 1, 9], ['sea', '浮き島', 1, 6, 1], ['meteor', '流星群', 4]]);
     // ---------------- 🔖 しるし（2026-12-07）: 強いむしを たおすと もらえる・3つまで つける。うまく 動けた ときだけ 出る（弱点は なし・そのぶん ひかえめ） ----------------
     const MARK_N = 3;
     const MARKS = {
-        mantis: { icon: '🦗', name: 'かまきり', desc: '見切りの あとの さすが もう1回' },
-        rhino: { icon: '🪲', name: 'いわかぶと', desc: 'パリィすると 次の 1回を ふせぐ・10秒ごと' },
-        spider: { icon: '🕷', name: 'かげぐも', desc: 'ふいうちで 敵が 少し おそくなる' },
-        hornet: { icon: '🐝', name: 'はりばち', desc: '空中で 見切ると もう一度 とべる' },
-        scorpion: { icon: '🦂', name: 'よろいさそり', desc: '溜め突きで こうらを わる・5秒' },
-        blademantis: { icon: '🗡', name: 'やいばかまきり', desc: 'ジャスト パリィの あと 2秒 さすが はやい' },
-        steelbeetle: { icon: '🔩', name: 'はがねかぶと', desc: '回避しても 溜めが きえない' },
-        poisonspider: { icon: '🕸', name: 'どくぐも', desc: '当たったら すぐ 3回 さすと 灯 +1・15秒ごと' },
-        queenbee: { icon: '👑', name: '女王ばち', desc: 'はね返した 弾が 3つに なる' },
-        sandking: { icon: '🏜', name: '砂の王', desc: '影返しで 近くの 弾が きえて ざこが ひるむ' }
+        mantis: { icon: '🦗', name: 'かまきり', desc: '見切り後の攻撃が、もう一度当たる' },
+        rhino: { icon: '🪲', name: 'いわかぶと', desc: 'パリィすると、次の攻撃を1回防ぐ。10秒ごと' },
+        spider: { icon: '🕷', name: 'かげぐも', desc: '不意打ちした敵が少し遅くなる' },
+        hornet: { icon: '🐝', name: 'はりばち', desc: '空中で見切ると、もう一度跳べる' },
+        scorpion: { icon: '🦂', name: 'よろいさそり', desc: '溜め突きで敵の甲羅を5秒割る' },
+        blademantis: { icon: '🗡', name: 'やいばかまきり', desc: 'ジャストパリィの後、2秒間攻撃が速くなる' },
+        steelbeetle: { icon: '🔩', name: 'はがねかぶと', desc: '回避しても溜めが消えない' },
+        poisonspider: { icon: '🕸', name: 'どくぐも', desc: '攻撃を受けた後、すぐ3回攻撃を当てると灯 +1。15秒ごと' },
+        queenbee: { icon: '👑', name: '女王ばち', desc: 'はね返した弾が3つになる' },
+        sandking: { icon: '🏜', name: '砂の王', desc: '影返しで近くの弾が消え、ざこがひるむ' }
     };
     // ⚔ たたかう じゅん（2026-12-05: 「時間制ではなく、ボスを順番に出して ラスボスを倒したら終わり」）。場所ごとに まぜる
     const LADDER = [['mantis', 'spider', 'hornet'], ['rhino', 'scorpion', 'blademantis', 'steelbeetle'], ['poisonspider', 'queenbee', 'sandking']];
@@ -436,7 +456,7 @@
         hasSave() { return this.data().runs > 0; },
         homeRecords() {
             const d = this.data();
-            return [['出発', `${d.runs}回`], ['いちばん先', d.bestStage ? `⚔ ${d.bestStage} / ${LADDER_N}` : 'まだ'], ['夜明け', `${d.clears}回`], ['たおした', `${d.kills.toLocaleString()}ひき`], ['むずかしさ', DIFFS[d.diff].name]].concat(d.bestDiff !== undefined ? [['夜明けの いちばん', DIFFS[d.bestDiff].name]] : []);
+            return [['出発', `${d.runs}回`], ['最高到達', d.bestStage ? `⚔ ${d.bestStage} / ${LADDER_N}` : 'まだ'], ['夜明け', `${d.clears}回`], ['倒した敵', `${d.kills.toLocaleString()}匹`], ['難しさ', DIFFS[d.diff].name]].concat(d.bestDiff !== undefined ? [['夜明けの最短記録', DIFFS[d.bestDiff].name]] : []);
         },
 
         // ---------------- 画面 ----------------
@@ -448,7 +468,7 @@
                     <div class="dp-side dp-side-top">
                         <canvas id="dp-hero" width="300" height="150"></canvas>
                         <h2>🕯 灯の底</h2>
-                        <p class="dp-lead">光のとどかない地下の国。灯もりは よけて、返して、底をめざす。</p>
+                        <p class="dp-lead">光の届かない地下の国。攻撃をかわし、はね返しながら、底を目指す。</p>
                         <div class="dp-rec" id="dp-rec"></div>
                     </div>
                     <div class="dp-mainpick">
@@ -460,14 +480,14 @@
                     <div class="dp-side dp-side-bot">
                         <div id="dp-team" class="dp-team" hidden></div>
                         <button id="dp-go" class="bg-big">▶ 出発する</button>
-                        <div class="bg-choice"><button id="dp-tutgo">📘 チュートリアル</button><button id="dp-pracgo">🎯 練習場</button><button id="dp-howto">📖 たたかい方</button><button id="dp-room">👥 みんなで</button></div>
+                        <div class="bg-choice"><button id="dp-tutgo">📘 チュートリアル</button><button id="dp-pracgo">🎯 練習場</button><button id="dp-howto">📖 戦い方</button><button id="dp-room">👥 みんなで</button></div>
                         <button id="dp-close" class="bg-back">🏠 ホーム</button>
                     </div>
                 </div>
                 <div id="dp-game" hidden>
                     <canvas id="dp-canvas"></canvas>
-                    <div class="dp-top"><button id="dp-pause" title="止める">⏸</button></div>
-                    <div id="dp-tut" hidden><div class="dp-tut-step"></div><b class="dp-tut-title"></b><p class="dp-tut-text"></p><div class="dp-tut-btns"><button id="dp-tut-skip">⏭ とばす</button><button id="dp-tut-quit">🚪 チュートリアルをやめる</button></div></div>
+                    <div class="dp-top"><button id="dp-pause" title="一時停止">⏸</button></div>
+                    <div id="dp-tut" hidden><div class="dp-tut-step"></div><b class="dp-tut-title"></b><p class="dp-tut-text"></p><div class="dp-tut-btns"><button id="dp-tut-skip">⏭ 飛ばす</button><button id="dp-tut-quit">🚪 チュートリアルをやめる</button></div></div>
                     <div id="dp-pad">
                         <div class="dp-pad-l"><button data-k="left">◀</button><button data-k="down" class="dp-b-down">▼</button><button data-k="right">▶</button></div>
                         <div class="dp-pad-r"><button data-k="heal" class="dp-b-heal">🫙<small>いやす</small></button><button data-k="dodge" class="dp-b-dodge">💨<small>回避</small></button><button data-k="parry" class="dp-b-parry">🛡<small>パリィ</small></button><button data-k="attack" class="dp-b-atk">🗡<small>さす</small></button><button data-k="jump" class="dp-b-jump">⤒<small>とぶ</small></button></div>
@@ -478,7 +498,7 @@
             const $ = id => root.querySelector('#' + id);
             this.el = { root, menu: $('dp-menu'), game: $('dp-game'), canvas: $('dp-canvas'), dialog: $('dp-dialog'), body: $('dp-dialog-body'), rec: $('dp-rec'), pad: $('dp-pad'), chars: $('dp-chars'), depths: $('dp-depths'), hero: $('dp-hero'), tut: $('dp-tut'), tutgo: $('dp-tutgo'), pracgo: $('dp-pracgo'), markB: $('dp-markb'), team: $('dp-team'), go: $('dp-go'), room: $('dp-room'), closeB: $('dp-close') };
             this.ctx = this.el.canvas.getContext('2d');
-            $('dp-go').onclick = () => { if (this.teamGo()) return; const d = this.data(); if (!d.tut && !d.runs) this.dialog('📘 はじめてですか？', '<p>まずは チュートリアルが おすすめ。3分くらいで おわる</p>', [['📘 チュートリアルする', () => this.startTutorial(), 'bg-big'], ['▶ そのまま出発', () => this.start()]]); else this.start(); };
+            $('dp-go').onclick = () => { if (this.teamGo()) return; const d = this.data(); if (!d.tut && !d.runs) this.dialog('📘 初めてですか？', '<p>まずはチュートリアルがおすすめです。3分ほどで終わります。</p>', [['📘 チュートリアルを始める', () => this.startTutorial(), 'bg-big'], ['▶ そのまま出発', () => this.start()]]); else this.start(); };
             $('dp-tutgo').onclick = () => this.startTutorial();
             $('dp-pracgo').onclick = () => this.openPrac();
             $('dp-markb').onclick = () => this.openMarks();
@@ -537,7 +557,7 @@
         renderRec() {
             const r = this.el.rec, d = this.data(); r.innerHTML = '';
             this.homeRecords().forEach(([a, b]) => { const s = document.createElement('span'); s.textContent = `${a} ${b}`; r.appendChild(s); });
-            this.el.tutgo.classList.toggle('dp-new', !d.tut); this.el.tutgo.textContent = d.tut ? '📘 チュートリアル' : '📘 はじめての人は チュートリアル';
+            this.el.tutgo.classList.toggle('dp-new', !d.tut); this.el.tutgo.textContent = d.tut ? '📘 チュートリアル' : '📘 初めての人はチュートリアル';
             // 👤 灯もりを選ぶ
             const C = this.el.chars; C.innerHTML = '';
             for (const [id, CH] of Object.entries(CHARS)) {
@@ -550,7 +570,7 @@
             }
             // ⚖ むずかしさ（はじめから 全部 選べる）
             const D = this.el.depths; D.innerHTML = ''; D.hidden = false;
-            const lab = document.createElement('div'); lab.className = 'dp-pickhead'; lab.textContent = '⚖ むずかしさ'; D.appendChild(lab);
+            const lab = document.createElement('div'); lab.className = 'dp-pickhead'; lab.textContent = '⚖ 難しさ'; D.appendChild(lab);
             const N = this.net && !this.g ? this.net : null, dv = N ? N.diff : d.diff; // 👥 みんなでの じゅんび: むずかしさは 部屋で 決めたもの
             DIFFS.forEach((X, i) => { const b = document.createElement('button'); b.className = 'dp-depth' + (dv === i ? ' on' : ''); b.dataset.diff = i; b.textContent = X.name; b.disabled = !!N; b.onclick = () => { d.diff = i; this.saveData(); this.renderRec(); sfx('pickc', { gap: 0 }); }; D.appendChild(b); });
             this.renderMarkBtn();
@@ -560,16 +580,16 @@
         //   灯もりを 選んで「じゅんびOK」。部屋を作った人が「みんなで 出発」を おすと みんな 始まる（dp_ready / dp_go）
         renderTeam(N) {
             const E = this.el; E.menu.classList.toggle('dp-team-on', !!N); E.team.hidden = !N; E.tutgo.hidden = !!N; E.pracgo.hidden = !!N; E.room.hidden = !!N;
-            E.closeB.textContent = N ? '🚪 ぬける' : '🏠 ホーム'; E.go.disabled = false;
+            E.closeB.textContent = N ? '🚪 抜ける' : '🏠 ホーム'; E.go.disabled = false;
             if (!N) { E.go.textContent = '▶ 出発する'; return; }
             E.team.innerHTML = ''; const h = document.createElement('b'); h.textContent = `👥 みんなで ${N.n}人・⚖ ${DIFFS[N.diff].name}`; E.team.appendChild(h);
             const row = document.createElement('div'); row.className = 'dp-team-row';
             for (let i = 0; i < N.n; i++) { const sp = document.createElement('span'); sp.dataset.seat = i; const bot = (N.bots || []).includes(i), st = N.left[i] ? '🚪' : bot ? '🤖' : i === 0 ? '👑' : N.ready[i] ? '✅' : '⌛'; sp.textContent = `${st} ${N.names[i] || ''}`; sp.className = N.ready[i] || i === 0 || N.left[i] ? 'ok' : ''; row.appendChild(sp); }
             E.team.appendChild(row);
             const wait = this.teamWait(); // 2026-12-06「全員が準備完了しないとはじめられない」
-            if (N.host) { E.go.textContent = wait ? `⌛ みんなの じゅんびを まっている（${wait}人）` : '▶ みんなで 出発'; E.go.disabled = !!wait; }
-            else if (N.ready[N.seat]) { E.go.textContent = '⌛ 出発を まっている'; E.go.disabled = true; }
-            else E.go.textContent = '✅ じゅんびOK';
+            if (N.host) { E.go.textContent = wait ? `⌛ 準備を待っています・あと${wait}人` : '▶ みんなで出発'; E.go.disabled = !!wait; }
+            else if (N.ready[N.seat]) { E.go.textContent = '⌛ 出発を待っています'; E.go.disabled = true; }
+            else E.go.textContent = '✅ 準備OK';
         },
         teamWait() { const N = this.net; if (!N) return 0; let w = 0; for (let i = 1; i < N.n; i++) if (!N.ready[i] && !N.left[i] && !(N.bots || []).includes(i)) w++; return w; },
         teamGo() {
@@ -617,26 +637,27 @@
         },
         openHowto() {
             const L = this.keyLabel(), row = (ic, name, key, note) => `<div class="dp-hrow"><b>${ic} ${name}</b><span class="dp-key">${key}</span><small>${note}</small></div>`;
-            this.dialog('📖 たたかい方', `
+            this.dialog('📖 戦い方', `
                 <div class="dp-howto">
-                ${row('💨', '回避', L.dodge, 'わざを すりぬける。🟢 スタミナを 使う。ぎりぎりなら 見切り')}
-                ${row('⚔', '影返し', '見切り → ' + L.attack, '後ろへまわって 大きな一撃')}
+                ${row('💨', '回避', L.dodge, 'スタミナを使って攻撃をすり抜ける。敵が攻撃を出した瞬間なら、どこにいても見切りになる')}
+                ${row('⚔', '影返し', '見切り → ' + L.attack, '敵の背後に回って強力な一撃。遠くからでも届く')}
                 ${row('🏃', '動く', L.move, '')}
-                ${row('⤒', 'とぶ', L.jump, '空中で もう1回 → 二段ジャンプ。' + L.down + ' で足場からおりる')}
-                ${row('🗡', 'さす', L.attack, '長おしして はなすと 溜め突き ×2.5')}
-                ${row('🛡', 'パリィ', L.parry, '当たる瞬間に。ぴったりほど 長く ひるむ')}
-                ${row('🫙', 'いやす', L.heal + ' 長おし', '灯の油を使って 灯 +1')}
-                ${row('👥', 'おこす', L.heal + ' 長おし', 'みんなで: たおれた なかまの そばで 2秒')}
+                ${row('⤒', 'ジャンプ', L.jump, '空中でもう1回押すと二段ジャンプ。' + L.down + ' で足場から下りる')}
+                ${row('🗡', '攻撃', L.attack, '長押しして離すと溜め突き ×2.5')}
+                ${row('🛡', 'パリィ', L.parry, '当たる瞬間に押す。ぴったりなほど敵が長くひるむ')}
+                ${row('🫙', '回復', L.heal + ' 長押し', '灯の油を使って灯 +1')}
+                ${row('👥', '起こす', L.heal + ' 長押し', '倒れた仲間のそばで2秒')}
                 </div>
                 <div class="dp-howto">
-                ${row('🟥', '赤い所', 'わざが とどく所', '赤が強いほど もうすぐ来る')}
-                ${row('🟪', '紫の所', 'パリィ できない', 'とぶ・すきまへ 行く・回避で すりぬける')}
-                ${row('🛡', '光る から', '剣が きかない', 'パリィ・はね返した 弾・影返し で われる')}
-                ${row('🔖', 'しるし', '強いむしを たおすと もらえる', MARK_N + 'つまで つけられる')}
-                ${row('🪲', '強いむし', '1体ずつ じゅんばんに', 'ほかのむしは ときどき来るだけ')}
-                ${row('🌑', 'ふいうち', '後ろから さす', '×3。こうらは前から ほぼ効かない')}
+                ${row('🟥', '赤い範囲', '攻撃が当たる範囲', '赤が濃いほど、もうすぐ来る')}
+                ${row('🟪', '紫の範囲', 'パリィできない', 'ジャンプ・すき間への移動・回避でかわす')}
+                ${row('🌋', '地形変化', '溶岩や奈落は灯 −1', '足場か、安全な床へ逃げる')}
+                ${row('🛡', '光る殻', '剣が効かない', 'パリィ・はね返した弾・影返しで割れる')}
+                ${row('🔖', 'しるし', '強敵を倒すと手に入る', MARK_N + 'つまで付けられる')}
+                ${row('🪲', '強敵', '1体ずつ順番に現れる', '途中でざこも時々現れる')}
+                ${row('🌑', '不意打ち', '後ろから攻撃', 'ダメージ ×3。甲羅のある敵は前からだとほぼ効かない')}
                 </div>
-                <p>強いむしと ぬしが じゅんばんに ${LADDER_N}体。さいごの 底の主を たおすと 夜明け。</p>`, [['とじる', () => { this.el.dialog.hidden = true; }]]);
+                <p>強敵とぬしが順番に${LADDER_N}体現れる。最後の底の主を倒すと夜明け。</p>`, [['閉じる', () => { this.el.dialog.hidden = true; }]]);
         },
         layout() {
             const c = this.el.canvas, w = window.innerWidth, h = window.innerHeight, dpr = this.dpr = window.Gfx ? Gfx.dpr(1.5) : Math.min(1.5, window.devicePixelRatio || 1); // ⚡ 2026-12-06 軽く（2 → 1.5）・画質で へる
@@ -690,12 +711,13 @@
             draw(); return box;
         },
         openMarks() {
-            const d = this.myMarks(), box = document.createElement('div'), p = document.createElement('p'); p.textContent = `強いむしを たおすと もらえる。${MARK_N}つまで つけられる`;
+            const d = this.myMarks(), box = document.createElement('div'), p = document.createElement('p'); p.textContent = `強敵を倒すと手に入る。${MARK_N}つまで付けられる`;
             const eq = d.eqM.slice();
             box.append(p, this.markCards(d.marks, eq, () => { d.eqM = eq.slice(); this.saveData(); this.renderMarkBtn(); }));
-            this.dialog('🔖 しるし', box, [['とじる', () => { this.el.dialog.hidden = true; }, 'bg-big']]);
+            this.dialog('🔖 しるし', box, [['閉じる', () => { this.el.dialog.hidden = true; }, 'bg-big']]);
         },
         renderMarkBtn() { const d = this.myMarks(), b = this.el.markB; if (b) b.textContent = `🔖 しるし ${d.eqM.map(t => MARKS[t].icon).join('') || '―'}　${d.eqM.length} / ${MARK_N}`; },
+        slowmo(S) { const g = this.g; g.slowT = S.t * (this.net ? 0.55 : 1); g.slowK = S.k; }, // 🐢 みんなで のときは短く（ほかの人の時間は止まらないため）
         might() { return (1 + 0.15 * this.pl('might')); },
         oilK() { return 1 + 0.15 * this.pl('oilup'); },
         setParryCD(t) { const p = this.g.p; p.parryCD = p.parryCDMax = t * Math.pow(0.85, this.pl('guard')); },
@@ -709,10 +731,10 @@
         raiseSec() { return RAISE_SEC * (this.ch().raise || 1); },
         pause() {
             const g = this.g; if (!g || g.over || g.choose) return;
-            if (this.net) { this.keys = {}; this.dialog('👥 みんなで あそんでいる', '<p>みんなで あそんでいる間は 止まらない</p>', [['▶ つづける', () => { this.el.dialog.hidden = true; }, 'bg-big'], ['🚪 ぬける', () => { this.el.dialog.hidden = true; this.finish(false, true); }]]); return; }
+            if (this.net) { this.keys = {}; this.dialog('👥 みんなで冒険中', '<p>みんなで冒険している間は、一時停止できません。</p>', [['▶ 続ける', () => { this.el.dialog.hidden = true; }, 'bg-big'], ['🚪 抜ける', () => { this.el.dialog.hidden = true; this.finish(false, true); }]]); return; }
             g.paused = true; this.keys = {};
-            if (g.prac) { this.dialog('⏸ 止めている', '', [['▶ つづける', () => this.resume(), 'bg-big'], ['🎯 敵を えらびなおす', () => { g.over = true; this.openPrac(); }], ['🚪 やめる', () => { g.over = true; this.toMenu(); }]]); return; }
-            this.dialog('⏸ 止めている', g.tut ? '' : this.buildList(), [['▶ つづける', () => this.resume(), 'bg-big'], g.tut ? ['🚪 チュートリアルをやめる', () => { g.over = true; this.toMenu(); }] : ['🚪 やめて帰る', () => { this.el.dialog.hidden = true; this.finish(false, true); }]]);
+            if (g.prac) { this.dialog('⏸ 一時停止', '', [['▶ 続ける', () => this.resume(), 'bg-big'], ['🎯 敵を選び直す', () => { g.over = true; this.openPrac(); }], ['🚪 やめる', () => { g.over = true; this.toMenu(); }]]); return; }
+            this.dialog('⏸ 一時停止', g.tut ? '' : this.buildList(), [['▶ 続ける', () => this.resume(), 'bg-big'], g.tut ? ['🚪 チュートリアルをやめる', () => { g.over = true; this.toMenu(); }] : ['🚪 やめて帰る', () => { this.el.dialog.hidden = true; this.finish(false, true); }]]);
         },
         resume() { const g = this.g; if (!g) return; g.paused = false; this.el.dialog.hidden = true; this.last = performance.now(); },
         // 今持っている力
@@ -720,7 +742,7 @@
             const g = this.g, box = document.createElement('div'); box.className = 'dp-have';
             const add = (icon, name, lv) => { const s = document.createElement('span'); s.textContent = `${icon} ${name} ${lv}`; box.appendChild(s); };
             Object.entries(g.passives).forEach(([id, lv]) => add(PASSIVES[id].icon, PASSIVES[id].name, 'Lv' + lv));
-            if (!box.children.length) box.textContent = 'まだ 細い剣だけ';
+            if (!box.children.length) box.textContent = 'まだ細い剣だけ';
             return box;
         },
         frame(now) {
@@ -750,6 +772,7 @@
             if (g.tut) this.tutUpdate(dt); if (g.prac) this.pracUpdate(dt); if (g.over) return;
             if (this.isGuest()) this.guestFoes(dt);
             else { this.spawn(dt); this.updateFoes(dt); this.updatePlats(dt); }
+            this.farMikiri(); this.updateTer(dt);
             this.updateCam(dt);
             this.updateOrbs(dt);
             if (!this.isGuest()) this.updateGems(dt);
@@ -826,7 +849,7 @@
                     p.charge = 0;
                 }
             }
-            if (p.atkBuf > 0) { p.atkBuf -= dt; if (p.atkCD <= 0 && p.lungeT <= 0) { this.cancelActs('attack'); p.atkBuf = 0; const src = p.mikiri > 0 ? p.mikiriSrc : null; if (src && !src.dead && !src.hide && g.foes.includes(src) && Math.abs(src.x - p.x) < 380) this.counter(src); else { p.nAtk = (p.nAtk || 0) + 1; p.atkT = 0.2; p.atkCD = 0.28 * Math.pow(0.9, this.pl('haste')) * (p.hasteT > 0 ? 0.65 : 1); p.atkHit = new Set(); p.healT = 0; p.atkVar = 1 - (p.atkVar || 0); sfx('slash'); g.fx.push({ k: 'arc', x: p.x + p.face * 34, y: p.y - 22, face: p.face, r: 40, life: 0.17, max: 0.17, col: 'rgba(225,235,255,0.75)', ell: true }); } } }
+            if (p.atkBuf > 0) { p.atkBuf -= dt; if (p.atkCD <= 0 && p.lungeT <= 0) { this.cancelActs('attack'); p.atkBuf = 0; const src = p.mikiri > 0 ? p.mikiriSrc : null; if (src && !src.dead && !src.hide && g.foes.includes(src)) this.counter(src); else { p.nAtk = (p.nAtk || 0) + 1; p.atkT = 0.2; p.atkCD = 0.28 * Math.pow(0.9, this.pl('haste')) * (p.hasteT > 0 ? 0.65 : 1); p.atkHit = new Set(); p.healT = 0; p.atkVar = 1 - (p.atkVar || 0); sfx('slash'); g.fx.push({ k: 'arc', x: p.x + p.face * 34, y: p.y - 22, face: p.face, r: 40, life: 0.17, max: 0.17, col: 'rgba(225,235,255,0.75)', ell: true }); } } }
             // 🛡 パリィ
             //   2026-12-05: 「発動が遅い・攻撃と同時でも パリィできるように」→ 受けつけを長く・さすを とりけす・2026-12-06 当たったあとの パリィは なし・受けつけ 0.2秒
             if (p.parryCD <= 0 && p.parryT <= 0 && this.pressed('parry', BUF)) { // 先に 待ち時間を見る（待ちの間に おしても BUF 秒は おぼえておく）
@@ -838,7 +861,7 @@
             const down = this.downMate();
             if (down && K.heal && p.hp > 0 && p.onGround && p.dodgeT <= 0 && p.lungeT <= 0 && p.atkT <= 0 && !K.left && !K.right) {
                 p.raiseT = (p.raiseT || 0) + dt; p.healT = 0; if (Math.random() < 0.5) g.fx.push({ k: 'rise', x: down.x + rnd(-16, 16), y: down.y - rnd(0, 24), life: 0.7, max: 0.7, col: '#ffcf6b' });
-                if (p.raiseT >= this.raiseSec()) { p.raiseT = 0; down.raised = 3; p.nRaise = (p.nRaise || 0) + 1; p.raiseTo = down.seat; if (down.bot && this.isHost()) this.reviveBot(down); else this.netSend({ type: 'dp_raise', to: down.seat }); sfx('heal', { gap: 0 }); g.texts.push({ x: down.x, y: down.y - 70, text: '🕯 おこした', col: '#ffcf6b', life: 1.2, size: 18 }); g.fx.push({ k: 'ring', x: down.x, y: down.y - 26, life: 0.5, max: 0.5, col: '#ffcf6b' }); }
+                if (p.raiseT >= this.raiseSec()) { p.raiseT = 0; down.raised = 3; p.nRaise = (p.nRaise || 0) + 1; p.raiseTo = down.seat; if (down.bot && this.isHost()) this.reviveBot(down); else this.netSend({ type: 'dp_raise', to: down.seat }); sfx('heal', { gap: 0 }); g.texts.push({ x: down.x, y: down.y - 70, text: '🕯 起こした', col: '#ffcf6b', life: 1.2, size: 18 }); g.fx.push({ k: 'ring', x: down.x, y: down.y - 26, life: 0.5, max: 0.5, col: '#ffcf6b' }); }
             } else p.raiseT = 0;
             const canHeal = !(down && K.heal) && K.heal && p.onGround && p.oil >= HEAL_COST && p.hp < p.maxHp && p.dodgeT <= 0 && p.lungeT <= 0 && p.atkT <= 0 && !K.left && !K.right;
             if (canHeal) {
@@ -852,6 +875,7 @@
             const vyPre = p.vy; p.onGround = false;
             if (p.y >= GROUND) { p.y = GROUND; p.vy = 0; p.onGround = true; }
             else if (p.vy >= 0 && !(K.down)) PLATS.forEach(([x, y, w], i) => { if (this.platDown(i)) return; if (p.x > x - 4 && p.x < x + w + 4 && py0 <= y + 1 && p.y >= y) { p.y = y; p.vy = 0; p.onGround = true; } });
+            if (!p.onGround && p.vy >= 0 && !K.down) for (const [x, y, w] of this.terPl()) if (p.x > x - 4 && p.x < x + w + 4 && py0 <= y + 1 && p.y >= y) { p.y = y; p.vy = 0; p.onGround = true; } // 🏝 せり上がった足場
             if (p.onGround && !p.wasGround) { p.sqV = -9; this.puff(p.x, p.y, 5, '#6f84a8'); if (vyPre > 450) p.landT = 0.12; }
             p.wasGround = p.onGround;
             this.stepCosmetic(p, dt, (p.vx - vx0) / Math.max(dt, 1e-3));
@@ -901,8 +925,8 @@
             if (e.iv > 0 && !ctr) { sfx('clank'); this.puff(e.x - p.face * e.r, p.y - 22, 6, '#ffe9a8'); e.sq = 0.12; return; } // 🛡 無敵: さすでは 影返し だけ とおる
             const back = (p.x - e.x) * e.face < 0 && !e.stun;
             let m = base, tag = ctr ? '影返し！' : lunge ? '溜め突き！' : '';
-            if (back) { m *= 3 + 0.6 * this.pl('shadow') + CH.back; tag = ctr ? '影返し！' : 'ふいうち！'; g.backs++; }
-            if (e.stun > 0) { m *= 2; tag = tag || 'すき！'; }
+            if (back) { m *= 3 + 0.6 * this.pl('shadow') + CH.back; tag = ctr ? '影返し！' : '不意打ち！'; g.backs++; }
+            if (e.stun > 0) { m *= 2; tag = tag || '隙あり！'; }
             const mik = p.mikiri > 0;
             if (mik) { m *= 2; p.mikiri = 0; tag = tag || '見切り！'; }
             if (lunge && this.mk('scorpion')) { e.brk = 5; if (this.isGuest()) this.netSend({ type: 'dp_ev', e: { k: 'brk', id: e.id, t: 5 } }); } // 🦂 しるし
@@ -925,7 +949,7 @@
                 if (e.dead || e.hide || p.atkHit.has(e)) continue;
                 if (e.x + e.r < B.x1 || e.x - e.r > B.x2 || e.y - e.r * 1.6 > B.y2 || e.y < B.y1 - 4) continue;
                 p.atkHit.add(e);
-                this.strike(e, 12 * this.might());
+                this.strike(e, ATK * this.might());
             }
             // 敵の弾をさすと消える
             for (const o of g.orbs) if (o.foe && o.x > B.x1 && o.x < B.x2 && o.y > B.y1 - 8 && o.y < B.y2 + 8) { o.dead = true; if (this.isGuest()) { this.netSend({ type: 'dp_ev', e: { k: 'cut', id: o.id } }); (g.cut || (g.cut = {}))[o.id] = g.t + 1; } this.puff(o.x, o.y, 6, '#d59bff'); sfx('clank'); if (this.g.tut) this.g.tut.cut++; }
@@ -935,7 +959,7 @@
             for (const e of g.foes) {
                 if (e.dead || e.hide || p.lungeHit.has(e)) continue;
                 if (Math.abs(e.x - p.x) > e.r + 30 || e.y - e.r * 1.8 > p.y - 8 || e.y < p.y - 60) continue;
-                p.lungeHit.add(e); this.strike(e, 12 * 2.5 * this.might(), true);
+                p.lungeHit.add(e); this.strike(e, ATK * 2.5 * this.might(), true);
             }
         },
         hurtFoe(e, dmg, tag, col) {
@@ -946,11 +970,11 @@
                 this.netSend({ type: 'dp_ev', e: { k: 'dmg', id: e.id, d: dmg, tag: tag || '' } });
                 e.hp = Math.max(1, e.hp - dmg); e.flash = 0.12; e.sq = Math.max(e.sq || 0, 0.15);
                 g.texts.push({ x: e.x + rnd(-8, 8), y: e.y - e.r * 2 - 6, text: String(dmg), thin: true, col: col || '#fff', life: tag ? 0.9 : 0.6, size: tag ? 23 : 16, pop: 0.15 });
-                sfx(tag === 'ふいうち！' ? 'back' : 'hit'); return;
+                sfx(tag === '不意打ち！' ? 'back' : 'hit'); return;
             }
             e.hp -= dmg; e.flash = 0.12; e.sq = Math.max(e.sq || 0, 0.15);
             g.texts.push({ x: e.x + rnd(-8, 8), y: e.y - e.r * 2 - 6, text: String(dmg), thin: true, col: col || '#fff', life: tag ? 0.9 : 0.6, size: tag ? 23 : 16, pop: 0.15 });
-            sfx(tag === 'ふいうち！' ? 'back' : 'hit');
+            sfx(tag === '不意打ち！' ? 'back' : 'hit');
             if (e.hp <= 0) { if (e.tut) { e.hp = e.max; this.puff(e.x, e.y - e.r, 8, FOES[e.t].col); } else this.killFoe(e); }
         },
         killFoe(e) {
@@ -965,7 +989,7 @@
                 g.slowT = 0.8; g.slowK = 0.25; g.zoom = 0.2; g.flash = 0.55; g.shake = 12; g.stop = 0.15; sfx('boss', { gap: 0 });
                 for (let i = 0; i < 18; i++) g.fx.push({ k: 'shard', x: e.x, y: e.y - e.r, vx: rnd(-320, 320), vy: rnd(-420, -60), rot: rnd(0, 6), spin: rnd(-12, 12), s: rnd(3, 7), col: mix(F.col, '#ffffff', rnd(0, 0.4)), life: rnd(0.6, 1.0), max: 1.0 });
                 g.fx.push({ k: 'ring', x: e.x, y: e.y - e.r, life: 0.45, max: 0.45, col: '#f0e6d0' });
-                g.bannerT = got ? 2.8 : 1.8; g.bannerText = got ? `${MARKS[e.t].icon} ${MARKS[e.t].name}の しるし` : '⚔ たおした！';
+                g.bannerT = got ? 2.8 : 1.8; g.bannerText = got ? `${MARKS[e.t].icon} ${MARKS[e.t].name}のしるし` : '⚔ 撃破！';
                 return;
             }
             if (e.elite) g.eliteKills++;
@@ -1008,6 +1032,21 @@
             sfx('hurt', { gap: 0 }); this.puff(p.x, p.y - 20, 10, '#ff6a6a');
             return true;
         },
+        doMikiri(src) {
+            const g = this.g, p = g.p;
+            p.mikiriShown = true; p.mikiri = 1.5; g.mikiris++; p.mikiriSrc = src; p.nMik = (p.nMik || 0) + 1;
+            if (this.mk('hornet') && !p.onGround) { p.airJ = 1; p.sta = Math.min(STA_MAX, p.sta + 15); } // 🐝 しるし
+            g.texts.push({ x: p.x, y: p.y - 60, text: '見切り！', col: '#b5ffcf', life: 0.9, size: 21, pop: 0.2 });
+            this.slowmo(SLOW); g.tint = 0.6; g.zoom = Math.max(g.zoom || 0, 0.07); g.fx.push({ k: 'ring', x: p.x, y: p.y - 18, life: 0.35, max: 0.35, col: '#9fdcff' }); sfx('parry', { gap: 0 }); // ゆっくりになって「影返し」のチャンス
+        },
+        // 💨 どこからでも見切り（2026-12-07「敵から遠いとできない」）: 敵が攻撃を出した瞬間に回避していれば、当たらない所にいても見切りになる。ぬし・強いむし → 近い敵 の順
+        markAtk(e) { const a = e._pst, b = e.st; e._pst = b; e.stAt = this.g.t; if (ATK_ST.has(b) || ((a === 'wind' || a === 'fwind') && b === 'walk')) e.atkAt = this.g.t; },
+        farMikiri() {
+            const g = this.g, p = g.p; if (p.hp <= 0 || !(p.dodgeT > 0) || p.mikiriShown) return;
+            const ago = DODGE_SEC - p.dodgeT; if (ago > MIKIRI_WIN) return;
+            let best = null, bd = 1e9; for (const e of g.foes) { if (e.dead || e.hide || e.stun > 0 || e.dummy || e.atkAt == null || g.t - e.atkAt > ago + 0.04) continue; const d = Math.abs(e.x - p.x) - (FOES[e.t].boss || FOES[e.t].duel ? 5000 : 0); if (d < bd) { bd = d; best = e; } }
+            if (best) this.doMikiri(best);
+        },
         // 攻撃が来た: パリィ → はじく / 回避中 → 見切り / ほかは当たる。返すのは 'parry' | 'dodge' | 'hit' | ''
         incoming(e, dmg, src, test, lag) {
             const g = this.g, p = g.p;
@@ -1022,9 +1061,9 @@
                 if (this.mk('rhino') && !p.ward && g.t >= (p.wardAt || 0)) p.ward = true; // 🪲 しるし
                 if (this.mk('blademantis') && just >= 0.7) p.hasteT = 2; // 🗡 しるし
                 if (e) { e.stun = this.parryStun(e) * (0.6 + 0.8 * just); e.st = 'stun'; e.vx = -e.face * 140; e.sq = 0.3; this.netStun(e); }
-                if (e && !e.dead) this.hurtFoe(e, 12 * 1.5 * this.might(), 'parry', '#8fd8ff'); // パリィでも ダメージ
-                g.stop = 0.12; g.shake = 7; g.flash = 0.25;
-                g.texts.push({ x: p.x, y: p.y - 64, text: just >= 0.7 ? 'ジャスト パリィ！' : 'パリィ！', col: just >= 0.7 ? '#ffe27f' : '#8fd8ff', life: 0.8, size: just >= 0.7 ? 22 : 20, pop: 0.2 }); g.lastJust = just;
+                if (e && !e.dead) this.hurtFoe(e, ATK * 1.5 * this.might(), 'parry', '#8fd8ff'); // パリィでも ダメージ
+                g.stop = 0.04; this.slowmo(PARRY_SLOW); g.shake = 7; g.flash = 0.25;
+                g.texts.push({ x: p.x, y: p.y - 64, text: just >= 0.7 ? 'ジャストパリィ！' : 'パリィ！', col: just >= 0.7 ? '#ffe27f' : '#8fd8ff', life: 0.8, size: just >= 0.7 ? 22 : 20, pop: 0.2 }); g.lastJust = just;
                 g.fx.push({ k: 'ring', x: p.x + p.face * 18, y: p.y - 22, life: 0.3, max: 0.3 });
                 for (let i = 0; i < 8; i++) g.fx.push({ k: 'spark', x: p.x + p.face * 18, y: p.y - 24, a: rnd(0, Math.PI * 2), life: 0.25, max: 0.25 });
                 sfx('parry', { gap: 0 });
@@ -1035,10 +1074,7 @@
                 // 2026-12-06 なおし: 「わざが 出てからの 時間」で 見ていたので、長い わざ（ころがる・つっこむ）では 出なかった → 回避を はじめた 所で 当たるかで 見る
                 const ago = DODGE_SEC - p.dodgeT, P0 = { x: p.dx0 != null ? p.dx0 : p.x, y: p.dy0 != null ? p.dy0 : p.y }, real = !test || !!test(P0);
                 if (!p.mikiriShown && p.dodgeT > 0 && ago <= MIKIRI_WIN + (lag || 0) && real) {
-                    p.mikiriShown = true; p.mikiri = 1.5; g.mikiris++; p.mikiriSrc = src || e || null; p.nMik = (p.nMik || 0) + 1;
-                    if (this.mk('hornet') && !p.onGround) { p.airJ = 1; p.sta = Math.min(STA_MAX, p.sta + 15); } // 🐝 しるし
-                    g.texts.push({ x: p.x, y: p.y - 60, text: '見切り！', col: '#b5ffcf', life: 0.9, size: 21, pop: 0.2 });
-                    g.slowT = 0.55; g.slowK = 0.25; g.tint = 0.6; g.zoom = Math.max(g.zoom || 0, 0.07); g.fx.push({ k: 'ring', x: p.x, y: p.y - 18, life: 0.35, max: 0.35, col: '#9fdcff' }); sfx('parry', { gap: 0 }); // ゆっくりになって「影返し」のチャンス
+                    this.doMikiri(src || e || null);
                 }
                 return 'dodge';
             }
@@ -1099,7 +1135,7 @@
                 if (e.dead) continue;
                 // 👥 みんなで: むしは いちばん近い 灯もりを ねらう（その間だけ g.p を その人に）
                 if (this.net) { const T = this.targetOf(e); e.tgt = T.seat; g.p = T; }
-                if (e.st !== e._pst) { e._pst = e.st; e.stAt = g.t; } // ⚔ わざごとに 1回: いまの ようすに なった 時間
+                if (e.st !== e._pst) this.markAtk(e); // ⚔ わざごとに 1回: いまの ようすに なった 時間
                 try { this.foeStep(e, dt); } finally { g.p = me; }
             }
             // 2026-12-06「mob同士の当たり判定を無くして重なるように」: むしどうしは おしあわない
@@ -1135,12 +1171,33 @@
         },
         // 🪨 足場をたたく（2026-12-05: 「地面でしか攻撃してこない敵は 足場を攻撃するか、足場を落とすように」）
         //   灯もりが 足場の上にいて、その下に 地面のむし（とばない・はねない）がいると、足場を たたく。PLAT_HP 秒で 足場が落ちて、5秒で もどる
+        // 🌋 地形（2026-12-07「地形変化」）: g.ter = { k 0 溶岩 / 1 奈落, w のこりの予告, W 予告の長さ, t のこり秒, segs [[x1, x2]], pl [[x, y, 幅]] 出てくる足場, isle }。host が作って dp_snap で配り、当たりはそれぞれの画面で見る
+        setTer(e, k, segs, pl, sec, isle) {
+            const g = this.g; g.ter = { k, w: e.stD, W: e.stD, t: sec, segs, pl, isle: isle ? 1 : 0, src: e };
+            if (!g.platSt) g.platSt = PLATS.map(() => ({ hit: 0, down: 0 }));
+            for (const P of g.platSt) { P.hit = 0; P.fall = 0; P.down = isle ? e.stD + sec : 0; }
+        },
+        terPl() { const T = this.g && this.g.ter; return T && T.pl.length && T.W - T.w > 0.45 ? T.pl : []; },
+        terBad(x, y, soon) { const T = this.g.ter; return !!(T && (soon || T.w <= 0) && y >= GROUND - 2 && T.segs.some(([a, b]) => x > a + 4 && x < b - 4)); },
+        terHurt() { const p = this.g.p; if (p.hp <= 0 || p.inv > 0 || p.dodgeT > 0 || p.lungeT > 0 || !p.onGround || !this.terBad(p.x, p.y)) return; this.hurtPlayer(1); p.vy = -620; p.onGround = false; p.airJ = 1; this.puff(p.x, GROUND - 4, 14, this.g.ter.k ? '#8d78d8' : '#ff9a4a'); },
+        updateTer(dt) {
+            const g = this.g, T = g.ter; if (!T) return;
+            if (!this.isGuest()) {
+                const e = T.src, M = e && e.mv && e.mv.m, cast = M && (M.kind === 'floor' || M.kind === 'sea');
+                if (!e || e.dead || !g.foes.includes(e) || (T.w > 0 && !cast)) { g.ter = null; if (T.isle) for (const P of g.platSt || []) P.down = Math.min(P.down, 0.6); return; } // とちゅうでひるませる・たおすと もとにもどる
+            }
+            if (T.w > 0) { T.w -= dt; if (T.w <= 0 && !this.isGuest()) this.hurtMobs(T.src, T.segs.map(([a, b]) => ({ k: 'rect', x1: a, x2: b, y1: GROUND - 20, y2: GROUND }))); return; }
+            T.t -= dt; if (T.t <= 0) { if (!this.isGuest()) g.ter = null; return; }
+            this.terHurt();
+            if (this.isHost()) for (const b of this.bots()) if (b.hp > 0) this.asBot(b, () => { this.terHurt(); if (b.hp <= 0) { b.hp = 0; b.downed = true; } });
+        },
         platDown(i) { const S = this.g && this.g.platSt; return !!(S && S[i] && S[i].down > 0); },
         updatePlats(dt) {
             const g = this.g, p = g.p; if (!g.platSt) g.platSt = PLATS.map(() => ({ hit: 0, down: 0 }));
             PLATS.forEach(([x, y, w], i) => {
                 const P = g.platSt[i];
                 if (P.down > 0) { P.down -= dt; P.fall = (P.fall || 0) + dt; if (P.down <= 0) { P.down = 0; P.hit = 0; } return; }
+                if (g.ter) { P.hit = 0; return; } // 🌋 地形が変わっている間は、足場をたたかない
                 const on = !g.tut && this.players().some(q => q.hp > 0 && q.onGround && Math.abs(q.y - y) < 2 && q.x > x - 4 && q.x < x + w + 4); // 👥 だれかが 乗っていれば
                 const under = on ? g.foes.filter(e => !e.dead && !e.hide && !(e.stun > 0) && !FOES[e.t].fly && !FOES[e.t].hop && e.y >= GROUND - 2 && e.x > x - 30 && e.x < x + w + 30) : [];
                 if (!under.length) { P.hit = Math.max(0, P.hit - dt * 0.5); return; }
@@ -1199,14 +1256,14 @@
             this.runMove(e, dt, want);
         },
         // わざを えらぶ: 今 つかえる もの（きょり・強さ・体力）から。前の わざと その前の わざは 出にくい
-        canMove(e, m, dist) { return (m.tier == null || (e.tier || 1) >= m.tier) && (m.min == null || dist >= m.min) && (m.max == null || dist <= m.max) && (!m.big || (e.hp <= e.max * BIG_HP && this.g.t >= (e.bigAt || 0))) && (!m.cond || m.cond(this, e)); },
+        canMove(e, m, dist) { return (m.tier == null || (e.tier || 1) >= m.tier) && (m.min == null || dist >= m.min) && (m.max == null || dist <= m.max) && (!m.big || (!this.g.ter && (FOES[e.t].boss || e.hp <= e.max * BIG_HP) && this.g.t >= (e.bigAt || 0))) && !(m.kind === 'pull' && this.g.ter) && (!m.cond || m.cond(this, e)); },
         pickMove(e, dist) {
             const g = this.g, opts = MOVES[e.t].filter(m => this.canMove(e, m, dist)); if (!opts.length) return false;
             const wt = m => m.w * (m === e.lastMv ? 0.15 : m === e.lastMv2 ? 0.5 : 1);
             let r = Math.random() * opts.reduce((a, m) => a + wt(m), 0), pick = opts[0];
             for (const m of opts) { r -= wt(m); if (r <= 0) { pick = m; break; } }
             e.mv = { m: pick, i: -1 }; e.lastMv2 = e.lastMv; e.lastMv = pick;
-            if (pick.big) { e.bigAt = g.t + BIG_GAP; g.bannerT = 1.6; g.bannerText = '⚠ ' + pick.name; sfx('alarm', { gap: 0 }); }
+            if (pick.big) { e.bigAt = g.t + (FOES[e.t].boss ? BOSS_GAP : BIG_GAP); g.bannerT = 1.6; g.bannerText = '⚠ ' + pick.name; sfx('alarm', { gap: 0 }); }
             this.nextStep(e); return true;
         },
         hurtMobs(e, zs) { for (const q of this.g.foes) if (q !== e && !q.dead && !q.tut && !FOES[q.t].duel && !FOES[q.t].boss && zs.some(z => this.zoneHit(z, q))) this.hurtFoe(q, 25, '', '#c9b8ff'); },
@@ -1252,7 +1309,7 @@
             g.fx.push({ k: 'streak', x: x0, y: y0 - 18, x2: p.x, y2: p.y - 18, life: 0.3, max: 0.3 });
             for (let i = 1; i <= 4; i++) g.fx.push({ k: 'ghost', x: lerp(x0, p.x, i / 5), y: lerp(y0, p.y, i / 5), face: p.face, life: 0.25, max: 0.25, col: '#8fb8ff' });
             this.puff(x0, y0 - 16, 10, '#5f86c9');
-            this.strike(e, 12 * 1.6 * this.might(), 'counter');
+            this.strike(e, ATK * CTR_K * this.might(), 'counter');
             if (this.mk('sandking')) { // 🏜 しるし: 近くの 弾が きえる・ざこが ひるむ
                 let n = 0; for (const o of g.orbs) if (o.foe && !o.dead && n < 24 && Math.hypot(o.x - p.x, o.y - p.y) < 380) { o.dead = true; n++; this.puff(o.x, o.y, 2, '#d8c490'); if (this.isGuest()) { this.netSend({ type: 'dp_ev', e: { k: 'cut', id: o.id } }); (g.cut || (g.cut = {}))[o.id] = g.t + 1; } }
                 for (const q of g.foes) if (!q.dead && !FOES[q.t].duel && !FOES[q.t].boss && Math.abs(q.x - p.x) < 260) { q.stun = Math.max(q.stun || 0, 0.9); q.st = 'stun'; this.netStun(q); }
@@ -1261,7 +1318,7 @@
             if (!e.dead) { e.stun = Math.max(e.stun, FOES[e.t].boss ? 0.6 : 1.0); e.st = 'stun'; e.mv = null; this.netStun(e); }
             g.counters = (g.counters || 0) + 1; if (g.tut) g.tut.counter = (g.tut.counter || 0) + 1;
             g.fx.push({ k: 'arc', x: e.x, y: e.y - e.r, face: p.face, r: 62, life: 0.26, max: 0.26, col: '#cfe0ff', two: true, big: true, ell: true });
-            g.stop = 0.13; g.shake = 11; g.flash = Math.max(g.flash, 0.35); g.zoom = 0.16; g.slowT = Math.max(g.slowT || 0, 0.2); g.slowK = 0.35;
+            g.stop = 0.05; g.shake = 11; g.flash = Math.max(g.flash, 0.35); g.zoom = 0.16; g.tint = 0.6; if (!e.dead || !FOES[e.t].duel) this.slowmo(SLOW);
             sfx('back', { gap: 0 });
         },
         // カメラ: 強いむしがいるときは 2人が入るように・ほかは 向いている方を少し多く見せる
@@ -1611,7 +1668,7 @@
                 if (o.foe) {
                     if (Math.abs(o.x - p.x) < o.r + 10 && o.y > p.y - 38 - o.r && o.y < p.y + o.r) {
                         const r = this.incoming(null, 1, o.src); // 2026-12-06 弾も 灯 −1
-                        if (r === 'parry') { o.foe = false; o.vx = -o.vx * 1.6; o.vy = -o.vy * 1.2; o.life = 2; o.dmg = 30 * this.might(); o.gv = 0; o.hm = 0; if (this.mk('queenbee')) split.push(o); if (g.tut) g.tut.pOrb = (g.tut.pOrb || 0) + 1; }
+                        if (r === 'parry') { o.foe = false; o.vx = -o.vx * 1.6; o.vy = -o.vy * 1.2; o.life = 2; o.dmg = 35 * this.might(); o.gv = 0; o.hm = 0; if (this.mk('queenbee')) split.push(o); if (g.tut) g.tut.pOrb = (g.tut.pOrb || 0) + 1; }
                         else if (r === 'hit') { o.dead = true; this.puff(o.x, o.y, 6, '#b9b0c8'); }
                         else if (r !== 'dodge') o.dead = true;
                     }
@@ -1619,7 +1676,7 @@
                 } else for (const e of g.foes) if (!e.dead && Math.abs(e.x - o.x) < e.r + o.r && Math.abs(e.y - e.r - o.y) < e.r * 1.4 + o.r) { if (g.tut) g.tut.reflect++; this.hurtFoe(e, o.dmg, 'はね返し', '#8fd8ff'); if (!e.dead) { e.stun = Math.max(e.stun, 0.8); e.st = 'stun'; } o.dead = true; break; }
             }
             g.orbs = g.orbs.filter(o => !o.dead);
-            for (const o of split) for (const q of [-0.3, 0.3]) { const a = Math.atan2(o.vy, o.vx) + q, sp = Math.hypot(o.vx, o.vy); g.orbs.push({ x: o.x, y: o.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 6, foe: false, life: 2, dmg: 10 * this.might() }); } // 👑 しるし
+            for (const o of split) for (const q of [-0.3, 0.3]) { const a = Math.atan2(o.vy, o.vx) + q, sp = Math.hypot(o.vx, o.vy); g.orbs.push({ x: o.x, y: o.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 6, foe: false, life: 2, dmg: 12 * this.might() }); } // 👑 しるし
             for (const w of g.waves) {
                 w.x += w.dir * 420 * dt; w.life -= dt;
                 if (!w.hit && Math.abs(w.x - p.x) < 22 && p.y > GROUND - 30) { const r = this.incoming(null, 1, w.src); if (r) w.hit = true; }
@@ -1661,17 +1718,17 @@
             const cur = L.find(q => q.seat === e.tgt); return cur && d(cur) < d(b) + 80 ? cur : b;
         },
         netStun(e) { if (this.isGuest()) this.netSend({ type: 'dp_ev', e: { k: 'stun', id: e.id, t: Math.round(e.stun * 100) / 100 } }); },
-        revive() { const p = this.g.p; if (p.hp <= 0) { p.hp = Math.ceil(p.maxHp / 2); p.downed = false; p.inv = 1.5; this.g.texts.push({ x: p.x, y: p.y - 70, text: '🕯 灯が もどった', col: '#ffcf6b', life: 1.2, size: 18 }); sfx('heal', { gap: 0 }); } },
+        revive() { const p = this.g.p; if (p.hp <= 0) { p.hp = Math.ceil(p.maxHp / 2); p.downed = false; p.inv = 1.5; this.g.texts.push({ x: p.x, y: p.y - 70, text: '🕯 灯が戻った', col: '#ffcf6b', life: 1.2, size: 18 }); sfx('heal', { gap: 0 }); } },
         // そばに たおれた なかまが いるか（おこしたばかりの人は 返事が くるまで 待つ）
         downMate() {
             if (!this.net) return null; const p = this.g.p;
             for (const m of this.mates()) { if (m.hp <= 0 && !(m.raised > 0) && Math.abs(m.x - p.x) < RAISE_R && Math.abs(m.y - p.y) < 60) return m; }
             return null;
         },
-        raisedBy(seat) { const p = this.g.p; if (p.hp > 0) return; this.revive(); const n = this.net && this.net.names[seat]; if (n) this.g.texts.push({ x: p.x, y: p.y - 92, text: `${n} が おこしてくれた`, col: '#cfe0ff', life: 1.6, size: 14 }); },
+        raisedBy(seat) { const p = this.g.p; if (p.hp > 0) return; this.revive(); const n = this.net && this.net.names[seat]; if (n) this.g.texts.push({ x: p.x, y: p.y - 92, text: `${n} が起こしてくれた`, col: '#cfe0ff', life: 1.6, size: 14 }); },
         netDown() {
             const g = this.g, p = g.p;
-            if (!p.downed) { p.downed = true; p.hp = 0; g.bannerT = 2.5; g.bannerText = '🕯 灯が消えた… なかまが そばで 🫙 長おし か 強いむしを たおすと もどる'; sfx('die', { gap: 0 }); }
+            if (!p.downed) { p.downed = true; p.hp = 0; g.bannerT = 2.5; g.bannerText = '🕯 灯が消えた… 仲間に起こしてもらうか、強敵を倒すと復活'; sfx('die', { gap: 0 }); }
             if (this.isHost() && !this.players().some(q => q.hp > 0)) this.finish(false);
         },
         leaveNet() { if (!this.net) return; this.netSend({ type: 'dp_leave' }); this.net = null; try { localStorage.removeItem(REJOIN_KEY); } catch (e) {} },
@@ -1689,7 +1746,7 @@
             if (b.sta == null) b.sta = STA_MAX; if (b.oil == null) b.oil = 0;
             g.mates[seat] = b; return b;
         },
-        reviveBot(b) { if (!b || !b.bot || b.hp > 0) return; b.hp = Math.ceil(b.maxHp / 2); b.downed = false; b.inv = 1.5; this.g.texts.push({ x: b.x, y: b.y - 70, text: '🕯 灯が もどった', col: '#ffcf6b', life: 1.2, size: 16 }); },
+        reviveBot(b) { if (!b || !b.bot || b.hp > 0) return; b.hp = Math.ceil(b.maxHp / 2); b.downed = false; b.inv = 1.5; this.g.texts.push({ x: b.x, y: b.y - 70, text: '🕯 灯が戻った', col: '#ffcf6b', life: 1.2, size: 16 }); },
         mateHit(m, k) { if (m.bot) { if (this.isHost() && m.hp > 0) this.botIncoming(m, null, 1, true, null, 0.08); } else this.netSend({ type: 'dp_hit', to: m.seat, foe: 0, dmg: 1, k }); },
         // g.p・キー・灯もりを CPU に 入れかえて 動かす（画面の ゆれ・ゆっくり・記録は もとに もどす）
         asBot(b, fn) {
@@ -1715,6 +1772,10 @@
             K.left = K.right = K.jump = K.down = K.heal = K.attack = false;
             const foes = g.foes.filter(e => !e.dead && e.hp > 0), near = foes.sort((a, c) => Math.abs(a.x - b.x) - Math.abs(c.x - b.x))[0];
             const human = [g.p].concat(this.mates().filter(m => !m.bot)).filter(q => q.hp > 0).sort((a, c) => Math.abs(a.x - b.x) - Math.abs(c.x - b.x))[0];
+            if (g.ter && (this.terBad(b.x, b.y, true) || (!b.onGround && this.terBad(b.x, GROUND, true)))) { // 🌋 床が変わる所 → 近い足場か、変わらない床へ
+                const L = PLATS.filter((q, i) => !this.platDown(i)).concat(g.ter.pl).map(q => [q[0] + q[2] / 2, 1]); for (const [x1, x2] of g.ter.segs) for (const x of [x1 - 30, x2 + 30]) if (x > 20 && x < WORLD_W - 20 && !this.terBad(x, GROUND, true)) L.push([x, 0]);
+                L.sort((a, c) => Math.abs(a[0] - b.x) - Math.abs(c[0] - b.x)); const q = L[0]; if (q) { if (Math.abs(q[0] - b.x) > 14) (q[0] > b.x ? K.right = true : K.left = true); if (q[1] && Math.abs(q[0] - b.x) < 70) { K.jump = true; if (b.onGround) b.press.jump = now; } } return;
+            }
             const far = !near || Math.abs(near.x - b.x) > 420;
             if (far && b.hp < b.maxHp && b.oil >= HEAL_COST && b.onGround) { K.heal = true; return; }
             if (!near) { if (human && Math.abs(human.x - b.x) > 140) (human.x > b.x ? K.right = true : K.left = true); return; }
@@ -1753,7 +1814,7 @@
         // 👥 なかまの 演出（2026-12-06「味方のパリィなどの演出を見れるように」）: パリィ・見切り・当たった・影返し・いやす・さす・おこす
         mateFx(m, k) {
             const g = this.g, x = m.tx != null ? m.tx : m.x, y = m.ty != null ? m.ty : m.y, f = m.face || 1;
-            if (k === 'nPar') { g.fx.push({ k: 'ring', x: x + f * 18, y: y - 22, life: 0.3, max: 0.3 }); for (let i = 0; i < 6; i++) g.fx.push({ k: 'spark', x: x + f * 18, y: y - 24, a: rnd(0, Math.PI * 2), life: 0.25, max: 0.25 }); g.texts.push({ x, y: y - 64, text: m.parJ ? 'ジャスト パリィ！' : 'パリィ！', col: m.parJ ? '#ffe27f' : '#8fd8ff', life: 0.7, size: 15, pop: 0.15 }); sfx('parry', { gap: 60 }); }
+            if (k === 'nPar') { g.fx.push({ k: 'ring', x: x + f * 18, y: y - 22, life: 0.3, max: 0.3 }); for (let i = 0; i < 6; i++) g.fx.push({ k: 'spark', x: x + f * 18, y: y - 24, a: rnd(0, Math.PI * 2), life: 0.25, max: 0.25 }); g.texts.push({ x, y: y - 64, text: m.parJ ? 'ジャストパリィ！' : 'パリィ！', col: m.parJ ? '#ffe27f' : '#8fd8ff', life: 0.7, size: 15, pop: 0.15 }); sfx('parry', { gap: 60 }); }
             else if (k === 'nMik') { g.fx.push({ k: 'ring', x, y: y - 18, life: 0.35, max: 0.35, col: '#9fdcff' }); g.texts.push({ x, y: y - 60, text: '見切り！', col: '#b5ffcf', life: 0.8, size: 15, pop: 0.15 }); }
             else if (k === 'nHurt') { this.puff(x, y - 20, 8, '#ff6a6a'); }
             else if (k === 'nCtr') { g.fx.push({ k: 'ring', x, y: y - 26, life: 0.4, max: 0.4, col: '#c9a4ff' }); this.puff(x, y - 26, 10, '#c9a4ff'); g.texts.push({ x, y: y - 64, text: '影返し！', col: '#c9a4ff', life: 0.8, size: 15, pop: 0.15 }); }
@@ -1775,7 +1836,7 @@
             for (const o of g.orbs) { if (!o.id) o.id = g.oid = (g.oid || 0) + 1; out.o.push([o.id, Math.round(o.x), Math.round(o.y), Math.round(o.vx), Math.round(o.vy), o.r, o.foe ? 1 : 0, o.nb ? 1 : 0]); }
             for (const w of g.waves) out.w.push([Math.round(w.x), w.dir, r2(w.life)]);
             for (const d of g.dead) if (!d.sent) { d.sent = 1; out.d.push({ t: d.t, pa: d.pa, x: Math.round(d.x), y: Math.round(d.y), r: d.r, face: d.face, elite: d.elite, life: d.life, max: d.max, vy: d.vy, vx: d.vx, rot: 0, spin: d.spin }); }
-            out.g = { sa: g.stageArea || 0, bt: r2(g.bannerT || 0), bx: g.bannerText || '', ps: (g.platSt || []).map(P => [r2(P.hit), r2(P.down), r2(P.fall || 0)]), rev: g.rev || 0, cl: g.cleared || 0, rs: r2(this.restLeft()) };
+            out.g = { sa: g.stageArea || 0, bt: r2(g.bannerT || 0), bx: g.bannerText || '', ps: (g.platSt || []).map(P => [r2(P.hit), r2(P.down), r2(P.fall || 0)]), rev: g.rev || 0, cl: g.cleared || 0, rs: r2(this.restLeft()), tr: g.ter ? [g.ter.k, r2(g.ter.w), r2(g.ter.W), r2(g.ter.t), g.ter.segs, g.ter.pl, g.ter.isle] : 0 };
             return out;
         },
         applySnap(s) {
@@ -1796,7 +1857,7 @@
             g.orbs = (s.o || []).filter(a => !(cut[a[0]] > g.t)).map(([id, x, y, vx, vy, r, f, nb]) => ({ id, x, y, vx, vy, r, foe: !!f, nb: nb ? 1 : 0, life: 1 }));
             g.waves = (s.w || []).map(([x, dir, life]) => ({ x, dir, life, hit: true }));
             for (const d of s.d || []) { g.dead.push(d); const F = FOES[d.t]; if (!F) continue; g.kills++; if (F.duel) this.gainMark(d.t); if (F.boss) g.bossKills++; if (F.duel || d.elite) g.eliteKills++; } // 🗡 みんなで たおした むしは 自分の 記録にも（2026-12-06「スコアも加算されない」）
-            const G = s.g || {}; g.restS = G.rs || 0; g.stageArea = G.sa || 0; g.bannerT = G.bt; g.bannerText = G.bx; g.cleared = G.cl;
+            const G = s.g || {}; g.restS = G.rs || 0; g.stageArea = G.sa || 0; g.bannerT = G.bt; g.bannerText = G.bx; g.cleared = G.cl; g.ter = Array.isArray(G.tr) ? { k: G.tr[0], w: G.tr[1], W: G.tr[2], t: G.tr[3], segs: G.tr[4] || [], pl: G.tr[5] || [], isle: G.tr[6] } : null;
             if (Array.isArray(G.ps)) g.platSt = G.ps.map(([hit, down, fall]) => ({ hit, down, fall }));
             if ((G.rev || 0) > (g.rev || 0)) { g.rev = G.rev; this.revive(); }
         },
@@ -1806,7 +1867,7 @@
             for (const e of g.foes) {
                 const F = FOES[e.t]; if (!F) continue;
                 e.anim = (e.anim || 0) + dt; e.flash = Math.max(0, (e.flash || 0) - dt); e.sq = Math.max(0, (e.sq || 0) - dt * 1.8);
-                if (e.st !== e._pst) { e._pst = e.st; e.stAt = g.t; } // この画面の 時間で
+                if (e.st !== e._pst) this.markAtk(e); // この画面の 時間で
                 if (e.iv > 0) e.iv -= dt; if (e.brk > 0) e.brk -= dt;
                 if (e.mv && !e.dead && !(e.stun > 0) && g.p.hp > 0) { // ⚔ 強いむしの わざは 見えているとおりに この画面で 当てる（host は 送らない）
                     const S = e.mv.m.steps[e.mv.i], zf = S && S.dmg && (S.hit || S.zone), key = e.mv.i + ':' + (e.stAt || 0);
@@ -1846,7 +1907,7 @@
                 this.open(); this.net = { seat: d.seat, host: d.seat === d.host, names: Array.isArray(d.names) ? d.names.map(String) : [], n: clamp(d.n | 0, 1, 4), diff: clamp(d.diff | 0, 0, 4), ready: {}, left: {}, bots: Array.isArray(d.bots) ? d.bots.map(Number) : [] };
                 this.net.bots.forEach(i => { this.net.ready[i] = 1; });
                 if (d.room && d.key) try { localStorage.setItem(REJOIN_KEY, JSON.stringify({ room: d.room, seat: d.seat, key: d.key, at: Date.now() })); } catch (e) {}
-                if (d.mid) { this.start(this.net.diff); this.g.bannerT = 2.5; this.g.bannerText = '↩ もどった'; return; } // ↩ とちゅうから
+                if (d.mid) { this.start(this.net.diff); this.g.bannerT = 2.5; this.g.bannerText = '↩ 戻りました'; return; } // ↩ とちゅうから
                 this.renderRec(); return; // 👥 まず じゅんびの画面（灯もりを 選ぶ）
             }
             if (this.net && !this.g) { // 👥 じゅんびの あいだ
@@ -1854,7 +1915,7 @@
                 if (d.type === 'dp_ready') { N0.ready[d.seat] = 1; this.renderRec(); }
                 else if (d.type === 'dp_go' && !N0.host) this.start(N0.diff);
                 else if (d.type === 'dp_left') { N0.left[d.seat] = 1; this.renderRec(); }
-                else if (d.type === 'dp_end') { this.net = null; this.toMenu(); this.dialog('🚪 部屋が なくなった', '', [['とじる', () => { this.el.dialog.hidden = true; }]]); }
+                else if (d.type === 'dp_end') { this.net = null; this.toMenu(); this.dialog('🚪 部屋がなくなりました', '', [['閉じる', () => { this.el.dialog.hidden = true; }]]); }
                 return;
             }
             const N = this.net, g = this.g; if (!N || !g) return;
@@ -1863,8 +1924,8 @@
             else if (d.type === 'dp_hit' && !N.host) this.onHit(d);
             else if (d.type === 'dp_ev' && N.host) this.onEv(d.seat, d.e);
             else if (d.type === 'dp_raise') { if (d.to != null && N.host) this.reviveBot(g.mates[d.to]); else this.raisedBy(d.from); }
-            else if (d.type === 'dp_join') { N.names[d.seat] = String(d.name || N.names[d.seat] || ''); delete N.left[d.seat]; const m = g.mates[d.seat]; if (m) { m.bot = false; m.gone = false; m.name = N.names[d.seat]; } if (N.host) this._last = new WeakMap(); g.bannerT = 2; g.bannerText = `↩ ${N.names[d.seat]} が もどった`; } // ↩ もどった: host は つぎの ようすを ぜんぶ 送る
-            else if (d.type === 'dp_left') { N.left[d.seat] = 1; const m = g.mates[d.seat]; if (N.host) this.makeBot(d.seat, m); else if (m) m.gone = false; g.bannerT = 2; g.bannerText = `🚪 ${N.names[d.seat] || ''} が ぬけた・🤖 CPU が かわりに`; if (N.host && !this.players().some(q => q.hp > 0)) this.finish(false); }
+            else if (d.type === 'dp_join') { N.names[d.seat] = String(d.name || N.names[d.seat] || ''); delete N.left[d.seat]; const m = g.mates[d.seat]; if (m) { m.bot = false; m.gone = false; m.name = N.names[d.seat]; } if (N.host) this._last = new WeakMap(); g.bannerT = 2; g.bannerText = `↩ ${N.names[d.seat]} が戻った`; } // ↩ もどった: host は つぎの ようすを ぜんぶ 送る
+            else if (d.type === 'dp_left') { N.left[d.seat] = 1; const m = g.mates[d.seat]; if (N.host) this.makeBot(d.seat, m); else if (m) m.gone = false; g.bannerT = 2; g.bannerText = `🚪 ${N.names[d.seat] || ''} が抜けた・🤖 CPU が代わりに戦う`; if (N.host && !this.players().some(q => q.hp > 0)) this.finish(false); }
             else if (d.type === 'dp_end') { if (!g.over) this.finish(!!d.clear, false, !!d.hostLeft); }
         },
         // ---------------- 終わり ----------------
@@ -1885,19 +1946,19 @@
             if (quit && !this.isOpen()) return;
             sfx(clear ? 'clear' : 'die', { gap: 0 });
             const html = `<div class="dp-res">
-                <p class="dp-res-big">${clear ? '🌅 夜明けにたどりついた！' : quit ? '🚪 帰ってきた' : N ? '🕯 みんなの 灯が消えた…' : '🕯 灯が消えた…'}</p>
+                <p class="dp-res-big">${clear ? '🌅 夜明けにたどり着いた！' : quit ? '🚪 帰ってきた' : N ? '🕯 みんなの灯が消えた…' : '🕯 灯が消えた…'}</p>
                 <p>${CHARS[g.char].icon} ${CHARS[g.char].name}　⚖ ${DIFFS[g.diff].name}　🗺 ${AREAS[g.areaI || 0].name}　⚔ ${g.cleared || 0} / ${LADDER_N}</p>
-                <p>⏱ ${mmss(sec)}${best ? '　いちばん先まで 行った！' : ''}　🗡 ${g.kills}ひき</p>
-                <p>🛡 パリィ ${g.parries}　🌑 ふいうち ${g.backs}　💨 見切り ${g.mikiris}${g.bossKills ? `　👑 ぬしをたおした ${g.bossKills}` : ''}</p>
+                <p>⏱ ${mmss(sec)}${best ? '　最高到達を更新！' : ''}　🗡 ${g.kills}匹</p>
+                <p>🛡 パリィ ${g.parries}　🌑 不意打ち ${g.backs}　💨 見切り ${g.mikiris}${g.bossKills ? `　👑 倒したぬし ${g.bossKills}` : ''}</p>
                 </div>`;
-            if (N) { if (quit) this.leaveNet(); this.dialog(clear ? '🌅 夜明け' : hostLeft ? '部屋を作った人が ぬけた' : '🕯 おわり', html + (N ? `<p>👥 ${N.names.join('・')}</p>` : ''), [['🏠 部屋の一覧へ', () => { this.leaveNet(); this.toMenu(); if (window.RoomsUI) RoomsUI.openFor('deep'); }, 'bg-big'], ['もどる', () => { this.leaveNet(); this.toMenu(); }]]); return; }
-            this.dialog(clear ? '🌅 夜明け' : '🕯 おわり', html, [['▶ もう一度', () => this.start(), 'bg-big'], ['もどる', () => this.toMenu()]]);
+            if (N) { if (quit) this.leaveNet(); this.dialog(clear ? '🌅 夜明け' : hostLeft ? '部屋を作った人が抜けました' : '🕯 終わり', html + (N ? `<p>👥 ${N.names.join('・')}</p>` : ''), [['🏠 部屋の一覧へ', () => { this.leaveNet(); this.toMenu(); if (window.RoomsUI) RoomsUI.openFor('deep'); }, 'bg-big'], ['戻る', () => { this.leaveNet(); this.toMenu(); }]]); return; }
+            this.dialog(clear ? '🌅 夜明け' : '🕯 終わり', html, [['▶ もう一度', () => this.start(), 'bg-big'], ['戻る', () => this.toMenu()]]);
         },
 
         // ---------------- 📘 チュートリアル（2026-12-05） ----------------
         //   1つずつ「やること」を出して、できたら次へ。チュートリアルのむしは たおれない（`e.tut`）・体にふれても いたくない（`e.tame`）・動かない（`e.dummy`）。灯は1より へらない
         keyLabel() {
-            return this.touch ? { move: '◀ ▶', jump: '⤒', down: '▼', attack: '🗡 か 画面タップ', parry: '🛡', dodge: '💨', heal: '🫙' }
+            return this.touch ? { move: '◀ ▶', jump: '⤒', down: '▼', attack: '🗡 か画面タップ', parry: '🛡', dodge: '💨', heal: '🫙' }
                 : { move: '← → / A D', jump: 'スペース / W / ↑', down: '↓ / S', attack: 'K / クリック', parry: 'E / 右クリック', dodge: 'Shift / C', heal: 'V / Q' };
         },
         tutSteps() {
@@ -1905,19 +1966,19 @@
             const have = (g, t) => g.foes.find(e => e.t === t && !e.dead);
             const ensure = (g, t, o) => have(g, t) || W.tutFoe(t, 200, o);
             return [
-                { title: '動く', keys: ['left', 'right'], text: L => `<span class="dp-key">${L.move}</span> で 左右に動く`, done: g => g.tut.moved >= 300 },
-                { title: 'とぶ', keys: ['jump'], text: L => `<span class="dp-key">${L.jump}</span> で とぶ。▼ の足場に のろう`, target: g => { const P = near(g); return [P[0] + P[2] / 2, P[1] - 10]; }, done: g => g.p.onGround && g.p.y < GROUND - 40 },
-                { title: '二段ジャンプ', keys: ['jump'], text: L => `空中で もう一度 <span class="dp-key">${L.jump}</span>`, done: g => (g.tut.dj || 0) >= 1 },
-                { title: 'おりる', keys: ['down'], text: L => `足場の上で <span class="dp-key">${L.down}</span> を おしたまま`, done: g => g.tut.dropped },
-                { title: 'さす', keys: ['attack'], text: L => `<span class="dp-key">${L.attack}</span> で さす。3回 当てよう`, setup: g => { g.foes = []; W.tutFoe('crawl', 150, { dummy: true }); }, done: g => g.tut.hits >= 3 },
-                { title: 'ふいうち', keys: ['jump', 'dodge', 'attack'], text: L => `後ろから さすと ×3。とびこえるか <span class="dp-key">${L.dodge}</span> で 後ろへ`, setup: g => { g.foes = []; W.tutFoe('crawl', 220); }, target: g => { const e = have(g, 'crawl'); return e && [e.x - e.face * 45, e.y - 50]; }, done: g => g.backs > g.tut.base.backs },
-                { title: 'パリィ', keys: ['parry'], text: L => `<b class="dp-red">赤い所</b> = 攻撃が とどく所。いちばん赤くなったら <span class="dp-key">${L.parry}</span>`, setup: g => { g.foes = []; W.tutFoe('lance', 220); }, done: g => g.parries > g.tut.base.parries },
-                { title: 'すきをつく', keys: ['attack', 'parry'], text: L => `パリィで ふらふらの敵を さすと ×2`, setup: g => ensure(g, 'lance'), done: g => g.tut.stunHits >= 1 },
-                { title: '回避と見切り', keys: ['dodge'], text: L => `赤い所で <span class="dp-key">${L.dodge}</span>。ぎりぎりなら 見切り。次の さすが ×2`, setup: g => ensure(g, 'lance'), done: g => g.mikiris > g.tut.base.mikiris },
-                { title: '影返し', keys: ['dodge', 'attack'], text: L => `強いむしの わざを <span class="dp-key">${L.dodge}</span> で よける → すぐ <span class="dp-key">${L.attack}</span>`, setup: g => { g.foes = []; g.orbs = []; const e = W.tutFoe('mantis', 230); e.cd = 0.6; }, done: g => (g.tut.counter || 0) >= 1 },
-                { title: '弾', keys: ['attack', 'parry'], text: (L, g) => `弾は 弱い。<span class="dp-key">${L.attack}</span> で 消す ${W.tutCnt(g, 'cut')} / 1 。<span class="dp-key">${L.parry}</span> で はね返す ${W.tutCnt(g, 'pOrb')} / 1`, setup: g => { g.foes = []; g.orbs = []; g.tut.b2 = { cut: g.tut.cut, pOrb: g.tut.pOrb || 0 }; const e = W.tutFoe('wing', 260); e.cd = 1.5; }, prog: g => W.tutCnt(g, 'cut') + '/' + W.tutCnt(g, 'pOrb'), done: g => W.tutCnt(g, 'cut') >= 1 && W.tutCnt(g, 'pOrb') >= 1 },
-                { title: '溜め突き', keys: ['attack'], text: L => `<span class="dp-key">${L.attack}</span> を長おし → 光ったら はなす。×2.5 で こうらも通る`, setup: g => { g.foes = []; g.orbs = []; W.tutFoe('shell', 200, { dummy: true }); }, done: g => g.tut.lunges >= 1 },
-                { title: 'いやす', keys: ['heal'], text: L => `止まって <span class="dp-key">${L.heal}</span> を長おし。黄色いぼうの 灯の油で 灯 +1`, setup: g => { g.foes = []; g.p.hp = Math.min(2, g.p.maxHp); g.p.oil = 70; }, done: g => g.tut.healed >= 1 }
+                { title: '動く', keys: ['left', 'right'], text: L => `<span class="dp-key">${L.move}</span> で左右に動く`, done: g => g.tut.moved >= 300 },
+                { title: 'ジャンプ', keys: ['jump'], text: L => `<span class="dp-key">${L.jump}</span> でジャンプ。▼ の足場に乗ろう`, target: g => { const P = near(g); return [P[0] + P[2] / 2, P[1] - 10]; }, done: g => g.p.onGround && g.p.y < GROUND - 40 },
+                { title: '二段ジャンプ', keys: ['jump'], text: L => `空中でもう一度 <span class="dp-key">${L.jump}</span>`, done: g => (g.tut.dj || 0) >= 1 },
+                { title: '足場から下りる', keys: ['down'], text: L => `足場の上で <span class="dp-key">${L.down}</span> を押し続ける`, done: g => g.tut.dropped },
+                { title: '攻撃', keys: ['attack'], text: L => `<span class="dp-key">${L.attack}</span> で攻撃。3回当てよう`, setup: g => { g.foes = []; W.tutFoe('crawl', 150, { dummy: true }); }, done: g => g.tut.hits >= 3 },
+                { title: '不意打ち', keys: ['jump', 'dodge', 'attack'], text: L => `後ろから攻撃するとダメージ ×3。跳び越えるか <span class="dp-key">${L.dodge}</span> で後ろに回ろう`, setup: g => { g.foes = []; W.tutFoe('crawl', 220); }, target: g => { const e = have(g, 'crawl'); return e && [e.x - e.face * 45, e.y - 50]; }, done: g => g.backs > g.tut.base.backs },
+                { title: 'パリィ', keys: ['parry'], text: L => `<b class="dp-red">赤い範囲</b>に攻撃が来る。一番赤くなったら <span class="dp-key">${L.parry}</span>`, setup: g => { g.foes = []; W.tutFoe('lance', 220); }, done: g => g.parries > g.tut.base.parries },
+                { title: '隙を突く', keys: ['attack', 'parry'], text: L => `パリィでひるんだ敵を攻撃するとダメージ ×2`, setup: g => ensure(g, 'lance'), done: g => g.tut.stunHits >= 1 },
+                { title: '回避と見切り', keys: ['dodge'], text: L => `敵が攻撃を出した瞬間に <span class="dp-key">${L.dodge}</span> で見切り。次の攻撃のダメージ ×2`, setup: g => ensure(g, 'lance'), done: g => g.mikiris > g.tut.base.mikiris },
+                { title: '影返し', keys: ['dodge', 'attack'], text: L => `強敵の攻撃を <span class="dp-key">${L.dodge}</span> で見切る → すぐ <span class="dp-key">${L.attack}</span>`, setup: g => { g.foes = []; g.orbs = []; const e = W.tutFoe('mantis', 230); e.cd = 0.6; }, done: g => (g.tut.counter || 0) >= 1 },
+                { title: '弾', keys: ['attack', 'parry'], text: (L, g) => `弾は <span class="dp-key">${L.attack}</span> で消せる ${W.tutCnt(g, 'cut')} / 1 。<span class="dp-key">${L.parry}</span> ではね返せる ${W.tutCnt(g, 'pOrb')} / 1`, setup: g => { g.foes = []; g.orbs = []; g.tut.b2 = { cut: g.tut.cut, pOrb: g.tut.pOrb || 0 }; const e = W.tutFoe('wing', 260); e.cd = 1.5; }, prog: g => W.tutCnt(g, 'cut') + '/' + W.tutCnt(g, 'pOrb'), done: g => W.tutCnt(g, 'cut') >= 1 && W.tutCnt(g, 'pOrb') >= 1 },
+                { title: '溜め突き', keys: ['attack'], text: L => `<span class="dp-key">${L.attack}</span> を長押しし、光ったら離す。ダメージ ×2.5 で甲羅にも効く`, setup: g => { g.foes = []; g.orbs = []; W.tutFoe('shell', 200, { dummy: true }); }, done: g => g.tut.lunges >= 1 },
+                { title: '回復', keys: ['heal'], text: L => `立ち止まって <span class="dp-key">${L.heal}</span> を長押し。黄色いゲージの灯の油を使って灯 +1`, setup: g => { g.foes = []; g.p.hp = Math.min(2, g.p.maxHp); g.p.oil = 70; }, done: g => g.tut.healed >= 1 }
             ];
         },
         tutCnt(g, k) { return Math.min(1, (g.tut[k] || 0) - ((g.tut.b2 || {})[k] || 0)); },
@@ -1938,14 +1999,14 @@
             box.appendChild(mk('b', 'dp-prac-h', '強さ'));
             ['ふつう'].concat(TIER_NAME.slice(1).map(n => n.trim().replace(/の$/, ''))).forEach((n, i) => { const b = mk('button', '', n); b.dataset.tier = i + 1; b.onclick = () => { tier = i + 1; upd(); }; tiers.appendChild(b); });
             box.appendChild(tiers); upd();
-            [['⚔ 強いむし', t => FOES[t].duel], ['👑 ぬし', t => FOES[t].boss], ['🐛 ざこ', t => !FOES[t].duel && !FOES[t].boss]].forEach(([h, f]) => {
+            [['⚔ 強敵', t => FOES[t].duel], ['👑 ぬし', t => FOES[t].boss], ['🐛 ざこ', t => !FOES[t].duel && !FOES[t].boss]].forEach(([h, f]) => {
                 box.appendChild(mk('b', 'dp-prac-h', h));
                 const row = mk('div', 'dp-prac-list');
                 Object.keys(FOES).filter(f).forEach(t => { const b = mk('button', 'dp-prac-foe' + (t === last.t ? ' on' : ''), FOES[t].name); b.dataset.t = t; b.style.borderLeftColor = FOES[t].col; b.onclick = () => this.startPrac(t, tier); row.appendChild(b); });
                 box.appendChild(row);
             });
-            this._pm = this._pm || this.myMarks().eqM.slice(); box.append(mk('b', 'dp-prac-h', `🔖 しるし ${MARK_N}つまで・ここでは 全部 ためせる`), this.markCards(Object.keys(MARKS), this._pm, () => {}));
-            this.dialog('🎯 練習場', box, [['もどる', () => { this.el.dialog.hidden = true; }]]);
+            this._pm = this._pm || this.myMarks().eqM.slice(); box.append(mk('b', 'dp-prac-h', `🔖 しるし ${MARK_N}つまで・ここでは全部試せる`), this.markCards(Object.keys(MARKS), this._pm, () => {}));
+            this.dialog('🎯 練習場', box, [['戻る', () => { this.el.dialog.hidden = true; }]]);
         },
         startPrac(t, tier) {
             if (!FOES[t] || this.net) return;
@@ -1972,8 +2033,8 @@
             this.dialog('🎯 練習場', `<div class="dp-res">
                 <p class="dp-res-big">🕯 灯が消えた…</p>
                 <p>${this.pracName(P.t, P.tier)}　🗡 ${P.n}　⏱ ${mmss(Math.floor(g.t))}</p>
-                <p>🛡 パリィ ${g.parries}　🌑 ふいうち ${g.backs}　💨 見切り ${g.mikiris}</p>
-                </div>`, [['▶ もう一度', () => this.startPrac(P.t, P.tier), 'bg-big'], ['🎯 ほかの敵', () => this.openPrac()], ['もどる', () => this.toMenu()]]);
+                <p>🛡 パリィ ${g.parries}　🌑 不意打ち ${g.backs}　💨 見切り ${g.mikiris}</p>
+                </div>`, [['▶ もう一度', () => this.startPrac(P.t, P.tier), 'bg-big'], ['🎯 ほかの敵を選ぶ', () => this.openPrac()], ['戻る', () => this.toMenu()]]);
         },
         startTutorial() {
             this.start();
@@ -1991,7 +2052,7 @@
         tutUpdate(dt) {
             const g = this.g, p = g.p, T = this.tutSteps(), S = T[g.tut.i]; if (!S) return;
             g.tut.moved += Math.abs(p.vx) * dt;
-            if (S.title === 'おりる' && g.tut.wasPlat && this.keys.down) g.tut.dropping = true; // 前のときに足場の上にいて ↓
+            if (S.title === '足場から下りる' && g.tut.wasPlat && this.keys.down) g.tut.dropping = true; // 前のときに足場の上にいて ↓
             g.tut.wasPlat = p.onGround && p.y < GROUND - 40;
             if (g.tut.dropping && p.onGround && p.y >= GROUND) g.tut.dropped = true;
             if (g.tut.ok > 0) { g.tut.ok -= dt; if (g.tut.ok <= 0) this.tutNext(); return; }
@@ -2012,11 +2073,11 @@
             this.el.pad.querySelectorAll('button').forEach(b => b.classList.remove('hint'));
             d.tut = 1; this.saveData();
             sfx('clear', { gap: 0 });
-            this.dialog('📘 チュートリアルおわり！', `<div class="dp-res">
-                <p class="dp-res-big">たたかい方は ばっちり</p>
-                <p>後ろから ふいうち・赤くなったら パリィ・かたい敵には 溜め突き</p>
-                <p>強いむしと ぬしを じゅんばんに たおす。さいごの 底の主を たおすと 夜明け</p>
-                </div>`, [['▶ 出発する', () => this.start(), 'bg-big'], ['もどる', () => this.toMenu()]]);
+            this.dialog('📘 チュートリアル完了！', `<div class="dp-res">
+                <p class="dp-res-big">準備はばっちり！</p>
+                <p>後ろから不意打ち・赤くなったらパリィ・硬い敵には溜め突き</p>
+                <p>強敵とぬしを順番に倒そう。最後の底の主を倒すと夜明けです</p>
+                </div>`, [['▶ 出発する', () => this.start(), 'bg-big'], ['戻る', () => this.toMenu()]]);
         },
         // ---------------- 🟥 攻撃のとどく所（赤く光る） ----------------
         //   返すもの: { k: 'rect', x1, x2, y1, y2, a } / { k: 'ray', x, y, ang, len, a } / { k: 'land', x, w, a }。a は 0〜1（1 = もうすぐ当たる・当たっている）
@@ -2284,9 +2345,11 @@
                 else if (A.prop === 'crystal') { if (k > 0.5) { c.fillStyle = rgba(A.glow, 0.55); c.beginPath(); c.moveTo(x - 2, GROUND); c.lineTo(x, GROUND - 4 - k * 5); c.lineTo(x + 2, GROUND); c.fill(); } }
                 else if (k > 0.4) { c.fillStyle = '#3a241a'; c.fillRect(x, GROUND - 3 - k * 3, 4 + k * 5, 3 + k * 3); }
             }
-            const PS = this.g && this.g.platSt;
-            for (let i = 0; i < PLATS.length; i++) {
-                let [x, y, w] = PLATS[i]; const S = PS && PS[i];
+            this.drawTer(c, t, cam, v);
+            const PS = this.g && this.g.platSt, T = this.g && this.g.ter, AP = T && T.pl.length ? PLATS.concat(T.pl) : PLATS;
+            for (let i = 0; i < AP.length; i++) {
+                let [x, y, w] = AP[i]; const S = PS && PS[i];
+                if (i >= PLATS.length) { const up = clamp((T.W - T.w) / 0.45, 0, 1), dn = T.w <= 0 && T.t < 0.8 ? Math.floor(T.t * 10) % 2 : 1; y = GROUND + 24 - (GROUND + 24 - y) * up; if (!dn) continue; } // 🏝 せり上がる・消える前は点滅
                 if (x + w < cam - 20 || x > cam + v.w + 20) continue;
                 if (S && S.down > 0) { // 落ちている: はじめは 下へ 落ちて 消える・もどる前は うすく 光る
                     if (S.fall < 0.6) { c.save(); c.globalAlpha *= 1 - S.fall / 0.6; c.translate(0, S.fall * S.fall * 900); c.fillStyle = mix(A.ground, A.mid, 0.4); c.fillRect(x + 6, y, w - 12, 18); c.restore(); }
@@ -2301,6 +2364,21 @@
             // 壁
             c.fillStyle = '#05080f'; c.fillRect(-400, top - 50, 400, v.h + 600); c.fillRect(WORLD_W, top - 50, 400, v.h + 600);
             c.globalAlpha = 1;
+        },
+        // 🌋 変わった床
+        drawTer(c, t, cam, v) {
+            const T = this.g && this.g.ter; if (!T) return;
+            const L0 = cam - 20, R0 = cam + v.w + 20, C = T.k ? ['#43327c', '#08060f', '#b09cf0'] : ['#d9672c', '#5a1a12', '#ffc06a'];
+            for (const [a0, b0] of T.segs) {
+                const a = Math.max(a0, L0), b = Math.min(b0, R0); if (b <= a) continue;
+                if (T.w > 0) { this.drawDanger(c, { k: 'rect', x1: a0, x2: b0, y1: GROUND - 26, y2: GROUND, a: 0.25 + 0.65 * clamp(1 - T.w / T.W, 0, 1), np: 1 }, t); continue; }
+                const al = Math.min(1, T.t / 0.6); c.save(); c.globalAlpha *= al;
+                const q = c.createLinearGradient(0, GROUND - 4, 0, GROUND + 90); q.addColorStop(0, C[0]); q.addColorStop(1, C[1]); c.fillStyle = q;
+                c.beginPath(); c.moveTo(a, GROUND + 200); for (let x = a; x < b; x += 14) c.lineTo(x, GROUND - 3 + Math.sin(x * 0.05 + t * 3) * 2.5); c.lineTo(b, GROUND - 3); c.lineTo(b, GROUND + 200); c.fill();
+                c.strokeStyle = C[2]; c.lineWidth = 2.5; c.beginPath(); for (let x = a; x < b; x += 14) c[x === a ? 'moveTo' : 'lineTo'](x, GROUND - 3 + Math.sin(x * 0.05 + t * 3) * 2.5); c.lineTo(b, GROUND - 3); c.stroke();
+                c.fillStyle = C[2]; for (let i = Math.floor(a / 60); i * 60 < b; i++) { const ph = (t * 0.7 + i * 0.37) % 1, x = i * 60 + 20 + (i * 37 % 30); if (x > a + 6 && x < b - 6) { c.globalAlpha = al * 0.7 * (1 - ph); c.beginPath(); c.arc(x, GROUND - 4 - ph * 34, 2.6 * (1 - ph * 0.5), 0, 7); c.fill(); } }
+                c.restore();
+            }
         },
         // 残像（回避・溜め突き）: 体の形だけ
         drawGhost(c, x, y, face, col) {
@@ -2572,8 +2650,8 @@
             c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1; for (const m of [HEAL_COST, HEAL_COST * 2, HEAL_COST * 3]) { c.beginPath(); c.moveTo(12 + ow * m / 100, oy); c.lineTo(12 + ow * m / 100, oy + 7); c.stroke(); }
             if (p.healT > 0) { c.fillStyle = '#fff'; c.fillRect(12, oy + 8, ow * p.healT / (HEAL_SEC * (CH.heal || 1)), 2); }
             c.font = 'bold 14px "DotGothic16", sans-serif'; c.textAlign = 'left'; c.fillStyle = '#cfe3ff';
-            c.fillText(`🗡 ${g.kills}${canHeal && p.hp < p.maxHp ? `　🫙 ${this.touch ? 'いやす' : 'V'}` : ''}`, 14, oy + 26);
-            { const rl = this.restLeft(); if (rl > 0.3 && !g.over && !(g.bannerT > 0)) { c.textAlign = 'center'; c.font = 'bold 17px "DotGothic16", sans-serif'; c.fillStyle = 'rgba(207,227,255,0.85)'; c.fillText(`⏳ つぎの 強いむしまで ${Math.ceil(rl)}`, w / 2, 100); c.textAlign = 'left'; } }
+            c.fillText(`🗡 ${g.kills}${canHeal && p.hp < p.maxHp ? `　🫙 ${this.touch ? '回復' : 'V'}` : ''}`, 14, oy + 26);
+            { const rl = this.restLeft(); if (rl > 0.3 && !g.over && !(g.bannerT > 0)) { c.textAlign = 'center'; c.font = 'bold 17px "DotGothic16", sans-serif'; c.fillStyle = 'rgba(207,227,255,0.85)'; c.fillText(`⏳ 次の強敵まで ${Math.ceil(rl)}`, w / 2, 100); c.textAlign = 'left'; } }
             // 持っている力
             let x = 14; c.font = '15px "DotGothic16", sans-serif';
             c.fillStyle = '#cfe3ff'; for (const [id, lv] of Object.entries(g.passives)) { c.fillText(`${PASSIVES[id].icon}${lv}`, x, oy + 48); x += 36; } for (const id of g.marks || []) { c.fillText(MARKS[id].icon, x, oy + 48); x += 24; }
@@ -2582,7 +2660,7 @@
                 c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(10, my - 15, 120 + mh * 13 + 104, 21);
                 c.font = '13px "DotGothic16", sans-serif'; c.textAlign = 'left'; c.fillStyle = dead ? '#8a8a8a' : '#cfe0ff'; c.fillText((m.bot ? '🤖' : (MC.icon || '🕯')) + ' ' + String(m.name || '').slice(0, 7), 14, my);
                 for (let i = 0; i < mh; i++) { c.fillStyle = i < m.hp ? (MC.lamp || '#ffcf6b') : 'rgba(255,255,255,0.15)'; c.fillRect(124 + i * 13, my - 10, 10, 12); }
-                c.font = 'bold 13px "DotGothic16", sans-serif'; c.fillStyle = dead ? '#ff7a6a' : '#9fdc9f'; c.fillText(dead ? (m.raised > 0 ? '🕯 おきる' : '💀 たおれた') : Math.max(0, m.hp) + '/' + mh, 128 + mh * 13, my);
+                c.font = 'bold 13px "DotGothic16", sans-serif'; c.fillStyle = dead ? '#ff7a6a' : '#9fdc9f'; c.fillText(dead ? (m.raised > 0 ? '🕯 起きる' : '💀 倒れた') : Math.max(0, m.hp) + '/' + mh, 128 + mh * 13, my);
                 my += 24; } }
             // 時間・場所
             c.textAlign = 'center'; c.font = 'bold 20px "DotGothic16", sans-serif'; c.fillStyle = g.boss2 ? '#ffcf6b' : '#e8f1ff';
@@ -2590,7 +2668,7 @@
             else if (g.prac) { c.fillStyle = '#ffd98a'; c.fillText('🎯 練習場', w / 2, 32); c.font = '11px "DotGothic16", sans-serif'; c.fillStyle = '#8aa2c8'; c.fillText(`${this.pracName(g.prac.t, g.prac.tier)}　🗡 ${g.prac.n}`, w / 2, 48); }
             else {
             c.fillText(mmss(Math.min(g.t, 5999)), w / 2, 32);
-            c.font = '11px "DotGothic16", sans-serif'; c.fillStyle = '#8aa2c8'; c.fillText(`${A.name}・${DIFFS[g.diff].name}　⚔ ${g.cleared || 0} / ${LADDER_N}　` + (g.boss2 ? '底の主を たおすと 夜明け' : `底の主まで あと ${LADDER_N - 1 - (g.cleared || 0)}`), w / 2, 48);
+            c.font = '11px "DotGothic16", sans-serif'; c.fillStyle = '#8aa2c8'; c.fillText(`${A.name}・${DIFFS[g.diff].name}　⚔ ${g.cleared || 0} / ${LADDER_N}　` + (g.boss2 ? '底の主を倒すと夜明け' : `底の主まであと${LADDER_N - 1 - (g.cleared || 0)}`), w / 2, 48);
             }
             // ぬしの体力
             const boss = g.foes.find(e => !e.dead && (FOES[e.t].boss || FOES[e.t].duel));
@@ -2600,7 +2678,7 @@
             if (g.areaT > 0) { const a = Math.min(1, g.areaT, 4 - g.areaT + 0.2), yy = (H / k) * 0.24; c.globalAlpha = clamp(a, 0, 1); c.font = 'bold 24px "DotGothic16", serif'; c.fillStyle = A.glow; c.fillText(g.areaText, w / 2, yy); c.strokeStyle = A.glow; c.lineWidth = 1; c.beginPath(); c.moveTo(w / 2 - 150, yy + 10); c.lineTo(w / 2 - 50, yy + 10); c.moveTo(w / 2 + 50, yy + 10); c.lineTo(w / 2 + 150, yy + 10); c.stroke(); c.globalAlpha = 1; }
         }
     };
-    DW.NOSYNC = { anim: 1, flash: 1, sq: 1, wp: 1, turnT: 1, roll: 1, nx: 1, ny: 1, tgt: 1, _pst: 1, stAt: 1, hk: 1, ghk: 1, hdOn: 1, em: 1, ea: 1, bigAt: 1, ivAt: 1 }; // 👥 送らない（この画面で 動かす）
+    DW.NOSYNC = { anim: 1, flash: 1, sq: 1, wp: 1, turnT: 1, roll: 1, nx: 1, ny: 1, tgt: 1, _pst: 1, stAt: 1, hk: 1, ghk: 1, hdOn: 1, atkAt: 1, em: 1, ea: 1, bigAt: 1, ivAt: 1 }; // 👥 送らない（この画面で 動かす）
     window.DeepWorld = DW;
-    DW.DATA = { MOB_MAX, SUMMON_MAX, STA_H, STA_MAX, DODGE_STA, MIKIRI_WIN, DUEL_REST, BOSS_REST, BOSS_AOE, BOSS_NOVA, REACH, MOVES, MARKS, MARK_N, BIG_HP, BIG_GAP, IV_STUN, ORB_MAX, DPOSE, HANG, HOVER, LADDER, LADDER_N, PASSIVES, DIFFS, FOES, CHARS, AREAS, GROUND, WORLD_W, RUN_SEC, BOSS1_AT, HEAL_COST, CHARGE_SEC, ORB_K, PLAT_HP, PLATS }; // 🛠 テスト用
+    DW.DATA = { MOB_MAX, SUMMON_MAX, STA_H, STA_MAX, DODGE_STA, MIKIRI_WIN, DUEL_REST, BOSS_REST, BOSS_AOE, BOSS_NOVA, REACH, MOVES, MARKS, MARK_N, BIG_HP, BIG_GAP, BOSS_GAP, ATK, CTR_K, SLOW, PARRY_SLOW, DODGE_SEC, IV_STUN, ORB_MAX, DPOSE, HANG, HOVER, LADDER, LADDER_N, PASSIVES, DIFFS, FOES, CHARS, AREAS, GROUND, WORLD_W, RUN_SEC, BOSS1_AT, HEAL_COST, CHARGE_SEC, ORB_K, PLAT_HP, PLATS }; // 🛠 テスト用
 })();
