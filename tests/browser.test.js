@@ -1231,18 +1231,32 @@ module.exports = async function browserTest() {
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '👋 いなむ～: ちがう 班の 人と すれちがうと 手を ふる・夜は たき火を かこんで すわる・雨の 日は 走る ' + r);
         }
-        // 🏘 いなむ～: 人が 30・60・100人に なると 名前と 旗が 変わる（2026-12-07）
+        // 📣 いなむ～: 端からでも帰れる・手があいた班も見回りか整列・60人まで（2026-12-07）
+        {
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, N = Colony.DATA.N; C.REPORT = false; st.mons = []; st.coin = 0;
+                { const a = C.regs().a, m = C.mainReg(), g = (x, y) => Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) <= 2 && C.walk(x, y); let bad = 0, n = 0; for (let i = 0; i < N * N; i += 211) { if (a[i] !== m) continue; n++; if (!C.path(i % N + 0.5, Math.floor(i / N) + 0.5, g, c.x, c.y)) bad++; } out.edge = n > 40 && bad === 0;
+                  const p = st.ppl[0]; let far = null; for (let i = 0; i < N * N; i++) if (a[i] === m) { const d = Math.hypot(i % N - c.x, Math.floor(i / N) - c.y); if (!far || d > far[1]) far = [i, d]; }
+                  const b = { id: st.nextId++, type: 'bed', x: 0, y: 0, hp: 50, maxHp: 50, done: true, prog: 1, got: {}, inv: {}, cd: 0 }, P = C.openNear(st.ppl[1], c.x + 4, c.y, 4); b.x = P[0]; b.y = P[1]; st.blds.push(b); C.rebuildOcc(); p.bed = b.id; p.x = far[0] % N + 0.5; p.y = Math.floor(far[0] / N) + 0.5; p.hp = 5; C.order(p, { k: 'sleep' }); p.think = 0; C.update(0.05); C.update(0.05); out.rest = !!p.cmd && p.cmd.k === 'sleep' && p.job && p.job.b === b.id && p.path && p.path.length > 40; C.order(p, null); p.hp = C.maxHp(p); p.x = c.x + 0.5; p.y = c.y + 2.5; p.path = null; p.job = null; }
+                while (st.ppl.length < 20) C.addPerson(c.x + 0.5, c.y + 2.5);
+                { const oj = C.jobOf0, os = C.autoSell; C.jobOf0 = () => null; st.t = 20; st.meet = 0; let tour = 0, line = 0, none = 0, n = 0, near = 0, tn = 0; for (let s = 0; s < 900; s++) { st.mons = []; st.t = Math.min(st.t, 120); C.update(1 / 20); if (s > 300 && s % 20 === 0) st.ppl.forEach(p => { n++; const k = C.jobCat(p.job); if (k === 'tour') { tour++; const L = C.leaderOf(p); if (L !== p) { tn++; if (Math.hypot(L.x - p.x, L.y - p.y) < 9) near++; } } else if (k === 'line') line++; else none++; }); }
+                  C.jobOf0 = oj; out.drill = [tour, line, none, n, near, tn]; out.drillOk = tour > n * 0.2 && line > n * 0.2 && none < n * 0.12 && near > tn * 0.8; st.t = 20; st.ppl.forEach(p => { p.think = 0; }); C.step(6); out.back = st.ppl.filter(p => p.job && p.job.k !== 'drill').length > 10; }
+                while (st.ppl.length < 59) C.addPerson(c.x + 0.5, c.y + 2.5); st.coin = 1e9; out.hire60 = C.hire() === true && st.ppl.length === 60; const c0 = st.coin; out.max = C.hire() === false && C.doHire(3) === 0 && C.autoHire() === null && st.ppl.length === 60 && st.coin === c0;
+                C.tab = 'ppl'; C._pk = ''; C.renderAll(); const hb = document.querySelector('[data-hire]'); out.btn = !!hb && hb.disabled && /60人まで/.test(hb.textContent);
+                C.REPORT = true; C.el.dialog.hidden = true; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep); return JSON.stringify(out); } catch (e) { return e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false|null/.test(r), '📣 いなむ～: 端からでも帰って休める・手があいた班は見回りか整列・雇えるのは60人まで ' + r);
+        }
+        // 🏘 いなむ～: 人が 20・40・60人に なると 名前と 旗が 変わる（2026-12-07）
         {
             const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA, N = D.N;
                 C.REPORT = false; st.t = 10; st.mons = []; st.spawnQ = [];
                 const nm0 = C.townName(), col0 = C.flagCol(); out.vil = /村$/.test(nm0) && !(st.tlv > 0);
-                while (st.ppl.length < 29) C.addPerson(c.x + 0.5, c.y + 1.5); out.not = C.checkTown() === false;
+                while (st.ppl.length < 19) C.addPerson(c.x + 0.5, c.y + 1.5); out.not = C.checkTown() === false;
                 C.addPerson(c.x + 0.5, c.y + 1.5); out.up = C.checkTown() === true && st.tlv === 1 && /町$/.test(C.townName()) && C.flagCol() !== col0 && !C.el.dialog.hidden && /町に なった/.test(C.el.dbody.textContent);
                 C.el.dialog.hidden = true; out.once = C.checkTown() === false; C.renderTop(); out.top = C.el.res.textContent.includes(C.townName());
-                while (st.ppl.length < 100) C.addPerson(c.x + 0.5, c.y + 1.5); C.checkTown(); out.miyako = st.tlv === 3 && /都$/.test(C.townName()); C.el.dialog.hidden = true; C.draw();
+                while (st.ppl.length < 60) C.addPerson(c.x + 0.5, c.y + 1.5); C.checkTown(); out.miyako = st.tlv === 3 && /都$/.test(C.townName()); C.el.dialog.hidden = true; C.draw();
                 C.REPORT = true; C.el.dialog.hidden = true; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏘 いなむ～: 30人で 町・100人で 都（名前と 旗の 色と 星・大きく 知らせる・1回だけ） ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏘 いなむ～: 20人で 町・60人で 都（名前と 旗の 色と 星・大きく 知らせる・1回だけ） ' + r);
         }
         // 🏘 いなむ～: ほかの人の 町を 見る（一覧 → 見る 画面で 動く・自分の 町と 保存は そのまま・もどる）（2026-12-07）
         {

@@ -196,9 +196,9 @@
     const SQ_N = 5, SQC = [['赤', '#c8504a'], ['青', '#4a78c8'], ['緑', '#4f9a52'], ['黄', '#d2aa3a'], ['紫', '#8a5ab8'], ['白', '#e2ddd0'], ['橙', '#d27a3a'], ['桃', '#d0789a'], ['水', '#5ab0c0'], ['黒', '#4a4a52']];
     const sqName = i => SQC[i % SQC.length][0] + (i >= SQC.length ? Math.floor(i / SQC.length) + 1 : '') + '班', sqCol = i => i < 0 ? '#e8c050' : SQC[i % SQC.length][1];
     // 📣 指図の 種類（アイコン・ことば・色）。朝の 報告の 色分けにも つかう
-    const JOBN = { gather: ['🌲', 'とる', '#6abe45'], mine: ['⛏', 'ほる', '#9aa3b2'], haul: ['📦', '運ぶ', '#c8893c'], build: ['🔨', '建てる', '#e0a100'], repair: ['🔧', 'なおす', '#d4b060'], craft: ['⚒', '作る', '#ff8a3d'], research: ['🧪', '研究', '#5fd8ff'], sell: ['💰', '売る', '#f1c40f'], tidy: ['🧹', 'かたづけ', '#b0a080'], equip: ['🗡', '装備', '#c0c8d8'], guard: ['⚔', '守る', '#ff5a6e'], rest: ['🛏', '休む', '#8a9bd0'], home: ['🏠', '家へ', '#7a7fa8'], meet: ['🙌', '集まり', '#e8c050'], relay: ['🔗', 'リレー', '#c8893c'], move: ['📍', 'たのまれた', '#e8e8f0'], idle: ['💤', 'ひま', '#555a66'] };
+    const JOBN = { gather: ['🌲', 'とる', '#6abe45'], mine: ['⛏', 'ほる', '#9aa3b2'], haul: ['📦', '運ぶ', '#c8893c'], build: ['🔨', '建てる', '#e0a100'], repair: ['🔧', 'なおす', '#d4b060'], craft: ['⚒', '作る', '#ff8a3d'], research: ['🧪', '研究', '#5fd8ff'], sell: ['💰', '売る', '#f1c40f'], tidy: ['🧹', 'かたづけ', '#b0a080'], equip: ['🗡', '装備', '#c0c8d8'], guard: ['⚔', '守る', '#ff5a6e'], rest: ['🛏', '休む', '#8a9bd0'], home: ['🏠', '家へ', '#7a7fa8'], meet: ['🙌', '集まり', '#e8c050'], relay: ['🔗', 'リレー', '#c8893c'], move: ['📍', 'たのまれた', '#e8e8f0'], tour: ['🚩', '見回り', '#b8a06a'], line: ['💤', '並んで待つ', '#6a7080'], idle: ['💤', 'ひま', '#555a66'] };
     // 🏘 人が ふえると 名前と 旗が 変わる（2026-12-07）: [人数, よび名, 旗の 色]
-    const TOWN = [[0, '村', '#b8453c'], [30, '町', '#3c6ab8'], [60, '大きな町', '#3c9a5a'], [100, '都', '#d4a020']];
+    const TOWN = [[0, '村', '#b8453c'], [20, '町', '#3c6ab8'], [40, '大きな町', '#3c9a5a'], [60, '都', '#d4a020']], MAXP = 60; // 👥 雇えるのは60人まで（2026-12-07）
     const TOWN_N = ['こもれび', 'ひだまり', 'そよかぜ', 'みずべ', 'ほしの', 'つきみ', 'あかね', 'わかば'];
     const HELP = ['deliver', 'build', 'repair', 'craft', 'research', 'take', 'pickup', 'lack'];
     const ORDER = { auto: ['equip', 'deliver', 'site', 'build', 'repair', 'craft', 'research', 'lack', 'pickup', 'take', 'sell', 'tidy', 'need'], gather: ['equip', 'lackA', 'gather'], mine: ['equip', 'lackP', 'mine'], build: ['equip', 'deliverB', 'site', 'build', 'repair', 'tidy', 'need'], haul: ['equip', 'deliver', 'take', 'pickup', 'sell', 'need'], craft: ['equip', 'deliverC', 'craft', 'take', 'lack', 'need'], research: ['equip', 'deliverR', 'research', 'need'], guard: ['equip', 'repair', 'build', 'need'] };
@@ -449,11 +449,23 @@
         core() { return this.st.blds.find(b => b.type === 'core'); }, // 🚩 旗（2026-12-07 まで コア）
         // 🧢 班（人の id じゅんに 5人ずつ）。人数が 変わったときだけ 作りなおす
         squads() {
-            const st = this.st; if (this._sqv && this._sqv.n === st.ppl.length && this._sqv.st === st) return this._sqv.v;
+            const st = this.st; const last = st.ppl.length ? st.ppl[st.ppl.length - 1].id : 0; if (this._sqv && this._sqv.n === st.ppl.length && this._sqv.last === last && this._sqv.st === st) return this._sqv.v;
             const v = []; st.ppl.slice().sort((a, b) => a.id - b.id).forEach((p, i) => { const k = Math.floor(i / SQ_N); p.sq = k; (v[k] || (v[k] = [])).push(p); });
-            this._sqv = { n: st.ppl.length, st, v }; return v;
+            this._sqv = { n: st.ppl.length, last, st, v }; return v;
         },
-        leaderOf(p) { const v = this.squads()[p.sq]; return (v && v.find(q => !q.down)) || null; },
+        leaderOf(p) { const v = this.squads()[p.sq]; return (v && ((!this.isNight() && v.find(q => !q.down && !q.sleeping)) || v.find(q => !q.down))) || null; }, // 昼に班長が休んでいる間は、次の人が引っぱる
+        // 🚩 仕事がない班も、司令官がまとめる（2026-12-07「20人ぐらい雇うと統率能力がなくなる」）: 材料がたまると8割の人が仕事なしで、ばらばらに立っていた
+        //   班ごとに かわりばんこ（24秒）: 見回り（班長のうしろに1列で町のまわりを歩く）か、旗の前に班ごとに並んで待つ。数秒ごとに考え直すので、仕事ができたらすぐ行く
+        drillJob(p) {
+            const st = this.st; if (st.ppl.length < 6 || this.isNight() || st.meet > 0 || !this.core()) return null;
+            const L = this.leaderOf(p); if (!L) return null;
+            const m = L !== p ? (L.job && L.job.k === 'drill' ? L.job.m : 'line') : (Math.floor(st.t / 24) + p.sq) % 2 ? 'tour' : 'line';
+            if (m === 'tour' && L === p) { for (let i = 0; i < 12; i++) { const P = this.tourAt(p, (p.tp = p.tp == null ? p.sq * 5 : p.tp) % 12); if (P && Math.hypot(P[0] + 0.5 - p.x, P[1] + 0.5 - p.y) > 2) return { k: 'drill', m, x: P[0], y: P[1] }; p.tp++; } return { k: 'drill', m: 'line' }; }
+            return { k: 'drill', m };
+        },
+        openNear(p, x, y, R) { const r = this.regAt(p.x, p.y); let best = null; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const X = x + dx, Y = y + dy, d = dx * dx + dy * dy; if ((best && d >= best[2]) || !inb(X, Y) || !this.walk(X, Y) || this.occ[idx(X, Y)] || this.st.ter[idx(X, Y)] === T_WATER || (r && this.regAt(X, Y) !== r)) continue; best = [X, Y, d]; } return best; },
+        tourAt(p, i) { const st = this.st, c = this.core(); let R = 8; for (const b of st.blds) if (b.done) R = Math.max(R, Math.hypot(b.x - c.x, b.y - c.y) + 3); R = Math.min(26, R); const a = i / 12 * Math.PI * 2; return this.openNear(p, Math.round(c.x + Math.cos(a) * R), Math.round(c.y + Math.sin(a) * R), 4); },
+        lineAt(p) { const c = this.core(), k = p.sq || 0, i = Math.max(0, (this.squads()[k] || []).indexOf(p)); return this.openNear(p, c.x - 9 + (k % 4) * 6 + i - 2, c.y + 4 + Math.floor(k / 4) * 2, 4); },
         pById(id) { return this.st.ppl.find(q => q.id === id); },
         // 📣 司令官（2026-12-07）: 旗に 立って、班長に 仕事を 言う。班の 人は 班長と 同じ 仕事を 近くで する（ひとりずつ 全部を 考えない）
         //   st.cmdr = { tr: { gc: 集める(+)⇄作る(-), gw: 守る(+)⇄働く(-), sk: 売る(+)⇄ためる(-) } }（-2〜2・朝の ⭐で 変わる）
@@ -470,6 +482,7 @@
             if (k === 'fight' || k === 'patrol' || (k === 'camp' && j.arm)) return 'guard';
             if (k === 'camp' || (k === 'sleep' && j.night)) return 'home';
             if (k === 'sleep') return 'rest';
+            if (k === 'drill') return j.m;
             return 'haul';
         },
         jobXY(j) {
@@ -492,9 +505,9 @@
         // 📣 仕事を きめる（司令官が 言う）: 班長の 指図は 吹き出しと 線で 見せる
         command(p) {
             const j = this.findJob(p); if (!j) return null;
-            const cat = this.jobCat(j), R = this.rep(), S = this.repSq(p.sq || 0), again = (j.k === 'camp' || j.k === 'sleep') && p.lastCat === cat; p.lastCat = cat; if (!again) { R.n++; S.ord[cat] = (S.ord[cat] || 0) + 1; } // 旗で 待つ・寝るの くりかえしは 1回
+            const cat = this.jobCat(j), R = this.rep(), S = this.repSq(p.sq || 0), again = (j.k === 'camp' || j.k === 'sleep' || j.k === 'drill') && p.lastCat === cat; if (j.src) { p.ordSrc = j.src; p.ordN = j.k === 'node' ? [j.i, this.st.obj[j.i]] : null; } p.lastCat = cat; if (!again) { R.n++; S.ord[cat] = (S.ord[cat] || 0) + 1; } // 旗で 待つ・寝るの くりかえしは 1回
             if (!p.cmd && j.k === 'fetch' && j.src && j.src.startsWith('deliver') && !j.store && !j.sell && this.leaderOf(p) === p) { p.job = j; if (this.startRelay(p)) return j; } // 🔗
-            if (!j.fol && !p.cmd && j.k !== 'camp' && this.leaderOf(p) === p && !['home', 'rest', 'idle', 'meet'].includes(cat)) {
+            if (!j.fol && !p.cmd && j.k !== 'camp' && this.leaderOf(p) === p && !['home', 'rest', 'idle', 'meet', 'line'].includes(cat)) {
                 const N0 = JOBN[cat], c = this.core(), xy = this.jobXY(j), now = this.st.day * (DAY + NIGHT) + this.st.t, sd = p.said; if (sd && sd.c === cat && now - sd.at < 20) return j; // 同じ ことは 20秒 くりかえさない
                 p.said = { c: cat, at: now };
                 this.say = { text: `${sqName(p.sq)} ${N0[0]} ${N0[1]}`, col: sqCol(p.sq), t: 2.4 };
@@ -512,7 +525,7 @@
             const mates = this.squads()[L.sq].filter(q => q !== L && !q.down && !q.cmd && !q.sleeping && !this.carried(q) && !(q.job && ['fight', 'chain', 'sleep'].includes(q.job.k)));
             if (mates.length < 2) return null;
             const A = this.access(from), B = this.access(to); if (!A.size || !B.size) return null;
-            const a0 = [...A][0], ax = a0 % N, ay = (a0 - ax) / N, pa = this.path(ax + 0.5, ay + 0.5, (x, y) => B.has(idx(x, y)), to.x, to.y, 8000); if (!pa || pa.length < 8) return null;
+            const a0 = [...A][0], ax = a0 % N, ay = (a0 - ax) / N, pa = this.path(ax + 0.5, ay + 0.5, (x, y) => B.has(idx(x, y)), to.x, to.y); if (!pa || pa.length < 8) return null;
             const full = [[ax, ay], ...pa], k = Math.min(4, mates.length), pts = []; for (let i = 0; i <= k; i++) pts.push(full[Math.round(i * (full.length - 1) / k)]);
             Rl = { id: st.nextId++, from: j.from, to: j.to, item: j.item, sq: L.sq, pts, ppl: [], buf: new Array(k + 1).fill(0), fly: 0 }; st.relays.push(Rl);
             mates.sort((a, b) => Math.hypot(a.x - ax, a.y - ay) - Math.hypot(b.x - ax, b.y - ay)).slice(0, k).forEach((q, i) => { Rl.ppl[i] = q.id; q.job = { k: 'chain', rid: Rl.id, seg: i }; q.path = null; q.mar = 0; q.working = false; });
@@ -690,9 +703,9 @@
             sx = Math.floor(sx); sy = Math.floor(sy);
             if (!inb(sx, sy)) return null;
             if (goal(sx, sy)) return [];
-            const g = new Float32Array(N * N).fill(1e9), from = new Int32Array(N * N).fill(-1), h = new Heap();
+            const g = (this._pg || (this._pg = new Float32Array(N * N))).fill(1e9), from = (this._pf || (this._pf = new Int32Array(N * N))).fill(-1), h = new Heap(); // 毎回作らない（60人でも軽く）
             const s0 = idx(sx, sy); g[s0] = 0; h.push(Math.hypot(sx - hx, sy - hy), s0);
-            let n = 0; maxN = maxN || 7000;
+            let n = 0; maxN = maxN || N * N; // 2026-12-07: 7000マスで打ち切ると、マップの端から町へ帰れない（「そこへは行けない」）
             while (h.size && n++ < maxN) {
                 const [, i] = h.pop(), x = i % N, y = (i - x) / N;
                 if (i !== s0 && goal(x, y)) { const out = []; let k = i; while (k !== s0) { out.push([k % N, Math.floor(k / N)]); k = from[k]; } return out.reverse(); }
@@ -825,10 +838,10 @@
         },
         hireCost(h) { return Math.round(40 * Math.pow(1.08, h == null ? this.st.hires : h)); }, // 2026-12-06「人の動きを 見るのが すき → 多く やとえるように」1.4倍 → 1.08倍（10人目 1157 → 86・20人目 → 186・40人目 → 869）
         hire() {
-            const st = this.st, c = this.hireCost(); if (st.coin < c) { snd('error'); return false; }
+            const st = this.st, c = this.hireCost(); if (st.ppl.length >= MAXP) { snd('error'); this.flash(`雇えるのは${MAXP}人まで`); return false; } if (st.coin < c) { snd('error'); return false; }
             st.coin -= c; st.hires++; st.stats.hired++;
             const k = this.core(), p = this.addPerson(k.x + 0.5 + (Math.random() - 0.5) * 2, k.y + 1.5);
-            this.log(`👤 ${p.name} を雇った！（🗡木の剣・🪓木の斧・⛏木のつるはし を持っている）`); snd('win', { gap: 0 });
+            this.log(`👤 ${p.name} を雇った！`); snd('win', { gap: 0 });
             this.emitStat(); return true;
         },
         // 💰 売る（しまってあるところから。コアから先に）・市場があると1.5倍
@@ -920,7 +933,7 @@
         sellCand() {
             const st = this.st, T = this.total(), L = this.lacks(), live = st.ppl.filter(p => !p.down); if (!live.length) return null;
             const Q = st.sellQ || [], qd = k => Q.filter(q => q.item === k).reduce((a, q) => a + q.n, 0), val = k => (I[k].t || 0) + (I[k].rng ? 0.5 : 0);
-            const [u, a] = this.totalCap(), full = a > 0 && u >= a * 0.85, cap = this.stockCap(), Bn = this.brain(), cd = st.askCD || {};
+            const [u, a] = this.totalCap(), full = a > 0 && u >= a * 0.85, cap = this.stockCap(), Bn = this.brain(), cd = st.askCD || {}, keep = full && st.ppl.filter(p => p.job && p.job.k === 'drill').length >= 5 ? Math.round(cap * 0.6) : cap; // 手があいた班が多いときは、多めに売って また集める
             let best = null;
             for (const k in T) {
                 const D = I[k]; if (!D || !(T[k] > 0) || L[k] || (Bn.trust || {})['sell:' + k] === 'no' || cd['sell:' + k] > 0) continue;
@@ -928,7 +941,7 @@
                 let n = 0, why = '';
                 if (D.slot) { const worst = Math.min(...live.map(p => p.eq[D.slot] ? val(p.eq[D.slot]) : 0)); if (val(k) <= worst) { n = left; why = 'みんな もっと よいものを 持っている'; } }
                 else if (!USED.has(k)) { n = left; why = 'つかわない'; }
-                else if ((full && left > cap) || left > cap * (1.5 - 0.25 * (this.cmdr().tr.sk || 0))) { n = left - cap; if (n >= 10) n = Math.floor(n / 10) * 10; why = 'たくさん ある'; } // 🪵 木 ×30 など // 📣 売る くせ（+）で 早めに 売る
+                else if ((full && left > keep) || left > cap * (1.5 - 0.25 * (this.cmdr().tr.sk || 0))) { n = left - keep; if (n >= 10) n = Math.floor(n / 10) * 10; why = 'たくさん ある'; } // 🪵 木 ×30 など // 📣 売る くせ（+）で 早めに 売る
                 if (n > 0 && (!best || n * D.p > best.n * I[best.item].p)) best = { item: k, n, why };
             }
             return best;
@@ -968,7 +981,7 @@
         // 👥 人を やとう（ねどこが あいていて お金が あるとき・2人まで）
         autoHire() {
             const st = this.st; if (!st || st.over) return null; // 🌙 夜でも 聞く（2026-12-06）
-            const free = this.bedSlots().length - st.ppl.length; if (free <= 0) return null;
+            const free = Math.min(this.bedSlots().length, MAXP) - st.ppl.length; if (free <= 0) return null;
             let n = 0, cost = 0, h = st.hires; while (n < Math.min(2, free)) { const c = this.hireCost(h); if (st.coin < cost + c) break; cost += c; h++; n++; }
             if (!n) return null;
             const a = this.allow('hire', 'hire', `人を ${n}人 やとって いい？ 💰${cost}`, { n }, 'auto');
@@ -1202,8 +1215,10 @@
             if (this.carried(p) > 0 && this.nearStore(p, s => this.free(s) > 0)) return { k: 'store' }; // 持っているものは、まずしまう（しまう場所がいっぱいなら、持ったままほかの仕事）
             { // 🧢 班の 人は 班長と 同じ 仕事を 近くで（できる 役わりの とき・2026-12-07）。班長が 遠くへ 行くなら 後ろに ならんで 歩く
                 const L = this.leaderOf(p);
-                if (L && L !== p && L.job && L.job.src && !L.job.help && !L.cmd && this.rolesOf(p).some(lv => lv.some(r => (ORDER[r] || []).includes(L.job.src)))) {
-                    const j = this.jobOf(L.job.src, p);
+                const src = L && L.job && (L.job.src || (L.job.k === 'store' && L.ordSrc)); // しまいに行く間も、前の指図のまま
+                if (L && L !== p && src && !L.job.help && !L.cmd && this.rolesOf(p).some(lv => lv.some(r => (ORDER[r] || []).includes(src)))) {
+                    const oN = L.ordN, near = oN && this.room(p) > 0 && this.nearStore(p, s => this.free(s) > 0) && this.wantRes((NODE[oN[1]] || {}).res) ? this.nearestNode(p, oN[1], oN[0]) : null; // 班長が とっている所の近く（12マス）で同じものを
+                    const j = near ? Object.assign(near, { src }) : this.jobOf(src, p);
                     if (j) { j.fol = L.id; if (L.path && L.path.length > 6 && Math.hypot(L.x - p.x, L.y - p.y) < 5) { p.mar = L.id; p.mrank = this.squads()[p.sq].indexOf(p); p.path = null; } return j; }
                 }
             }
@@ -1223,7 +1238,7 @@
             // 🤝 自分の役わりにやることがない（しまう場所がいっぱいで とれない など）→ 止まらずに、ほかの仕事を手伝う（2026-12-05）
             //   持っているものを建てる場所へ運ぶ・建てる・なおす・作る・研究する・できたものや落ちているものを拾う（しまえるときだけ）
             if (!(this.isNight() && st.mons.length)) for (const k of HELP) { const j = this.jobOf(k, p); if (j) return Object.assign(j, { help: true }); }
-            return null;
+            return this.drillJob(p);
         },
         // ⏸ しまう場所がいっぱいで、だれもやることがない（3秒）→ 時間を止めて、大きく知らせる（2026-12-05）
         //   1回止めたら、しまう場所があくまで もう止めない（this._fullStop）。夜に敵がいるあいだは見ない
@@ -1234,7 +1249,7 @@
             if (!this.storeFull()) { this._fullStop = false; this._idleT = 0; return; }
             if (this._fullStop || (this.isNight() && st.mons.length)) { this._idleT = 0; return; }
             const live = st.ppl.filter(p => !p.down);
-            const idle = live.length > 0 && live.every(p => (!p.cmd || p.cmd.k === 'hold') && !p.sleeping && !p.job && !(p.path && p.path.length));
+            const idle = live.length > 0 && live.every(p => (!p.cmd || p.cmd.k === 'hold') && !p.sleeping && ((p.job && p.job.k === 'drill') || (!p.job && !(p.path && p.path.length))));
             this._idleT = idle ? (this._idleT || 0) + dt : 0;
             if (this._idleT >= 3) { this._fullStop = true; this._idleT = 0; this.fullStop(); }
         },
@@ -1377,18 +1392,18 @@
         },
         fullWarn() { if (!this._fullT || Date.now() - this._fullT > 15000) { this._fullT = Date.now(); this.log('⚠ しまう場所がいっぱい！ 🧰収納箱を建てるか、📦で売ろう'); } },
         canHit(p, o) { const D = NODE[o]; if (!D) return false; if (D.tool === 'pick') return ((I[p.eq.pick] || {}).tier || 0) >= D.tier; return true; },
-        nearestNode(p, o) {
+        nearestNode(p, o, at) { // at: そのマスの近く（12マス）だけ
             if (!this.canHit(p, o)) return null;
-            const st = this.st, px = Math.floor(p.x), py = Math.floor(p.y); let best = null;
+            const st = this.st, px = at == null ? Math.floor(p.x) : at % N, py = at == null ? Math.floor(p.y) : Math.floor(at / N), rx = at == null ? 46 : 13; let best = null;
             if (NODE[o].vein) { // ⛰ 鉱脈は、遠くにあるので一覧からさがす
                 for (const v of st.veins || []) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
                     const x = v.x + dx, y = v.y + dy, i = idx(x, y); if (st.obj[i] !== o) continue;
-                    const key = 'n' + i; if (this.reserved(key, p) || (this.bad && this.bad[key] > Date.now())) continue;
+                    const key = 'n' + i; if (this.reserved(key, p) || (this.bad && this.bad[key] > Date.now()) || (at != null && Math.hypot(x - px, y - py) > 12)) continue;
                     const d = Math.hypot(x - p.x, y - p.y); if ((!best || d < best.d) && this.reachSet(p, this.nodeAccess(i))) best = { i, d, key };
                 }
                 return best ? { k: 'node', i: best.i, key: best.key } : null;
             }
-            for (let r = 1; r < 46 && !best; r++) {
+            for (let r = 1; r < rx && !best; r++) {
                 for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) {
                     if (Math.max(Math.abs(x - px), Math.abs(y - py)) !== r || !inb(x, y)) continue;
                     const i = idx(x, y); if (st.obj[i] !== o) continue;
@@ -1412,7 +1427,7 @@
             if (p.path && p.path.length) return false;
             const g = typeof set === 'function' ? set : (x, y) => set.has(idx(x, y));
             if (g(Math.floor(p.x), Math.floor(p.y))) return true;
-            const pa = this.path(p.x, p.y, g, hx, hy, typeof set === 'function' ? 0 : N * N); // 行けると わかっているので さいごまで さがす（広い マップで 遠い とき）
+            const pa = this.path(p.x, p.y, g, hx, hy); // 最後までさがす（広いマップで遠いとき）
             if (!pa) { if (p.job && p.job.key) { this.bad = this.bad || {}; this.bad[p.job.key] = Date.now() + 8000; } if (p.cmd && p.cmd.k !== 'hold') { this.flash(`${p.name}: そこへは行けない`); p.cmd = null; } p.think = p.job && ['meet', 'camp'].includes(p.job.k) ? 4 : 1; p.job = null; return false; }
             p.path = pa; return pa.length === 0;
         },
@@ -1642,6 +1657,22 @@
                     p.face = c.x + 0.5 < p.x ? -1 : 1; j.at = true;
                     return;
                 }
+                case 'drill': { // 🚩 仕事がない班: 見回り・並んで待つ
+                    if (this.isNight() || st.meet > 0) return done();
+                    const L = this.leaderOf(p); j.t = (j.t || 0) + dt;
+                    if (j.m === 'tour' && L === p) { const g = (x, y) => x === j.x && y === j.y; if (!g(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, g, j.x, j.y)) return; } p.tp++; p.think = 0; return done(); }
+                    if (j.m === 'tour') {
+                        if (!L || !L.job || L.job.k !== 'drill' || L.job.m !== 'tour') { if (j.t > 0.8) done(); return; }
+                        const d = Math.hypot(L.x - p.x, L.y - p.y);
+                        if (d < 5 && L.path && L.path.length > 2) { p.mar = L.id; p.mrank = this.squads()[p.sq].indexOf(p); p.path = null; return; }
+                        if (d >= 5) { const lx = Math.floor(L.x), ly = Math.floor(L.y), g = (x, y) => Math.max(Math.abs(x - lx), Math.abs(y - ly)) <= 2 && this.walk(x, y); if (!this.goTo(p, g, lx, ly)) return; }
+                        if (j.t > 3) done(); return;
+                    }
+                    if (!j.P) { j.P = this.lineAt(p); if (!j.P) { p.think = 3; return done(); } }
+                    const g = (x, y) => x === j.P[0] && y === j.P[1]; if (!g(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, g, j.P[0], j.P[1])) return; j.t = 0; }
+                    p.idl = (p.idl || 0) + dt; p.face = this.core().x + 0.5 < p.x ? -1 : 1; if (j.t > 2) { p.think = 0; done(); }
+                    return;
+                }
                 case 'camp': { // 🚩 夜: 旗の まわり（2マス）に 集まって 少し 待つ（2秒ごとに また 考える）
                     const c = this.core(); if (!c || !this.isNight()) return done();
                     let g = (x, y) => Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) <= (j.arm ? 3 : 2) && this.walk(x, y) && !this.occ[idx(x, y)], face = c.x + 0.5;
@@ -1667,7 +1698,7 @@
                         if (j.hunt) { const n = this.nearMon(p, 26); if (n) { p.job = { k: 'fight', m: n.id, hunt: true }; return; } return done(); } // 🎯 次に近い敵へ
                         if (j.back || !this.hasRole(p, 'guard')) return done();
                         const nj = this.guardJob(p); p.job = nj;
-                        if (nj.k === 'patrol') { const c = this.core(), ring = (x, y) => Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) <= 3 && this.walk(x, y); if (!ring(Math.floor(p.x), Math.floor(p.y)) && (!p.path || !p.path.length)) p.path = this.path(p.x, p.y, ring, c.x, c.y, 3000) || null; }
+                        if (nj.k === 'patrol') { const c = this.core(), ring = (x, y) => Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) <= 3 && this.walk(x, y); if (!ring(Math.floor(p.x), Math.floor(p.y)) && (!p.path || !p.path.length)) p.path = this.path(p.x, p.y, ring, c.x, c.y) || null; }
                         return;
                     }
                     const W = I[p.eq.weapon] || {}, reach = W.rng || 1, d = Math.hypot(m.x - p.x, m.y - p.y);
@@ -2874,8 +2905,8 @@
                 P.appendChild(g);
                 P.appendChild(mk('div', 'cl-note', '材料が足りなくても置ける（材料がそろうと、人が運んで建てる）。'));
             } else if (tab === 'ppl') {
-                head(`👥 人（${st.ppl.length}人・🛏寝床 ${this.bedSlots().length}）`);
-                const c = this.hireCost(), hb = mk('button', 'cl-hire' + (st.coin < c ? ' poor' : ''), `👤 人を雇う（💰${c}）`); hb.onclick = () => { this.hire(); this.renderAll(); }; P.appendChild(hb);
+                head(`👥 人 ${st.ppl.length}/${MAXP}・🛏 寝床 ${this.bedSlots().length}`);
+                const c = this.hireCost(), mxd = st.ppl.length >= MAXP, hb = mk('button', 'cl-hire' + (mxd || st.coin < c ? ' poor' : ''), mxd ? `👤 雇えるのは${MAXP}人まで` : `👤 人を雇う 💰${c}`); hb.dataset.hire = '1'; hb.disabled = mxd; hb.onclick = () => { this.hire(); this.renderAll(); }; P.appendChild(hb);
                 { const hurt = st.ppl.filter(p => !p.down && !p.sleeping && p.hp < this.maxHp(p) && !this.hasRole(p, 'guard')); const sl = mk('button', 'cl-hire' + (hurt.length ? '' : ' poor'), `🛏 体力がへっている人を、みんな休憩させる（${hurt.length}人・防衛の人はのぞく）`); sl.dataset.restall = '1'; sl.onclick = () => { if (!hurt.length) { this.flash('体力がへっている人はいない'); return; } hurt.forEach(p => this.order(p, { k: 'sleep' })); this.flash(`🛏 ${hurt.length}人が休憩する`); this._pk = ''; this.renderPanel(); }; P.appendChild(sl); }
                 { const row = mk('div', 'cl-roles cl-restpct'), cur = this.restPct(); row.appendChild(mk('span', 'cl-note', '🩹 自動で休憩: 体力が')); [[0, 'しない'], [30, '30%'], [50, '50%'], [70, '70%']].forEach(([v, n]) => { const b = mk('button', cur === v ? 'on' : '', n); b.dataset.rest = v; b.onclick = () => { st.restPct = v; this._pk = ''; this.renderPanel(); this.flash(v ? `🩹 体力が ${v}% 以下になった人は、満タンまで休憩する` : '🩹 自動で休憩しない'); }; row.appendChild(b); }); row.appendChild(mk('span', 'cl-note', cur ? '以下になったら、満タンまで休む' : '')); P.appendChild(row); }
                 P.appendChild(mk('div', 'cl-note', '雇うほど高くなる。名前を押すと、指示・装備・持ちものが見られる。🛏 休憩は、寝床があると早く回復する（なければその場でゆっくり）'));
