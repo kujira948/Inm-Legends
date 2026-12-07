@@ -703,17 +703,17 @@
             sx = Math.floor(sx); sy = Math.floor(sy);
             if (!inb(sx, sy)) return null;
             if (goal(sx, sy)) return [];
-            const g = (this._pg || (this._pg = new Float32Array(N * N))).fill(1e9), from = (this._pf || (this._pf = new Int32Array(N * N))).fill(-1), h = new Heap(); // 毎回作らない（60人でも軽く）
+            const g = (this._pg || (this._pg = new Float32Array(N * N))).fill(1e9), from = (this._pf || (this._pf = new Int32Array(N * N))).fill(-1), cl = (this._pc || (this._pc = new Uint8Array(N * N))).fill(0), h = new Heap(); // 毎回作らない（60人でも軽く）
             const s0 = idx(sx, sy); g[s0] = 0; h.push(Math.hypot(sx - hx, sy - hy), s0);
             let n = 0; maxN = maxN || N * N; // 2026-12-07: 7000マスで打ち切ると、マップの端から町へ帰れない（「そこへは行けない」）
-            while (h.size && n++ < maxN) {
-                const [, i] = h.pop(), x = i % N, y = (i - x) / N;
+            while (h.size && n < maxN) {
+                const [, i] = h.pop(), x = i % N, y = (i - x) / N; if (cl[i]) continue; cl[i] = 1; n++; // 1マスは1回だけ（前は同じマスを何度も数えて、上限に早く着いていた）
                 if (i !== s0 && goal(x, y)) { const out = []; let k = i; while (k !== s0) { out.push([k % N, Math.floor(k / N)]); k = from[k]; } return out.reverse(); }
                 for (const [dx, dy] of DIRS) {
                     const nx = x + dx, ny = y + dy; if (!this.walk(nx, ny)) continue;
                     if (dx && dy && (!this.walk(x + dx, y) || !this.walk(x, y + dy))) continue;
                     const j = idx(nx, ny), ng = g[i] + (dx && dy ? 1.414 : 1);
-                    if (ng < g[j]) { g[j] = ng; from[j] = i; h.push(ng + Math.hypot(nx - hx, ny - hy) * 1.05, j); }
+                    if (!cl[j] && ng < g[j]) { g[j] = ng; from[j] = i; h.push(ng + Math.hypot(nx - hx, ny - hy) * 1.05, j); }
                 }
             }
             return null;
