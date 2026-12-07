@@ -3492,3 +3492,57 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
 .dbg-svbar { height: 10px; border-radius: 5px; background: #1c2335; overflow: hidden; }
 .dbg-svbar i { display: block; height: 100%; background: #d4a514; border-radius: 5px; }
 .dbg-svpct { color: #aab4cc; font-size: 0.85rem; text-align: right; }
+
+/* 📚 勉強（2026-12-07） */
+#st-root { background: radial-gradient(ellipse at 50% 0%, #1b2445 0%, #0e1323 60%, #0a0d19 100%); }
+.st-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.st-set { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 14px 16px; background: var(--ui-btn); border: 1px solid var(--ui-line-2); border-radius: 12px; color: var(--ui-text); font-family: inherit; cursor: pointer; }
+.st-set:hover { background: var(--ui-btn-hover); }
+.st-set.on { border-color: var(--ui-gold); background: rgba(255, 207, 74, 0.12); box-shadow: 0 0 0 1px var(--ui-gold) inset; }
+.st-set b { font-size: 1.15rem; overflow-wrap: anywhere; }
+.st-set span { font-size: 0.88rem; }
+.st-set small, .st-empty, .st-hint { color: var(--ui-sub); font-size: 0.8rem; }
+.st-right { display: flex; flex-direction: column; gap: 10px; }
+.st-side { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-side button, .st-file { flex: 1 1 auto; padding: 9px 12px; background: var(--ui-btn); border: 1px solid var(--ui-line-2); border-radius: 10px; color: var(--ui-text); font-family: inherit; cursor: pointer; }
+.st-side button:hover, .st-file:hover { background: var(--ui-btn-hover); }
+.st-list { max-height: 44vh; overflow-y: auto; border: 1px solid var(--ui-line); border-radius: 12px; padding: 10px 12px; text-align: left; }
+.st-lh { display: block; margin-bottom: 4px; }
+.st-empty { margin: 4px 0; }
+.st-row { padding: 8px 0; border-top: 1px solid var(--ui-line); line-height: 1.5; overflow-wrap: anywhere; }
+.st-row span { display: block; font-size: 0.9rem; }
+.st-row b { color: #a9e0bd; }
+#st-quiz .mg-top, .st-bar, #st-quiz .st-card { max-width: 760px; margin-left: auto; margin-right: auto; }
+#st-count { align-self: center; font-weight: bold; margin-right: 8px; }
+.st-bar { height: 8px; border-radius: 4px; background: #222b47; overflow: hidden; margin-bottom: 14px; }
+.st-bar i { display: block; height: 100%; width: 0; background: #5fb98a; transition: width 0.25s; }
+.st-card { width: 100%; padding: 24px; }
+.st-card.ok { border-color: #5fb98a; }
+.st-card.ng { border-color: #c9737a; }
+#st-q { font-size: 1.3rem; line-height: 1.7; margin: 0 0 20px; overflow-wrap: anywhere; }
+.st-ins, .st-opts { display: flex; flex-direction: column; gap: 10px; }
+.bg-panel .st-ins input[type="text"] { width: 100%; box-sizing: border-box; font-size: 1.15rem; padding: 12px 14px; border-radius: 10px; }
+.bg-panel .st-ins input.ok { border-color: #5fb98a; color: #bdf0d0; opacity: 1; }
+.bg-panel .st-ins input.ng { border-color: #c9737a; color: #f3c0c4; opacity: 1; }
+.st-opt { display: flex; align-items: center; gap: 12px; text-align: left; padding: 13px 14px; font-size: 1.05rem; background: var(--ui-btn); border: 1px solid var(--ui-line-2); border-radius: 10px; color: var(--ui-text); font-family: inherit; cursor: pointer; }
+.st-opt:hover:not(:disabled) { background: var(--ui-btn-hover); }
+.st-opt i { font-style: normal; color: var(--ui-sub); }
+.st-opt.ok, .st-opt.ng { opacity: 1; }
+.st-opt.ok { border-color: #5fb98a; background: rgba(95, 185, 138, 0.18); }
+.st-opt.ng { border-color: #c9737a; background: rgba(201, 115, 122, 0.18); }
+#st-res { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 14px; padding: 12px 14px; border-radius: 10px; }
+#st-res.ok { background: rgba(95, 185, 138, 0.14); }
+#st-res.ng { background: rgba(201, 115, 122, 0.14); }
+#st-res small { flex: 1 1 100%; color: var(--ui-sub); font-size: 0.85rem; }
+.st-ans { font-size: 1.2rem; font-weight: bold; overflow-wrap: anywhere; }
+.st-btns, .st-endbtns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.st-btns button, .st-endbtns button { flex: 1 1 180px; width: auto; margin: 0; }
+#st-end { max-width: 640px; width: 100%; margin: 4vh auto 0; text-align: center; }
+.st-score { font-size: 2rem; font-weight: bold; margin: 8px 0 0; }
+.st-pct { color: var(--ui-sub); margin: 2px 0 16px; }
+#st-dialog .bg-panel { width: min(94vw, 560px); }
+.st-add { display: flex; flex-direction: column; gap: 10px; text-align: left; margin-bottom: 14px; }
+.bg-panel .st-add input[type="text"], .st-add textarea { width: 100%; box-sizing: border-box; padding: 10px; font-size: 1rem; }
+.st-add textarea { background: var(--ui-panel-2); color: var(--ui-text); border: 1px solid var(--ui-line-2); border-radius: 8px; font-family: inherit; resize: vertical; }
+.mg-dialog .st-how p { margin: 0 0 2px; font-size: 0.85rem; color: var(--ui-sub); }
+.mg-dialog .st-msg { margin: 0; min-height: 1.3em; color: #ffd98a; }

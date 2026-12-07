@@ -46,7 +46,7 @@
         // 🥤 いなむーレジェンズは重いので遊べなくした（2026-12-02）。GAMES.inamu・記録・コードはデータとして残す（hidden）
         { name: '🏰 いなむー系', items: ['king', 'farm', 'colony', 'deep'] }, // 🕯 灯の底も いなむー系（2026-12-05）
         { name: '🎲 テーブルの世界', items: ['shogi', 'chess', 'mahjong', 'reversi'] },
-        { name: '🌍 ほかの世界', items: ['block', 'rhythm'] }
+        { name: '🌍 ほかの世界', items: ['block', 'rhythm', 'study'] }
     ];
     const GAMES = {
         inamu: { hidden: true,
@@ -151,6 +151,13 @@
                 ['🎲 ランダム', 'btn-green', () => { if (window.RhythmGame) { RhythmGame.open(); RhythmGame.songIdx = 99; RhythmGame.diff = 1; RhythmGame.start(); } }]],
             howto: '上から来るノーツが下の線に重なった瞬間に押す。キーボードは D F J K、スマホはレーンをタップ。長押しノーツは終わりまで押し続ける。ピンクの矢印（フリック）は押すだけでもOK。難しさは EASY〜MASTER と、6レーン（S D F J K L）の APPEND。',
             records: () => { const b = read('inamu_rhythm_best', {}); const ks = Object.keys(b); const best = ks.reduce((m, k) => Math.max(m, b[k].score), 0); return [['遊んだ譜面', `${ks.length}つ`], ['最高スコア', best ? best.toLocaleString() : '－'], ['FULL COMBO', `${ks.filter(k => b[k].fc).length}つ`], ['ALL PERFECT', `${ks.filter(k => b[k].ap).length}つ`]]; }
+        },
+        study: { // 📚 2026-12-07
+            icon: '📚', name: '勉強', sub: '歴史や地理を一問一答で覚える', color: '#8fd3a8', howName: '使い方',
+            buttons: [['▶ 始める', 'btn-gold', () => window.Study && Study.open()],
+                ['➕ 問題を追加', 'btn-blue', () => { if (window.Study) { Study.open(); Study.openAdd(); } }]],
+            howto: '科目と問題数を選んで始めます。答えを入力して Enter を押すと答え合わせ、もう一度 Enter を押すと次の問題に進みます。選ぶ問題は数字キーでも答えられます。間違えた問題は「苦手」に残り、「苦手だけ」で正解すると消えます。自分で作った問題も追加できます。',
+            records: () => window.Study ? Study.homeRecords() : []
         }
     };
 
@@ -272,8 +279,8 @@
             dl.onclick = () => window.Meta && Meta.openDaily();
             btns.appendChild(dl);
             if (window.Skins && Skins.CAT[this.current]) { const sk = document.createElement('button'); sk.className = 'btn-sub hub-how hub-skin'; sk.textContent = '🎨 スキン'; sk.onclick = () => Skins.open(this.current); btns.appendChild(sk); }
-            const how = document.createElement('button'); how.className = 'btn-sub hub-how'; how.textContent = 'ℹ 遊び方';
-            how.onclick = () => Hub.popup(`📖 ${G.name}の遊び方`, G.howto || '');
+            const how = document.createElement('button'); how.className = 'btn-sub hub-how'; how.textContent = 'ℹ ' + (G.howName || '遊び方');
+            how.onclick = () => Hub.popup(`📖 ${G.name}の${G.howName || '遊び方'}`, G.howto || '');
             btns.appendChild(how);
             H.append(btns);
             const rb = document.createElement('div'); rb.className = 'hub-recbox'; rb.id = 'hub-recbox'; H.appendChild(rb);

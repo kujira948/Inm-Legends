@@ -2829,7 +2829,7 @@ const Presence = {
             if (gameState.isPlaying) return gameState.isPractice ? 'practice' : gameState.bossStage ? 'boss' : gameState.isBotMatch ? 'cpu' : 'home';
             if (window.BoardGames && BoardGames.isOpen()) return `${BoardGames.game}-${BoardGames.mode || 'menu'}`.replace('-online', '-menu');
             if (window.Mahjong && Mahjong.isOpen()) return `mahjong-${Mahjong.mode || 'menu'}`.replace('-online', '-menu');
-            for (const [name, key] of [['Reversi', 'reversi'], ['BlockGame', 'block'], ['TowerDefense', 'td'], ['IdleFarm', 'idle'], ['RhythmGame', 'rhythm'], ['Colony', 'colony'], ['DeepWorld', 'deep']]) {
+            for (const [name, key] of [['Reversi', 'reversi'], ['BlockGame', 'block'], ['TowerDefense', 'td'], ['IdleFarm', 'idle'], ['RhythmGame', 'rhythm'], ['Colony', 'colony'], ['DeepWorld', 'deep'], ['Study', 'study']]) {
                 const g = window[name];
                 if (g && g.isOpen && g.isOpen()) return g.activityKey ? g.activityKey() : key;
             }

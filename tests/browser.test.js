@@ -369,7 +369,7 @@ module.exports = async function browserTest() {
                 const ev = (t, o) => li.dispatchEvent(new PointerEvent(t, Object.assign({ pointerType: 'touch', bubbles: true }, o || {})));
                 ev('pointerdown'); ev('pointerup'); li.click(); await new Promise(r => setTimeout(r, 500));
                 const pop = document.getElementById('hub-popup');
-                const out = { show: !pop.classList.contains('hidden') && pop.dataset.kind === 'profile' && !!pop.querySelector('.prof-name') && pop.querySelectorAll('.prof-game:not(.prof-home)').length === 10 && !!pop.querySelector('.prof-home') && !!pop.querySelector('.prof-dm') && [...pop.querySelectorAll('.prof-num span')].some(e => e.textContent === '遊んだ時間の合計'), dm: !DM.isOpen() };
+                const out = { show: !pop.classList.contains('hidden') && pop.dataset.kind === 'profile' && !!pop.querySelector('.prof-name') && pop.querySelectorAll('.prof-game:not(.prof-home)').length === 11 && !!pop.querySelector('.prof-home') && !!pop.querySelector('.prof-dm') && [...pop.querySelectorAll('.prof-num span')].some(e => e.textContent === '遊んだ時間の合計'), dm: !DM.isOpen() };
                 pop.classList.add('hidden');
                 ev('pointerdown'); await new Promise(r => setTimeout(r, 650)); ev('pointerup'); li.click();
                 out.longOpen = DM.isOpen() && !!DM.cur; DM.close();
@@ -2158,6 +2158,33 @@ module.exports = async function browserTest() {
             await A(`clearInterval(__cal); RhythmGame.close(); 1`);
         }
         await A(`try { clearInterval(__rh); } catch (e) {} RhythmGame.close(); 1`);
+        // 📚 勉強（2026-12-07）: 全部の問題が読める・採点・苦手・選ぶ問題・自分の問題・記録
+        {
+            const r = await A(`(async () => { const out = {}, $ = q => document.querySelector(q), S = Study, sleep = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('inamu_study');
+                Hub.select('study'); out.hub = !!$('.hub-item[data-id="study"]') && [...document.querySelectorAll('.hub-how')].some(b => b.textContent === 'ℹ 使い方'); S.open(); out.open = S.isOpen() && !S.el.setup.hidden;
+                out.data = STUDY_SETS.every(s => { const P = S.parse(s.csv); return !P.bad.length && P.qs.length >= 40 && new Set(P.qs.map(q => q.q)).size === P.qs.length && P.qs.every(q => S.judge(q, q.ans.map(g => g[0]).reverse()) && S.judge(q, q.ans.map(g => g[g.length - 1])) && !S.judge(q, q.ans.map(() => 'zzz')) && !/[（(]/.test(q.q)); });
+                const Q = S.parse('果物を2つ,りんご/林檎|みかん\\nＡは？,ＡＢＣ/エー\\n色は？,赤,赤|青|黄\\n"a,b",c\\nだめな行\\n選択肢に答えがない,赤,青|黄');
+                out.parse = Q.qs.length === 4 && Q.bad.join() === '5,6' && Q.qs[3].q === 'a,b';
+                out.judge = S.judge(Q.qs[0], ['ミカン', ' 林檎 ']) && !S.judge(Q.qs[0], ['りんご', '林檎']) && !S.judge(Q.qs[0], ['りんご', '']) && S.judge(Q.qs[1], ['abc']) && S.judge(Q.qs[1], ['えー']);
+                // 入力して答え合わせ → Enter で次へ
+                const submit = () => S.el.form.requestSubmit(); $('#st-go').click(); const R = S.run; out.ten = R.deck.length === 10 && S.el.count.textContent === '1 / 10';
+                submit(); out.blank = !R.done; // 空のままでは答え合わせしない
+                const put = ok => { const q = R.deck[R.i]; if (q.opt) { [...S.el.inp.querySelectorAll('.st-opt')].find(b => S.judge(q, [b.dataset.v]) === ok).click(); return; } S.el.inp.querySelectorAll('input').forEach((x, i) => { x.value = ok ? q.ans[i][0] : 'zzz'; }); submit(); };
+                put(true); out.ok = R.done && R.ok === 1 && S.el.res.textContent.includes('正解！'); submit(); out.next = R.i === 1 && !R.done;
+                put(false); out.ng = S.el.res.textContent.includes('不正解') && S.rec('history').weak[0] === R.deck[1].q; submit(); S.el.show.click(); out.show = R.miss.length === 2; submit();
+                while (S.run) { put(true); submit(); } out.end = !S.el.end.hidden && S.el.end.textContent.includes('8 / 10問正解') && S.el.end.querySelectorAll('.st-row').length === 2;
+                const sv = JSON.parse(localStorage.getItem('inamu_study')).rec.history; out.save = sv.c === 8 && sv.w === 2 && sv.weak.length === 2;
+                // 苦手だけ: 正解すると消える
+                S.toSetup(); $('#st-mode [data-v="weak"]').click(); $('#st-go').click(); { const R2 = S.run; out.weak = R2.deck.length === 2 && R2.review; const q = R2.deck[0]; S.answer(q.ans.map(g => g[0])); out.clear = S.rec('history').weak.length === 1; S.el.root.querySelector('#st-exit').click(); out.quit = S.el.end.textContent.includes('ここまで'); }
+                // 自分の問題・選ぶ問題・数字キー・Shift_JIS
+                S.toSetup(); out.err = /1行目/.test(S.addOwn('算数', 'だめ')) && !!S.addOwn('', 'a,b'); S.openAdd(); $('#st-own-name').value = '<b>色</b>'; $('#st-own-csv').value = '<img src=x>赤い色は？,赤,赤|青|黄'; S.el.body.querySelector('.bg-choice button').click();
+                out.own = S.data().own.length === 1 && S.cur().own && S.el.dialog.hidden && !$('#st-root img') && !$('.st-set b b'); $('#st-go').click();
+                const k = [...S.el.inp.querySelectorAll('.st-opt')].findIndex(b => b.dataset.v === '赤'); window.dispatchEvent(new KeyboardEvent('keydown', { key: String(k + 1) })); out.key = S.run.ok === 1 && S.el.inp.querySelectorAll('.st-opt')[k].classList.contains('ok'); submit();
+                out.sjis = S.decode(new Uint8Array([0x93, 0xfa, 0x96, 0x7b]).buffer) === '日本' && S.decode(new TextEncoder().encode('日本').buffer) === '日本';
+                S.toSetup(); $('#st-del').click(); S.el.body.querySelector('.bg-choice button').click(); out.del = !S.data().own.length && S.cur().id === 'history'; $('#st-reset').click(); S.el.body.querySelector('.bg-choice button').click(); out.reset = !S.rec('history').c;
+                out.time = Meta.activeGame() === 'study' && !('study' in Meta.score().parts) && 'study' in Meta.profile().play; S.close(); out.close = !S.isOpen(); Hub.select('king'); return JSON.stringify(out); })()`);
+            ok(!/false/.test(r), '勉強: 全部の問題が読める・採点・苦手だけ・選ぶ問題・自分の問題・記録 ' + r);
+        }
         // 🎓 チュートリアル（農園）: できたら次へ進み、終わると記録される
         await A(`localStorage.removeItem('inamu_idle'); Coach.farm(); 1`); await sleep(300);
         await A(`(() => { const r = IdleFarm.el.scene.getBoundingClientRect(); for (let i = 0; i < 15; i++) IdleFarm.tap(r.left + 60, r.top + 60); })(); 1`); await sleep(400);

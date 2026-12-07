@@ -246,7 +246,7 @@
     function send(o) { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(o)); }
     // ほかの世界の画面が開いていたら閉じる
     function closeOtherGames(me) {
-        for (const n of ['BoardGames', 'Mahjong', 'Reversi', 'BlockGame', 'TowerDefense', 'IdleFarm', 'RhythmGame', 'Colony', 'DeepWorld']) {
+        for (const n of ['BoardGames', 'Mahjong', 'Reversi', 'BlockGame', 'TowerDefense', 'IdleFarm', 'RhythmGame', 'Colony', 'DeepWorld', 'Study']) {
             const g = window[n];
             if (g && g !== me && g.isOpen && g.isOpen()) g.close();
         }

@@ -221,7 +221,7 @@ app.use(compression());
 //   index.html の中の main.js などに ?v=番号 を付けて配る → 古いファイルと新しいファイルがまざらない
 //   sw.js（サービスワーカー）にも同じ番号を入れて配る → 更新すると、端末に覚えたファイルも入れかわる
 const CLIENT_DIR = path.join(__dirname, '../client');
-const VERSIONED_ASSETS = ['styles.css', 'gfx.js', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'colony.js', 'deep.js', 'rhythm.js', 'rhythm-edit.js', 'hub.js', 'dm.js', 'coach.js', 'guide.js', 'music-scores.js', 'music.js', 'account.js', 'meta.js', 'home.js', 'icons.js', 'skins.js', 'debug.js', 'afk.js'];
+const VERSIONED_ASSETS = ['styles.css', 'gfx.js', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'colony.js', 'deep.js', 'study-data.js', 'study.js', 'rhythm.js', 'rhythm-edit.js', 'hub.js', 'dm.js', 'coach.js', 'guide.js', 'music-scores.js', 'music.js', 'account.js', 'meta.js', 'home.js', 'icons.js', 'skins.js', 'debug.js', 'afk.js'];
 const readClient = f => { try { return fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8'); } catch (e) { return ''; } };
 const CLIENT_VERSION = crypto.createHash('sha1')
     .update(VERSIONED_ASSETS.concat(['index.html', 'sw.js', 'manifest.webmanifest']).map(readClient).join('\n'))
@@ -281,7 +281,7 @@ const ACTIVITY_JP = {
     'mahjong-menu': '麻雀の準備', 'mahjong-cpu': '麻雀（CPU）', 'mahjong-local': '麻雀（交代）',
     'reversi-menu': 'リバーシの準備', 'reversi-cpu': 'リバーシ（CPU）', 'reversi-local': 'リバーシ（交代）',
     'block-menu': '落ちものパズルの準備', 'block-solo': '落ちものパズル（ひとり）', 'block-cpu': '落ちものパズル（CPU）',
-    td: 'キングディフェンス', idle: 'いなむー農園', rhythm: 'リズム', colony: 'いなむ～', deep: '灯の底'
+    td: 'キングディフェンス', idle: 'いなむー農園', rhythm: 'リズム', colony: 'いなむ～', deep: '灯の底', study: '勉強'
 };
 function playerActivity(ws) {
     if (ws.roomId && rooms.has(ws.roomId)) return ws.inamuKind === 'room' ? 'いなむー 部屋の対戦' : ws.inamuKind === 'event' ? 'いなむー イベント戦' : 'いなむー レート戦';
@@ -724,7 +724,7 @@ wss.on('connection', (ws) => {
                     // 👤 プロフィールに出す記録（実績の数・もらったスター・ゲームごとの遊んだ分・称号）
                     if (data.prof && typeof data.prof === 'object') {
                         const p = data.prof, int = v => Math.max(0, Math.min(1e9, Math.floor(Number(v) || 0))), play = {};
-                        for (const g of SCORE_GAMES.concat('home')) play[g] = int((p.play || {})[g]); // 🏠 ホームにいた分も
+                        for (const g of SCORE_GAMES.concat('home', 'study')) play[g] = int((p.play || {})[g]); // 🏠 ホームにいた分も
                         const prof = { ach: [int((p.ach || [])[0]), int((p.ach || [])[1])], stars: int(p.stars), play, title: String(p.title || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 12) };
                         if (JSON.stringify(prof) !== JSON.stringify(d.prof || null)) { d.prof = prof; changed = true; }
                     }

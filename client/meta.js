@@ -622,7 +622,7 @@
                 const a = Presence.current();
                 if (a === 'cpu' || a === 'boss' || a === 'practice' || (a === 'home' && typeof gameState !== 'undefined' && gameState.isPlaying)) return 'inamu';
                 // 2026-12-03: ブロック（block-solo など）・リバーシ（reversi-cpu など）も数える。ホームにいる時間は 'home'
-                const m = /^(chess|shogi|mahjong|reversi|block|rhythm|colony|deep)/.exec(a); if (m) return m[1];
+                const m = /^(chess|shogi|mahjong|reversi|block|rhythm|colony|deep|study)/.exec(a); if (m) return m[1];
                 if (/^td/.test(a)) return 'king'; if (/^idle/.test(a)) return 'farm';
                 return a === 'home' ? 'home' : null;
             } catch (e) { return null; }
@@ -685,6 +685,7 @@
         profile() {
             let got = 0, all = 0; const play = {};
             for (const g of GAME_ORDER) { for (const a of this.list(g)) { all++; if (a.got) got++; } play[g] = Math.floor(this.playTime(g) / 60); }
+            play.study = Math.floor(this.playTime('study') / 60); // 📚 勉強（実績・ランキングの点はない）
             play.home = Math.floor(this.playTime('home') / 60); // 🏠 ホームにいた分
             let title = ''; try { title = window.Progress ? Progress.title() : ''; } catch (e) {}
             return { ach: [got, all], stars: this.wallet().earned || 0, play, title };
@@ -843,7 +844,7 @@
             const n = Math.min(PLAY_REWARD_MAX - r.got, win ? PLAY_REWARD.win : PLAY_REWARD.play);
             r.got += n; save(K.reward, r);
             const w = this.wallet(); w.stars += n; w.earned += n; save(K.stars, w); this.changed();
-            this.toast(`🌟+${n}　あそびのごほうび${win ? '（勝ち）' : ''}　今日 ${r.got}/${PLAY_REWARD_MAX}`);
+            this.toast(`🌟+${n}　${game === 'study' ? '勉強' : 'あそび'}のごほうび${win ? '（勝ち）' : ''}　今日 ${r.got}/${PLAY_REWARD_MAX}`);
         },
         init() {
             this._pc = 0;

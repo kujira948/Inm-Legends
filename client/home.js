@@ -9,6 +9,7 @@
     'use strict';
     // 更新情報（新しい順）
     const NOTES = [
+    ['12/7', '📚 ほかの世界に「勉強」を追加。歴史と地理の一問一答186問。間違えた問題だけを解いたり、自分で作った問題を追加したりできます'],
     ['12/7', '🌋 灯の底: ぬしの攻撃に、溶岩や奈落で床が変わる地形変化と、マップ全体への攻撃を追加'],
     ['12/7', '💨 灯の底: どこにいても見切りと影返しができるように。見切り・影返し・パリィのスローを強化。攻撃力を少し上げ、影返しのダメージを少し下げた'],
     ['12/7', '🗺 灯の底: マップの横幅を3分の2に。不自然な文も直した'],
@@ -320,7 +321,7 @@
             body.appendChild(d.error ? mk('div', '', 'home-empty', d.error) : this.profileNode(d.p));
         },
         profileNode(p) {
-            const G = [['king', '🏰', 'キングディフェンス'], ['farm', '🌾', 'いなむー農園'], ['colony', '🏕', 'いなむ～'], ['deep', '🕯', '灯の底'], ['shogi', '☗', '将棋'], ['chess', '♟', 'チェス'], ['mahjong', '🀄', '麻雀'], ['reversi', '⚫', 'リバーシ'], ['block', '🟦', 'ブロック'], ['rhythm', '🎵', 'リズム']];
+            const G = [['king', '🏰', 'キングディフェンス'], ['farm', '🌾', 'いなむー農園'], ['colony', '🏕', 'いなむ～'], ['deep', '🕯', '灯の底'], ['shogi', '☗', '将棋'], ['chess', '♟', 'チェス'], ['mahjong', '🀄', '麻雀'], ['reversi', '⚫', 'リバーシ'], ['block', '🟦', 'ブロック'], ['rhythm', '🎵', 'リズム'], ['study', '📚', '勉強']];
             const box = mk('div', '', 'prof-box'), pr = p.prof || {};
             const ago = ms => { if (!ms) return '不明'; const mm = Math.floor((Date.now() - ms) / 60000); return mm < 1 ? 'さっき' : mm < 60 ? `${mm}分前` : mm < 1440 ? `${Math.floor(mm / 60)}時間前` : `${Math.floor(mm / 1440)}日前`; };
             const hm = min => min >= 60 ? `${Math.floor(min / 60)}時間${min % 60 ? (min % 60) + '分' : ''}` : `${min}分`;
@@ -353,8 +354,8 @@
             const parts = p.parts || {}, play = pr.play || {}, max = Math.max(1, ...G.map(([g]) => parts[g] || 0));
             G.forEach(([g, ic, nm]) => {
                 const row = mk('div', '', 'prof-game');
-                const bar = mk('i', '', 'prof-bar'); const f = mk('i'); f.style.width = Math.round((parts[g] || 0) / max * 100) + '%'; bar.appendChild(f);
-                row.append(mk('span', '', 'prof-g', `${ic} ${nm}`), bar, mk('span', '', 'prof-gv', `${(parts[g] || 0).toLocaleString()}点`), mk('span', '', 'prof-gt', play[g] ? hm(play[g]) : '－'));
+                const bar = mk('i', '', 'prof-bar' + (g === 'study' ? ' prof-bar-none' : '')); const f = mk('i'); f.style.width = Math.round((parts[g] || 0) / max * 100) + '%'; bar.appendChild(f);
+                row.append(mk('span', '', 'prof-g', `${ic} ${nm}`), bar, mk('span', '', 'prof-gv', g === 'study' ? '' : `${(parts[g] || 0).toLocaleString()}点`), mk('span', '', 'prof-gt', play[g] ? hm(play[g]) : '－'));
                 box.appendChild(row);
             });
             { const row = mk('div', '', 'prof-game prof-home'); row.append(mk('span', '', 'prof-g', '🏠 ホーム'), mk('i', '', 'prof-bar prof-bar-none'), mk('span', '', 'prof-gv', ''), mk('span', '', 'prof-gt', play.home ? hm(play.home) : '－')); box.appendChild(row); } // 🏠 ホームにいた時間（2026-12-03）
