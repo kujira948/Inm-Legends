@@ -429,6 +429,24 @@ module.exports = async function serverTest() {
                 ok(M3.msgs.some(x => x.type === 'fb_new' && x.late && x.item.text === 'オフラインのあいだの意見'), '📮 意見箱: オフラインだった権限のある人には、次につないだときに届く');
                 await adm(M, 'role', { pid: pM2.pid, role: '' }); F.close(); F2.close(); M3.close();
             }
+            // 🏘 いなむ～ ほかの人の 町: アカウントの 記録に ある 町の 一覧（自分・前の 形・終わった 町は 出さない）・えらぶと 保存の 文字が もらえる
+            {
+                const tW = 'acc_tw_' + Date.now(), tV = 'acc_tv_' + Date.now(), W = await client('Machi', tW), V = await client('Miru', tV); await sleep(200);
+                W.send(JSON.stringify({ type: 'acct_create', name: 'まちぬし', pass: 'secret9' })); V.send(JSON.stringify({ type: 'acct_create', name: 'みるひと', pass: 'secret9' })); await sleep(250);
+                const town = JSON.stringify({ v: 3, day: 4, tlv: 1, seed: 5, ppl: [{ id: 1 }, { id: 2 }, { id: 3 }], blds: [] });
+                W.send(JSON.stringify({ type: 'cloud_save', seq: 1, data: { inamu_colony: town } })); V.send(JSON.stringify({ type: 'cloud_save', seq: 1, data: { inamu_colony: JSON.stringify({ v: 2, day: 9, ppl: [{}] }) } })); await sleep(250);
+                V.send(JSON.stringify({ type: 'town_list' })); await sleep(250);
+                const L = last(V, 'town_list') || {}, me = (L.list || []).find(x => x.name === 'Machi');
+                V.send(JSON.stringify({ type: 'town_get', pid: me && me.pid })); await sleep(250);
+                const D = last(V, 'town_data') || {};
+                V.send(JSON.stringify({ type: 'town_get', pid: me && me.pid })); await sleep(150);
+                const D2 = last(V, 'town_data') || {};
+                W.send(JSON.stringify({ type: 'town_list' })); await sleep(250);
+                const L2 = last(W, 'town_list') || {};
+                ok(L.ok && me && me.ppl === 3 && me.day === 4 && me.tlv === 1 && !(L.list || []).some(x => x.name === 'Miru') && D.ok && D.raw === town && D.name === 'Machi' && D2.ok === false && !(L2.list || []).some(x => x.name === 'Machi') && !/acc_tw_|まちぬし/.test(JSON.stringify([L, D])),
+                    '🏘 いなむ～: ほかの人の 町の 一覧（人数・日・自分と 前の 形は 出ない）・えらぶと 保存が もらえる・つづけて えらぶと まってね');
+                W.close(); V.close();
+            }
             // 📊 アンケート: つないだとき まだの ものを 知らせる・えらべるのは 3つまで・1人1回・🛠 で 数が 見える（権限の ある人だけ）
             {
                 const tokQ = 'acc_q_' + Date.now(), Q = await client('Anke', tokQ); await sleep(250);

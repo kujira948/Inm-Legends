@@ -325,7 +325,7 @@
                     <div class="dp-side dp-side-bot">
                         <div id="dp-team" class="dp-team" hidden></div>
                         <button id="dp-go" class="bg-big">▶ 出発する</button>
-                        <div class="bg-choice"><button id="dp-tutgo">📘 チュートリアル</button><button id="dp-howto">📖 たたかい方</button><button id="dp-room">👥 みんなで</button></div>
+                        <div class="bg-choice"><button id="dp-tutgo">📘 チュートリアル</button><button id="dp-pracgo">🎯 練習場</button><button id="dp-howto">📖 たたかい方</button><button id="dp-room">👥 みんなで</button></div>
                         <button id="dp-close" class="bg-back">🏠 ホーム</button>
                     </div>
                 </div>
@@ -341,10 +341,11 @@
                 <div id="dp-dialog" hidden><div class="bg-panel dp-panel" id="dp-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
-            this.el = { root, menu: $('dp-menu'), game: $('dp-game'), canvas: $('dp-canvas'), dialog: $('dp-dialog'), body: $('dp-dialog-body'), rec: $('dp-rec'), pad: $('dp-pad'), chars: $('dp-chars'), depths: $('dp-depths'), hero: $('dp-hero'), tut: $('dp-tut'), tutgo: $('dp-tutgo'), team: $('dp-team'), go: $('dp-go'), room: $('dp-room'), closeB: $('dp-close') };
+            this.el = { root, menu: $('dp-menu'), game: $('dp-game'), canvas: $('dp-canvas'), dialog: $('dp-dialog'), body: $('dp-dialog-body'), rec: $('dp-rec'), pad: $('dp-pad'), chars: $('dp-chars'), depths: $('dp-depths'), hero: $('dp-hero'), tut: $('dp-tut'), tutgo: $('dp-tutgo'), pracgo: $('dp-pracgo'), team: $('dp-team'), go: $('dp-go'), room: $('dp-room'), closeB: $('dp-close') };
             this.ctx = this.el.canvas.getContext('2d');
             $('dp-go').onclick = () => { if (this.teamGo()) return; const d = this.data(); if (!d.tut && !d.runs) this.dialog('📘 はじめてですか？', '<p>まずは チュートリアルが おすすめ。3分くらいで おわる</p>', [['📘 チュートリアルする', () => this.startTutorial(), 'bg-big'], ['▶ そのまま出発', () => this.start()]]); else this.start(); };
             $('dp-tutgo').onclick = () => this.startTutorial();
+            $('dp-pracgo').onclick = () => this.openPrac();
             $('dp-tut-skip').onclick = () => { const g = this.g; if (g && g.tut && !g.over) { sfx('pickc', { gap: 0 }); this.tutNext(); } };
             $('dp-tut-quit').onclick = () => { if (this.g && this.g.tut) { this.g.over = true; this.toMenu(); } };
             $('dp-howto').onclick = () => this.openHowto();
@@ -421,7 +422,7 @@
         // 👥 みんなでの じゅんび（2026-12-06「チームのところでも編成画面に一回飛ばせるように」）: 部屋が はじまると まず この画面。
         //   灯もりを 選んで「じゅんびOK」。部屋を作った人が「みんなで 出発」を おすと みんな 始まる（dp_ready / dp_go）
         renderTeam(N) {
-            const E = this.el; E.menu.classList.toggle('dp-team-on', !!N); E.team.hidden = !N; E.tutgo.hidden = !!N; E.room.hidden = !!N;
+            const E = this.el; E.menu.classList.toggle('dp-team-on', !!N); E.team.hidden = !N; E.tutgo.hidden = !!N; E.pracgo.hidden = !!N; E.room.hidden = !!N;
             E.closeB.textContent = N ? '🚪 ぬける' : '🏠 ホーム'; E.go.disabled = false;
             if (!N) { E.go.textContent = '▶ 出発する'; return; }
             E.team.innerHTML = ''; const h = document.createElement('b'); h.textContent = `👥 みんなで ${N.n}人・⚖ ${DIFFS[N.diff].name}`; E.team.appendChild(h);
@@ -547,6 +548,7 @@
             const g = this.g; if (!g || g.over || g.choose) return;
             if (this.net) { this.keys = {}; this.dialog('👥 みんなで あそんでいる', '<p>みんなで あそんでいる間は 止まらない</p>', [['▶ つづける', () => { this.el.dialog.hidden = true; }, 'bg-big'], ['🚪 ぬける', () => { this.el.dialog.hidden = true; this.finish(false, true); }]]); return; }
             g.paused = true; this.keys = {};
+            if (g.prac) { this.dialog('⏸ 止めている', '', [['▶ つづける', () => this.resume(), 'bg-big'], ['🎯 敵を えらびなおす', () => { g.over = true; this.openPrac(); }], ['🚪 やめる', () => { g.over = true; this.toMenu(); }]]); return; }
             this.dialog('⏸ 止めている', g.tut ? '' : this.buildList(), [['▶ つづける', () => this.resume(), 'bg-big'], g.tut ? ['🚪 チュートリアルをやめる', () => { g.over = true; this.toMenu(); }] : ['🚪 やめて帰る', () => { this.el.dialog.hidden = true; this.finish(false, true); }]]);
         },
         resume() { const g = this.g; if (!g) return; g.paused = false; this.el.dialog.hidden = true; this.last = performance.now(); },
@@ -581,7 +583,7 @@
             if (!(this.net && p.hp <= 0)) this.updatePlayer(dt); // 👥 たおれた人は 見ているだけ
             else this.dropBody(p, dt); // 🕯 空中・足場で たおれたら 地面へ おちる（2026-12-06）
             if (this.isHost()) this.updateBots(dt);
-            if (g.tut) this.tutUpdate(dt); if (g.over) return;
+            if (g.tut) this.tutUpdate(dt); if (g.prac) this.pracUpdate(dt); if (g.over) return;
             if (this.isGuest()) this.guestFoes(dt);
             else { this.spawn(dt); this.updateFoes(dt); this.updatePlats(dt); }
             this.updateCam(dt);
@@ -777,7 +779,7 @@
         },
         killFoe(e) {
             const g = this.g, F = FOES[e.t];
-            e.dead = true; g.kills++;
+            e.dead = true; g.kills++; if (g.prac && e.prac) g.prac.n++;
             this.puff(e.x, e.y - e.r, F.boss ? 40 : e.elite ? 24 : 10, F.col);
             g.dead.push({ t: e.t, pa: e.pa, x: e.x, y: e.y, r: e.r, face: e.face, elite: e.elite, life: F.boss ? 1.4 : 0.6, max: F.boss ? 1.4 : 0.6, vy: F.fly ? 0 : -220, vx: (e.x < g.p.x ? -1 : 1) * 60, rot: 0, spin: (e.x < g.p.x ? -1 : 1) * (F.boss ? 1 : 6) });
             if (F.duel || F.boss) { g.rev = (g.rev || 0) + 1; this.revive(); this.bots().forEach(b => this.reviveBot(b)); } // 👥 たおれた なかまが もどる
@@ -793,7 +795,7 @@
             if (F.boss) {
                 g.bossKills++; g.shake = 14; g.stop = 0.25; sfx('boss');
                 g.cleared = (g.cleared || 0) + 1; g.duelRest = BOSS_REST;
-                if (F.boss === 2) { g.clear = true; setTimeout(() => { if (this.g === g && !g.over) this.finish(true); }, 1200); }
+                if (F.boss === 2 && !g.prac) { g.clear = true; setTimeout(() => { if (this.g === g && !g.over) this.finish(true); }, 1200); }
                 return;
             }
             if (Math.random() < 0.03) g.gems.push({ x: e.x, y: e.y - 8, vy: -200, heal: true });
@@ -1651,6 +1653,7 @@
             const g = this.g; if (!g || g.over) return;
             if (this.net) try { localStorage.removeItem(REJOIN_KEY); } catch (e) {}
             if (g.tut) { g.over = true; return; } // チュートリアルは記録しない
+            if (g.prac) { this.pracEnd(quit); return; } // 🎯 練習場も 記録しない
             const N = this.net;
             if (N && N.host && !quit) this.netSend({ type: 'dp_end', clear: !!clear }); // 👥 host が おわりを みんなへ
             g.over = true; g.clear = !!clear;
@@ -1701,6 +1704,57 @@
         tutCnt(g, k) { return Math.min(1, (g.tut[k] || 0) - ((g.tut.b2 || {})[k] || 0)); },
         tutX(dx) { const p = this.g.p, side = p.x < WORLD_W / 2 ? 1 : -1; return clamp(p.x + side * dx, 40, WORLD_W - 40); },
         tutFoe(t, dx, o) { const e = this.addFoe(t, this.tutX(dx)); e.tut = true; e.tame = true; e.face = this.g.p.x >= e.x ? 1 : -1; e.cd = 1; Object.assign(e, o || {}); return e; },
+        // ---------------- 🎯 練習場（2026-12-07）: えらんだ むしと 何度でも たたかう ----------------
+        //   強さ（tier）も えらべる。たおすと 少し休んで また出る。ざこは 3びきずつ。記録・かけらは 残らない
+        //   たおれたら「もう一度 / ほかの敵 / もどる」
+        pracName(t, tier) { return (FOES[t].duel ? TIER_NAME[Math.min((tier || 1) - 1, TIER_NAME.length - 1)] : '') + FOES[t].name + (!FOES[t].duel && tier > 1 ? ' ★' + tier : ''); },
+        openPrac() {
+            if (this.net || (this.g && !this.g.over)) return; // 👥 部屋に いる間は 開かない
+            if (this.g) this.toMenu();
+            const last = this._prac || { t: 'mantis', tier: 1 }, box = document.createElement('div'); box.className = 'dp-prac';
+            let tier = last.tier || 1;
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+            const tiers = mk('div', 'bg-choice dp-prac-tier');
+            const upd = () => tiers.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.tier === tier));
+            box.appendChild(mk('b', 'dp-prac-h', '強さ'));
+            ['ふつう'].concat(TIER_NAME.slice(1).map(n => n.trim().replace(/の$/, ''))).forEach((n, i) => { const b = mk('button', '', n); b.dataset.tier = i + 1; b.onclick = () => { tier = i + 1; upd(); }; tiers.appendChild(b); });
+            box.appendChild(tiers); upd();
+            [['⚔ 強いむし', t => FOES[t].duel], ['👑 ぬし', t => FOES[t].boss], ['🐛 ざこ', t => !FOES[t].duel && !FOES[t].boss]].forEach(([h, f]) => {
+                box.appendChild(mk('b', 'dp-prac-h', h));
+                const row = mk('div', 'dp-prac-list');
+                Object.keys(FOES).filter(f).forEach(t => { const b = mk('button', 'dp-prac-foe' + (t === last.t ? ' on' : ''), FOES[t].name); b.dataset.t = t; b.style.borderLeftColor = FOES[t].col; b.onclick = () => this.startPrac(t, tier); row.appendChild(b); });
+                box.appendChild(row);
+            });
+            this.dialog('🎯 練習場', box, [['もどる', () => { this.el.dialog.hidden = true; }]]);
+        },
+        startPrac(t, tier) {
+            if (!FOES[t] || this.net) return;
+            tier = clamp(tier | 0 || 1, 1, TIER_NAME.length); this._prac = { t, tier };
+            this.start();
+            const g = this.g, ai = Math.max(0, LADDER.findIndex((L, i) => L.includes(t) || LADDER_BOSS[i] === t)); // 本番で 出る 場所（わざの あいだも 同じに なる）
+            g.prac = { t, tier, n: 0, wait: 1.2 }; g.spawnT = 1e9; g.mobT = 1e9; g.ladder = []; g.areaI = g.stageArea = ai;
+        },
+        pracUpdate(dt) {
+            const g = this.g, P = g.prac; if (g.over || g.foes.some(e => !e.dead && e.prac)) return;
+            if ((P.wait -= dt) > 0) return;
+            P.wait = 2;
+            const t = P.t, F = FOES[t], cam = this.camX(), v = this.view;
+            if (F.duel) { g.duelN = P.tier - 1; const e = this.spawnDuel(t); e.prac = true; e.name = this.pracName(t, P.tier); g.bannerText = '⚔ ' + e.name; return; }
+            const k = 1 + 0.3 * (P.tier - 1);
+            if (F.boss) { const e = this.addFoe(t, this.edgeX(cam, v)); e.prac = true; e.hp = e.max = Math.round(e.hp * k); g[t] = true; this.banner(F.name); return; }
+            for (let i = 0; i < 3; i++) { const e = this.addFoe(t, this.edgeX(cam, v)); e.prac = true; e.hp = e.max = Math.round(e.hp * k); }
+        },
+        pracEnd(quit) {
+            const g = this.g; g.over = true;
+            if (quit) { this.toMenu(); return; }
+            sfx('die', { gap: 0 });
+            const P = g.prac;
+            this.dialog('🎯 練習場', `<div class="dp-res">
+                <p class="dp-res-big">🕯 灯が消えた…</p>
+                <p>${this.pracName(P.t, P.tier)}　🗡 ${P.n}　⏱ ${mmss(Math.floor(g.t))}</p>
+                <p>🛡 パリィ ${g.parries}　🌑 ふいうち ${g.backs}　💨 見切り ${g.mikiris}</p>
+                </div>`, [['▶ もう一度', () => this.startPrac(P.t, P.tier), 'bg-big'], ['🎯 ほかの敵', () => this.openPrac()], ['もどる', () => this.toMenu()]]);
+        },
         startTutorial() {
             this.start();
             const g = this.g; g.tut = { i: -1, ok: 0, moved: 0, hits: 0, stunHits: 0, lunges: 0, reflect: 0, cut: 0, healed: 0, dropped: false, base: {} };
@@ -2255,7 +2309,7 @@
         },
         // ⏳ 次の 強いむしまでの のこり（0 = 待っていない）
         restLeft() {
-            const g = this.g; if (!g || g.tut) return 0; if (this.isGuest()) return g.restS || 0;
+            const g = this.g; if (!g || g.tut || g.prac) return 0; if (this.isGuest()) return g.restS || 0;
             if (!g.ladder || g.stage >= g.ladder.length || g.foes.some(e => !e.dead && (FOES[e.t].duel || FOES[e.t].boss))) return 0;
             return Math.max(0, g.duelRest || 0);
         },
@@ -2298,6 +2352,7 @@
             // 時間・場所
             c.textAlign = 'center'; c.font = 'bold 20px "DotGothic16", sans-serif'; c.fillStyle = g.boss2 ? '#ffcf6b' : '#e8f1ff';
             if (g.tut) { c.fillStyle = '#b5ffcf'; c.fillText('📘 チュートリアル', w / 2, 32); }
+            else if (g.prac) { c.fillStyle = '#ffd98a'; c.fillText('🎯 練習場', w / 2, 32); c.font = '11px "DotGothic16", sans-serif'; c.fillStyle = '#8aa2c8'; c.fillText(`${this.pracName(g.prac.t, g.prac.tier)}　🗡 ${g.prac.n}`, w / 2, 48); }
             else {
             c.fillText(mmss(Math.min(g.t, 5999)), w / 2, 32);
             c.font = '11px "DotGothic16", sans-serif'; c.fillStyle = '#8aa2c8'; c.fillText(`${A.name}・${DIFFS[g.diff].name}　⚔ ${g.cleared || 0} / ${LADDER_N}　` + (g.boss2 ? '底の主を たおすと 夜明け' : `底の主まで あと ${LADDER_N - 1 - (g.cleared || 0)}`), w / 2, 48);

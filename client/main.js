@@ -3657,6 +3657,9 @@ function handleServerMessage(data) {
         case 'fb_new': case 'fb_res': // 📮 意見箱（dm.js）
             if (window.Feedback) Feedback.onServer(data);
             break;
+        case 'town_list': case 'town_data': // 🏘 いなむ～ ほかの人の 町（colony.js）
+            if (window.Colony) Colony.onServer(data);
+            break;
         case 'survey_state': case 'survey_res': // 📊 アンケート（survey.js）
             if (window.Survey) Survey.onServer(data);
             break;

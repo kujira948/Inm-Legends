@@ -28,6 +28,7 @@ app.use(express.json());
 // 📂 ユーザーデータ（レート・デッキ・図鑑）。保存先は store.js（MongoDB またはファイル）
 // ===============================================================
 const Store = require('./store');
+const Towns = require('./towns'); // 🏘 いなむ～ ほかの人の 町（2026-12-07）
 const START_ELO = 1000;
 // レートのシーズン。数字を上げると、全員のレートが START_ELO に戻る
 const RATING_SEASON = 2;
@@ -651,6 +652,8 @@ wss.on('connection', (ws) => {
             if (AdminTools.feedback(ws, data)) return;
             // 📊 アンケート（1人1回）
             if (AdminTools.survey(ws, data)) return;
+            // 🏘 いなむ～ ほかの人の 町を 見る（towns.js）
+            if (Towns.handle(ws, data, pidOf)) return;
 
             switch (data.type) {
                 case 'register_player': {

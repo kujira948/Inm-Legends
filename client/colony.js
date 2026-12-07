@@ -540,7 +540,7 @@
             if (lv <= (st.tlv || 0)) return false;
             st.tlv = lv; const nm = this.townName(); this.ev(`🎉 ${nm}に なった`); this.log(`🎉 ${nm}に なった！ 旗が 新しく なった`); this.say = { text: `🎉 ${nm}！`, col: TOWN[lv][2], t: 4 };
             st.ppl.forEach(q => { if (!q.down && !q.sleeping) q.jumpT = 0.7; }); snd('win', { gap: 0 });
-            if (this.el && this.el.dialog && this.el.dialog.hidden && !st.over) this.dialog(`🎉 ${nm}に なった！`, `人が ${n}人に なった。
+            if (this.el && this.el.dialog && this.el.dialog.hidden && !st.over && !this.visit) this.dialog(`🎉 ${nm}に なった！`, `人が ${n}人に なった。
 旗が 新しく なった。`, [['▶ つづける', () => {}]], 'cl-stop', '🚩');
             return true;
         },
@@ -555,7 +555,7 @@
         capP(p) { return BASE_CAP + ((I[p.eq.bag] || {}).bag || 0); },
         // ---------------- 💾 保存 ----------------
         save() {
-            const st = this.st; if (!st || st.over) return;
+            const st = this.st; if (!st || st.over || this.visit) return false; // 🏘 見ている 町は 保存しない
             const o = Object.assign({}, st, { ter: b64(st.ter), obj: b64(st.obj), amt: b64(st.amt), trf: b64(st.trf || new Uint8Array(N * N)), ppl: st.ppl.map(p => Object.assign({}, p, { job: null, path: null })), shots: [], fx: [] });
             try { localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) { return false; }
             this.saveMind();
@@ -564,22 +564,65 @@
         },
         // 🧠 ひきつぐ 頭の良さ・しつけ
         mind() { try { const m = JSON.parse(localStorage.getItem(MIND_KEY) || 'null'); return m && typeof m === 'object' ? m : {}; } catch (e) { return {}; } },
-        saveMind() { const st = this.st; if (!st) return; try { localStorage.setItem(MIND_KEY, JSON.stringify({ iq: Math.round((st.iq || 0) * 10) / 10, brain: st.brain || null, at: Date.now() })); } catch (e) {} },
+        saveMind() { const st = this.st; if (!st || this.visit) return; try { localStorage.setItem(MIND_KEY, JSON.stringify({ iq: Math.round((st.iq || 0) * 10) / 10, brain: st.brain || null, at: Date.now() })); } catch (e) {} },
         load() {
             let o = null; try { o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { o = null; }
-            if (!o || o.v !== VER || !o.ter) return false;
-            o.ter = unb64(o.ter); o.obj = unb64(o.obj); o.amt = unb64(o.amt); // 前の保存（数のならび）も読める
-            o.trf = o.trf ? unb64(o.trf) : new Uint8Array(N * N); if (o.trf.length !== N * N) o.trf = new Uint8Array(N * N); // 🛤 通った 回数
-            if (o.ter.length !== N * N || o.obj.length !== N * N || o.amt.length !== N * N) return false;
-            { const M = this.mind(); if (o.iq === undefined) o.iq = Math.max(M.iq || 0, ...(o.ppl || []).map(p => p.iq || 0)); else o.iq = Math.max(o.iq, M.iq || 0); if (!o.brain && M.brain) o.brain = JSON.parse(JSON.stringify(M.brain)); } // 🧠 前は 人ごと → みんなで 1つ
-            o.shots = []; o.fx = []; o.relays = []; o.brain = o.brain || { acts: {}, tpl: [] }; o.spawnQ = o.spawnQ || []; o.regrow = o.regrow || {}; o.piles = o.piles || [];
-            // 2026-12-03: 岩・鉱石はもどらなくなったので、前の「もどる予定」とがれきを消す。鉱脈がなければつける
-            for (const k of Object.keys(o.regrow)) { const g = o.regrow[k]; if (ROCKY.has(g.o)) { if (o.obj[+k] === O_RUBBLE) o.obj[+k] = 0; delete o.regrow[k]; } }
-            if (!o.veins) this.addVeins(o, rng(o.seed + 99));
+            o = this.fromSave(o, true); if (!o) return false;
             this.st = o; this.afterLoad(); this.logs = [];
             const c = this.core(); this.cam = { x: c.x + 0.5, y: c.y + 0.5, z: 2.2 };
             return true;
         },
+        // 保存の 形 → 動かせる 形（mine: 自分の 町なら ひきつぐ 頭の良さも まぜる）。読めなければ null
+        fromSave(o, mine) {
+            if (!o || o.v !== VER || !o.ter) return null;
+            o.ter = unb64(o.ter); o.obj = unb64(o.obj); o.amt = unb64(o.amt); // 前の保存（数のならび）も読める
+            o.trf = o.trf ? unb64(o.trf) : new Uint8Array(N * N); if (o.trf.length !== N * N) o.trf = new Uint8Array(N * N); // 🛤 通った 回数
+            if (o.ter.length !== N * N || o.obj.length !== N * N || o.amt.length !== N * N || !Array.isArray(o.ppl) || !Array.isArray(o.blds) || !o.blds.some(b => b.type === 'core')) return null;
+            if (mine) { const M = this.mind(); if (o.iq === undefined) o.iq = Math.max(M.iq || 0, ...(o.ppl || []).map(p => p.iq || 0)); else o.iq = Math.max(o.iq, M.iq || 0); if (!o.brain && M.brain) o.brain = JSON.parse(JSON.stringify(M.brain)); } // 🧠 前は 人ごと → みんなで 1つ
+            o.shots = []; o.fx = []; o.relays = []; o.brain = o.brain || { acts: {}, tpl: [] }; o.spawnQ = o.spawnQ || []; o.regrow = o.regrow || {}; o.piles = o.piles || [];
+            // 2026-12-03: 岩・鉱石はもどらなくなったので、前の「もどる予定」とがれきを消す。鉱脈がなければつける
+            for (const k of Object.keys(o.regrow)) { const g = o.regrow[k]; if (ROCKY.has(g.o)) { if (o.obj[+k] === O_RUBBLE) o.obj[+k] = 0; delete o.regrow[k]; } }
+            if (!o.veins) this.addVeins(o, rng(o.seed + 99));
+            o.mons = o.mons || []; o.research = o.research || { done: {}, cur: null, got: {}, prog: 0 }; o.stats = o.stats || { kills: 0, built: 0, gathered: 0, sold: 0, hired: 0, crafted: 0, bossKills: 0 };
+            return o;
+        },
+        // 🏘 ほかの人の 町を 見る（2026-12-07）: サーバー（towns.js）に 一覧を もらう → えらぶと 保存を もらって、見る 画面（👀）で 動かす
+        //   見ている あいだは 自分の 町は 止めて とっておく（this._own）。見ている 町は 保存しない・記録や お知らせも 出さない（this.visit）
+        sendWs(o) { try { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify(o)); return true; } } catch (e) {} return false; },
+        askTowns() { if (!this.sendWs({ type: 'town_list' })) this.flash('⚠ サーバーに つながっていません'); },
+        onServer(d) {
+            if (!this.isOpen()) return;
+            if (d.type === 'town_list') { if (d.ok === false) { this.flash(d.text || ''); return; } this.townList(d.list || []); }
+            else if (d.type === 'town_data') { if (!d.ok) { this.flash(d.text || 'この 町は 見られない'); return; } this.visitTown(d.raw, d.name); }
+        },
+        townList(list) {
+            const body = this.el.dbody; body.innerHTML = ''; body.className = 'bg-panel cl-towns';
+            body.appendChild(mk('h3', '', '🏘 ほかの 町'));
+            if (!list.length) body.appendChild(mk('p', '', 'まだ 見られる 町が ない'));
+            const box = mk('div', 'cl-twl');
+            list.forEach(t => {
+                const b = mk('button', 'cl-tw'), lv = Math.max(0, Math.min(TOWN.length - 1, t.tlv | 0)), fl = mk('i', 'cl-twf'); fl.style.background = TOWN[lv][2];
+                b.append(fl, mk('b', '', TOWN_N[(t.seed >>> 0) % TOWN_N.length] + TOWN[lv][1]), mk('small', '', `${t.name}さん・👥${t.ppl}人・${t.day}日目`));
+                b.onclick = () => { if (!this.sendWs({ type: 'town_get', pid: t.pid })) this.flash('⚠ サーバーに つながっていません'); else b.disabled = true; };
+                box.appendChild(b);
+            });
+            const row = mk('div', 'bg-choice'), cl = mk('button', '', 'とじる'); cl.onclick = () => { this.el.dialog.hidden = true; }; row.appendChild(cl);
+            body.append(box, row); this.el.dialog.hidden = false;
+        },
+        visitTown(raw, name) {
+            let o = null; try { o = JSON.parse(raw); } catch (e) { o = null; }
+            o = this.fromSave(o, false); if (!o) { this.flash('この 町は 見られない'); return false; }
+            if (!this.visit) this._own = { st: this.st, cam: this.cam, logs: this.logs, speed: this.speed };
+            this.visit = { name: String(name || '').slice(0, 20) }; this.st = o; this.resetCaches(); this.afterLoad(); this.logs = [];
+            const c = this.core(); this.cam = { x: c.x + 0.5, y: c.y + 0.5, z: 2.4 };
+            this.el.dialog.hidden = true; this.speed = 1; this.toggleWatch(true); return true;
+        },
+        endVisit() {
+            if (!this.visit) return; const o = this._own; this.visit = null; this._own = null;
+            if (o) { this.st = o.st; this.cam = o.cam; this.logs = o.logs; this.speed = o.speed; }
+            this.resetCaches(); this.afterLoad();
+        },
+        resetCaches() { this._fire = null; this._mtg = null; this.fdist = null; this.say = null; this.cmdLines = []; this._sqv = null; this._unc = null; this._idleT = 0; this._fullStop = false; this.sel = null; this.tool = null; },
         afterLoad() { this.mapDirty = true; this.rebuildOcc(); },
 
         // ---------------- 🧱 マスの中身 ----------------
@@ -1006,9 +1049,9 @@
             const st = this.st;
             this.snapTl(); const rep = this.rep(); st.lastRep = rep; // 📜 きのうの 記録
             { const tf = st.trf; if (tf) for (let i = 0; i < tf.length; i++) if (tf[i]) tf[i] = (tf[i] * 0.6) | 0; } // 🛤 通った 数は 少しずつ わすれる
-            { const r = rng(st.seed + st.day * 131); if (r() < 0.35) { const a = 15 + r() * 70; st.rain = { d: st.day, a, b: Math.min(DAY - 5, a + 30 + r() * 40) }; } else st.rain = null; } // 🌧 雨の 日
             st.meet = 7; this.say = { text: '☀ 朝の 集まり！', col: '#e8c050', t: 4 }; // 🙌 朝は 旗の まわりに 集まってから 仕事へ（2026-12-07）
             st.day++;
+            { const r = rng(st.seed + st.day * 131); if (r() < 0.35) { const a = 15 + r() * 70; st.rain = { d: st.day, a, b: Math.min(DAY - 5, a + 30 + r() * 40) }; } else st.rain = null; } // 🌧 雨の 日（日を すすめた あとに きめる。前だと きのうの 雨に なって ふらない）
             st.mons.forEach(m => st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.6 })); st.mons = []; st.spawnQ = [];
             this.gainIq(null, 1 + st.ppl.filter(p => !p.down).length * 0.5); // 🧠 夜を こえると 少し かしこく（みんなで 1つ）
             { const g = new Map(); st.blds.forEach(b => { if (b.tq && !b.aiOk && b.done) { b.aiOk = true; g.set(b.grp, b.tq); } }); g.forEach(id => this.tplScore(id, 1)); } // 🧠 考えて 建てたのが 夜を こえた → 👍
@@ -1017,6 +1060,7 @@
             for (const k of Object.keys(st.regrow)) { const g = st.regrow[k]; if (--g.d <= 0) { const i = +k; if (!this.occ[i] && (st.obj[i] === NODE[g.o].rem || st.obj[i] === O_SPROUT)) { st.obj[i] = g.o; st.amt[i] = NODE[g.o].hp; this.tileDirty(i); this.accCache = new Map(); this.flowDirty = true; } delete st.regrow[k]; } }
             this.log(`☀ ${st.day}日目の朝。${st.day - 1}日目の夜を守りきった！`);
             snd('win', { gap: 0 });
+            if (this.visit) return; // 🏘 見ている 町は 記録しない
             const b = this.best(); if (st.day - 1 > (b.days || 0)) try { localStorage.setItem(BEST_KEY, JSON.stringify({ days: st.day - 1, ppl: st.ppl.length, at: Date.now() })); } catch (e) {}
             try { if (window.Meta) Meta.emit(KIND, 'result', { night: true, days: st.day - 1, ppl: st.ppl.length }); } catch (e) {}
             this.emitStat(); this.save();
@@ -1039,6 +1083,7 @@
         },
         gameOver() {
             const st = this.st; if (st.over) return;
+            if (this.visit) { st.over = true; return; } // 🏘 見ている 町は 止まるだけ
             st.over = true; snd('lose', { gap: 0 });
             const days = st.day - 1, b = this.best(), nb = days > (b.days || 0);
             if (nb) try { localStorage.setItem(BEST_KEY, JSON.stringify({ days, ppl: st.ppl.length, at: Date.now() })); } catch (e) {}
@@ -1047,7 +1092,7 @@
             try { if (window.Meta) Meta.emit(KIND, 'result', { over: true, days, ppl: st.ppl.length, kills: st.stats.kills }); } catch (e) {}
             this.dialog('💥 みんな たおれた…', `${st.day}日目の${this.isNight() ? '夜' : '昼'}に、みんなが たおれた。\n守りきった夜: ${days}回${nb ? '（🏆 自己ベスト！）' : `（🏆 ベスト ${b.days || 0}回）`}\n👥 ${st.ppl.length}人・👾 たおした ${st.stats.kills}体`, [['🆕 はじめから', () => { this.newGame(); this.renderAll(); }], ['🏠 ホームへ', () => this.close()]]);
         },
-        emitStat() { try { const st = this.st; if (window.Meta) Meta.emit(KIND, 'stat', { ppl: st.ppl.length, built: st.stats.built, kills: st.stats.kills, research: Object.keys(st.research.done).length, crafted: st.stats.crafted, sold: st.stats.sold, boss: st.stats.bossKills }); } catch (e) {} },
+        emitStat() { if (this.visit) return; try { const st = this.st; if (window.Meta) Meta.emit(KIND, 'stat', { ppl: st.ppl.length, built: st.stats.built, kills: st.stats.kills, research: Object.keys(st.research.done).length, crafted: st.stats.crafted, sold: st.stats.sold, boss: st.stats.bossKills }); } catch (e) {} },
 
         // ---------------- 👤 人の仕事 ----------------
         speedOf(p) { return 3.2 * (1 + ((I[p.eq.boots] || {}).spd || 0)) * (this.done('march') ? 1.15 : 1) * (this.running(p) ? 1.4 : 1) * (this.onRoad(p) ? 1.3 : 1) * (this.isRain() && !this.isNight() ? 1.15 : 1); }, // 🛤 道は 1.3倍・🌧 雨は 走る
@@ -1149,6 +1194,7 @@
         //   1回止めたら、しまう場所があくまで もう止めない（this._fullStop）。夜に敵がいるあいだは見ない
         storeFull() { return !this.stores().some(b => this.free(b) > 0 && this.access(b).size); },
         idleCheck(dt) {
+            if (this.visit) return;
             const st = this.st;
             if (!this.storeFull()) { this._fullStop = false; this._idleT = 0; return; }
             if (this._fullStop || (this.isNight() && st.mons.length)) { this._idleT = 0; return; }
@@ -2307,9 +2353,10 @@
         },
         // 👀 見る（2026-12-07）: 下の 欄・上の 帯を かくして、カメラが いちばん にぎやかな 所へ 動く。人を 押すと その人に ついて いく（吹き出しに 今 していること）
         toggleWatch(on) {
-            if (!this.el) return; this.watch = on ? { f: 0, t: 0, manual: 0, hint: 4 } : null;
-            this.el.root.classList.toggle('cl-watching', !!on); this.el.root.querySelector('#cl-wexit').hidden = !on;
+            if (!this.el) return; if (!on && this.visit) this.endVisit(); this.watch = on ? { f: 0, t: 0, manual: 0, hint: 4 } : null;
+            this.el.root.classList.toggle('cl-watching', !!on); this.el.root.querySelector('#cl-wexit').hidden = !on; this.el.root.querySelector('#cl-wtown').hidden = !on;
             if (on) { this.setTool(null); this.sel = null; this.tab = null; this.renderPanel(); }
+            this.el.root.querySelector('#cl-wexit').textContent = this.visit ? '✕ 自分の 町へ' : '✕ もどる';
             this.layout(); this.renderAll();
         },
         hotSpot() {
@@ -2331,7 +2378,7 @@
             const W0 = this.watch, st = this.st, f = W0.f && this.pById(W0.f);
             x.font = `bold 15px "DotGothic16", sans-serif`; x.textAlign = 'left';
             const lab = (t, y) => { const w = x.measureText(t).width; x.fillStyle = 'rgba(10,14,30,0.7)'; x.fillRect(8, y - 17, w + 10, 23); x.fillStyle = '#fff'; x.fillText(t, 13, y); };
-            lab(`${this.isNight() ? '🌙' : '☀'} ${st.day}日目　👥 ${st.ppl.filter(q => !q.down).length}`, 26);
+            lab(`${this.visit ? `🏘 ${this.visit.name}さんの ${this.townName()}　` : ''}${this.isNight() ? '🌙' : '☀'} ${st.day}日目　👥 ${st.ppl.filter(q => !q.down).length}`, 26);
             if (W0.hint > 0) { x.globalAlpha = Math.min(1, W0.hint); lab('人を 押すと ついて いく', 52); x.globalAlpha = 1; }
             if (!f || f.down) return;
             const [sx, sy] = this.toScreen(f.x, f.y), r = S * 0.3, cat = this.jobCat(f.job), N0 = JOBN[f.sleeping ? (f.shelter ? 'home' : 'rest') : cat] || JOBN.idle;
@@ -2647,7 +2694,7 @@
             root.innerHTML = `
                 <div id="cl-top"><div class="cl-clock"><b id="cl-day"></b><i id="cl-tbar"><i></i></i></div><div id="cl-res"></div>
                     <div class="cl-topbtns"><button id="cl-watch" title="見る">👀</button><button id="cl-spd" title="速さ（スペースで止める）"></button><button id="cl-tut" title="チュートリアル">🎓</button><button id="cl-help" title="遊び方">❓</button><button id="cl-exit" title="ホームへ">🚪</button></div></div>
-                <div id="cl-view"><canvas id="cl-cv"></canvas><button id="cl-boxbtn" title="範囲選択（PCは Shift を押しながらドラッグでも）">⬚ 範囲選択</button><div id="cl-msg"></div><small id="cl-saved"></small><div id="cl-toolbar" hidden></div><button id="cl-wexit" hidden>✕ もどる</button></div>
+                <div id="cl-view"><canvas id="cl-cv"></canvas><button id="cl-boxbtn" title="範囲選択（PCは Shift を押しながらドラッグでも）">⬚ 範囲選択</button><div id="cl-msg"></div><small id="cl-saved"></small><div id="cl-toolbar" hidden></div><button id="cl-wexit" hidden>✕ もどる</button><button id="cl-wtown" hidden>🏘 ほかの 町</button></div>
                 <div id="cl-panel" hidden></div>
                 <div id="cl-bar"><button data-t="build">🔨<span>建てる</span></button><button data-t="ppl">👥<span>人</span></button><button data-t="store">📦<span>倉庫・売る</span></button><button data-t="prod">🔧<span>製造</span></button><button data-t="lab">🧪<span>研究</span></button><button data-t="brain">🧠<span>しつけ</span></button><button data-t="info">📊<span>記録</span></button></div>
                 <div id="cl-dialog" class="mg-dialog" hidden><div class="bg-panel" id="cl-dialog-body"></div></div>`;
@@ -2663,7 +2710,7 @@
             $('cl-help').onclick = () => this.help();
             $('cl-tut').onclick = () => this.tutorial();
             $('cl-spd').onclick = () => this.setSpeed(this.speed >= 3 ? 0 : this.speed + 1);
-            $('cl-watch').onclick = () => this.toggleWatch(true); $('cl-wexit').onclick = () => this.toggleWatch(false);
+            $('cl-watch').onclick = () => this.toggleWatch(true); $('cl-wexit').onclick = () => this.toggleWatch(false); $('cl-wtown').onclick = () => this.askTowns();
             this.el.bar.onclick = e => { const b = e.target.closest('button'); if (!b) return; this.tab = this.tab === b.dataset.t ? null : b.dataset.t; this.sel = null; if (this.tab !== 'build') this.setTool(null); this.renderPanel(); this.renderTop(); snd('click', { gap: 0 }); };
             this.bindInput();
             window.addEventListener('resize', () => { if (this.isOpen()) this.layout(); });
@@ -2692,7 +2739,7 @@
             };
             this.raf = requestAnimationFrame(loop);
         },
-        close() { this.save(); cancelAnimationFrame(this.raf); this.raf = 0; if (this.el.root) this.el.root.hidden = true; this.setTool(null); if (window.Coach && Coach.isActive() && Coach.key === 'colony') Coach.stop(false); if (window.Hub && Hub.current === 'colony') Hub.renderRecords(); },
+        close() { if (this.visit) this.toggleWatch(false); this.save(); cancelAnimationFrame(this.raf); this.raf = 0; if (this.el.root) this.el.root.hidden = true; this.setTool(null); if (window.Coach && Coach.isActive() && Coach.key === 'colony') Coach.stop(false); if (window.Hub && Hub.current === 'colony') Hub.renderRecords(); },
         setSpeed(s) { this.speed = s; this.renderTop(); },
         setBoxMode(on) { this.boxMode = !!on; if (on) this.setTool(null); const b = this.el.root && this.el.root.querySelector('#cl-boxbtn'); if (b) { b.classList.toggle('on', this.boxMode); b.textContent = this.boxMode ? '⬚ なぞって囲む（✕ やめる）' : '⬚ 範囲選択'; } },
         setTool(t, arg) {
@@ -2861,6 +2908,7 @@
                 const b = this.best();
                 head('📊 記録');
                 [['☀ いま', `${st.day}日目`], ['🏆 ベスト', `${b.days || 0}回の夜を守った`], ['👾 たおした', `${st.stats.kills}体`], ['🔨 建てた', `${st.stats.built}こ`], ['🔧 作った', `${st.stats.crafted}こ`], ['💰 売った', `${st.stats.sold}`]].forEach(([a, v]) => { const r = mk('div', 'cl-row'); r.append(mk('b', '', a), mk('span', '', v)); P.appendChild(r); });
+                const tw = mk('button', 'cl-hire', '🏘 ほかの 町を 見る'); tw.onclick = () => this.askTowns(); P.appendChild(tw);
                 const nb = mk('button', 'cl-hire', '🆕 はじめからやり直す'); nb.onclick = () => this.dialog('はじめからやり直す？', '今のマップは消えます。', [['🆕 やり直す', () => { this.newGame(); this.renderAll(); }], ['やめる', () => {}]]); P.appendChild(nb);
                 P.appendChild(mk('div', 'cl-sub', '📜 できごと'));
                 (this.logs || []).slice(0, 14).forEach(t => P.appendChild(mk('div', 'cl-log', t)));

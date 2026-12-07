@@ -567,11 +567,11 @@ module.exports = async function browserTest() {
                 st.blds.forEach(b => { if (b.type === 'wall') { b.done = true; b.hp = b.maxHp; } }); C.rebuildOcc(); out.access = C.access(box).size === 0 && !C.nearStore(p, s => s === box);
                 st.blds.filter(b => b.type === 'wall').forEach(b => C.remove(b));
                 // 製造: 材料を運んで作る → 強い装備を自分でつける
-                const bench = st.blds.find(b => b.type === 'bench'); c.inv.wood = 20; c.inv.stone = 20; C.queueCraft(bench, 'spick', 1); C.step(30); out.craft = st.ppl.some(q => q.eq.pick === 'spick');
+                const bench = st.blds.find(b => b.type === 'bench'); c.inv.wood = 20; c.inv.stone = 20; C.queueCraft(bench, 'spick', 1); C.step(30); for (let n = 0; n < 6 && !st.ppl.some(q => q.eq.pick === 'spick'); n++) C.step(5); out.craft = st.ppl.some(q => q.eq.pick === 'spick'); // 地形で 歩く 長さが ちがうので 60秒まで まつ
                 // 研究: 研究所に材料を運ぶ
-                C.place('lab', c.x, c.y + 3); st.blds.find(b => b.type === 'lab').done = true; C.rebuildOcc(); c.inv.wood = 30; st.ppl[1].role = 'research'; C.startResearch('saw'); C.step(45); out.research = !!st.research.done.saw;
+                C.place('lab', c.x, c.y + 3); st.blds.find(b => b.type === 'lab').done = true; C.rebuildOcc(); c.inv.wood = 30; st.ppl[1].role = 'research'; st.t = 60; C.startResearch('saw'); C.step(45); out.research = !!st.research.done.saw;
                 // グレードアップ
-                for (let k = 0; k < 40 && !st.blds.some(b => b.type === 'wall'); k++) C.place('wall', c.x + 4 + (k % 5), c.y + 4 + Math.floor(k / 5)); const w = st.blds.find(b => b.type === 'wall'); w.done = true; C.rebuildOcc(); c.inv.stone = 20; st.ppl.forEach(q => { q.role = 'build'; C.order(q, null); q.inv = {}; }); C.startUpgrade(w); C.step(40); out.up = w.type === 'swall';
+                for (let k = 0; k < 40 && !st.blds.some(b => b.type === 'wall'); k++) C.place('wall', c.x + 4 + (k % 5), c.y + 4 + Math.floor(k / 5)); const w = st.blds.find(b => b.type === 'wall'); w.done = true; C.rebuildOcc(); c.inv.stone = 20; st.ppl.forEach(q => { q.role = 'build'; C.order(q, null); q.inv = {}; }); st.t = 60; C.startUpgrade(w); C.step(40); out.up = w.type === 'swall'; // 昼に する（夜は みんな 旗へ 帰って 作業しない）
                 // 夜になっても勝手には寝ない・🛏 休憩の指示で回復（寝床）
                 for (let k = 0; k < 60 && !st.blds.some(b => b.type === 'bed'); k++) C.place('bed', c.x - 4 + (k % 9), c.y + 2 + Math.floor(k / 9)); st.blds.find(b => b.type === 'bed').done = true; C.rebuildOcc(); C.assignBeds();
                 st.t = Colony.DATA.DAY - 0.5; const d0 = st.day; C.step(3); out.noSleep = C.isNight() && !st.ppl.some(q => q.sleeping); st.spawnQ = []; st.mons = []; // 👾 は 人を おそうので この テストでは 来ない ことに
@@ -1080,8 +1080,8 @@ module.exports = async function browserTest() {
                 L.job = { k: 'node', i: far, src: 'gather' }; C.goTo(L, C.nodeAccess(far), far % N, Math.floor(far / N));
                 for (let i = 0; i < 10; i++) C.person(L, 0.1);
                 F.job = null; const j = C.findJob(F); out.follow = !!j && j.fol === L.id && j.src === 'gather' && F.mar === L.id;
-                F.job = j; const d0 = Math.hypot(F.x - L.x, F.y - L.y); for (let i = 0; i < 6; i++) { C.person(L, 0.1); C.person(F, 0.1); }
-                out.march = F.marW === true && F.mar === L.id && !F.path && Math.hypot(F.x - L.x, F.y - L.y) < d0 + 1;
+                F.job = j; let walked = false; const d0 = Math.hypot(F.x - L.x, F.y - L.y); for (let i = 0; i < 6; i++) { C.person(L, 0.1); C.person(F, 0.1); walked = walked || F.marW === true; } // 追いつくと 少し 待つので、とちゅうで 歩いたかを 見る
+                out.march = walked && F.mar === L.id && !F.path && Math.hypot(F.x - L.x, F.y - L.y) < d0 + 1;
                 // 📣 司令官が 言う（吹き出し・線）・記録
                 st.ppl.forEach(q => { q.job = null; q.path = null; q.mar = 0; }); C.say = null; C.cmdLines = [];
                 let said = false, lines = false; for (let i = 0; i < 60; i++) { C.step(0.5); if (C.say && /班/.test(C.say.text)) said = true; if (C.cmdLines && C.cmdLines.length) lines = true; }
@@ -1194,6 +1194,7 @@ module.exports = async function browserTest() {
                 out.fire = C.fireOn() && around >= 4; C.draw();
                 st.t = 10; st.ppl.forEach(q => { q.job = null; }); const sp0 = C.speedOf(a); st.rain = { d: st.day, a: 0, b: D.DAY - 5 }; out.rain = C.isRain() && C.speedOf(a) > sp0 * 1.1; C.step(0.2); out.rainEv = C.rep().ev.some(e => /雨/.test(e[1])); C.draw();
                 st.t = D.DAY + D.NIGHT - 0.05; C.step(0.1); out.newDay = 'rain' in st && (st.rain === null || st.rain.d === st.day);
+                { let wet = 0, bad = 0; for (let n = 0; n < 40 && !st.over; n++) { C.dawn(); C.el.dialog.hidden = true; if (st.rain) { if (st.rain.d !== st.day) bad++; st.t = (st.rain.a + st.rain.b) / 2; if (C.isRain()) wet++; } } out.newDay = out.newDay && wet > 0 && bad === 0; } // 40日の うちに 本当に ふる
                 C.REPORT = true; C.el.dialog.hidden = true; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '👋 いなむ～: ちがう 班の 人と すれちがうと 手を ふる・夜は たき火を かこんで すわる・雨の 日は 走る ' + r);
@@ -1210,6 +1211,26 @@ module.exports = async function browserTest() {
                 C.REPORT = true; C.el.dialog.hidden = true; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏘 いなむ～: 30人で 町・100人で 都（名前と 旗の 色と 星・大きく 知らせる・1回だけ） ' + r);
+        }
+        // 🏘 いなむ～: ほかの人の 町を 見る（一覧 → 見る 画面で 動く・自分の 町と 保存は そのまま・もどる）（2026-12-07）
+        {
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA, N = D.N;
+                C.REPORT = false; st.coin = 777; C.save(); const mine = localStorage.getItem('inamu_colony');
+                // 見本の 町（自分の 町を 作りかえた もの）
+                const o = JSON.parse(mine); o.coin = 5; o.day = 6; o.seed = 3; o.tlv = 1; o.ppl = o.ppl.concat(o.ppl.map((p, i) => Object.assign({}, p, { id: 900 + i, x: p.x + 1 }))); const raw = JSON.stringify(o);
+                C.tab = 'info'; C._pk = ''; C.renderPanel(); out.btn = [...C.el.panel.querySelectorAll('button')].some(b => /ほかの 町/.test(b.textContent));
+                C.onServer({ type: 'town_list', ok: true, list: [{ pid: 'p1', name: 'まちぬし', day: 6, ppl: 4, tlv: 1, seed: 3 }] });
+                out.list = !C.el.dialog.hidden && C.el.dbody.classList.contains('cl-towns') && /まちぬし/.test(C.el.dbody.textContent) && /町/.test(C.el.dbody.textContent);
+                C.onServer({ type: 'town_data', ok: true, pid: 'p1', name: 'まちぬし', raw });
+                out.visit = !!C.visit && C.st !== st && C.st.coin === 5 && C.el.dialog.hidden && !!C.watch && C.el.root.classList.contains('cl-watching') && document.getElementById('cl-wexit').textContent.includes('自分の 町');
+                C.step(20); C.st.t = D.DAY + D.NIGHT - 0.05; C.step(0.2); out.run = C.st.day === 7; C.draw();
+                out.noSave = C.save() === false && localStorage.getItem('inamu_colony') === mine;
+                C.onServer({ type: 'town_data', ok: false, text: 'この 町は 見られない' }); out.bad = C.visitTown('{bad', 'x') === false && !!C.visit;
+                document.getElementById('cl-wexit').click(); out.back = !C.visit && C.st === st && st.coin === 777 && !C.watch;
+                out.saveAgain = C.save() === true;
+                C.REPORT = true; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏘 いなむ～: ほかの人の 町の 一覧 → 見る 画面で 動く（保存しない）→ 自分の 町へ もどる ' + r);
         }
         // 🏕 いなむ～: 製造の材料が たりないと、人が自分で とりに行く・作るもの（布 など）は 作る順番に 自分で入れる（2026-12-05）
         {
@@ -1575,7 +1596,7 @@ module.exports = async function browserTest() {
                 p.parryT = 0.2; W.incoming(ln, 1); run(2); out.parry = g.tut.ok > 0;
                 p.parryT = 0; p.inv = 0; p.dodgeT = 0; p.hp = 1; W.hurtPlayer(3); out.noDie = p.hp === 1 && !g.over;
                 const b1 = W.addFoe('boss1', p.x + 300); b1.st = 'jwind'; b1.stT = 0.4; z = W.dangerZones(b1); out.boss1 = z.some(q => q.k === 'land') && z.some(q => q.k === 'rect');
-                const wg = W.addFoe('wing', p.x + 200); wg.st = 'wind'; wg.stT = 0.2; z = W.dangerZones(wg); out.wing = z.some(q => q.k === 'ray' && q.shot && q.len > 300);
+                const wg = W.addFoe('wing', p.x + 200); wg.y = p.y - 120; wg.st = 'wind'; wg.stT = 0.2; z = W.dangerZones(wg); out.wing = z.some(q => q.k === 'ray' && q.shot && q.len > 300);
                 const b2 = W.addFoe('boss2', p.x + 200); b2.st = 'fwind'; b2.stT = 0.3; out.boss2 = W.dangerZones(b2).filter(q => q.k === 'ray' && q.shot).length === 5;
                 W.draw(); out.draw = true;
                 document.getElementById('dp-tut-skip').click(); out.skip = g.tut.i === 7;
@@ -1590,6 +1611,36 @@ module.exports = async function browserTest() {
             ok(o.menuNew && o.first && o.start && o.move && o.next && o.jump && o.dj && o.drop && o.dummy && o.atk && o.undying && o.back, '灯の底 📘 チュートリアル: はじめての人にすすめる・1つずつできたら次へ・わらのむしはたおれない ' + r);
             ok(o.lance && o.parry && o.noDie && o.skip && o.end && o.menuDone && o.noAsk && o.closeNoRec, '灯の底 📘 チュートリアル: パリィ・とばす・記録はしない ' + r);
             ok(o.zone && o.zoneAct && o.zoneDone && o.zoneWalk && o.boss1 && o.wing && o.boss2 && o.draw, '灯の底 🟥 攻撃のとどく所が赤く光る（かまえ → 当たる瞬間に強く）・弾の ねらいも 長い 赤い帯 ' + r);
+        }
+        // 🎯 灯の底 練習場（2026-12-07）: 敵と 強さを えらぶ・たおすと また出る・ほかの むしは 出ない・底の主を たおしても おわらない・記録しない・えらびなおす
+        {
+            const r = await A(`(() => { try { const W = DeepWorld, out = {}; const keep = localStorage.getItem('inamu_deep'); W._d = null;
+                W.open(); const runs0 = W.data().runs, F = W.DATA.FOES, dlg = () => document.getElementById('dp-dialog'), btn = t => [...document.querySelectorAll('#dp-dialog button')].find(b => b.textContent.includes(t));
+                const run = n => { for (let i = 0; i < n; i++) W.update(0.016); };
+                document.getElementById('dp-pracgo').click();
+                out.list = !dlg().hidden && dlg().textContent.includes('練習場') && document.querySelectorAll('#dp-dialog .dp-prac-foe').length === Object.keys(F).length && document.querySelectorAll('#dp-dialog .dp-prac-tier button').length === 5;
+                btn('古き').click(); document.querySelector('#dp-dialog .dp-prac-foe[data-t="mantis"]').click();
+                let g = W.g; W.stop(); out.start = !!g && g.prac.t === 'mantis' && g.prac.tier === 3 && dlg().hidden && g.foes.length === 0;
+                g.p.hp = g.p.maxHp = 99; run(100);
+                const e = g.foes.find(f => f.prac); out.spawn = !!e && e.t === 'mantis' && e.tier === 3 && e.name.includes('古き') && g.foes.length === 1;
+                W.killFoe(e); run(60); out.rest = g.foes.filter(f => !f.dead).length === 0 && g.prac.n === 1; run(100);
+                out.again = g.foes.filter(f => !f.dead && f.prac && f.t === 'mantis').length === 1 && g.foes.length === 1;
+                W.draw(); out.draw = true;
+                W.pause(); out.pause = !!btn('えらびなおす'); btn('えらびなおす').click(); out.repick = !W.g && !dlg().hidden && document.querySelector('#dp-dialog .dp-prac-foe.on').dataset.t === 'mantis' && document.querySelector('#dp-dialog .dp-prac-tier button.on').dataset.tier === '3';
+                btn('ふつう').click(); document.querySelector('#dp-dialog .dp-prac-foe[data-t="boss2"]').click(); g = W.g; W.stop(); g.p.hp = g.p.maxHp = 99; run(100);
+                const b2 = g.foes.find(f => f.prac && f.t === 'boss2'); out.boss = !!b2 && g.areaI === 2 && g.prac.tier === 1; W.killFoe(b2); run(10); out.bossNoEnd = !g.over && !g.clear && g.prac.n === 1;
+                W.startPrac('sandking', 1); W.stop(); out.area = W.g.areaI === 2; W.startPrac('rhino', 1); W.stop(); out.area = out.area && W.g.areaI === 1; W.startPrac('crawl', 2); g = W.g; W.stop(); run(100); out.mobs = g.foes.filter(f => f.prac && f.t === 'crawl').length === 3 && g.foes.every(f => f.max > F.crawl.hp);
+                g.p.hp = 0; run(2); out.end = g.over && dlg().textContent.includes('練習場') && !!btn('もう一度') && !!btn('ほかの敵') && W.data().runs === runs0;
+                btn('もう一度').click(); out.retry = !!W.g && W.g !== g && W.g.prac.t === 'crawl' && W.g.prac.tier === 2; W.stop();
+                W.g.p.hp = 0; run(2); btn('ほかの敵').click(); out.other = !W.g && !dlg().hidden && !!document.querySelector('#dp-dialog .dp-prac-foe');
+                btn('もどる').click(); out.back = dlg().hidden && !document.getElementById('dp-menu').hidden;
+                W.net = { n: 2, seat: 1, names: ['a', 'b'], ready: {}, left: {}, diff: 1 }; W.renderTeam(W.net); out.team = document.getElementById('dp-pracgo').hidden; W.openPrac(); W.startPrac('hop', 1); out.team = out.team && dlg().hidden && !W.g; W.net = null; W.renderTeam(null); out.team = out.team && !document.getElementById('dp-pracgo').hidden;
+                W.startPrac('hop', 1); W.stop(); W.finish(false, true); out.quit = !W.g && W.data().runs === runs0;
+                W.close(); if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            const o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.list && o.start && o.spawn && o.rest && o.again && o.draw && o.pause && o.repick, '灯の底 🎯 練習場: 敵と 強さを えらぶ・たおすと 少し休んで また出る・えらびなおす ' + r);
+            ok(o.area && o.team && o.boss && o.bossNoEnd && o.mobs && o.end && o.retry && o.other && o.back && o.quit, '灯の底 🎯 練習場: 底の主でも おわらない・ざこは 3びき・たおれたら もう一度 / ほかの敵・記録しない ' + r);
         }
         // 🕯 灯の底（2026-12-05 その9）: さすは はなしたときに出る（溜めのとき先に出ない）・スペース / クリックで さす・二段ジャンプ・小さく速く
         {
