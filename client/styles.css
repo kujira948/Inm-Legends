@@ -1799,7 +1799,6 @@ body { height: 100vh; height: 100dvh; }
 .td-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .td-actions button { border: none; border-radius: 8px; padding: 8px 12px; font-weight: bold; color: #fff; }
 .td-up { background: linear-gradient(#2f9e57, #1f7040); }
-.td-awake { background: linear-gradient(#d65db1, #8e2b7a); box-shadow: 0 0 10px rgba(255, 159, 243, 0.6); }
 .td-sell { background: #5a4a3a; }
 .td-ach-list { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; text-align: left; margin-bottom: 10px; }
 .td-ach { display: flex; flex-direction: column; background: rgba(255, 255, 255, 0.04); border-radius: 6px; padding: 6px 8px; opacity: 0.6; }
@@ -2044,7 +2043,12 @@ button.bk-mode { cursor: pointer; }
 .td-detail-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .td-detail-btns button { border: none; border-radius: 8px; padding: 8px 10px; font-weight: bold; color: #fff; font-size: 0.85rem; }
 .td-uup { background: linear-gradient(#2f9e57, #1f7040); }
+.td-uup.aw { background: linear-gradient(#b8923a, #85641d); }
 .td-uup:disabled { background: #444; color: #999; }
+.td-awake { margin-top: 4px; color: #ecd591; }
+.td-detail.awake, .td-card.awake { box-shadow: 0 0 0 2px #c9a548 inset; }
+.td-xup-h { margin-top: 10px; color: #ffd700; }
+.td-xup-lock { padding: 10px; text-align: center; color: #a9b8a0; border: 1px dashed #4a5d3f; border-radius: 10px; font-size: 0.85rem; }
 .td-din { background: #3b4a7a; }
 .td-dout { background: #5a4a3a; }
 .td-max { color: #ffd700; font-weight: bold; }

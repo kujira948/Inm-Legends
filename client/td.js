@@ -10,6 +10,7 @@
 //      💥 ユニット破壊（近くのユニットを ためてから こわす。★2以上なら★が1つへる）・🏃 ダッシュ・💚 回復。ウェーブが進むほど多く持つ（bossSkills）
 //   👑 コイン（ウェーブ・クリアでもらう。難しいマップほど多い）→ 🎰 ガチャでユニットをアンロック（持っていたら 🧩かけら）
 //   📖 図鑑・🃏 デッキ（6体まで）・⬆ 強化（全体とユニットごと）。保存は inamu_td_save（v: 2 = 図形のユニットになってから）
+//   🌟 コインが余ったら（2026-12-07）: ユニットの覚醒（Lv10 の次・AWAKE・units の lv は 11）と、全体の強化が全部 MAX になると開く 👑 王の力（XUPS・上限なし・gups に入る）
 //   🌐 部屋（2026-11-28）: 🤝 協力（部屋を作った人＝host の画面でゲームを動かし、ほかの人は操作を送ってようすを受け取る。
 //      マナとスキルは1人ずつ・敵は人数で強くなる）／⚔ 対戦（それぞれのマップで守り、ウェーブを守ると相手に敵を送る。最後に残った人の勝ち）
 //      サーバーは server/extra-games-server.js（game: 'king'）。this.net に部屋の情報。部屋ではどのマップも選べる
@@ -138,7 +139,9 @@
         { id: 'elem5', name: '五つの属性', desc: '5つの属性すべてのユニットを仲間にする', tier: 2, test: s => EL_KEYS.every(e => unitKeys().some(k => UNITS[k].el === e && (s.units || {})[k])) },
         { id: 'weak1000', name: '相性の達人', desc: '弱点をついて敵を合わせて1000体たおす', tier: 4, test: s => (s.weakKills || 0) >= 1000 },
         { id: 'coins10k', name: '王国の宝物庫', desc: '👑コインを10000ためる', tier: 2, test: s => (s.coins || 0) >= 10000 },
-        { id: 'unitmax', name: '最強のしもべ', desc: 'ユニットを1体 Lv10 にする', tier: 3, test: s => Object.values(s.units || {}).some(u => (u.lv || 0) >= 10) }
+        { id: 'unitmax', name: '最強のしもべ', desc: 'ユニットを1体 Lv10 にする', tier: 3, test: s => Object.values(s.units || {}).some(u => (u.lv || 0) >= 10) },
+        { id: 'awake1', name: '目覚めた図形', desc: 'ユニットを1体覚醒させる', tier: 3, test: s => Object.values(s.units || {}).some(u => (u.lv || 0) > UNIT_MAX) },
+        { id: 'awakeall', name: '図形の頂点', desc: 'ユニットを全部覚醒させる', tier: 4, test: s => unitKeys().every(k => ((s.units || {})[k] || {}).lv > UNIT_MAX) }
     ];
     // クリアしたマップの、一番高い難しさ
     const clearedLv = s => MAPS.reduce((a, m, i) => ((s.maps || {})[i] || {}).stars ? Math.max(a, m.lv) : a, 0);
@@ -363,13 +366,39 @@
         { id: 'castle', icon: '🏰', name: '城のHP', desc: '城のHP（最大）', max: 10, base: 140, fmt: l => `+${l}` },
         { id: 'skill', icon: '👑', name: 'スキルの回復', desc: '王様のスキルが使えるまでの時間', max: 10, base: 200, fmt: l => `-${l * 4}%` }
     ];
+    // 👑 王の力: 上の強化が全部 MAX になると開く。上限なし・値段は1回ごとに同じだけ上がる
+    const XUPS = [
+        { id: 'xatk', icon: '🗡', name: '王の剣', desc: '全部の塔の攻撃', max: Infinity, base: 4000, step: 1000, fmt: l => `+${l * 2}%` },
+        { id: 'xlife', icon: '🛡', name: '王の盾', desc: '城のHP', max: Infinity, base: 3000, step: 1000, fmt: l => `+${l}` },
+        { id: 'xthunder', icon: '🌩', name: '王の雷', desc: '雷のダメージ', max: Infinity, base: 3000, step: 1000, fmt: l => `+${l * 10}%` }
+    ];
+    const xOpen = s => GUPS.every(g => ((s.gups || {})[g.id] || 0) >= g.max);
+    // 🌟 覚醒: Lv10 の次。どのユニットも攻撃（かべはHP・まわりを強くする力）が 1.2倍になり、1つずつ違う力がつく。set: その値にする・mul: 倍にする・add: 足す
+    const AWAKE_X = 1.2, AWAKE_COST = [0, 8000, 12000, 16000], AWAKE_SHARDS = 10;
+    const AWAKE = {
+        TRI_FIRE: { desc: '火の玉が爆発して、まわりの敵にも当たる', set: { splash: 0.8 } },
+        DIA_WATER: { desc: '当たった敵がおそくなる', set: { slow: 0.3 } },
+        SQ_GRASS: { desc: 'HPが少しずつ回復する', set: { regen: 4 } },
+        CIR_LIGHT: { desc: '光の波が広くとどく', add: { range: 0.7 } },
+        HEX_NONE: { desc: '強くする範囲が広がる', add: { range: 0.8 } },
+        PEN_FIRE: { desc: '1回に2発撃つ', set: { burst: 2 } },
+        OCT_WATER: { desc: '敵をもっとおそくする', set: { slow: 0.62 } },
+        CROSS_GRASS: { desc: '毒のダメージが2倍になる', mul: { poison: 2 } },
+        STAR_DARK: { desc: '撃つ速さが1.5倍になる', mul: { cd: 1 / 1.5 } },
+        RING_NONE: { desc: '3連射が5連射になる', set: { burst: 5 } },
+        WALL_WATER: { desc: '回復の速さが4倍になる', mul: { regen: 4 } },
+        PILLAR_LIGHT: { desc: '撃つ速さが1.5倍になる', mul: { cd: 1 / 1.5 } },
+        HEPT_DARK: { desc: '7体にはねる', set: { chain: 6 } },
+        PRISM: { desc: '苦手な属性がなくなる', set: { bad: [] } }
+    };
+    const lvText = lv => lv > UNIT_MAX ? '覚醒' : 'Lv' + lv;
     const unitKeys = () => Object.keys(UNITS);
     const unitDef = key => UNITS[key] || {};
     const rarityOf = key => (UNITS[key] || {}).rar || 1;
     const KIND_JP = { shoot: '🎯 撃つ', pulse: '🌊 まわり全部', shell: '💥 爆発', laser: '🔦 レーザー', aura: '🔆 まわりを強く', block: '🧱 かべ' };
     const roleOf = key => KIND_JP[(UNITS[key] || {}).kind] || '？';
-    const gupCost = (g, lv) => Math.round(g.base * Math.pow(1.35, lv));
-    const unitCost = lv => ({ coins: Math.round(60 * Math.pow(1.45, lv)), shards: lv + 1 });
+    const gupCost = (g, lv) => g.step ? g.base + g.step * lv : Math.round(g.base * Math.pow(1.35, lv));
+    const unitCost = (lv, key) => lv >= UNIT_MAX ? { coins: AWAKE_COST[rarityOf(key)], shards: AWAKE_SHARDS } : { coins: Math.round(60 * Math.pow(1.45, lv)), shards: lv + 1 };
     const rewardMult = mapIdx => STAGE_MULT[(MAPS[mapIdx] || MAPS[0]).lv] || 1;
     // ステージの報酬（👑）: ウェーブを守るごと・クリア・はじめてのクリア・はじめての★3
     const waveCoins = (w, mult) => Math.round((3 + w * 0.6) * mult * 1.2); // 👑 2026-12-03: コイン 1.2倍
@@ -382,11 +411,12 @@
     }
     // ユニットの強化（Lv）と全体の強化を入れた塔の強さ
     function upgradedSpec(key, ulv, g) {
-        const s = towerSpec(key), L = ulv || 0; g = g || {};
-        const atk = 1 + 0.05 * (g.atk || 0), spd = 1 + 0.04 * (g.spd || 0), rng = 0.05 * (g.range || 0);
-        s.ulv = L;
+        const s = towerSpec(key), aw = ulv > UNIT_MAX && AWAKE[key], L = Math.min(UNIT_MAX, ulv || 0), ax = aw ? AWAKE_X : 1; g = g || {};
+        if (aw) { s.awake = true; Object.assign(s, aw.set); for (const k in aw.mul) s[k] *= aw.mul[k]; for (const k in aw.add) s[k] += aw.add[k]; }
+        const atk = (1 + 0.05 * (g.atk || 0)) * (1 + 0.02 * (g.xatk || 0)) * ax, spd = 1 + 0.04 * (g.spd || 0), rng = 0.05 * (g.range || 0);
+        s.ulv = aw ? UNIT_MAX + 1 : L;
         if (s.kind === 'block') { s.hp = Math.round(s.hp * (1 + 0.15 * L) * atk); return s; }
-        if (s.kind === 'aura') { const m = 1 + 0.08 * L; s.haste *= m; s.power *= m; s.range += rng; return s; }
+        if (s.kind === 'aura') { const m = (1 + 0.08 * L) * ax; s.haste *= m; s.power *= m; s.range += rng; return s; }
         s.dmg = s.dmg * (1 + 0.12 * L) * atk;
         if (s.poison) s.poison = s.poison * (1 + 0.12 * L) * atk;
         s.cd = s.cd / ((1 + 0.04 * L) * spd);
@@ -550,17 +580,17 @@
             const s = this.meta(), lv = s.gups[g.id] || 0;
             if (lv >= g.max) return;
             const c = gupCost(g, lv);
-            if (s.coins < c) { err(); return; }
+            if (s.coins < c || (g.step && !xOpen(s))) { err(); return; }
             s.coins -= c; s.gups[g.id] = lv + 1; this.writeSave(s);
             snd('upgrade', { gap: 0 }); this.renderSetup();
         },
         upUnit(k) {
             const s = this.meta(), u = s.units[k];
-            if (!u || u.lv >= UNIT_MAX) return;
-            const c = unitCost(u.lv);
+            if (!u || u.lv > UNIT_MAX) return;
+            const c = unitCost(u.lv, k);
             if (s.coins < c.coins || u.shards < c.shards) { err(); return; }
             s.coins -= c.coins; u.shards -= c.shards; u.lv++; this.writeSave(s);
-            snd('upgrade', { gap: 0 }); this.renderSetup();
+            snd(u.lv > UNIT_MAX ? 'clear' : 'upgrade', { gap: 0 }); if (u.lv > UNIT_MAX) this.toast(`🌟 ${unitDef(k).name}が覚醒した！`); this.renderSetup();
             const big = this.el.setup.querySelector('.td-detail-img'); if (big) { big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); }
         },
         toggleDeck(k) {
@@ -633,7 +663,7 @@
             const D = this.el.deckMini; D.innerHTML = '';
             for (let i = 0; i < DECK_MAX; i++) {
                 const k = s.deck[i], c = mk('span', 'td-dm' + (k ? '' : ' empty'));
-                if (k) { const im = new Image(); im.src = unitImg(k); c.appendChild(im); const u = s.units[k]; if (u.lv) c.appendChild(mk('b', '', 'Lv' + u.lv)); c.appendChild(mk('i', 'td-dm-el', ELEM[UNITS[k].el].icon)); c.title = `${unitDef(k).name}: ${matchText(towerSpec(k))}`; }
+                if (k) { const im = new Image(); im.src = unitImg(k); c.appendChild(im); const u = s.units[k]; if (u.lv) c.appendChild(mk('b', '', lvText(u.lv))); c.appendChild(mk('i', 'td-dm-el', ELEM[UNITS[k].el].icon)); c.title = `${unitDef(k).name}: ${matchText(towerSpec(k))}`; }
                 D.appendChild(c);
             }
             const ed = mk('button', 'td-dm-edit', '📖 デッキ'); ed.onclick = () => { this.tab = 'book'; this.renderSetup(); }; D.appendChild(ed);
@@ -704,7 +734,7 @@
             // くわしく
             if (!this.bookSel || !UNITS[this.bookSel]) this.bookSel = s.deck[0] || keys[0];
             const k = this.bookSel, U = unitDef(k), u = s.units[k], rar = rarityOf(k);
-            const det = mk('div', 'td-detail' + (u ? '' : ' locked'));
+            const det = mk('div', 'td-detail' + (u ? u.lv > UNIT_MAX ? ' awake' : '' : ' locked'));
             const im = new Image(); im.className = 'td-detail-img'; im.src = unitImg(k); det.appendChild(im);
             const info = mk('div', 'td-detail-info');
             const nm = mk('div', 'td-detail-name', U.name || k);
@@ -715,16 +745,17 @@
             info.appendChild(mk('div', 'td-detail-desc', sp0.desc));
             info.appendChild(mk('div', 'td-detail-match', matchText(sp0)));
             if (u) {
-                const lv = u.lv, nxt = lv < UNIT_MAX ? upgradedSpec(k, lv + 1, s.gups) : null;
+                const lv = u.lv, nxt = lv <= UNIT_MAX ? upgradedSpec(k, lv + 1, s.gups) : null;
                 const tb = mk('div', 'td-stats');
-                tb.appendChild(mk('div', 'td-stats-h', `Lv ${lv} / ${UNIT_MAX}　🧩 ${u.shards}`));
+                tb.appendChild(mk('div', 'td-stats-h', `${lv > UNIT_MAX ? '🌟 覚醒' : `Lv ${lv} / ${UNIT_MAX}`}　🧩 ${u.shards}`));
                 const a = specLines(sp0), b = nxt ? specLines(nxt) : null;
                 a.forEach((row, i) => { const r = mk('div', 'td-stat'); r.appendChild(mk('span', '', row[0])); r.appendChild(mk('b', '', String(row[1]))); if (b && String(b[i][1]) !== String(row[1])) r.appendChild(mk('em', '', '→ ' + b[i][1])); tb.appendChild(r); });
+                if (lv >= UNIT_MAX) tb.appendChild(mk('div', 'td-awake', `🌟 ${lv > UNIT_MAX ? '' : '覚醒すると、'}${AWAKE[k].desc}`));
                 info.appendChild(tb);
                 const row = mk('div', 'td-detail-btns');
-                if (lv < UNIT_MAX) {
-                    const c = unitCost(lv), ok = s.coins >= c.coins && u.shards >= c.shards;
-                    const up = mk('button', 'td-uup', `⬆ Lv${lv + 1}（👑${c.coins}・🧩${c.shards}）`); up.disabled = !ok; up.onclick = () => this.upUnit(k); row.appendChild(up);
+                if (lv <= UNIT_MAX) {
+                    const c = unitCost(lv, k), ok = s.coins >= c.coins && u.shards >= c.shards;
+                    const up = mk('button', 'td-uup' + (lv === UNIT_MAX ? ' aw' : ''), `${lv === UNIT_MAX ? '🌟 覚醒' : `⬆ Lv${lv + 1}`}　👑${c.coins.toLocaleString()}・🧩${c.shards}`); up.disabled = !ok; up.onclick = () => this.upUnit(k); row.appendChild(up);
                 } else row.appendChild(mk('span', 'td-max', '👑 MAX'));
                 const inDeck = s.deck.includes(k);
                 const dbtn = mk('button', inDeck ? 'td-dout' : 'td-din', inDeck ? '🃏 デッキから外す' : '🃏 デッキに入れる'); dbtn.onclick = () => this.toggleDeck(k); row.appendChild(dbtn);
@@ -738,13 +769,13 @@
             const elOrder = { fire: 0, water: 1, grass: 2, light: 3, dark: 4, none: 5 };
             keys.slice().sort((a, b) => elOrder[UNITS[a].el] - elOrder[UNITS[b].el] || rarityOf(a) - rarityOf(b)).forEach(kk => {
                 const uu = s.units[kk], r = rarityOf(kk);
-                const c = mk('button', 'td-card' + (uu ? '' : ' locked') + (kk === k ? ' sel' : '')); c.style.borderColor = RARITY[r].col;
+                const c = mk('button', 'td-card' + (uu ? uu.lv > UNIT_MAX ? ' awake' : '' : ' locked') + (kk === k ? ' sel' : '')); c.style.borderColor = RARITY[r].col;
                 const im2 = new Image(); im2.src = unitImg(kk); c.appendChild(im2);
                 c.appendChild(mk('span', 'td-card-st', RARITY[r].star)).style.color = RARITY[r].col;
                 c.appendChild(mk('i', 'td-card-el', ELEM[UNITS[kk].el].icon));
-                if (uu && uu.lv) c.appendChild(mk('b', 'td-card-lv', 'Lv' + uu.lv));
+                if (uu && uu.lv) c.appendChild(mk('b', 'td-card-lv', lvText(uu.lv)));
                 if (uu && s.deck.includes(kk)) c.appendChild(mk('i', 'td-card-deck', '🃏'));
-                if (uu && uu.lv < UNIT_MAX && uu.shards >= unitCost(uu.lv).shards && s.coins >= unitCost(uu.lv).coins) c.appendChild(mk('i', 'td-card-up', '⬆'));
+                if (uu && uu.lv <= UNIT_MAX && uu.shards >= unitCost(uu.lv, kk).shards && s.coins >= unitCost(uu.lv, kk).coins) c.appendChild(mk('i', 'td-card-up', '⬆'));
                 c.title = (uu ? '' : '🔒 ') + (unitDef(kk).name || kk);
                 c.onclick = () => { this.bookSel = kk; this.renderSetup(); };
                 grid.appendChild(c);
@@ -754,21 +785,23 @@
         renderUps(s) {
             const O = this.el.tabOther; O.innerHTML = '';
             const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-            O.appendChild(mk('div', 'td-note', '👑 コインで、全部の塔・城・王様を強くする（ずっと続く）。ユニットごとの強化は 📖 図鑑 で'));
+            O.appendChild(mk('div', 'td-note', '👑 コインで、全部の塔・城・王様を強くする。ユニットごとの強化と覚醒は 📖 図鑑 で'));
             const list = mk('div', 'td-gups');
-            GUPS.forEach(g => {
+            const open = xOpen(s); GUPS.concat(open ? XUPS : []).forEach(g => {
+                if (g === XUPS[0]) list.appendChild(mk('b', 'td-xup-h', '👑 王の力　何回でも強くできる'));
                 const lv = s.gups[g.id] || 0, max = lv >= g.max, c = gupCost(g, lv);
                 const r = mk('div', 'td-gup');
                 r.appendChild(mk('span', 'td-gup-icon', g.icon));
                 const t = mk('div', 'td-gup-t');
-                t.appendChild(mk('b', '', `${g.name}　Lv ${lv}/${g.max}`));
+                t.appendChild(mk('b', '', `${g.name}　Lv ${lv}${g.step ? '' : `/${g.max}`}`));
                 t.appendChild(mk('span', '', `${g.desc}: ${lv ? g.fmt(lv) : '±0'}${max ? '' : ` → ${g.fmt(lv + 1)}`}`));
-                const bar = mk('i', 'td-gup-bar'); const fill = mk('i'); fill.style.width = (lv / g.max * 100) + '%'; bar.appendChild(fill); t.appendChild(bar);
+                if (!g.step) { const bar = mk('i', 'td-gup-bar'); const fill = mk('i'); fill.style.width = (lv / g.max * 100) + '%'; bar.appendChild(fill); t.appendChild(bar); }
                 r.appendChild(t);
                 const b = mk('button', 'td-gup-buy', max ? 'MAX' : `👑${c.toLocaleString()}`); b.disabled = max || s.coins < c; b.onclick = () => this.buyGup(g);
                 r.appendChild(b);
                 list.appendChild(r);
             });
+            if (!open) list.appendChild(mk('div', 'td-xup-lock', '🔒 全部MAXにすると「王の力」が開く'));
             O.appendChild(list);
         },
         renderAch() {
@@ -793,7 +826,7 @@
             const deco = [];
             for (let i = 0; i < 26; i++) { const gx = Math.floor(Math.random() * GW), gy = Math.floor(Math.random() * GH); if (!pathCells.has(gx + ',' + gy) && !rocks.has(gx + ',' + gy)) deco.push({ x: gx + 0.15 + Math.random() * 0.7, y: gy + 0.15 + Math.random() * 0.7, c: Math.floor(Math.random() * 3) }); }
             // ✨ スキンのつぶ: マップの上を、ずっと少しずつ（雪・火の粉・おかし・ネオン）
-            this.st = { map, D, theme: THEMES[map.theme], pathCells, rocks, pow, mud, hot, routes, far, rn: 0, pts, segLen, total, deco, wave: 0, lives: D.lives + (g.castle || 0), maxLives: D.lives + (g.castle || 0), mana: D.mana + 8 * (g.mana || 0), regen: 0, cdMul: 1 - 0.04 * (g.skill || 0), mult: rewardMult(this.mapIdx), earned: 0, deck: M.deck.slice(), ulv: Object.fromEntries(M.deck.map(k => [k, (M.units[k] || {}).lv || 0])), gups: { ...g }, towers: [], enemies: [], shots: [], fx: [], parts: [], nums: [], spawnQ: [], spawnT: 0, sel: null, pick: null, over: false, time: 0, waveActive: false, auto: 8, cleared: false, paused: false, skillCd: { thunder: 0, repair: 0, stop: 0 }, aiming: null, stopT: 0, shake: 0, castleFlash: 0, kills: 0, weakKills: 0 };
+            this.st = { map, D, theme: THEMES[map.theme], pathCells, rocks, pow, mud, hot, routes, far, rn: 0, pts, segLen, total, deco, wave: 0, lives: D.lives + (g.castle || 0) + (g.xlife || 0), maxLives: D.lives + (g.castle || 0) + (g.xlife || 0), mana: D.mana + 8 * (g.mana || 0), regen: 0, cdMul: 1 - 0.04 * (g.skill || 0), mult: rewardMult(this.mapIdx), earned: 0, deck: M.deck.slice(), ulv: Object.fromEntries(M.deck.map(k => [k, (M.units[k] || {}).lv || 0])), gups: { ...g }, towers: [], enemies: [], shots: [], fx: [], parts: [], nums: [], spawnQ: [], spawnT: 0, sel: null, pick: null, over: false, time: 0, waveActive: false, auto: 8, cleared: false, paused: false, skillCd: { thunder: 0, repair: 0, stop: 0 }, aiming: null, stopT: 0, shake: 0, castleFlash: 0, kills: 0, weakKills: 0 };
             this.speed = 1; this.el.root.querySelector('#td-btn-speed').textContent = '×1';
             this.el.root.querySelector('#td-btn-pause').textContent = '⏸';
             this.el.root.querySelector('#td-btn-speed').hidden = !!this.net; this.el.root.querySelector('#td-btn-pause').hidden = !!this.net;
@@ -827,7 +860,7 @@
                 const im = document.createElement('img'); im.src = unitImg(k); b.appendChild(im);
                 const c = document.createElement('span'); c.textContent = '💧' + s.cost; b.appendChild(c);
                 const e = document.createElement('i'); e.className = 'td-unit-el'; e.textContent = ELEM[s.el].icon; b.appendChild(e);
-                if (s.ulv) { const l = document.createElement('b'); l.className = 'td-unit-lv'; l.textContent = 'Lv' + s.ulv; b.appendChild(l); }
+                if (s.ulv) { const l = document.createElement('b'); l.className = 'td-unit-lv'; l.textContent = lvText(s.ulv); b.appendChild(l); }
                 b.title = `${s.name}: ${s.desc}\n${matchText(s)}`;
                 b.onclick = () => { const st = this.st; st.aiming = null; st.pick = st.pick === k ? null : k; st.sel = null; this.renderBar(); this.renderPanel(); if (st.pick) this.say(`${s.name}　${s.kind === 'block' ? '道' : '草'}をタップ`); };
                 bar.appendChild(b);
@@ -1214,7 +1247,7 @@
             if (st.pick && this.isMirror()) { this.cmd({ a: 'place', k: st.pick, x: gx, y: gy }); return; }
             if (st.aiming === 'thunder') {
                 st.aiming = null; st.skillCd.thunder = SKILLS[0].cd * st.cdMul;
-                const dmg = 120 + st.wave * 22; let killed = 0;
+                const dmg = (120 + st.wave * 22) * (1 + 0.1 * (((st.pm && (this.gupsBy || {})[st.me]) || st.gups).xthunder || 0)); let killed = 0; // 👑 王の雷: 協力では使った人の強さ
                 st.enemies.forEach(e => { if (e.hp > 0 && Math.hypot(e.x - fx, e.y - fy) <= 2.0) { this.damage(e, dmg); e.stunT = 1; if (e.hp <= 0) killed++; } });
                 st.fx.push({ bolt: true, x: fx, y: fy, t: 0.45, max: 0.45 }); st.fx.push({ x: fx, y: fy, r: 2.0, t: 0.45, max: 0.45, c: '#fff7a8' });
                 this.burst(fx, fy, '#fff7a8', 30); st.shake = 0.4; snd('thunder', { gap: 0 });
@@ -1265,7 +1298,7 @@
             if (!t) { const h = document.createElement('span'); h.className = 'td-hint'; h.textContent = '塔をタップで、合成・売る'; P.appendChild(h); return; }
             const sp = t.spec;
             const info = document.createElement('div'); info.className = 'td-info';
-            const name = document.createElement('b'); name.textContent = `${ELEM[sp.el].icon} ${sp.name} ${'★'.repeat(t.lv)}${sp.ulv ? `（ユニットLv${sp.ulv}）` : ''}`;
+            const name = document.createElement('b'); name.textContent = `${ELEM[sp.el].icon} ${sp.name} ${'★'.repeat(t.lv)}${sp.ulv ? `　${lvText(sp.ulv)}` : ''}`;
             const onPow = st.pow.has(t.x + ',' + t.y), dmg = sp.dmg * Math.pow(TUNE.lvx, t.lv - 1) * (onPow ? 1 + POW_X : 1);
             const stat = document.createElement('span');
             stat.textContent = sp.kind === 'block' ? `HP ${Math.ceil(t.hp)}/${t.maxHp}` : sp.kind === 'aura' ? `まわりの塔を強化（範囲 ${sp.range.toFixed(1)}マス）` : `攻撃 ${Math.round(dmg)}・範囲 ${(sp.range + (t.lv - 1) * 0.2).toFixed(1)}・${(1 / sp.cd).toFixed(1)}回/秒${onPow ? '・力の石' : ''}`;
@@ -1346,6 +1379,7 @@
                 const s = unitSkinSprite(t.key, Math.floor(st.time * 9 + t.x * 3 + t.y * 5)), tx = X(t.x, t.y), ty = Y(t.x, t.y); // 🎨 スキンがあれば動く絵
                 const pop = Math.min(1, (st.time - (t.placed || 0)) * 5 + 0.2);
                 if (t.spec.kind === 'aura') { x.fillStyle = `rgba(220,230,255,${0.08 + 0.04 * Math.sin(st.time * 3)})`; x.beginPath(); x.arc(tx + cs / 2, ty + cs / 2, t.spec.range * cs, 0, Math.PI * 2); x.fill(); }
+                if (t.spec.awake) { x.save(); x.translate(tx + cs / 2, ty + cs * 0.47); x.rotate(st.time * 0.5); x.strokeStyle = 'rgba(232,200,110,0.75)'; x.lineWidth = Math.max(1.5, cs * 0.04); x.setLineDash([cs * 0.2, cs * 0.1]); x.beginPath(); x.arc(0, 0, cs * 0.46 * Math.max(0, pop), 0, Math.PI * 2); x.stroke(); x.restore(); } // 🌟 覚醒: 回る金の輪
                 const sc = (0.92 - (t.recoil > 0 ? t.recoil * 0.08 : 0)) * pop, off = (cs - cs * sc) / 2;
                 x.drawImage(s, tx + off, ty + off - cs * 0.03, cs * sc, cs * sc);
                 if (t.hitT > 0) { x.fillStyle = 'rgba(255,255,255,0.45)'; x.fillRect(tx + 2, ty + 2, cs - 4, cs - 4); }
@@ -1618,12 +1652,12 @@
                     if (this.net) this.leaveNet();
                     this.el.root.hidden = false;
                     this.mapIdx = Math.max(0, Math.min(MAPS.length - 1, d.map | 0)); // 部屋では、どのマップも遊べる
-                    this.specsBy = {};
+                    this.specsBy = {}; this.gupsBy = {};
                     this.net = { mode: d.mode === 'vs' ? 'vs' : 'coop', seat: d.seat, host: d.seat === d.host, names: d.names, opp: {}, alive: d.names.map(() => true), left: {}, away: {}, hostSeat: d.host, room: d.room, key: d.key, lost: 0, ended: false };
                     try { sessionStorage.setItem('inamu_td_rejoin', JSON.stringify({ room: d.room, key: d.key, seat: d.seat, at: Date.now() })); } catch (e) {}
                     this.start();
                     break;
-                case 'xg_hello': if (N && d.prof && Array.isArray(d.prof.deck)) { const p = d.prof; this.specsBy[d.seat] = Object.fromEntries(p.deck.filter(k => typeof k === 'string' && UNITS[k]).slice(0, DECK_MAX).map(k => [k, upgradedSpec(k, (p.ulv || {})[k] || 0, p.gups || {})])); if (d.seat === N.seat) this.specsBy[d.seat] = this.specs; } break;
+                case 'xg_hello': if (N && d.prof && Array.isArray(d.prof.deck)) { const p = d.prof; (this.gupsBy = this.gupsBy || {})[d.seat] = p.gups || {}; this.specsBy[d.seat] = Object.fromEntries(p.deck.filter(k => typeof k === 'string' && UNITS[k]).slice(0, DECK_MAX).map(k => [k, upgradedSpec(k, (p.ulv || {})[k] || 0, p.gups || {})])); if (d.seat === N.seat) this.specsBy[d.seat] = this.specs; } break;
                 case 'xg_cmd': if (N && N.mode === 'coop' && N.host) this.remoteCmd(d.seat, d.cmd); break;
                 case 'xg_snap': if (this.isMirror() && this.st) { try { this.applySnap(JSON.parse(d.s)); } catch (e) {} } break;
                 case 'xg_state': if (N) { N.opp[d.seat] = { wave: d.wave, lives: d.lives, max: d.max, kills: d.kills }; } break;
@@ -1663,7 +1697,7 @@
     });
     TD.ACH_LIST = ACH;
     TD.allUnitKeys = () => unitKeys(); // 🛠 デバッグ用
-    TD.DATA = { MAPS, UNITS, ELEM, ENEMY, TUNE, elMul, towerSpec, upgradedSpec, BOSS_SK, bossSkills }; // 🛠 テスト・バランス調べ用
+    TD.DATA = { GUPS, XUPS, AWAKE, AWAKE_X, UNIT_MAX, unitCost, gupCost, MAPS, UNITS, ELEM, ENEMY, TUNE, elMul, towerSpec, upgradedSpec, BOSS_SK, bossSkills }; // 🛠 テスト・バランス調べ用
     // 🎨 スキンの見本（skins.js）: 左に標準・右にスキン（f: コマ）
     TD.skinPreview = (c, key, f) => {
         const x = c.getContext('2d'), it = window.Skins && Skins.CAT.king.items.find(i => i.id === key); if (!it) return;
