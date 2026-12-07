@@ -3592,6 +3592,11 @@ function handleServerMessage(data) {
         if (window.DeepWorld && DeepWorld.onServer) DeepWorld.onServer(data);
         return;
     }
+    // ⚔ 勉強の対戦（study-battle.js）
+    if (typeof data.type === 'string' && data.type.startsWith('sb_')) {
+        if (window.Study && Study.onBattle) Study.onBattle(data);
+        return;
+    }
     // 🀄 麻雀（mahjong.js）
     if (typeof data.type === 'string' && data.type.startsWith('mj_')) {
         if (window.Mahjong) Mahjong.onServer(data);

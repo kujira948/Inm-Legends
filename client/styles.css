@@ -3655,6 +3655,59 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
 #st-go:disabled { filter: grayscale(0.7) brightness(0.8); cursor: default; }
 .st-weak .st-list { border: none; border-radius: 0; padding: 0; max-height: 32vh; }
 /* 💬 みんなの問題 */
+/* ⚔ 勉強の対戦（study-battle.js） */
+#st-vs { display: flex; flex-direction: column; gap: 12px; }
+#st-setup [hidden] { display: none !important; }
+#st-vs .sv-go { margin-top: 10px; }
+.sv-how p { margin: 0 0 4px; font-size: 0.88rem; line-height: 1.6; color: var(--ui-sub); }
+#st-hud { display: none; }
+.vs #st-hud { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0 14px; align-items: center; max-width: 760px; margin: 0 auto 10px; }
+.vs .st-bar { display: none; }
+.vs.wait .st-card { visibility: hidden; }
+.sv-side { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 8px; min-width: 0; }
+.sv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: bold; }
+.sv-n { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.sv-hp { grid-column: 1 / -1; display: flex; gap: 3px; }
+.sv-hp i { flex: 1; height: 12px; border-radius: 3px; background: #222b47; transition: background 0.2s; }
+.sv-hp i.on { background: #5fb98a; }
+.sv-side.low .sv-hp i.on { background: #d08a5a; }
+.sv-side.op { direction: rtl; }
+.sv-side.op .sv-name, .sv-side.op .sv-n { direction: ltr; }
+.sv-side.op .sv-name { text-align: right; }
+.sv-time { min-width: 74px; text-align: center; font-size: 2.4rem; font-weight: bold; line-height: 1; font-variant-numeric: tabular-nums; }
+.sv-time.low { color: #ff9a8a; }
+.sv-stage { grid-column: 1 / -1; display: flex; justify-content: center; gap: clamp(40px, 16vw, 130px); height: 84px; margin-top: 6px; border-bottom: 2px solid var(--ui-line-2); }
+.sv-f { position: relative; width: 72px; height: 84px; }
+.sv-f svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.sv-f.me { --c: #5b7fb8; --d: 1; }
+.sv-f.op { --c: #b0656b; --d: -1; }
+.sv-f.op svg { transform: scaleX(-1); }
+.sv-f .arm { transform-origin: 40px 43px; }
+.sv-f.atk { animation: sv-atk 0.38s ease-out; }
+.sv-f.atk .arm { animation: sv-arm 0.38s ease-out; }
+.sv-f.hit { animation: sv-hit 0.4s 0.1s; }
+.sv-f.hit svg { animation: sv-flash 0.4s 0.1s; }
+.sv-f.miss { animation: sv-miss 0.5s; }
+.sv-f.crit { animation-duration: 0.6s; }
+.sv-pop { position: absolute; left: 50%; top: 6px; font-size: 1.6rem; color: #ffb3a6; text-shadow: 0 2px 4px #000, 0 0 2px #000; pointer-events: none; animation: sv-pop 0.9s ease-out both; }
+.sv-pop.crit { font-size: 2.7rem; color: #ffd98a; }
+.sv-pop.heal { color: #a9e0bd; font-size: 1.3rem; }
+@keyframes sv-atk { 35% { transform: translateX(calc(var(--d) * 46px)); } 100% { transform: none; } }
+@keyframes sv-arm { 0% { transform: rotate(-50deg); } 40% { transform: rotate(75deg); } 100% { transform: none; } }
+@keyframes sv-hit { 25% { transform: translateX(calc(var(--d) * -16px)) rotate(calc(var(--d) * -10deg)); } 60% { transform: translateX(calc(var(--d) * 5px)); } 100% { transform: none; } }
+@keyframes sv-flash { 25% { filter: brightness(2.1); } }
+@keyframes sv-miss { 30% { transform: rotate(calc(var(--d) * 9deg)); } 60% { transform: rotate(calc(var(--d) * -5deg)); } }
+@keyframes sv-pop { 0% { transform: translate(-50%, 10px) scale(0.6); opacity: 0; } 20% { transform: translate(-50%, -6px) scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%, -28px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sv-f, .sv-f * { animation: none !important; } }
+.sv-end { font-size: 2.2rem; margin: 0 0 4px; }
+.sv-end.win { color: var(--ui-gold); }
+.sv-sum { display: flex; justify-content: center; gap: 40px; margin: 6px 0 12px; }
+.sv-sum div { display: flex; flex-direction: column; min-width: 0; }
+.sv-sum b { font-size: 2.2rem; line-height: 1.2; }
+.sv-sum small { color: var(--ui-sub); }
+.sv-sum span { overflow-wrap: anywhere; }
+.sv-sum + p { margin: 0 0 14px; }
+@media (max-width: 600px), (max-height: 620px) { .vs .mg-top { margin-bottom: 4px; } .sv-stage { height: 58px; } .sv-f { width: 50px; height: 58px; } .sv-time { font-size: 2rem; min-width: 56px; } .vs .st-card { padding: 14px; } .vs #st-q { font-size: 1.1rem; margin-bottom: 12px; } .vs .st-btns { margin-top: 12px; flex-wrap: nowrap; } .vs .st-btns button { flex: 1 1 0; padding: 12px 6px; } }
 #st-graph { display: flex; flex-direction: column; gap: 14px; }
 #st-graph[hidden] { display: none; }
 .st-gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

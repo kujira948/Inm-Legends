@@ -224,6 +224,25 @@ module.exports = async function serverTest() {
             ok((last(A, 'xg_end') || {}).winner === ba.seat, '落ちものパズル: 最後に残った人の勝ち');
             A.send(JSON.stringify({ type: 'xg_leave' })); B2.send(JSON.stringify({ type: 'xg_leave' })); await sleep(100);
         }
+        // ⚔ 勉強の対戦: 同じ問題・答えは送らない・正解すると回復と攻撃・体力が0で終わり・もう一度・抜けたら相手の勝ち
+        {
+            const C = require('../client/study-core.js'), qs = C.parse(require('../client/study-data.js').find(s => s.id === 'verb_both').csv).qs, right = q => qs.find(x => x.q === q.q).ans.map(g => g[0]);
+            A.send(JSON.stringify({ type: 'lobby_create', game: 'study', settings: { set: 'zzz' } })); await sleep(120); const bad = !!last(A, 'lobby_error');
+            A.send(JSON.stringify({ type: 'lobby_create', game: 'study', settings: { set: 'verb_both' } })); await sleep(150);
+            B2.send(JSON.stringify({ type: 'lobby_watch', game: 'study' })); await sleep(100); B2.send(JSON.stringify({ type: 'lobby_join', id: last(B2, 'lobby_list').rooms[0].id })); await sleep(150); A.send(JSON.stringify({ type: 'lobby_start' })); await sleep(250);
+            const sa = last(A, 'sb_start'), sb = last(B2, 'sb_start'); const same = sa && sb && sa.seat !== sb.seat && JSON.stringify(sa.deck) === JSON.stringify(sb.deck) && !/"ans"/.test(JSON.stringify(sa)) && sa.sec === 60;
+            const ans = (w, i, ins) => w.send(JSON.stringify({ type: 'sb_ans', i, ins })); ans(A, 0, right(sa.deck[0])); await sleep(120); const early = !last(A, 'sb_res'); await sleep(C.BATTLE.READY);
+            ans(A, 1, right(sa.deck[1])); await sleep(80); const skip = !last(A, 'sb_res'); ans(A, 0, right(sa.deck[0])); await sleep(120); const r1 = last(A, 'sb_res'), r1b = last(B2, 'sb_res');
+            const hit = r1 && r1.ok && r1.crit && r1.dmg === 4 && r1.hp[sb.seat] === 6 && Array.isArray(r1.ans) && !r1b.ans; ans(A, 1, right(sa.deck[1])); await sleep(80); const fast = last(A, 'sb_res').i === 0;
+            ans(B2, 0, right(sb.deck[0])); await sleep(100); const r2 = last(A, 'sb_res'), heal = r2.seat === sb.seat && r2.heal === 1 && r2.hp[sb.seat] === 7 && r2.hp[sa.seat] === 6; ans(B2, 1, ['zzz', 'zzz']); await sleep(C.BATTLE.OK_MS); ans(B2, 1, ['zzz', 'zzz']); await sleep(100); const ng = last(B2, 'sb_res'), miss = !ng.ok && ng.i === 1 && ng.hp[sa.seat] === 6 && Array.isArray(ng.ans);
+            for (let i = 1; i < 3; i++) { ans(A, i, right(sa.deck[i])); await sleep(C.BATTLE.OK_MS + 60); } const en = last(B2, 'sb_end'), ko = en && en.win === sa.seat && en.why === 'ko' && en.hp[sb.seat] === 0;
+            A.send(JSON.stringify({ type: 'sb_again' })); await sleep(100); const one = (last(B2, 'sb_again') || {}).seat === sa.seat && last(A, 'sb_start') === sa; B2.send(JSON.stringify({ type: 'sb_again' })); await sleep(150); const again = last(A, 'sb_start') !== sa;
+            B2.send(JSON.stringify({ type: 'sb_leave' })); await sleep(120); const le = last(A, 'sb_end'), left = le.why === 'left' && le.win === sa.seat; A.send(JSON.stringify({ type: 'sb_leave' })); B2.send(JSON.stringify({ type: 'lobby_watch', game: null })); await sleep(80);
+            const o = { bad, same: !!same, early, skip, hit, fast, heal, miss, ko, one, again, left }; ok(Object.values(o).every(Boolean), '⚔ 勉強の対戦: 同じ問題・回復と攻撃・体力0・もう一度・抜けたら相手の勝ち ' + JSON.stringify(o));
+            // 時間切れは体力の低いほうが負け（短い時間で）
+            const SB = require('../server/study-battle.js'), keep = [C.BATTLE.SEC, C.BATTLE.READY], mk = () => ({ readyState: 1, out: [], send(s) { this.out.push(JSON.parse(s)); } }), p = [mk(), mk()]; C.BATTLE.SEC = 0.2; C.BATTLE.READY = 0; SB.start(p, { set: 'history' }); const R = [...SB._rooms.values()][0], i = R.players.indexOf(p[0]); R.hp[i] = 4; R.hp[1 - i] = 7;
+            await sleep(300); const te = p[0].out.find(x => x.type === 'sb_end'); p.forEach(SB.leave); [C.BATTLE.SEC, C.BATTLE.READY] = keep; ok(te && te.why === 'time' && te.win === 1 - i && !SB._rooms.size, '⚔ 勉強の対戦: 1分たったら体力の低いほうが負け');
+        }
         // 👀 していること・⚪ オフラインの一覧
         {
             A.send(JSON.stringify({ type: 'presence', activity: 'mahjong-cpu' })); await sleep(400);

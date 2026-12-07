@@ -29,6 +29,7 @@ app.use(express.json());
 // ===============================================================
 const Store = require('./store');
 const StudyBoardMake = require('./study-board'); // 💬 勉強「みんなの問題」
+const StudyBattle = require('./study-battle'); // ⚔ 勉強の対戦
 const Towns = require('./towns'); // 🏘 いなむ～ ほかの人の 町（2026-12-07）
 const START_ELO = 1000;
 // レートのシーズン。数字を上げると、全員のレートが START_ELO に戻る
@@ -222,7 +223,7 @@ app.use(compression());
 //   index.html の中の main.js などに ?v=番号 を付けて配る → 古いファイルと新しいファイルがまざらない
 //   sw.js（サービスワーカー）にも同じ番号を入れて配る → 更新すると、端末に覚えたファイルも入れかわる
 const CLIENT_DIR = path.join(__dirname, '../client');
-const VERSIONED_ASSETS = ['styles.css', 'gfx.js', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'colony.js', 'deep-art.js', 'deep-lore.js', 'deep.js', 'study-core.js', 'study-data.js', 'study.js', 'rhythm.js', 'rhythm-edit.js', 'hub.js', 'dm.js', 'coach.js', 'guide.js', 'music-scores.js', 'music.js', 'account.js', 'meta.js', 'home.js', 'icons.js', 'skins.js', 'debug.js', 'afk.js'];
+const VERSIONED_ASSETS = ['styles.css', 'gfx.js', 'sfx.js', 'main.js', 'progress.js', 'lobby.js', 'boardgames-engine.js', 'boardgames.js', 'mahjong-engine.js', 'mahjong.js', 'reversi-engine.js', 'reversi.js', 'block.js', 'td.js', 'idle.js', 'colony.js', 'deep-art.js', 'deep-lore.js', 'deep.js', 'study-core.js', 'study-data.js', 'study.js', 'study-battle.js', 'rhythm.js', 'rhythm-edit.js', 'hub.js', 'dm.js', 'coach.js', 'guide.js', 'music-scores.js', 'music.js', 'account.js', 'meta.js', 'home.js', 'icons.js', 'skins.js', 'debug.js', 'afk.js'];
 const readClient = f => { try { return fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8'); } catch (e) { return ''; } };
 const CLIENT_VERSION = crypto.createHash('sha1')
     .update(VERSIONED_ASSETS.concat(['index.html', 'sw.js', 'manifest.webmanifest']).map(readClient).join('\n'))
@@ -267,14 +268,14 @@ const AdminTools = require('./admin-tools')({
 // 各プレイヤーのいまの状態（対戦中 / 対戦待ち / 待機中）
 function playerStatus(ws) {
     if (ws.roomId && rooms.has(ws.roomId)) return 'playing';
-    if (BoardGamesServer.isInBgRoom(ws) || MahjongServer.isInMjRoom(ws) || ExtraGamesServer.isInRoom(ws) || DeepServer.isInRoom(ws)) return 'playing';
+    if (BoardGamesServer.isInBgRoom(ws) || MahjongServer.isInMjRoom(ws) || ExtraGamesServer.isInRoom(ws) || DeepServer.isInRoom(ws) || StudyBattle.isInRoom(ws)) return 'playing';
     if (Lobby.isInLobbyRoom(ws)) return 'waiting';
     if (matchmakingQueues.rated.includes(ws) || matchmakingQueues.unrated.includes(ws) || matchmakingQueues.event.includes(ws)) return 'waiting';
     return 'idle';
 }
 
 // いま何をしているか（一覧に出す）。サーバーが知っている対戦は先に、それ以外はブラウザから届いた presence
-const GAME_JP = { chess: 'チェス', shogi: '将棋', mahjong: '麻雀', inamu: 'いなむー', reversi: 'リバーシ', block: '落ちものパズル', king: 'キング', deep: '灯の底' };
+const GAME_JP = { chess: 'チェス', shogi: '将棋', mahjong: '麻雀', inamu: 'いなむー', reversi: 'リバーシ', block: '落ちものパズル', king: 'キング', deep: '灯の底', study: '勉強' };
 const ACTIVITY_JP = {
     home: 'ホーム', cpu: 'いなむー CPU対戦', boss: 'ボスラッシュ', practice: '練習場', deck: 'デッキ編成', ency: '図鑑を見ている',
     'chess-menu': 'チェスの準備', 'chess-cpu': 'チェス（CPU）', 'chess-local': 'チェス（交代）',
@@ -282,7 +283,7 @@ const ACTIVITY_JP = {
     'mahjong-menu': '麻雀の準備', 'mahjong-cpu': '麻雀（CPU）', 'mahjong-local': '麻雀（交代）',
     'reversi-menu': 'リバーシの準備', 'reversi-cpu': 'リバーシ（CPU）', 'reversi-local': 'リバーシ（交代）',
     'block-menu': '落ちものパズルの準備', 'block-solo': '落ちものパズル（ひとり）', 'block-cpu': '落ちものパズル（CPU）',
-    td: 'キングディフェンス', idle: 'いなむー農園', rhythm: 'リズム', colony: 'いなむ～', deep: '灯の底', study: '勉強'
+    td: 'キングディフェンス', idle: 'いなむー農園', rhythm: 'リズム', colony: 'いなむ～', deep: '灯の底', study: '勉強', 'study-cpu': '勉強の対戦・CPU'
 };
 function playerActivity(ws) {
     if (ws.roomId && rooms.has(ws.roomId)) return ws.inamuKind === 'room' ? 'いなむー 部屋の対戦' : ws.inamuKind === 'event' ? 'いなむー イベント戦' : 'いなむー レート戦';
@@ -291,6 +292,7 @@ function playerActivity(ws) {
     if (MahjongServer.isInMjRoom(ws)) return '麻雀（オンライン）';
     if (ExtraGamesServer.activity(ws)) return ExtraGamesServer.activity(ws);
     if (DeepServer.activity(ws)) return DeepServer.activity(ws);
+    if (StudyBattle.activity(ws)) return StudyBattle.activity(ws);
     const lr = ws.lobbyRoom && Lobby._rooms.get(ws.lobbyRoom);
     if (lr) return `部屋で待っている（${GAME_JP[lr.game] || lr.game}）`;
     if (matchmakingQueues.rated.includes(ws)) return 'レート戦の相手を探している';
@@ -632,6 +634,13 @@ wss.on('connection', (ws) => {
                 return;
             }
 
+            // ⚔ 勉強の対戦
+            if (typeof data.type === 'string' && data.type.startsWith('sb_')) {
+                StudyBattle.handle(ws, data);
+                if (data.type !== 'sb_ans') broadcastOnlinePlayers();
+                return;
+            }
+
             // 🀄 麻雀
             if (typeof data.type === 'string' && data.type.startsWith('mj_')) {
                 MahjongServer.handle(ws, data);
@@ -836,6 +845,7 @@ wss.on('connection', (ws) => {
         MahjongServer.onClose(ws);
         ExtraGamesServer.onClose(ws);
         DeepServer.onClose(ws);
+        StudyBattle.onClose(ws);
         Lobby.onClose(ws);
         // 試合中に切れたときは、すぐ負けにせず30秒待つ（つなぎ直せば続きから）
         if (!startReconnectWait(ws)) leaveCurrentRoom(ws);
@@ -971,6 +981,7 @@ function leaveEverything(ws) {
     MahjongServer.handle(ws, { type: 'mj_leave' });
     ExtraGamesServer.leave(ws);
     DeepServer.leave(ws);
+    StudyBattle.leave(ws);
 }
 
 // 🏠 部屋で遊べるもの
@@ -992,6 +1003,8 @@ Lobby.register('shogi', { validate: BoardGamesServer.validateShogi, resumeKey: B
 Lobby.register('reversi', { validate: ExtraGamesServer.validateReversi, resumeKey: () => 'reversi', start: (m, st) => { ExtraGamesServer.startReversi(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('block', { validate: ExtraGamesServer.validateBlock, start: (m, st) => { ExtraGamesServer.startBlock(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('deep', { validate: DeepServer.validate, start: (m, st) => { DeepServer.start(m, st); broadcastOnlinePlayers(); } });
+Lobby.register('study', { validate: StudyBattle.validate, start: (m, st) => { StudyBattle.start(m, st); broadcastOnlinePlayers(); } });
+StudyBattle.onEnd = () => broadcastOnlinePlayers();
 Lobby.register('king', { validate: ExtraGamesServer.validateKing, start: (m, st) => { ExtraGamesServer.startKing(m, st); broadcastOnlinePlayers(); } });
 Lobby.register('mahjong', { validate: MahjongServer.validate, resumeKey: MahjongServer.resumeKey, start: (m, st) => { MahjongServer.startRoom(m, st); broadcastOnlinePlayers(); } });
 

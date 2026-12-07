@@ -430,6 +430,8 @@
     // on(ゲーム, 出来事, データ, 今日の記録) → 増やす数
     const isResult = (g, t) => t === 'result';
     const MISSIONS = [
+        { id: 'st_ok', always: true, text: '📚 勉強で10問正解する', target: 10, reward: 15, on: (g, t, d) => g === 'study' && t === 'answer' && d.ok ? 1 : 0 }, // always: 毎日かならず入る（2026-12-07）
+        { id: 'st_vs', text: '📚 勉強の対戦を1回する', target: 1, reward: 15, on: (g, t, d) => g === 'study' && t === 'result' && d.vs ? 1 : 0 },
         { id: 'play3', text: '🌍 どれかの世界で3回遊ぶ（試合・曲・ステージ）', target: 3, reward: 10, on: (g, t) => isResult(g, t) ? 1 : 0 },
         { id: 'games3', text: '🌍 3つの世界で遊ぶ', target: 3, reward: 20, sum: D => Object.keys(D.games || {}).length },
         { id: 'time15', text: '⏳ 合わせて15分遊ぶ', target: 15, reward: 15, sum: D => Math.floor((D.sec || 0) / 60) },
@@ -547,12 +549,14 @@
             let D = load(M.key, null);
             if (!D || (D.day || D.wk) !== per) {
                 let seed = 0; for (const ch of per + (kind && kind !== 'daily' ? kind : '')) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-                const pool = M.defs.slice(), list = [];
+                const list = M.defs.filter(m => m.always).map(m => ({ id: m.id, prog: 0, done: false, claimed: false })), pool = M.defs.filter(m => !m.always);
                 while (list.length < M.n && pool.length) { seed = (seed * 1103515245 + 12345) >>> 0; const p = pool.splice(seed % pool.length, 1)[0]; list.push({ id: p.id, prog: 0, done: false, claimed: false }); }
                 D = { day: per, list, games: {}, sec: 0, bonus: false };
                 save(M.key, D);
             }
             if (D.list.length < M.n) { const have = new Set(D.list.map(it => it.id)); M.defs.filter(m => !have.has(m.id)).slice(0, M.n - D.list.length).forEach(m => D.list.push({ id: m.id, prog: 0, done: false, claimed: false })); D.bonus = false; save(M.key, D); } // 数がふえたら足す
+            // かならず入るミッションが、今日のぶんにまだなければ、手をつけていないものと入れかえる
+            M.defs.filter(m => m.always && !D.list.some(it => it.id === m.id)).forEach(m => { const i = D.bonus ? -1 : D.list.findIndex(it => !it.prog && !it.done); if (i >= 0) { D.list[i] = { id: m.id, prog: 0, done: false, claimed: false }; save(M.key, D); } });
             if (D.list.some(it => !M.defs.some(m => m.id === it.id))) { // なくなったミッション（いなむーレジェンズ）を入れかえる
                 const have = new Set(D.list.map(it => it.id)), pool = M.defs.filter(m => !have.has(m.id));
                 D.list = D.list.map(it => M.defs.some(m => m.id === it.id) || !pool.length ? it : { id: pool.splice(0, 1)[0].id, prog: 0, done: false, claimed: false });

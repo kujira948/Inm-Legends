@@ -440,7 +440,7 @@ ABO式の血液型を4つ答えると？,A型/A|B型/B|O型/O|AB型/AB
 人の平熱はおよそ何度？,約36〜37℃,約30〜31℃|約36〜37℃|約40〜41℃
 `
 };
-window.STUDY_SETS = [
+const STUDY_SETS = [
     { id: 'verb_past', sj: 'en', icon: '🕰', name: '動詞の過去形', note: '英検3級くらい', csv: STUDY_VERBS.map(([v, m, p]) => `${v}「${m}」の過去形は？,${p}`).join('\n') },
     { id: 'verb_pp', sj: 'en', icon: '✅', name: '動詞の過去分詞', note: '英検3級くらい', csv: STUDY_VERBS.map(([v, m, , pp]) => `${v}「${m}」の過去分詞は？,${pp}`).join('\n') },
     { id: 'verb_both', sj: 'en', icon: '🔁', name: '過去形と過去分詞', note: '英検3級くらい', labels: ['過去形', '過去分詞'], csv: STUDY_VERBS.map(([v, m, p, pp]) => `${v}「${m}」の過去形と過去分詞は？,${p}>${pp}`).join('\n') },
@@ -642,3 +642,4 @@ window.STUDY_SETS = [
     { id: 'body_organ', sj: 'sci', icon: '🫁', name: '呼吸と内臓', note: '人体・肺・腎臓・五臓六腑', csv: STUDY_BODY.organ },
     { id: 'body_all', sj: 'sci', icon: '🧍', name: '人体の全部', note: '6つの単元を混ぜて出す', csv: Object.values(STUDY_BODY).join('') }
 ];
+if (typeof window !== 'undefined') window.STUDY_SETS = STUDY_SETS; else module.exports = STUDY_SETS; // サーバー（study-battle.js）も使う

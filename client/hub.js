@@ -155,9 +155,10 @@
         study: { // 📚 2026-12-07
             icon: '📚', name: '勉強', sub: '英語や社会を一問一答で覚える', color: '#8fd3a8', howName: '使い方',
             buttons: [['▶ 始める', 'btn-gold', () => window.Study && Study.open()],
+                ['⚔ 対戦', 'btn-red', () => { if (window.Study) { Study.open(); Study.setTab('battle'); } }],
                 ['💬 みんなの問題', 'btn-blue', () => { if (window.Study) { Study.open(); Study.setTab('board'); } }],
                 ['➕ 問題を追加', 'btn-blue', () => { if (window.Study) { Study.open(); Study.openAdd(); } }]],
-            howto: '科目と単元を選んで始めます。答えを入力して Enter を押すと答え合わせ、もう一度 Enter を押すと次の問題に進みます。選ぶ問題は数字キーでも答えられます。間違えた問題は「苦手」に残り、「苦手だけ」で正解すると消えます。自分で作った問題も追加できます。\n\n「みんなの問題」では、自分の問題を投稿したり、ほかの人の問題に回答や質問をしたりできます。',
+            howto: '科目と単元を選んで始めます。答えを入力して Enter を押すと答え合わせ、もう一度 Enter を押すと次の問題に進みます。選ぶ問題は数字キーでも答えられます。間違えた問題は「苦手」に残り、「苦手だけ」で正解すると消えます。自分で作った問題も追加できます。\n\n「対戦」は1対1で1分の勝負です。正解すると自分が回復して相手を攻撃します。\n\n「みんなの問題」では、自分の問題を投稿したり、ほかの人の問題に回答や質問をしたりできます。',
             records: () => window.Study ? Study.homeRecords() : []
         }
     };
@@ -321,7 +322,7 @@
     setTimeout(tidy, 500);
 
     // ---------------- 🏠 部屋の一覧（全部の世界） ----------------
-    window.GAME_ICONS = { inamu: '🥤', chess: '♟', shogi: '☗', mahjong: '🀄', reversi: '⚫', block: '🟦', king: '🏰', deep: '🕯' };
+    window.GAME_ICONS = { inamu: '🥤', chess: '♟', shogi: '☗', mahjong: '🀄', reversi: '⚫', block: '🟦', king: '🏰', deep: '🕯', study: '📚' };
     const ROOM_GAMES = [
         { id: 'shogi', name: '将棋', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
         { id: 'chess', name: 'チェス', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
@@ -329,6 +330,7 @@
         { id: 'reversi', name: 'リバーシ', opts: [] },
         { id: 'block', name: 'ブロック', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]]] },
         { id: 'deep', name: '灯の底', opts: [['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]], ['diff', [[1, 'ふつう'], [0, 'やさしい'], [2, '難しい'], [3, 'とても難しい'], [4, '地獄']]]] },
+        { id: 'study', name: '勉強', get opts() { return [['set', (window.STUDY_SETS || []).map(s => [s.id, `${s.icon} ${s.name}`])]]; } }, // ⚔ 対戦に出す単元
         { id: 'king', name: 'キング', opts: [['mode', [['coop', '🤝 協力'], ['vs', '⚔ 対戦']]], ['n', [[2, '👥2'], [3, '👥3'], [4, '👥4']]], ['map', [[0, '草原の道★1'], [1, '月夜のうずまき★2'], [2, '川ぞいの村★3'], [3, '砂漠のジグザグ★4'], [4, '雪山の近道★5'], [5, '桜の分かれ道★2'], [6, '泥の沼地★3'], [7, '古い遺跡★4'], [8, '火山のふもと★5'], [9, '空の城★5']]]] }
     ];
     const RoomsUI = {

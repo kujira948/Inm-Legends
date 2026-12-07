@@ -48,7 +48,7 @@ R8-main/
 │   ├── mahjong.js              # 🀄 麻雀の画面（牌の絵・卓・ボタン・結果・CPU戦・交代・オンライン）
 │   ├── reversi-engine.js       # ⚫ リバーシのルール・CPU（ブラウザとサーバー）
 │   ├── reversi.js              # ⚫ リバーシの画面
-│   ├── study.js / study-data.js / study-core.js # 📚 勉強の画面・問題・採点
+│   ├── study.js / study-data.js / study-core.js / study-battle.js（対戦） # 📚 勉強の画面・問題・採点
 │   ├── block.js                # 🟦 ブロック（落ちものパズル。ルール・CPU・画面・オンライン）
 │   ├── td.js                   # 🏰 いなむーディフェンス（タワーディフェンス）
 │   ├── idle.js                 # 🌾 いなむー農園（放置・育成ゲーム）
@@ -622,6 +622,12 @@ R8-main/
 - **🖥 ホームの先の 画面を 広く（2026-12-06）**: `window.wideSetup(panel, rightSel, { inner, top, bot })`（main.js）。panel の 子を `.ws-body > .ws-l / .ws-r` に 分ける（`rightSel` に 合うものが 右）。h2・`.bg-resume` は 上、`.bg-back` などは 下に のこす。id は そのままなので 今までの コードは かわらず 動く。
   - 900px 以上で 2列（右は sticky）・ボタンと 見出しを 大きく。それより 小さい 画面は 今までどおり 1列。
   - 使っている所: 将棋・チェス・リバーシ・麻雀（`.bg-modes`）・ブロック（`.bk-online, .bk-row`）・リズム（スタート・クリエイト・記録）・キングディフェンス（ステージの タブの 中だけ `inner`）。
+- **⚔ 勉強の対戦・📅 デイリーに勉強（2026-12-07）**
+  - 決まりは `client/study-core.js` の `BATTLE`（体力10・60秒・正解で1回復＋攻撃2・20%でクリティカル×2・答えが2つ以上の問題は必ずクリティカル）。`deck`・`strike`・`winner` をサーバーと CPU 戦で同じに使う。
+  - ほかの人と: 部屋の遊び `study`（設定は `set` = 単元）→ `server/study-battle.js`（`sb_` で始まる通信）。問題は2人に同じ順番。答えは送らず、答え合わせ・体力・時間はサーバー。途中で抜ける・切れると相手の勝ち。終わったあと2人とも「もう一度」で続けられる。自分の問題はサーバーにないので CPU 戦だけ。
+  - CPU と: `client/study-battle.js` の `CPU`（1問の秒数・正解の確率）。問題の画面は `study.js` と同じものを使い、`run.vs` があると対戦。入力らんは作り直さず使い回す（スマホのキーボードが閉じないように）。
+  - 記録: 1問ごとの正解・苦手・正答率のグラフに入る。対戦の回数と勝ちは `data().vs`。ランキングの点には入れない。
+  - ミッション: `st_ok`（10問正解・`always: true` で毎日かならず入る）・`st_vs`（対戦1回）。1問ごとに `Meta.emit('study', 'answer', { ok })`。
 - **💨 灯の底 見切りの条件・倒れた体（2026-12-07）**（client/deep.js）
   - 見切りは「回避の始めの `MIKIRI_WIN` 秒の間に、回避を始めた場所（`dodgeFrom`）へ攻撃が届いた」ときだけ。`farMikiri`（攻撃の瞬間ならどこでも）はやめた。
   - `incoming` は体に当たったときしか呼ばれないので、回避で攻撃の外へ出たとき・向かってくる敵をすり抜けたときは `wouldHit` が毎コマ見る（`hitAll`・`guestFoes`・`updateOrbs`）。`e.dg` が false なら、もう受けた攻撃なので見切りにならない。

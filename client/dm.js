@@ -13,7 +13,7 @@
     const hm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
     // 🕘 メッセージの下に出す時刻（今日なら 時:分、ちがう日なら 月/日 時:分）
     const when = t => { const d = new Date(t), n = new Date(), hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; return d.toDateString() === n.toDateString() ? hhmm : `${d.getMonth() + 1}/${d.getDate()} ${hhmm}`; };
-    const GAME_JP = { inamu: 'いなむー', shogi: '将棋', chess: 'チェス', mahjong: '麻雀', reversi: 'リバーシ', block: 'ブロック', king: 'キング', deep: '灯の底' };
+    const GAME_JP = { inamu: 'いなむー', shogi: '将棋', chess: 'チェス', mahjong: '麻雀', reversi: 'リバーシ', block: 'ブロック', king: 'キング', deep: '灯の底', study: '勉強' };
     const DM = {
         convs: new Map(),   // pid -> { name, msgs: [{ me, text, time }], unread }
         idMap: {},          // オンラインの人の playerId -> pid（main.js の一覧から）
