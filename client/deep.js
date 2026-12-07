@@ -69,8 +69,8 @@
     const REJOIN_KEY = 'inamu_dp_rejoin'; // ↩ 切れたあと もどるため（部屋・席・key）
     const RAISE_SEC = 2, RAISE_R = 70, MATE_EV = ['nPar', 'nMik', 'nHurt', 'nCtr', 'nHeal', 'nAtk', 'nRaise']; // 👥 たおれた なかまの そばで 🫙 を 長おしすると おこせる（2026-12-06）
     const ATK = 14, CTR_K = 1.17, SLOW = { t: 0.75, k: 0.12 }, PARRY_SLOW = { t: 0.3, k: 0.05 }; // 🗡 さす強さ（前は 12）・影返しの倍率（前は 1.6）・見切りと影返しのスロー・パリィのスロー（本当の秒, 速さ）
-    const ATK_ST = new Set(['act', 'land', 'quake', 'sweep', 'charge', 'nova', 'slash', 'jump']); // 💨 この形になった瞬間に回避すると、どこからでも見切り
-    const BOSS_AOE = 240, BOSS_NOVA = 200, DODGE_SEC = 0.2, MIKIRI_WIN = 0.12; // 💨 回避の長さ・見切りは 回避の はじめ〜まんなか MIKIRI_WIN 秒だけ。回避を はじめた所に いても 当たっていた わざだけ（わざへ つっこんだだけは だめ）
+    const ATK_ST = new Set(['act', 'land', 'quake', 'sweep', 'charge', 'nova', 'slash', 'jump']); // ⚔ 攻撃を出している形
+    const BOSS_AOE = 240, BOSS_NOVA = 200, DODGE_SEC = 0.2, MIKIRI_WIN = 0.12; // 💨 回避の長さ・見切りは 回避の はじめ〜まんなか MIKIRI_WIN 秒だけ。その間に、回避を始めた場所へ攻撃が届いたときだけ（wouldHit）
     const STA_H = 18; // 🟢 スタミナの バーの 高さ（HUD）
     const MOB_MAX = 4, SUMMON_MAX = 5; // 🐛 ざこの 上限（2026-12-06）: 自然に出る ざこ・ぬしが よぶ ざこ（べつべつに 数える）
     const STA_MAX = 100, DODGE_STA = 30, STA_REGEN = 55, STA_WAIT = 0.45; // 🟢 スタミナ（2026-12-06）: 回避で へる・少し まつと もどる
@@ -740,7 +740,7 @@
             const L = this.keyLabel(), row = (ic, name, key, note) => `<div class="dp-hrow"><b>${ic} ${name}</b><span class="dp-key">${key}</span><small>${note}</small></div>`;
             this.dialog('📖 戦い方', `
                 <div class="dp-howto">
-                ${row('💨', '回避', L.dodge, 'スタミナを使って攻撃をすり抜ける。敵が攻撃を出した瞬間なら、どこにいても見切りになる')}
+                ${row('💨', '回避', L.dodge, 'スタミナを使って攻撃をすり抜ける。当たる寸前によけると見切りになる')}
                 ${row('⚔', '影返し', '見切り → ' + L.attack, '敵の背後に回って強力な一撃。遠くからでも届く')}
                 ${row('🏃', '動く', L.move, '')}
                 ${row('⤒', 'ジャンプ', L.jump, '空中でもう1回押すと二段ジャンプ。' + L.down + ' で足場から下りる')}
@@ -913,7 +913,7 @@
             if (g.tut) this.tutUpdate(dt); if (g.prac) this.pracUpdate(dt); if (g.over) return;
             if (this.isGuest()) this.guestFoes(dt);
             else { this.spawn(dt); this.updateFoes(dt); this.updatePlats(dt); }
-            this.farMikiri(); this.updateTer(dt);
+            this.updateTer(dt);
             this.updateCam(dt);
             this.updateOrbs(dt);
             this.updateGems(dt);
@@ -1152,18 +1152,18 @@
         //   zone = 強いむしの わざ: なかまの分は その人の画面で 見る（guestFoes）。test(q) は その場所に 当たるか。ひるんだら true
         hitAll(e, dmg, test, zone) {
             const g = this.g, me = g.p;
-            if (!this.net) { if (e.hitDone || !test(me)) return false; e.hitDone = true; this.incoming(e, dmg, null, test); return e.stun > 0 || (zone && !e.mv); }
+            if (!this.net) { if (!e.hitDone) e.dg = true; if (e.dg) this.wouldHit(me, e, test); if (e.hitDone || !test(me)) return false; e.hitDone = true; e.dg = this.incoming(e, dmg, null, test) === 'dodge'; return e.stun > 0 || (zone && !e.mv); }
             const key = e.st + ':' + (e.mv ? e.mv.i : '') + ':' + (e.stAt || 0);
-            if (e.hk !== key || (!e.hitDone && e.hdOn)) { e.hk = key; e.hitBy = {}; e.hdOn = false; }
+            if (e.hk !== key || (!e.hitDone && e.hdOn)) { e.hk = key; e.hitBy = {}; e.hdOn = false; e.dg = true; }
             const real = this._meG === g && this._meP ? this._meP : me, L = this.isHost() ? [real].concat(this.mates()) : [me];
             let hit = false;
             for (const q of L) {
                 if (q.hp <= 0 || q.gone || (q.mate && zone && !q.bot)) continue; // 🤖 CPU は host の 画面で 当てる
-                const sid = q.mate ? q.seat : -1; if (e.hitBy[sid]) continue;
+                const sid = q.mate ? q.seat : -1; if (q === real && e.dg) this.wouldHit(q, e, test); if (e.hitBy[sid]) continue;
                 const P = q.mate ? { x: q.tx != null ? q.tx : q.x, y: q.ty != null ? q.ty : q.y } : q;
                 if (!test(P)) continue;
                 e.hitBy[sid] = 1; hit = true; if (q === me) { e.hitDone = true; e.hdOn = true; }
-                g.p = q; try { this.incoming(e, dmg, null, test); } finally { g.p = me; }
+                g.p = q; try { const r = this.incoming(e, dmg, null, test); if (q === real) e.dg = r === 'dodge'; } finally { g.p = me; }
                 if (e.stun > 0) return true;
             }
             return hit && zone && !e.mv;
@@ -1186,14 +1186,19 @@
             g.texts.push({ x: p.x, y: p.y - 60, text: '見切り！', col: '#b5ffcf', life: 0.9, size: 21, pop: 0.2 });
             this.slowmo(SLOW); g.tint = 0.6; g.zoom = Math.max(g.zoom || 0, 0.07); g.fx.push({ k: 'ring', x: p.x, y: p.y - 18, life: 0.35, max: 0.35, col: '#9fdcff' }); sfx('parry', { gap: 0 }); // ゆっくりになって「影返し」のチャンス
         },
-        // 💨 どこからでも見切り（2026-12-07「敵から遠いとできない」）: 敵が攻撃を出した瞬間に回避していれば、当たらない所にいても見切りになる。ぬし・強いむし → 近い敵 の順
-        markAtk(e) { const a = e._pst, b = e.st; e._pst = b; e.stAt = this.g.t; if (ATK_ST.has(b) || ((a === 'wind' || a === 'fwind') && b === 'walk')) e.atkAt = this.g.t; },
-        farMikiri() {
-            const g = this.g, p = g.p; if (p.hp <= 0 || !(p.dodgeT > 0) || p.mikiriShown) return;
-            const ago = DODGE_SEC - p.dodgeT; if (ago > MIKIRI_WIN + (this.ch().mik || 0)) return;
-            let best = null, bd = 1e9; for (const e of g.foes) { if (e.dead || e.hide || e.stun > 0 || e.dummy || e.atkAt == null || g.t - e.atkAt > ago + 0.04) continue; const d = Math.abs(e.x - p.x) - (FOES[e.t].boss || FOES[e.t].duel ? 5000 : 0); if (d < bd) { bd = d; best = e; } }
-            if (best) this.doMikiri(best);
+        // 💨 見切り（2026-12-07「当たっていないのに見切りができてしまう」）: 回避の始めの MIKIRI_WIN 秒の間に、回避を始めた場所 P0 へ攻撃が届いたときだけ。よけていなければ当たっていた、ということ
+        //   敵が遠くても、攻撃が届く場所なら見切れる。回避で攻撃の外へ出た・向かってくる敵をすり抜けた ときは incoming だけでは分からないので、wouldHit が毎コマ見る
+        //   e.dg = この攻撃をまだ受けていない（よけている）。一度受けた攻撃では見切りにならない
+        markAtk(e) { e._pst = e.st; e.stAt = this.g.t; },
+        inMik(p, lag) { return p.hp > 0 && p.dodgeT > 0 && !p.mikiriShown && DODGE_SEC - p.dodgeT <= MIKIRI_WIN + (this.ch().mik || 0) + (lag || 0); },
+        dodgeFrom(p) { return { x: p.dx0 != null ? p.dx0 : p.x, y: p.dy0 != null ? p.dy0 : p.y }; },
+        wouldHit(p, src, test) { const g = this.g, me = g.p; if (!this.inMik(p) || !test(this.dodgeFrom(p))) return; g.p = p; try { this.doMikiri(src); } finally { g.p = me; } },
+        // 弾・地を走る波が q に当たっているか。sec を渡すと、このまま進んで sec 秒以内に当たるか（向かってくる弾をすり抜けたとき）
+        orbOn(o, q, sec) {
+            const k = this.g.tut ? 1 : ORB_K; let x = o.x, y = o.y, vy = o.vy; const end = Math.min(sec || 0, o.life == null ? 9 : o.life);
+            for (let t = 0; ; t += 0.01) { if (Math.abs(x - q.x) < o.r + 10 && y > q.y - 38 - o.r && y < q.y + o.r) return true; if (t >= end || y > GROUND + 10) return false; vy += (o.gv || 0) * 0.01; x += o.vx * k * 0.01; y += vy * k * 0.01; }
         },
+        waveOn(w, q, sec) { const d = (q.x - w.x) * w.dir; return q.y > GROUND - 30 && d > -22 && d < 22 + 420 * Math.min(sec || 0, w.life); },
         // 攻撃が来た: パリィ → はじく / 回避中 → 見切り / ほかは当たる。返すのは 'parry' | 'dodge' | 'hit' | ''
         incoming(e, dmg, src, test, lag) {
             const g = this.g, p = g.p;
@@ -1218,10 +1223,7 @@
             if (p.dodgeT > 0 || p.lungeT > 0 || (p.inv > 0 && p.dodgeCD > 0.2)) {
                 // 💨 見切り（2026-12-06 きびしく）: 回避の はじめ〜まんなかで、回避の あとに 出た わざだけ。わざの中へ つっこんだだけ・回避の おわりぎわ・さす とっしんは よけるだけ
                 // 2026-12-06 なおし: 「わざが 出てからの 時間」で 見ていたので、長い わざ（ころがる・つっこむ）では 出なかった → 回避を はじめた 所で 当たるかで 見る
-                const ago = DODGE_SEC - p.dodgeT, P0 = { x: p.dx0 != null ? p.dx0 : p.x, y: p.dy0 != null ? p.dy0 : p.y }, real = !test || !!test(P0);
-                if (!p.mikiriShown && p.dodgeT > 0 && ago <= MIKIRI_WIN + (this.ch().mik || 0) + (lag || 0) && real) {
-                    this.doMikiri(src || e || null);
-                }
+                if (this.inMik(p, lag) && (!test || test(this.dodgeFrom(p)))) this.doMikiri(src || e || null);
                 return 'dodge';
             }
             if (!dmg) return 'graze'; // 弾: 灯は へらない
@@ -1673,8 +1675,9 @@
                 const ok = o.foe && !g.tut ? ORB_K : 1; o.x += o.vx * dt * ok; o.y += o.vy * dt * ok; o.life -= dt; // 2026-12-05 弾を 速く
                 if (o.life <= 0 || o.y > GROUND + 10 || o.x < -20 || o.x > WORLD_W + 20) { o.dead = true; continue; }
                 if (o.foe) {
-                    if (Math.abs(o.x - p.x) < o.r + 10 && o.y > p.y - 38 - o.r && o.y < p.y + o.r) {
-                        const r = this.incoming(null, 1, o.src); // 2026-12-06 弾も 灯 −1
+                    this.wouldHit(p, o.src, q => this.orbOn(o, q));
+                    if (this.orbOn(o, p)) {
+                        const r = this.incoming(null, 1, o.src, q => this.orbOn(o, q, 0.3)); // 2026-12-06 弾も 灯 −1
                         if (r === 'parry') { o.foe = false; o.vx = -o.vx * 1.6; o.vy = -o.vy * 1.2; o.life = 2; o.dmg = 35 * this.might(); o.gv = 0; o.hm = 0; if (this.mk('queenbee')) split.push(o); if (g.tut) g.tut.pOrb = (g.tut.pOrb || 0) + 1; }
                         else if (r === 'hit') { o.dead = true; this.puff(o.x, o.y, 6, '#b9b0c8'); }
                         else if (r !== 'dodge') o.dead = true;
@@ -1686,7 +1689,8 @@
             for (const o of split) for (const q of [-0.3, 0.3]) { const a = Math.atan2(o.vy, o.vx) + q, sp = Math.hypot(o.vx, o.vy); g.orbs.push({ x: o.x, y: o.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 6, foe: false, life: 2, dmg: 12 * this.might() }); } // 👑 しるし
             for (const w of g.waves) {
                 w.x += w.dir * 420 * dt; w.life -= dt;
-                if (!w.hit && Math.abs(w.x - p.x) < 22 && p.y > GROUND - 30) { const r = this.incoming(null, 1, w.src); if (r) w.hit = true; }
+                if (!w.hit) this.wouldHit(p, w.src, q => this.waveOn(w, q));
+                if (!w.hit && this.waveOn(w, p)) { const r = this.incoming(null, 1, w.src, q => this.waveOn(w, q, 0.3)); if (r) w.hit = true; }
                 for (const m of mates) { w.hitM = w.hitM || {}; const mx = m.tx != null ? m.tx : m.x, my = m.ty != null ? m.ty : m.y; if (!w.hitM[m.seat] && Math.abs(w.x - mx) < 22 && my > GROUND - 30) { w.hitM[m.seat] = 1; this.mateHit(m, 'wave'); } }
             }
             g.waves = g.waves.filter(w => w.life > 0);
@@ -1880,7 +1884,7 @@
                 if (e.iv > 0) e.iv -= dt; if (e.brk > 0) e.brk -= dt;
                 if (e.mv && !e.dead && !(e.stun > 0) && g.p.hp > 0) { // ⚔ 強いむしの わざは 見えているとおりに この画面で 当てる（host は 送らない）
                     const S = e.mv.m.steps[e.mv.i], zf = S && S.dmg && (S.hit || S.zone), key = e.mv.i + ':' + (e.stAt || 0);
-                    if (zf && e.st === S.st && e.ghk !== key) { const test = q => zf(e, q).some(z => this.zoneHit(z, q)); if (test(g.p)) { e.ghk = key; this.incoming(e, S.dmg, null, test); } }
+                    if (zf && e.st === S.st && (e.ghk !== key || e.dg)) { const test = q => zf(e, q).some(z => this.zoneHit(z, q)); this.wouldHit(g.p, e, test); if (e.ghk !== key && test(g.p)) { e.ghk = key; e.dg = this.incoming(e, S.dmg, null, test) === 'dodge'; } }
                 }
                 if (e.nx != null) { const k = Math.min(1, dt * 12); e.x += (e.nx - e.x) * k; e.y += (e.ny - e.y) * k; }
                 e.wp = (e.wp || 0) + Math.abs(e.vx || 0) * dt * 0.12; if (e.stT != null) e.stT -= dt;
@@ -1983,7 +1987,7 @@
                 { title: '不意打ち', keys: ['jump', 'dodge', 'attack'], text: L => `後ろから攻撃するとダメージ ×3。跳び越えるか <span class="dp-key">${L.dodge}</span> で後ろに回ろう`, setup: g => { g.foes = []; W.tutFoe('crawl', 220); }, target: g => { const e = have(g, 'crawl'); return e && [e.x - e.face * 45, e.y - 50]; }, done: g => g.backs > g.tut.base.backs },
                 { title: 'パリィ', keys: ['parry'], text: L => `<b class="dp-red">赤い範囲</b>に攻撃が来る。一番赤くなったら <span class="dp-key">${L.parry}</span>`, setup: g => { g.foes = []; W.tutFoe('lance', 220); }, done: g => g.parries > g.tut.base.parries },
                 { title: '隙を突く', keys: ['attack', 'parry'], text: L => `パリィでひるんだ敵を攻撃するとダメージ ×2`, setup: g => ensure(g, 'lance'), done: g => g.tut.stunHits >= 1 },
-                { title: '回避と見切り', keys: ['dodge'], text: L => `敵が攻撃を出した瞬間に <span class="dp-key">${L.dodge}</span> で見切り。次の攻撃のダメージ ×2`, setup: g => ensure(g, 'lance'), done: g => g.mikiris > g.tut.base.mikiris },
+                { title: '回避と見切り', keys: ['dodge'], text: L => `攻撃が当たる寸前に <span class="dp-key">${L.dodge}</span> で見切り。次の攻撃のダメージ ×2`, setup: g => ensure(g, 'lance'), done: g => g.mikiris > g.tut.base.mikiris },
                 { title: '影返し', keys: ['dodge', 'attack'], text: L => `強敵の攻撃を <span class="dp-key">${L.dodge}</span> で見切る → すぐ <span class="dp-key">${L.attack}</span>`, setup: g => { g.foes = []; g.orbs = []; const e = W.tutFoe('mantis', 230); e.cd = 0.6; }, done: g => (g.tut.counter || 0) >= 1 },
                 { title: '弾', keys: ['parry'], text: L => `弾は斬っても消えない。当たる瞬間に <span class="dp-key">${L.parry}</span> ではね返そう`, setup: g => { g.foes = []; g.orbs = []; g.tut.b2 = { pOrb: g.tut.pOrb || 0 }; const e = W.tutFoe('wing', 260); e.cd = 1.5; }, done: g => W.tutCnt(g, 'pOrb') >= 1 },
                 { title: '溜め突き', keys: ['attack'], text: L => `<span class="dp-key">${L.attack}</span> を長押しし、光ったら離す。ダメージ ×2.5 で甲羅にも効く`, setup: g => { g.foes = []; g.orbs = []; W.tutFoe('shell', 200, { dummy: true }); }, done: g => g.tut.lunges >= 1 },
@@ -2246,13 +2250,14 @@
             for (const f of g.fx) if (f.k === 'ghost') { c.globalAlpha = (f.life / f.max) * 0.45; this.drawGhost(c, f.x, f.y, f.face, f.col || '#5f86c9'); }
             c.globalAlpha = 1;
             const gl = c.createRadialGradient(p.x, p.y - 30, 4, p.x, p.y - 30, 100); gl.addColorStop(0, rgba(CH.lamp, 0.2 + (p.healT > 0 ? 0.2 : 0))); gl.addColorStop(1, rgba(CH.lamp, 0));
-            c.fillStyle = gl; c.fillRect(p.x - 100, p.y - 130, 200, 200);
-            if (!(p.inv > 0 && p.dodgeT <= 0 && p.lungeT <= 0 && Math.floor(p.inv * 14) % 2 && !p.parryOK)) this.drawKnight(c, p, CH, 1);
-            if (p.ward) { c.strokeStyle = 'rgba(255,233,168,0.75)'; c.lineWidth = 2; c.beginPath(); c.arc(p.x, p.y - 22, 30 + Math.sin(g.t * 5) * 1.5, 0, 7); c.stroke(); } // 🪲 しるし
+            if (p.hp > 0) { c.fillStyle = gl; c.fillRect(p.x - 100, p.y - 130, 200, 200); }
+            if (this.net && p.hp <= 0) this.drawKnight(c, p, CH, 0.3); // 👥 倒れたら自分も仲間と同じに薄く（2026-12-07「死んだあと透明にならない」）
+            else if (!(p.inv > 0 && p.dodgeT <= 0 && p.lungeT <= 0 && Math.floor(p.inv * 14) % 2 && !p.parryOK)) this.drawKnight(c, p, CH, 1);
+            if (p.ward && p.hp > 0) { c.strokeStyle = 'rgba(255,233,168,0.75)'; c.lineWidth = 2; c.beginPath(); c.arc(p.x, p.y - 22, 30 + Math.sin(g.t * 5) * 1.5, 0, 7); c.stroke(); } // 🪲 しるし
             // 🟢 スタミナ: へっているときは 足もとにも 大きめの バー（2026-12-06）
             if (p.hp > 0 && p.sta != null && p.sta < STA_MAX - 0.5) { const sk = clamp(p.sta / STA_MAX, 0, 1), low = p.sta < this.dodgeCost(), bw = 64, bx = p.x - bw / 2, byy = p.y + 8; c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(bx - 2, byy - 2, bw + 4, 10); c.fillStyle = p.staFlash > 0 && Math.sin(g.t * 40) > 0 ? '#ff6a5a' : low ? '#5f8f6a' : '#8fe3a0'; c.fillRect(bx, byy, bw * sk, 6); }
             // 🛡 パリィの待ち時間: 頭の上に 小さな輪（へっていく）
-            if (p.parryCD > 0.04 && p.parryCDMax > 0.2) { const k = clamp(p.parryCD / p.parryCDMax, 0, 1), x = p.x, y = p.y - 86; c.lineWidth = 2.5; c.strokeStyle = 'rgba(0,0,0,0.5)'; c.beginPath(); c.arc(x, y, 6, 0, 7); c.stroke(); c.strokeStyle = 'rgba(143,216,255,0.85)'; c.beginPath(); c.arc(x, y, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - k)); c.stroke(); }
+            if (p.hp > 0 && p.parryCD > 0.04 && p.parryCDMax > 0.2) { const k = clamp(p.parryCD / p.parryCDMax, 0, 1), x = p.x, y = p.y - 86; c.lineWidth = 2.5; c.strokeStyle = 'rgba(0,0,0,0.5)'; c.beginPath(); c.arc(x, y, 6, 0, 7); c.stroke(); c.strokeStyle = 'rgba(143,216,255,0.85)'; c.beginPath(); c.arc(x, y, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - k)); c.stroke(); }
             c.shadowBlur = 0;
             for (const o of g.orbs) { c.fillStyle = o.foe ? ORBC[o.oc || 0] || ORBC[0] : '#8fd8ff'; c.globalAlpha = 0.3; c.beginPath(); c.arc(o.x, o.y, o.r * 1.9, 0, 7); c.fill(); c.globalAlpha = 1; c.beginPath(); c.arc(o.x, o.y, o.r + Math.sin(g.t * 20) * 0.8, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(o.x, o.y, o.r * 0.4, 0, 7); c.fill(); }
             // エフェクト
@@ -2606,7 +2611,7 @@
             if (g.areaT > 0) { const a = Math.min(1, g.areaT, 4 - g.areaT + 0.2), yy = (H / k) * 0.24; c.globalAlpha = clamp(a, 0, 1); c.font = 'bold 24px "DotGothic16", serif'; c.fillStyle = A.glow; c.fillText(g.areaText, w / 2, yy); const AL = LORE.areas[g.areaI || 0]; if (AL) this.fitText(c, AL.sub, w / 2, yy + 30, 14, w - 30, 'rgba(225,232,245,0.8)'); c.strokeStyle = A.glow; c.lineWidth = 1; c.beginPath(); c.moveTo(w / 2 - 150, yy + 10); c.lineTo(w / 2 - 50, yy + 10); c.moveTo(w / 2 + 50, yy + 10); c.lineTo(w / 2 + 150, yy + 10); c.stroke(); c.globalAlpha = 1; }
         }
     };
-    DW.NOSYNC = { anim: 1, flash: 1, sq: 1, wp: 1, turnT: 1, roll: 1, nx: 1, ny: 1, tgt: 1, _pst: 1, stAt: 1, hk: 1, ghk: 1, hdOn: 1, atkAt: 1, em: 1, ea: 1, bigAt: 1, ivAt: 1, warn: 1, ya: 1 }; // 👥 送らない（この画面で 動かす）
+    DW.NOSYNC = { anim: 1, flash: 1, sq: 1, wp: 1, turnT: 1, roll: 1, nx: 1, ny: 1, tgt: 1, _pst: 1, stAt: 1, hk: 1, ghk: 1, hdOn: 1, dg: 1, em: 1, ea: 1, bigAt: 1, ivAt: 1, warn: 1, ya: 1 }; // 👥 送らない（この画面で 動かす）
     window.DeepWorld = DW;
     DW.DATA = { MOB_MAX, SUMMON_MAX, STA_H, STA_MAX, DODGE_STA, MIKIRI_WIN, DUEL_REST, BOSS_REST, BOSS_AOE, BOSS_NOVA, REACH, MOVES, RETORT, LADDER_PICK, LADDER_BOSS, MARKS, MARK_N, BIG_HP, BIG_GAP, BOSS_GAP, ATK, CTR_K, SLOW, PARRY_SLOW, DODGE_SEC, IV_STUN, ORB_MAX, DPOSE, HANG, HOVER, LADDER, LADDER_N, PASSIVES, DIFFS, FOES, CHARS, AREAS, GROUND, WORLD_W, RUN_SEC, BOSS1_AT, HEAL_COST, CHARGE_SEC, ORB_K, PLAT_HP, PLATS }; // 🛠 テスト用
 })();

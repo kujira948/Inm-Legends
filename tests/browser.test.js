@@ -1824,15 +1824,24 @@ module.exports = async function browserTest() {
             ok(o.iv && o.ivBreak, '灯の底 🛡 無敵の からは はね返した 弾・影返しで われる ' + r);
             ok(o.marks && o.gain && o.max && o.swap && o.prac, '灯の底 🔖 しるし: 13この 効きめ・たおすと もらう・3つまで・練習場で ためせる ' + r);
         }
-        // 💨 灯の底（2026-12-07 その2）: 見切り・影返しのスローは同じ長さ・どこからでも見切りと影返し・パリィでとてもゆっくり・マップは 1600・🌋 地形（溶岩・奈落・浮き島）
+        // 💨 灯の底（2026-12-07 その2）: 見切り・影返しのスローは同じ長さ・攻撃が届く場所だけ見切り・遠くの敵にも影返し・パリィでとてもゆっくり・マップは 1600・🌋 地形（溶岩・奈落・浮き島）
         {
             const r = await A(`(() => { try { const W = DeepWorld, D = W.DATA, out = {}; const keep = localStorage.getItem('inamu_deep'); W._d = null; W.open(); W.startPrac('mantis', 1); W.stop(); const DT = 1 / 60, G = D.GROUND;
                 const fresh = () => { const g = W.g; g.prac = { t: 'mantis', tier: 1, n: 0, wait: 1e9 }; g.foes = []; g.orbs = []; g.waves = []; g.slowT = 0; g.stop = 0; g.t += 50; g.ter = null; g.platSt = null; g.marks = []; Object.assign(g.p, { x: 200, y: G, vx: 0, vy: 0, hp: 20, maxHp: 20, inv: 0, dodgeT: 0, dodgeCD: 0, parryT: 0, parryCD: 0, sta: 100, face: 1, onGround: true, mikiri: 0, mikiriSrc: null, mikiriShown: false, lungeT: 0, hold: false, atkBuf: 0, atkCD: 0, atkT: 0, airJ: 1 }); W.keys = {}; W.press = {}; return g; };
                 out.map = D.WORLD_W === 1600 && D.PLATS.every(q => q[0] >= 0 && q[0] + q[2] <= D.WORLD_W);
-                // 遠くの敵が攻撃を出した瞬間に回避 → 見切り。早すぎ・攻撃していないときは ならない
-                const far = (t, wait) => { const g = fresh(), e = W.addFoe(t, 1500); e.cd = 99; e.face = -1; e.y = D.FOES[t].hover ? D.HOVER : e.y; const m = D.MOVES[t][0]; e.mv = { m, i: -1 }; W.nextStep(e); let n = 0; while (e.st === 'wind' && e.stT > wait && n++ < 200) W.update(DT); W.press.dodge = performance.now(); for (let i = 0; i < 12; i++) W.update(DT); return [g, e]; };
-                { const [g, e] = far('mantis', 0.05); out.far = g.p.mikiri > 0 && g.p.mikiriSrc === e && g.p.hp === 20 && g.slowT === D.SLOW.t && g.slowK === D.SLOW.k; e.mv = null; e.st = 'walk'; e.hp = e.max = 9999; g.slowT = 0; g.p.dodgeT = 0; g.p.atkBuf = 0.2; g.p.atkCD = 0; W.updatePlayer(DT); const d = 9999 - e.hp; out.farCtr = Math.abs(g.p.x - e.x) < 90 && d >= 85 && d < 115 && g.slowT === D.SLOW.t && g.slowK === D.SLOW.k; }
-                { const [g] = far('mantis', 0.3); out.early = !(g.p.mikiri > 0); const g2 = fresh(); W.addFoe('mantis', 1500).cd = 99; W.press.dodge = performance.now(); for (let i = 0; i < 12; i++) W.update(DT); out.idle = !(g2.p.mikiri > 0); }
+                // 攻撃が届く場所で、当たる寸前に回避 → 見切り。届かない場所・早すぎ・攻撃していないときは ならない
+                const mv = (t, name, x, wait, dir) => { const g = fresh(), e = W.addFoe(t, 600); g.p.x = x; e.cd = 99; e.face = x < 600 ? -1 : 1; e.y = D.FOES[t].hover ? D.HOVER : e.y; e.mv = { m: D.MOVES[t].find(q => q.name === name), i: -1 }; W.nextStep(e); let n = 0; while (e.st === 'wind' && e.stT > wait && n++ < 200) W.update(DT); if (dir) W.keys = { [dir < 0 ? 'left' : 'right']: true }; W.press.dodge = performance.now(); for (let i = 0; i < 12; i++) { W.update(DT); W.keys = {}; } return [g, e]; };
+                const M0 = D.MOVES.mantis[0].name;
+                { const a = mv('mantis', M0, 540, 0.04, -1)[0].p, b = mv('mantis', M0, 540, 0.04, 1)[0].p; out.near = a.mikiri > 0 && b.mikiri > 0 && a.hp === 20; out.far = [100, 250, 1100].every(x => !(mv('mantis', M0, x, 0.04, 0)[0].p.mikiri > 0)); out.early = !(mv('mantis', M0, 540, 0.3, -1)[0].p.mikiri > 0); const g2 = fresh(); W.addFoe('mantis', 260).cd = 99; W.press.dodge = performance.now(); for (let i = 0; i < 12; i++) W.update(DT); out.idle = !(g2.p.mikiri > 0); }
+                // 遠くからの弾・波: 元の場所に当たるものだけ。よける向きは どちらでもよい → 影返しは遠くの敵にも届く
+                { const shot = (o, dir, w) => { const g = fresh(), e = W.addFoe('mantis', 1500); g.p.x = 600; e.cd = 99; (w ? g.waves : g.orbs).push(Object.assign({ src: e }, o)); W.keys = { [dir < 0 ? 'left' : 'right']: true }; W.press.dodge = performance.now(); for (let i = 0; i < 12; i++) { W.update(DT); W.keys = {}; } return [g, e]; }, orb = (x, y) => ({ x, y: G - y, vx: -250, vy: 0, r: 8, foe: true, life: 4 }), wave = x => ({ x, dir: -1, life: 2 });
+                  out.orb = [-1, 1].every(d => shot(orb(645, 20), d)[0].p.mikiri > 0 && !(shot(orb(645, 90), d)[0].p.mikiri > 0)) && !(shot(orb(900, 20), -1)[0].p.mikiri > 0) && !(shot(orb(560, 20), -1)[0].p.mikiri > 0);
+                  out.wave = [-1, 1].every(d => shot(wave(650), d, 1)[0].p.mikiri > 0) && !(shot(Object.assign(wave(700), { life: 0.1 }), 1, 1)[0].p.mikiri > 0);
+                  const [g, e] = shot(orb(645, 20), -1); out.slow = g.p.mikiriSrc === e && g.slowT > 0 && g.slowK === D.SLOW.k; e.mv = null; e.st = 'walk'; e.hp = e.max = 9999; g.slowT = 0; g.p.dodgeT = 0; g.p.atkBuf = 0.2; g.p.atkCD = 0; W.updatePlayer(DT); const d = (9999 - e.hp) / (D.ATK * D.CTR_K * W.might() * (W.ch().ctr || 1)), want = 2 * (3 + 0.6 * W.pl('shadow') + W.ch().back); out.farCtr = Math.abs(g.p.x - e.x) < 90 && Math.abs(d - want) < want * 0.15 && g.slowT === D.SLOW.t && g.slowK === D.SLOW.k; }
+                // 一度受けた攻撃では見切りにならない
+                { const g = fresh(), e = W.addFoe('mantis', 600), p = g.p; p.x = 560; e.st = 'act'; e.stAt = 1; e.hitDone = false; W.hitAll(e, 1, () => true); p.inv = 0.5; p.dodgeT = 0.19; p.dx0 = p.x; p.dy0 = p.y; W.hitAll(e, 1, () => true); out.once = p.hp === 19 && !(p.mikiri > 0); }
+                // 👥 倒れたら自分の体も薄い
+                { const g = fresh(), dk = W.drawKnight, al = []; W.drawKnight = (c, q, ch, a) => { if (q === g.p) al.push(a); }; W.draw(); W.net = { seat: 0, host: true, names: ['A', 'B'], n: 2, diff: 1, ready: {}, left: {}, bots: [] }; g.p.hp = 0; W.draw(); W.net = null; g.p.hp = 20; delete W.drawKnight; if (W.drawKnight !== dk) W.drawKnight = dk; out.body = al.length === 2 && al[0] === 1 && al[1] === 0.3; }
                 // 🛡 パリィは みじかく とても ゆっくり・🗡 強さ
                 { const g = fresh(), e = W.addFoe('mantis', 240); g.p.parryT = 0.2; W.incoming(e, 1); out.parry = g.slowT === D.PARRY_SLOW.t && g.slowK === D.PARRY_SLOW.k && D.PARRY_SLOW.k < D.SLOW.k && D.PARRY_SLOW.t < D.SLOW.t && D.SLOW.k < 0.2; out.atk = D.ATK > 12 && D.ATK * D.CTR_K < 12 * 1.6; }
                 // 🌋 溶岩の床・🏝 浮き島: 予告のあいだは いたくない → 乗ると灯 −1 で はね上がる → 足場の上は安全 → もとにもどる
@@ -1845,7 +1854,7 @@ module.exports = async function browserTest() {
                 W.finish(false, true); W.close(); if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             const o = /^\{/.test(r) ? JSON.parse(r) : {};
-            ok(o.map && o.far && o.farCtr && o.early && o.idle && o.parry && o.atk, '灯の底 💨 どこからでも見切り → 影返し（どちらも同じスロー）・パリィでとてもゆっくり・攻撃力・マップの幅 ' + r);
+            ok(o.map && o.near && o.far && o.orb && o.wave && o.slow && o.once && o.body && o.farCtr && o.early && o.idle && o.parry && o.atk, '灯の底 💨 攻撃が届く場所だけ見切り → 影返し（どちらも同じスロー）・倒れた体は薄い・パリィでとてもゆっくり・攻撃力・マップの幅 ' + r);
             ok(o.lava && o.safe && o.back && o.isle && o.ret && o.cancel && o.sync, '灯の底 🌋 地形変化: 溶岩の床・浮き島・ひるませると止まる・みんなにも送る ' + r);
         }
         // 🕯 灯の底（2026-12-05 その9）: さすは はなしたときに出る（溜めのとき先に出ない）・スペース / クリックで さす・二段ジャンプ・小さく速く
