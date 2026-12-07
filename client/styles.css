@@ -3303,6 +3303,7 @@ body.afk > *:not(#afk-screen) { visibility: hidden; }
 .dp-pick.on { border-color: #ffcf6b; box-shadow: 0 0 10px rgba(255, 207, 107, 0.4); background: #231f17; }
 .dp-pick.lock { opacity: 0.55; }
 .dp-depth { padding: 5px 12px; border-radius: 999px; background: #141d31; border: 1px solid #3d5478; color: #cfe3ff; cursor: pointer; font-family: inherit; }
+.dp-depth small { display: block; margin-top: 2px; font-size: 0.72rem; opacity: 0.8; }
 .dp-depth.on { border-color: #b48cff; background: #241a3a; color: #fff; box-shadow: 0 0 8px rgba(180, 140, 255, 0.45); }
 .dp-card.key { border-color: #ffe27f; box-shadow: 0 0 12px rgba(255, 226, 127, 0.45); }
 .dp-chest p { text-align: center; }
@@ -3345,7 +3346,7 @@ x-ic.ic-raw { filter: saturate(0.5) brightness(0.96); font-style: normal; }
 #dp-menu .dp-side, #dp-menu .dp-mainpick { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: rgba(255, 255, 255, 0.025); border: 1px solid var(--ui-line); border-radius: 16px; min-width: 0; }
 #dp-menu .dp-side > .bg-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #dp-menu .dp-side > .bg-choice button { padding: 10px 6px; }
-#dp-menu #dp-tutgo.dp-new { grid-column: 1 / -1; }
+#dp-menu #dp-tutgo.dp-new, #dp-menu #dp-bookb { grid-column: 1 / -1; }
 #dp-menu .dp-pickrow { margin: 0; }
 #dp-menu .dp-pickhead { font-size: 0.88rem; font-weight: bold; }
 #dp-menu .dp-mainpick > .dp-pickhead { margin-top: 8px; }
@@ -3375,6 +3376,22 @@ x-ic.ic-raw { filter: saturate(0.5) brightness(0.96); font-style: normal; }
     #dp-menu .bg-big { padding: 15px; font-size: 1.15rem; }
 }
 #dp-dialog .dp-panel { width: min(760px, 100%); }
+/* 📜 灯の書（2026-12-07） */
+.dp-story { padding: 12px 16px; margin: 4px 0 10px; border-left: 3px solid #7a6a45; background: rgba(255, 217, 138, 0.05); border-radius: 4px 10px 10px 4px; }
+.dp-story p { color: #e6dcc4; line-height: 1.7; font-size: 0.92rem; }
+.dp-btabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.dp-btabs button { flex: 1 1 auto; padding: 9px 12px; border-radius: 9px; border: 1px solid #3a4560; background: rgba(255, 255, 255, 0.04); color: #cfdcf2; font-family: inherit; cursor: pointer; }
+.dp-btabs button.on { border-color: #c9a65a; background: rgba(255, 217, 138, 0.14); color: #ffe9c0; }
+.dp-blist { display: flex; flex-direction: column; gap: 8px; max-height: 58vh; overflow-y: auto; padding-right: 4px; }
+.dp-brow { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px 14px 10px 10px; border-radius: 12px; border: 1px solid #2c3750; background: rgba(255, 255, 255, 0.03); }
+.dp-brow.plain { grid-template-columns: 1fr; padding: 12px 16px; }
+.dp-brow canvas { width: 150px; height: 112px; object-fit: contain; border-radius: 8px; background: radial-gradient(circle at 50% 55%, #46557a, #161e33); }
+.dp-btext { display: flex; flex-direction: column; gap: 3px; text-align: left; }
+.dp-btext b { color: #f0e6d0; font-size: 1rem; }
+.dp-btext small { color: #c9a65a; font-size: 0.78rem; }
+#dp-dialog .dp-btext p { margin: 2px 0 0; line-height: 1.65; }
+.dp-brow.lock .dp-btext b, .dp-brow.lock p { color: #75819c; }
+@media (max-width: 560px) { .dp-brow { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; } .dp-brow canvas { width: 96px; height: 78px; } .dp-btabs button { padding: 8px; font-size: 0.82rem; } }
 /* 👥 灯の底 みんなでの じゅんび（2026-12-06） */
 #dp-menu .dp-team { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: rgba(143, 180, 255, 0.08); border: 1px solid #3d5478; color: #e8f1ff; text-align: center; }
 #dp-menu .dp-team-row { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: 0.9rem; color: #a9b8d6; }

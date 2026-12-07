@@ -321,6 +321,24 @@ module.exports = async function browserTest() {
             ok(fx && viaMe, '灯の底 みんなで: なかまの パリィ・見切り・さすが 見える・おこす 知らせは dp_me でも とどく ' + JSON.stringify({ fx, viaMe }));
             await A(`DeepWorld.close(); 1`); await B(`DeepWorld.close(); 1`); await sleep(400);
         }
+        // 👁 灯の底 みんなで（2026-12-07）: 空中で 攻撃したまま たおれても のびない・たおれている間は カメラを動かせる
+        {
+            await A(`RoomsUI.open(); 1`); await B(`RoomsUI.open(); 1`); await sleep(300);
+            await A(`Lobby.create('deep', { n: 2, diff: 1 }); 1`); await sleep(600); await B(`document.querySelector('#rooms-lobby .lb-join').click(); 1`); await sleep(600); await A(`document.querySelector('#rooms-lobby .lb-start').click(); 1`); await sleep(1500);
+            const hostA = await A(`!!(DeepWorld.net && DeepWorld.net.host)`), H = hostA ? A : B, C = hostA ? B : A;
+            await C(`document.getElementById('dp-go').click(); 1`); await sleep(500); await H(`document.getElementById('dp-go').click(); 1`); await sleep(1200);
+            await H(`(() => { const g = DeepWorld.g; g.spawnT = 1e9; g.mobT = 1e9; g.foes = []; g.p.hp = g.p.maxHp = 99; g.p.x = 1400; return 1; })()`);
+            await C(`(() => { const p = DeepWorld.g.p; p.x = 300; p.y = DeepWorld.DATA.GROUND - 220; p.vy = 0; p.onGround = false; p.atkT = 0.15; p.hp = 0; return 1; })()`); await sleep(900);
+            const st = await C(`(() => { const p = DeepWorld.g.p; return p.atkT === 0 && p.y === DeepWorld.DATA.GROUND && p.cape.every(q => Math.hypot(q.x - p.x, q.y - p.y) < 70); })()`), stH = await H(`(() => { const m = DeepWorld.g.mates[1]; return m.atkT === 0 && m.cape.every(q => Math.hypot(q.x - m.x, q.y - m.y) < 90); })()`);
+            await sleep(1500); const follow = await C(`(() => { const W = DeepWorld, v = W.view; return v.w >= W.DATA.WORLD_W || (!!W.g.spec && W.camX() > 400); })()`);
+            const c0 = await C(`(() => { DeepWorld.keys = { left: true }; return DeepWorld.camX(); })()`); await sleep(600); const free = await C(`(() => { const W = DeepWorld; W.keys = {}; return W.view.w >= W.DATA.WORLD_W || (W.g.spec.free && W.camX() < ${c0} - 100); })()`);
+            await C(`(() => { DeepWorld.press.attack = performance.now(); return 1; })()`); await sleep(900); const next = await C(`(() => { const W = DeepWorld; return W.view.w >= W.DATA.WORLD_W || (!W.g.spec.free && W.camX() > 400); })()`);
+            await C(`DeepWorld.revive(); 1`); await sleep(300); const back = await C(`!DeepWorld.g.spec`);
+            const shard = await H(`(() => { const W = DeepWorld, e = W.addFoe('crawl', 700); W.killFoe(e); return W.g.gems.length === 1; })()`); await sleep(400); const shardC = await C(`DeepWorld.g.gems.length + DeepWorld.g.p.oil === 1`);
+            ok(st && stH && follow && free && next && back, '灯の底 みんなで: 空中で攻撃したまま倒れても のびない・倒れている間は カメラを動かせる・攻撃で次の仲間 ' + JSON.stringify({ st, stH, follow, free, next, back }));
+            ok(shard && shardC, '灯の底 みんなで: 灯の欠片は それぞれの画面に落ちる ' + JSON.stringify({ shard, shardC }));
+            await A(`DeepWorld.close(); 1`); await B(`DeepWorld.close(); 1`); await sleep(400);
+        }
         // 🤖 灯の底 みんなで（2026-12-06）: 空いた 席は CPU・CPU が たたかう・たおれた 灯もりは 地面へ・ぬけた人は CPU が かわり・もどると とちゅうから
         {
             await A(`RoomsUI.open(); 1`); await B(`RoomsUI.open(); 1`); await sleep(300);
@@ -1521,6 +1539,50 @@ module.exports = async function browserTest() {
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 木の上にも おける（人が どける）・研究まちの 予定地・🌱 苗を 植えると 木・ドラッグで 一気に・やとう／休む／かたづける 前に 聞く ' + r);
         }
+        // 🕯 灯の底（2026-12-07 その6）: 灯もりの強み・灯の欠片・最大の灯・カメラ・弾は斬れない・着地・📜 灯の書・10体・新しい敵
+        {
+            const r = await A(`(() => { try { const W = DeepWorld, D = W.DATA, out = {}; const keep = localStorage.getItem('inamu_deep'); localStorage.removeItem('inamu_deep'); W._d = null; W.open();
+                const st = c => { W.data().char = c; W.start(); W.stop(); const g = W.g; g.spawnT = g.mobT = 1e9; g.foes = []; g.ladder = []; W.keys = {}; W.press = {}; return g; }; let g, p, e;
+                out.maxHp = D.DIFFS.map((X, i) => { W.data().diff = i; return st('akari').p.maxHp; }).join() === '9,7,6,5,4'; W.data().diff = 1;
+                // 弱い所は なし・1人に1つ とびぬけた強み
+                const L = D.CHARS, dm = (c, fn) => { g = st(c); p = g.p; e = W.addFoe('mantis', p.x + 60); e.hp = e.max = 99999; e.face = -1; e.cd = 99; fn(); return Math.round(99999 - e.hp); };
+                out.noBad = Object.values(L).every(C => C.hp >= 0 && C.spd >= 1 && C.parry >= 0 && C.back >= 0);
+                const back = c => dm(c, () => { e.face = 1; W.strike(e, D.ATK * W.might()); }), ctr = c => dm(c, () => { p.mikiri = 1; W.counter(e); }), par = c => dm(c, () => { p.parryT = p.parryMax = 0.2; W.incoming(e, 1); }), lun = c => dm(c, () => { p.lungeHit = new Set(); p.x = e.x; W.lunge(); }), dod = c => dm(c, () => { W.press.dodge = performance.now(); W.keys = { right: true }; for (let i = 0; i < 14; i++) W.updatePlayer(1 / 60); W.keys = {}; });
+                const top = (fn, c) => Object.keys(L).every(q => q === c || fn(q) < fn(c)); out.chars = top(back, 'kage') && top(ctr, 'akari') && top(par, 'tate') && top(lun, 'yari') && top(dod, 'kaze') && dod('akari') === 0;
+                g = st('kaze'); p = g.p; let jumps = 0; W.updatePlayer(1 / 60); W.updatePlayer(1 / 60); p.y = 300; p.onGround = false; p.coyote = 0; for (let i = 0; i < 4; i++) { p.vy = 0; W.press.jump = performance.now(); const a = p.airJ; W.updatePlayer(1 / 60); if (p.airJ < a) jumps++; } out.air = jumps === 2;
+                // 🕯 欠片: 倒すと落ちる → 3つで 灯 +1（癒し手は 2つで +2）・斬っても たまらない
+                g = st('akari'); p = g.p; p.hp = 3; for (let i = 0; i < 3; i++) W.killFoe(W.addFoe('crawl', p.x + 40)); out.drop = g.gems.length === 3 && p.oil === 0; for (let i = 0; i < 90; i++) W.update(1 / 60); out.take = p.oil === 3 && !g.gems.length; W.draw();
+                const heal = () => { W.keys = { heal: true }; for (let i = 0; i < 80; i++) W.update(1 / 60); W.keys = {}; }; heal(); out.heal = p.hp === 4 && p.oil === 0; p.oil = 2; heal(); out.healNo = p.hp === 4 && p.oil === 2;
+                e = W.addFoe('shell', p.x + 40); e.hp = e.max = 9999; W.strike(e, 14); p.parryT = 0.2; W.incoming(e, 1); out.noOil = p.oil === 2; g.gems = []; W.killFoe(W.addFoe('mantis', 900)); const duelN = g.gems.length; W.killFoe(W.addFoe('boss1', 900)); out.big = duelN === 3 && g.gems.length === 8;
+                g = st('iya'); p = g.p; p.hp = 3; p.oil = 2; heal(); out.iya = p.hp === 5 && p.oil === 0;
+                // 🔮 弾は 斬っても 消えない
+                g = st('akari'); p = g.p; g.orbs.push({ x: p.x + 60, y: p.y - 20, vx: 0, vy: 0, r: 7, foe: true, life: 5 }); p.atkHit = new Set(); p.face = 1; W.thrust(); out.orb = !g.orbs[0].dead;
+                // 📷 カメラ: いつも 自分が まん中・ゆれない・寄らない
+                { p.x = 700; const v = W.view; let bad = 0, ok = v.w < D.WORLD_W; for (let i = 0; i < 80; i++) { if (i === 20) W.addFoe('boss1', 1000).cd = 99; g.shake = 12; g.zoom = 0.2; p.hp = 5; p.inv = 1; W.keys = { right: i < 30, left: i > 45 }; W.update(1 / 60); const c = Math.max(0, Math.min(D.WORLD_W - v.w, p.x - v.w / 2)); if (Math.abs(W.camX() - c) > 0.5) bad++; } W.keys = {}; out.cam = ok && !bad && !g.zoom; }
+                // 🦘 とびかかる番人の 着地の下にいると 当たる
+                g = st('akari'); p = g.p; p.x = 800; e = W.addFoe('boss1', 1150); e.st = 'jwind'; e.stT = 0.1; { const h = p.hp; let on = false; for (let i = 0; i < 200 && p.hp === h; i++) { e.cd = 99; W.update(1 / 60); on = e.st === 'land'; } out.land = p.hp === h - 1 && on; }
+                // ⚔ 10体・場所ごとに ぬし・みんな ちがう／新しい敵の わざは 全部 最後まで動く・形（pose）が ある
+                out.ten = true; for (let k = 0; k < 30; k++) { const X = W.makeLadder(); if (X.length !== 10 || D.LADDER_N !== 10 || X[2].t !== 'boss1' || X[6].t !== 'boss3' || X[9].t !== 'boss2' || new Set(X.map(q => q.t)).size !== 10) out.ten = false; }
+                out.pose = Object.keys(D.MOVES).every(t => { const P = D.DPOSE[D.FOES[t].body || t]; return P && D.MOVES[t].concat(t === 'hollow' ? D.RETORT : []).every(m => m.steps.every(s => !s.pose || P[s.pose])); });
+                // 🏮 受けの構え: 正面から 斬ると 斬り返し・溜め突きで くずれる
+                g = st('akari'); p = g.p; e = W.addFoe('hollow', p.x + 60); e.hp = e.max = 9999; e.face = -1; e.mv = { m: D.MOVES.hollow[0], i: 0 }; e.par = 1; W.strike(e, 20); out.par = e.hp === 9999 && e.mv.m === D.RETORT && !(e.par > 0); e.mv = { m: D.MOVES.hollow[0], i: 0 }; e.par = 1; W.strike(e, 20, true); out.parBreak = !(e.par > 0) && e.stun > 0;
+                // 📜 灯の書: 倒すと 読める・練習では 数えない・敵の絵が全部 出る
+                W.g.over = true; localStorage.removeItem('inamu_deep'); W._d = null; g = st('akari'); W.killFoe(W.addFoe('moth', 900)); out.slain = W.data().slain.moth === 1; W.finish(false); W.startPrac('moth', 1); W.stop(); W.killFoe(W.addFoe('moth', 900)); out.pracNo = W.data().slain.moth === 1; W.g.over = true; W.toMenu();
+                document.getElementById('dp-bookb').click(); const dl = document.getElementById('dp-dialog'), tab = k => dl.querySelector('.dp-btabs [data-tab="' + k + '"]').click(); out.world = dl.textContent.includes('灯の国') && dl.querySelectorAll('.dp-brow').length >= 6;
+                tab('big'); const row = t => dl.querySelector('.dp-brow[data-foe="' + t + '"]'); out.book = dl.querySelectorAll('.dp-brow').length === 16 && row('moth').textContent.includes('灯喰い蛾') && !row('moth').classList.contains('lock') && row('boss2').classList.contains('lock') && !row('boss2').textContent.includes('底の主');
+                const inked = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 40) n++; return n > 200 && !c.dataset.err; }; out.art = [...dl.querySelectorAll('canvas')].every(inked); tab('small'); out.art = out.art && dl.querySelectorAll('canvas').length === 5 && [...dl.querySelectorAll('canvas')].every(inked); tab('area'); out.area = dl.querySelectorAll('canvas').length === 3 && [...dl.querySelectorAll('canvas')].every(inked); tab('char'); out.area = out.area && dl.querySelectorAll('.dp-brow').length === 6;
+                const LO = window.DeepLore; out.lore = Object.keys(D.FOES).every(t => LO.foes[t] && LO.foes[t].ep && LO.foes[t].text && (!(D.FOES[t].duel || D.FOES[t].boss) || LO.foes[t].last)) && Object.keys(L).every(c => LO.chars[c] && LO.endChar[c]) && !/[（）]/.test(JSON.stringify(LO)) && !/ゲーム|プレイ|試合/.test(JSON.stringify(LO));
+                // 登場と 倒した時の 1行
+                dl.hidden = true; g = st('akari'); g.ladder = [{ t: 'boss1', ai: 0 }]; g.stage = 0; g.duelRest = 0; g.spawnT = 1; W.spawn(0.1); out.ep = g.bannerText === D.FOES.boss1.name && g.bannerSub === LO.foes.boss1.ep; W.draw(); W.killFoe(g.foes.find(q => q.t === 'boss1')); out.last = g.bannerSub === LO.foes.boss1.last; W.draw(); g.p.char = 'akari'; W.finish(true); out.end = dl.textContent.includes('初めての朝');
+                W.close(); if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`), o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.maxHp && o.noBad && o.chars && o.air && o.iya, '灯の底: 灯もりに弱い所はなく、1人ずつ とびぬけた強み・最大の灯は 難しさごと ' + r);
+            ok(o.drop && o.take && o.heal && o.healNo && o.noOil && o.big, '灯の底: 敵が 灯の欠片を落とす・3つで 灯 +1・斬っても たまらない ' + r);
+            ok(o.orb && o.cam && o.land, '灯の底: 弾は斬っても消えない・カメラは自分に固定・番人の着地も当たる ' + r);
+            ok(o.ten && o.pose && o.par && o.parBreak, '灯の底: 10体を順番に・新しい敵の形・受けの構え ' + r);
+            ok(o.slain && o.pracNo && o.world && o.book && o.art && o.area && o.lore && o.ep && o.last && o.end, '灯の底: 📜 灯の書・登場と倒した時の1行・終わりの話 ' + r);
+            await A(`(() => { const C = DeepWorld.DATA.CHARS.akari; C.atk = C.ctr = 1; C.mik = 0; return 1; })()`); // ここから下は もとの強さの計算を見る
+        }
         // 🕯 灯の底（2026-12-05 その5）: ふいうち・パリィ・回避・宝箱だけで強くなる・記録
         {
             const r = await A(`(() => { try { const W = DeepWorld, out = {}, D5 = W.DATA; const keep = localStorage.getItem('inamu_deep'), prevHub = Hub.current; localStorage.removeItem('inamu_deep'); W._d = null;
@@ -1543,7 +1605,7 @@ module.exports = async function browserTest() {
                   const nat = W.mobCount(false), sum = W.mobCount(true); g.foes.filter(e => e.sum).slice(0, 2).forEach(e => { e.dead = true; }); const again = !!W.summon('wing', p.x + 200);
                   out.cap = D5.MOB_MAX === 4 && D5.SUMMON_MAX === 5 && nat === D5.MOB_MAX && sum === D5.SUMMON_MAX && again && W.mobCount(true) === D5.SUMMON_MAX - 1 && !!W.summon('crawl', p.x) && !W.summon('crawl', p.x) && W.mobCount(true) === D5.SUMMON_MAX && D5.STA_H >= 16;
                   if (!out.cap) out.capInfo = [nat, sum, again, W.mobCount(true)].join(); g.foes = []; g.ladder = null; g.stage = 0; g.areaI = 0; }
-                const k1 = W.addFoe('crawl', p.x + 300); g.foes = [k1]; g.gems = []; for (let i = 0; i < 40; i++) { k1.dead = false; W.killFoe(k1); } out.lv = g.gems.every(q => q.heal) && !('lv' in g) && !('xp' in g) && typeof W.levelUp !== 'function' && !D5.PERMS && !D5.PASSIVES.magnet; g.foes = []; g.gems = [];
+                const k1 = W.addFoe('crawl', p.x + 300); g.foes = [k1]; g.gems = []; for (let i = 0; i < 40; i++) { k1.dead = false; W.killFoe(k1); } out.lv = g.gems.length === 40 && g.gems.every(q => q.shard) && !('lv' in g) && !('xp' in g) && typeof W.levelUp !== 'function' && !D5.PERMS && !D5.PASSIVES.magnet; g.foes = []; g.gems = [];
                 out.free = typeof W.choices !== 'function' && typeof W.openChest !== 'function' && !('boxes' in g) && !D5.WEAPONS && !D5.EVOS;
                 out.choose = true; out.pick = !('weapons' in g);
                 out.full = !Object.keys(g.passives).length;
@@ -1571,19 +1633,18 @@ module.exports = async function browserTest() {
         {
             const r = await A(`(() => { try { const W = DeepWorld, out = {}, D = W.DATA; const keep = localStorage.getItem('inamu_deep'); localStorage.removeItem('inamu_deep'); W._d = null;
                 W.open(); out.chars = document.querySelectorAll('#dp-chars .dp-pick').length === 6 && document.querySelectorAll('#dp-chars .dp-pick.lock').length === 0 && !document.getElementById('dp-depths').hidden && document.querySelectorAll('#dp-depths .dp-depth').length === 5;
-                W.start(); let g = W.g, p = g.p; W.stop(); g.spawnT = 1e9; out.akari = g.char === 'akari' && !Object.keys(g.passives).length && !('weapons' in g) && p.maxHp === 5;
+                W.start(); let g = W.g, p = g.p; W.stop(); g.spawnT = 1e9; out.akari = g.char === 'akari' && !Object.keys(g.passives).length && !('weapons' in g) && p.maxHp === 7;
                 // 🎁 宝箱: 力が 2つ 上がる・Lv5 で きわめた力・全部 Lv5 なら 灯のかけら
                 // 🎁 宝箱は ない（2026-12-05）
                 out.chest = !document.querySelector('.dp-chest'); out.maxed = true; out.chestFull = true;
-                // 🫙 いやす: 油 33 で 灯 +1
-                g.foes = []; g.passives = {}; p.hp = 2; p.oil = 50; W.keys = { heal: true }; for (let i = 0; i < 70; i++) W.updatePlayer(0.016); W.keys = {};
-                out.heal = p.hp === 3 && Math.abs(p.oil - 17) < 0.01; p.oil = 10; W.keys = { heal: true }; for (let i = 0; i < 70; i++) W.updatePlayer(0.016); W.keys = {}; out.healNo = p.hp === 3;
+                // 🫙 いやす: 欠片 3つで 灯 +1
+                g.foes = []; g.passives = {}; p.hp = 2; p.oil = 4; W.keys = { heal: true }; for (let i = 0; i < 70; i++) W.updatePlayer(0.016); W.keys = {};
+                out.heal = p.hp === 3 && p.oil === 1; p.oil = 2; W.keys = { heal: true }; for (let i = 0; i < 70; i++) W.updatePlayer(0.016); W.keys = {}; out.healNo = p.hp === 3;
                 // ⚡ 溜め突き: おしつづけて はなす → とびこんで ×2.5
                 const e2 = W.addFoe('crawl', p.x + 90); g.foes = [e2]; e2.x = p.x + 90; e2.face = -1; e2.hp = e2.max = 9999; p.face = 1; p.atkCD = 0; p.atkT = 0;
                 W.press.attack = performance.now(); W.keys = { attack: true }; let early = false; for (let i = 0; i < 35; i++) { W.updatePlayer(0.016); if (p.atkT > 0) early = true; } out.charge = p.charge >= D.CHARGE_SEC && !early;
                 W.keys = {}; const x0 = p.x; for (let i = 0; i < 12; i++) W.updatePlayer(0.016); out.lunge = p.x > x0 + 60 && 9999 - e2.hp === 35;
-                // 🔪 油は さすとたまる
-                out.oil = p.oil > 10;
+                out.oil = p.oil === 2; // さしても たまらない
                 // 🎁 光るむし → たおすと宝箱
                 const el = W.makeElite(W.addFoe('hop', p.x + 300)); g.foes = [el]; out.eliteHp = el.elite && el.max >= 5 * 28; W.killFoe(el); out.eliteBox = !('boxes' in g) && g.eliteKills === 1 && g.dead.length >= 1;
                 // 🗺 場所が変わる
@@ -1597,16 +1658,16 @@ module.exports = async function browserTest() {
                 W.toMenu(); out.depthRow = !document.getElementById('dp-depths').hidden && document.querySelectorAll('#dp-depths .dp-depth').length === 5 && document.getElementById('dp-depths').textContent.includes('地獄');
                 out.unlockChar = W.hasChar('kage');
                 document.querySelector('#dp-chars .dp-pick[data-char="kage"]').click(); document.querySelector('#dp-depths .dp-depth[data-diff="2"]').click();
-                W.start(); g = W.g; p = g.p; W.stop(); g.spawnT = 1e9; out.kage = g.char === 'kage' && !Object.keys(g.passives).length && p.maxHp === 4 && g.diff === 2;
+                W.start(); g = W.g; p = g.p; W.stop(); g.spawnT = 1e9; out.kage = g.char === 'kage' && !Object.keys(g.passives).length && p.maxHp === 6 && g.diff === 2;
                 const e3 = W.addFoe('crawl', p.x + 40); out.depthHp = e3.max === Math.round(20 * D.DIFFS[2].hp); g.foes = [e3]; e3.x = p.x + 40; e3.hp = 9999; e3.face = 1; p.face = 1; p.atkHit = new Set(); W.thrust(); out.kageBack = 9999 - e3.hp === 56;
                 out.kageStat = !Object.keys(g.passives).length;
                 g.t = 30; g.kills = 0; W.finish(false); W.data().diff = 1; W.saveData(); W.close();
                 if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             const o = /^\{/.test(r) ? JSON.parse(r) : {};
-            ok(o.chars && o.akari && o.unlockChar && o.kage && o.kageBack && o.kageStat, '灯の底: 灯もりを はじめから選べる・影ぬいは ふいうち ×4・灯 −1・はじめの武器はない ' + r);
+            ok(o.chars && o.akari && o.unlockChar && o.kage && o.kageBack && o.kageStat, '灯の底: 灯もりを はじめから選べる・影ぬいは ふいうち ×4・はじめの武器はない ' + r);
             ok(o.chest && o.maxed && o.chestFull && o.eliteHp && o.eliteBox, '灯の底: 宝箱は ない・光るむしは 体力が多い ' + r);
-            ok(o.heal && o.healNo && o.charge && o.lunge && o.oil, '灯の底: 灯の油でいやす・溜め突き ×2.5 ' + r);
+            ok(o.heal && o.healNo && o.charge && o.lunge && o.oil, '灯の底: 灯の欠片でいやす・溜め突き ×2.5 ' + r);
             ok(o.area && o.area2 && o.cape && o.draw && o.depthOpen && o.depthRow && o.depthHp, '灯の底: 場所が変わる・体の動き・むずかしさを選べる・夜明けで いちばんの むずかしさを 記録 ' + r);
         }
         // 🕯 灯の底（2026-12-05 その8）: 📘 チュートリアル（1つずつ・できたら次へ）・🟥 攻撃のとどく所
@@ -1651,7 +1712,7 @@ module.exports = async function browserTest() {
         // 🎯 灯の底 練習場（2026-12-07）: 敵と 強さを えらぶ・たおすと また出る・ほかの むしは 出ない・底の主を たおしても おわらない・記録しない・えらびなおす
         {
             const r = await A(`(() => { try { const W = DeepWorld, out = {}; const keep = localStorage.getItem('inamu_deep'); W._d = null;
-                W.open(); const runs0 = W.data().runs, F = W.DATA.FOES, dlg = () => document.getElementById('dp-dialog'), btn = t => [...document.querySelectorAll('#dp-dialog button')].find(b => b.textContent.includes(t));
+                W.open(); const runs0 = W.data().runs, F = W.DATA.FOES, dlg = () => document.getElementById('dp-dialog'), btn = t => [...document.querySelectorAll('#dp-dialog button:not(.dp-mark)')].find(b => b.textContent.includes(t));
                 const run = n => { for (let i = 0; i < n; i++) W.update(0.016); };
                 document.getElementById('dp-pracgo').click();
                 out.list = !dlg().hidden && dlg().textContent.includes('練習場') && document.querySelectorAll('#dp-dialog .dp-prac-foe').length === Object.keys(F).length && document.querySelectorAll('#dp-dialog .dp-prac-tier button').length === 5;
@@ -1718,8 +1779,11 @@ module.exports = async function browserTest() {
                 { const go2 = mk => { const g = fresh(mk); g.p.hold = true; g.p.charge = 0.4; W.keys.attack = true; W.press.dodge = performance.now(); W.update(DT); return g.p.dodgeT > 0 ? g.p.charge : -1; }; M.steelbeetle = go2(['steelbeetle']) >= 0.39 && go2([]) < 0.1; }
                 { const g = fresh(['poisonspider']), e = foe('mantis', 60); e.hp = e.max = 9999; g.p.hp = 50; W.hurtPlayer(1); for (let i = 0; i < 3; i++) W.strike(e, 5); const a = g.p.hp; g.p.inv = 0; W.hurtPlayer(1); for (let i = 0; i < 3; i++) W.strike(e, 5); M.poisonspider = a === 50 && g.p.hp === 49; }
                 { const go3 = mk => { const g = fresh(mk), p = g.p; g.orbs.push({ x: p.x + 14, y: p.y - 20, vx: -200, vy: 0, r: 7, life: 2, foe: true, dmg: 1 }); p.parryT = 0.2; p.parryMax = 0.2; W.update(DT); return g.orbs.filter(o => !o.foe && !o.dead).length; }; M.queenbee = go3(['queenbee']) === 3 && go3([]) === 1; }
+                { const g = fresh(['moth']); for (let i = 0; i < 5; i++) { if (g.p.oil) break; W.doMikiri(null); } M.moth = g.p.oil === 1; g.p.oil = 0; }
+                { const go5 = mk => { const g = fresh(mk), e = foe('crawl', 40); e.hp = e.max = 9999; W.press.dodge = performance.now(); W.keys = { right: true }; for (let i = 0; i < 12; i++) W.updatePlayer(DT); W.keys = {}; return g.p.sta; }; M.centi = go5(['centi']) >= go5([]) + 20; }
+                { const go6 = mk => { const g = fresh(mk); g.p.hp = 1; return W.might(); }; M.hollow = go6(['hollow']) > go6([]) * 1.15; }
                 { const go4 = mk => { const g = fresh(mk), e = foe('mantis', 60), q = foe('crawl', 160); for (let i = 0; i < 6; i++) g.orbs.push({ x: g.p.x + i * 20, y: 300, vx: 0, vy: 0, r: 7, life: 2, foe: true, dmg: 1 }); W.counter(e); return g.orbs.filter(o => o.dead).length + (q.stun > 0 ? 10 : 0); }; M.sandking = go4(['sandking']) === 16 && go4([]) === 0; }
-                out.marks = Object.keys(D.MARKS).every(k => M[k] === true) && Object.keys(D.MARKS).length === 10; if (!out.marks) out.M = M;
+                out.marks = Object.keys(D.MARKS).every(k => M[k] === true) && Object.keys(D.MARKS).length === 13; if (!out.marks) out.M = M;
                 // もらう・3つまで・練習場では もらわない・ためせる・チュートリアルでは なし
                 W.finish(false, true); const d = W.data(); d.marks = []; d.eqM = []; W.start(); W.stop(); { const g = W.g; g.foes = []; ['mantis', 'rhino', 'spider', 'hornet'].forEach(t => { const e = W.addFoe(t, 1200); W.killFoe(e); }); out.gain = d.marks.length === 4 && d.eqM.length === 3 && g.marks.length === 3 && JSON.parse(localStorage.getItem('inamu_deep')).marks.length === 4; W.draw(); W.finish(false, true); }
                 document.querySelectorAll('#dp-dialog').forEach(q => { q.hidden = true; }); W.openMarks(); const card = t => document.querySelector('#dp-dialog .dp-mark[data-mark="' + t + '"]'); card('hornet').click(); out.max = d.eqM.length === 3 && !d.eqM.includes('hornet'); card('rhino').click(); card('hornet').click(); out.swap = d.eqM.join() === 'mantis,spider,hornet' && card('sandking').disabled && document.getElementById('dp-markb').textContent.includes('3 / 3'); document.getElementById('dp-dialog').hidden = true;
@@ -1730,7 +1794,7 @@ module.exports = async function browserTest() {
             ok(o.five && o.run && o.orbs, '灯の底 🗡 わざ: 強いむし・ぬしは 5つ いじょう・全部 最後まで うごく・弾は 多すぎない ' + r);
             ok(o.avoid && o.np && o.canPar && o.gap, '灯の底 🟪 マップ全体の 攻撃: かならず よけられる・パリィできない・ざこにも 当たる・つづけて 出さない ' + r);
             ok(o.iv && o.ivBreak, '灯の底 🛡 無敵の からは はね返した 弾・影返しで われる ' + r);
-            ok(o.marks && o.gain && o.max && o.swap && o.prac, '灯の底 🔖 しるし: 10この 効きめ・たおすと もらう・3つまで・練習場で ためせる ' + r);
+            ok(o.marks && o.gain && o.max && o.swap && o.prac, '灯の底 🔖 しるし: 13この 効きめ・たおすと もらう・3つまで・練習場で ためせる ' + r);
         }
         // 💨 灯の底（2026-12-07 その2）: 見切り・影返しのスローは同じ長さ・どこからでも見切りと影返し・パリィでとてもゆっくり・マップは 1600・🌋 地形（溶岩・奈落・浮き島）
         {
@@ -1830,9 +1894,9 @@ module.exports = async function browserTest() {
                 e.hp = 1; e.stun = 0; W.strike(e, 50); out.kill = e.dead && g.eliteKills === 1 && g.slowT > 0 && g.duelRest === D.DUEL_REST && D.DUEL_REST >= 8 && g.fx.some(f => f.k === 'shard');
                 W.updateFoes(0.016); W.draw();
                 // ぬしは 強いむしを たおしてから
-                const LD = W.makeLadder(); out.ladder = LD.length === D.LADDER_N && LD.length >= 12 && LD[3].t === 'boss1' && LD[LD.length - 1].t === 'boss2' && new Set(LD.map(x => x.t)).size === LD.length;
-                g.foes = []; g.ladder = LD; g.stage = 3; g.stageArea = 0; g.duelRest = 0; W.spawnDuel('mantis'); W.spawn(0.1); out.bossWait = g.stage === 3 && !g.boss1 && !g.foes.some(f => f.t === 'boss1');
-                g.foes = []; W.spawn(0.1); out.bossCome = g.boss1 && g.foes.some(f => f.t === 'boss1') && g.stage === 4;
+                const LD = W.makeLadder(); out.ladder = LD.length === D.LADDER_N && LD.length === 10 && LD[2].t === 'boss1' && LD[LD.length - 1].t === 'boss2' && new Set(LD.map(x => x.t)).size === LD.length;
+                g.foes = []; g.ladder = LD; g.stage = 2; g.stageArea = 0; g.duelRest = 0; W.spawnDuel('mantis'); W.spawn(0.1); out.bossWait = g.stage === 2 && !g.boss1 && !g.foes.some(f => f.t === 'boss1');
+                g.foes = []; W.spawn(0.1); out.bossCome = g.boss1 && g.foes.some(f => f.t === 'boss1') && g.stage === 3;
                 // 3しゅるいが こわれずに動く（わざを いくつも出す）
                 const seen = {}; out.robust = true;
                 for (const t of ['mantis', 'rhino', 'spider', 'hornet', 'scorpion', 'blademantis', 'steelbeetle', 'poisonspider', 'queenbee', 'sandking']) {
@@ -1867,7 +1931,7 @@ module.exports = async function browserTest() {
                 G3.over = true;
                 // チュートリアル 11（弾）: 消す と はね返す の 両方で できた
                 W.startTutorial(); for (let i = 0; i < 10; i++) W.tutNext(); const G2 = W.g;
-                out.tut11 = G2.tut.i === 10 && W.tutSteps()[10].title === '弾' && !W.tutSteps()[10].done(G2); G2.tut.cut++; out.tut11 = out.tut11 && !W.tutSteps()[10].done(G2); G2.tut.pOrb = (G2.tut.pOrb || 0) + 1; out.tut11 = out.tut11 && W.tutSteps()[10].done(G2);
+                out.tut11 = G2.tut.i === 10 && W.tutSteps()[10].title === '弾' && !W.tutSteps()[10].done(G2); G2.tut.pOrb = (G2.tut.pOrb || 0) + 1; out.tut11 = out.tut11 && W.tutSteps()[10].done(G2);
                 W.g.over = true;
                 // チュートリアル: 影返し
                 W.startTutorial(); for (let i = 0; i < 9; i++) W.tutNext(); const tut = document.getElementById('dp-tut'), m = W.g.foes.find(f => f.t === 'mantis');
@@ -1881,7 +1945,7 @@ module.exports = async function browserTest() {
             ok(o.one && o.mobs && o.ladder && o.bossWait && o.bossCome && o.run === true, '灯の底: 強いむしと ぬしが じゅんばんに1体ずつ・みんな ちがう・底の主で 夜明け・ざこは ときどき（5ひきまで） ' + r);
             ok(o.zoneWind && o.zoneAct && o.hit && o.miss, '灯の底: わざの赤い所（かまえで うすく → 攻撃で こく）と 当たる所が同じ ' + r);
             ok(o.perfect && o.counter && o.noCounter && o.kill, '灯の底: 回避中に よけると 見切り（ゆっくり）→ さすと 影返し（後ろへ・大きな一撃・すき）／たおすと 宝箱 ' + r);
-            ok(o.robust && o.moves && o.tier && o.weakShot && o.noShotZone && o.parryDmg && o.sheath && o.tut11 && o.tut && o.tutDone && o.howto, '灯の底: 5しゅるいの強いむしが いくつもの わざで動く・出るたびに強く・同じのが つづかない／弾は 灯 −1・パリィでもダメージ・数字だけ／さやから抜き打ち／練習に 影返し・弾は 両方できたら ' + r);
+            ok(o.robust && o.moves && o.tier && o.weakShot && o.noShotZone && o.parryDmg && o.sheath && o.tut11 && o.tut && o.tutDone && o.howto, '灯の底: 5しゅるいの強いむしが いくつもの わざで動く・出るたびに強く・同じのが つづかない／弾は 灯 −1・パリィでもダメージ・数字だけ／さやから抜き打ち／練習に 影返し・弾は はね返したら ' + r);
         }
         // 🕯 灯の底（2026-12-05 その12・2026-12-06 当たったあとの パリィは なし）: 強いむしほど ひるみが短い・待ち時間の表示・先行入力・ざこの攻撃の動き
         {
@@ -1969,15 +2033,15 @@ module.exports = async function browserTest() {
         {
             const r = await A(`(() => { try { const W = DeepWorld, out = {}, D = W.DATA; const keep = localStorage.getItem('inamu_deep'); localStorage.removeItem('inamu_deep'); W._d = null;
                 W.open(); const d = W.data(); out.diffs = D.DIFFS.length === 5 && D.DIFFS[1].hp === 1 && D.DIFFS[4].hp > D.DIFFS[3].hp && D.DIFFS[4].wind < D.DIFFS[0].wind;
-                d.diff = 0; W.start(); W.stop(); out.easy = W.g.diff === 0 && W.g.p.maxHp === 5 + D.DIFFS[0].life; W.g.over = true;
-                d.diff = 4; W.start(); W.stop(); out.hell = W.g.diff === 4 && W.g.p.maxHp === Math.max(2, 5 + D.DIFFS[4].life); W.g.over = true;
+                d.diff = 0; W.start(); W.stop(); out.easy = W.g.diff === 0 && W.g.p.maxHp === 9; W.g.over = true;
+                d.diff = 4; W.start(); W.stop(); out.hell = W.g.diff === 4 && W.g.p.maxHp === 4; W.g.over = true;
                 d.diff = 1; W.start(); const g = W.g, p = g.p; W.stop(); g.spawnT = 1e9; g.mobT = 1e9;
                 const m = W.addFoe('mantis', p.x + 300), wd = k => { g.diff = k; m.mv = { m: D.MOVES.mantis[0], i: -1 }; W.nextStep(m); while (m.st !== 'wind' && m.mv) W.nextStep(m); return m.stD; };
                 const w1 = wd(1), w4 = wd(4); out.wind = w4 > 0 && Math.abs(w4 / w1 - D.DIFFS[4].wind) < 0.02; g.diff = 1;
                 out.bossHp = W.addFoe('boss1', p.x + 500).max === D.FOES.boss1.hp && W.addFoe('mantis', p.x + 500).max === D.FOES.mantis.hp && W.addFoe('crawl', p.x + 500).max === D.FOES.crawl.hp;
                 // 🌋 範囲攻撃（2026-12-06）: 強いむしの 地ゆれ・番人の 地ならし・底の主の 光の輪。赤い所が出て、地面にいると 当たる・とぶと よけられる
                 const G0 = D.GROUND, still = () => { p.inv = 0; p.parryT = 0; p.dodgeT = 0; p.hurtT = 0; p.hp = 9; p.maxHp = 9; };
-                out.quakeAll = Object.keys(D.MOVES).filter(t => D.FOES[t] && D.FOES[t].duel).every(t => D.MOVES[t].some(q => q.name === '地ゆれ'));
+                out.quakeAll = Object.keys(D.MOVES).filter(t => D.FOES[t] && D.FOES[t].duel && !D.FOES[t].fly && t !== 'hollow').every(t => D.MOVES[t].some(q => q.name === '地ゆれ'));
                 const aoe = (e, far, air) => { g.foes = [e]; still(); p.x = e.x + far; p.y = air ? G0 - 160 : G0; let zone = 0; for (let i = 0; i < 90 && p.hp === 9; i++) { p.inv = 0; p.y = air ? G0 - 160 : G0; W.updateFoes(0.016); zone = Math.max(zone, ...W.dangerZones(e).map(z => z.k === 'circ' ? z.r * 2 : z.x2 - z.x1)); } return { hit: p.hp < 9, zone }; };
                 const qm = e => { e.cd = 99; e.mv = { m: D.MOVES[e.t].find(q => q.name === '地ゆれ'), i: -1 }; W.nextStep(e); return e; };
                 let Q = aoe(qm(W.addFoe('mantis', 900)), 150, false); out.quake = Q.hit && Q.zone >= 300;
