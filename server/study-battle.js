@@ -1,5 +1,5 @@
 // =====================================================================
-// ⚔ 勉強の対戦（2026-12-07）: 1対1・1分。部屋（server/lobby.js）から始まる。決まりは client/study-core.js の BATTLE（CPU との対戦と同じ）
+// ⚔ 勉強の対戦（2026-12-07）: 1対1・制限時間は部屋を作る人が選ぶ。部屋（server/lobby.js）から始まる。決まりは client/study-core.js の BATTLE（CPU との対戦と同じ）
 //   2人に同じ問題を同じ順番で出し、それぞれ自分の速さで解く。答え合わせ・体力・時間はサーバーが持つ
 //   ブラウザ → サーバー
 //     sb_ans { i, ins }   i 問目（0 から）の答え。わからないときは ins: null
@@ -24,19 +24,20 @@ const all = (room, o) => room.players.forEach(p => send(p, o));
 
 function validate(st) {
     const s = SETS.find(x => x.id === st.set);
-    return s ? { settings: { set: s.id }, max: 2, min: 2, desc: `勉強の対戦 1対1・1分・${s.name}` } : null;
+    const sec = B.SECS.includes(Number(st.sec)) ? Number(st.sec) : B.SEC;
+    return s ? { settings: { set: s.id, sec }, max: 2, min: 2, desc: `勉強の対戦 1対1・${sec / 60}分・${s.name}` } : null;
 }
 function start(people, settings) {
     people.forEach(leave);
-    const id = 'sb' + crypto.randomBytes(4).toString('hex'), room = { id, players: people.slice(0, 2), names: people.slice(0, 2).map(p => p.playerName || 'プレイヤー'), set: SETS.find(x => x.id === settings.set), over: true };
+    const id = 'sb' + crypto.randomBytes(4).toString('hex'), room = { id, players: people.slice(0, 2), names: people.slice(0, 2).map(p => p.playerName || 'プレイヤー'), set: SETS.find(x => x.id === settings.set), sec: settings.sec || B.SEC, over: true };
     rooms.set(id, room); room.players.forEach((p, i) => { p.sbRoom = id; p.sbSeat = i; }); begin(room);
 }
 function begin(room) {
     const now = Date.now();
     Object.assign(room, { deck: C.deck(room.set.qs), hp: [B.HP, B.HP], i: [0, 0], next: [now + B.READY, now + B.READY], over: false, again: [false, false] });
     const deck = room.deck.map(q => ({ q: q.q, n: q.ans.length, ord: q.ord, opt: q.opt }));
-    room.players.forEach((p, seat) => send(p, { type: 'sb_start', seat, names: room.names, set: room.set.id, deck, ready: B.READY, sec: B.SEC }));
-    clearTimeout(room.timer); room.timer = setTimeout(() => end(room, C.winner(room.hp), 'time'), B.READY + B.SEC * 1000); room.timer.unref();
+    room.players.forEach((p, seat) => send(p, { type: 'sb_start', seat, names: room.names, set: room.set.id, deck, ready: B.READY, sec: room.sec }));
+    clearTimeout(room.timer); room.timer = setTimeout(() => end(room, C.winner(room.hp), 'time'), B.READY + room.sec * 1000); room.timer.unref();
 }
 function end(room, win, why) {
     if (room.over) return; room.over = true; clearTimeout(room.timer);

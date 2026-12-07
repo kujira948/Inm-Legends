@@ -188,7 +188,8 @@
             snd('start'); this.page('quiz'); this.el.title.textContent = `${s.icon} ${s.name}${review ? '・苦手だけ' : ''}`; this.next();
         },
         next() {
-            const R = this.run; if (!R || !R.done) return; if (++R.i >= R.deck.length) { this.finish(); return; }
+            const R = this.run; if (!R || !R.done) return; if (R.vs && R.i + 1 >= R.deck.length) R.deck.push(...R.deck.slice(0, R.vs.size)); // ⚔ 長い対戦で解ききったら最初から
+            if (++R.i >= R.deck.length) { this.finish(); return; }
             const q = R.deck[R.i], E = this.el, old = R.vs && !q.opt && E.inp.className === 'st-ins' ? [...E.inp.querySelectorAll('input')] : []; R.done = false;
             if (!R.vs) E.count.textContent = `${R.i + 1} / ${R.deck.length}`; E.fill.style.width = `${R.i / R.deck.length * 100}%`;
             E.q.textContent = q.q; if (old.length !== q.ans.length) { old.length = 0; E.inp.innerHTML = ''; } else E.inp.querySelectorAll('small').forEach(x => x.remove()); // ⚔ 対戦は同じ入力らんを使う（スマホのキーボードが閉じない）

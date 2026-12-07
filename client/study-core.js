@@ -41,9 +41,9 @@
     const altText = q => q.ans.filter(g => g.length > 1).map(g => g.slice(1).join('・')).join('、');
     // ---------------- ⚔ 対戦の決まり（サーバー server/study-battle.js と、CPU との対戦 study-battle.js で同じ） ----------------
     //   正解すると自分の体力が HEAL 回復して、相手に HIT の攻撃。CRIT の確率でクリティカル（×MUL）。答えがいくつもある問題は必ずクリティカル
-    //   SEC 秒たったら体力の低いほうが負け。READY 始まるまで・OK_MS NG_MS 次の問題までのミリ秒
-    const BATTLE = { HP: 10, SEC: 60, HEAL: 1, HIT: 2, CRIT: 0.2, MUL: 2, READY: 3000, OK_MS: 500, NG_MS: 1800, DECK: 130 };
-    // 1分では解ききれない数。問題が足りないときは、ひとまわりしてから混ぜ直して続ける
+    //   制限時間（SECS から選ぶ・はじめは SEC 秒）がきたら体力の低いほうが負け。READY 始まるまで・OK_MS NG_MS 次の問題までのミリ秒
+    const BATTLE = { HP: 10, SEC: 60, SECS: [60, 120, 180, 300, 600], HEAL: 1, HIT: 2, CRIT: 0.2, MUL: 2, READY: 3000, OK_MS: 500, NG_MS: 1800, DECK: 130 };
+    // 問題が足りないときは、ひとまわりしてから混ぜ直して続ける。長い対戦で DECK 問を解ききったら、同じ順番で最初から
     function deck(qs) { const o = []; while (qs.length && o.length < BATTLE.DECK) { const a = qs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } o.push(...a); } return o.slice(0, BATTLE.DECK); }
     // seat の人が q に正解した。hp = [席0, 席1] を変えて、起きたことを返す
     function strike(hp, seat, q) { const crit = q.ans.length > 1 || Math.random() < BATTLE.CRIT, dmg = BATTLE.HIT * (crit ? BATTLE.MUL : 1), heal = Math.min(BATTLE.HEAL, BATTLE.HP - hp[seat]); hp[seat] += heal; hp[1 - seat] = Math.max(0, hp[1 - seat] - dmg); return { dmg, heal, crit }; }
