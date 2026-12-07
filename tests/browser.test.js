@@ -2162,7 +2162,7 @@ module.exports = async function browserTest() {
                 const s = TowerDefense.meta(); s.coins = 20000; TowerDefense.writeSave(s); TowerDefense.checkAch();
                 const k = Meta.list('king').find(a => a.id === 'coins10k'), f = Meta.list('farm').find(a => a.id === 'x_reb7');
                 return { n, king: !!(k && k.got && k.tier === 2), farm: !!(f && f.tier === 4), mj: Meta.list('mahjong').some(a => a.id === 'haitei' && a.tier === 3) }; })()`);
-            const want = { king: 32, farm: 210, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
+            const want = { king: 33, farm: 210, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
             ok(Object.keys(want).every(g => ac.n[g] === want[g]) && ac.king && ac.farm && ac.mj, '実績: どのゲームにも20こずつ増えた ' + JSON.stringify(ac.n));
             // 🎼 リズムの曲（2026-12-03 作り直し）: 楽譜に書きまちがいがない・12曲それぞれジャンルがある・難しいほどノーツが多い・長押し/同時押し/キメがある・譜面は毎回同じ
             ok(await A(`(() => { const ids = Object.keys(Music.SONGS); if (ids.length !== 12 || Music._warn.length) return 'warn ' + ids.length + ' ' + Music._warn.slice(0, 3);

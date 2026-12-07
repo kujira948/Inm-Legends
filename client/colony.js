@@ -1217,7 +1217,8 @@
                 const L = this.leaderOf(p);
                 const src = L && L.job && (L.job.src || (L.job.k === 'store' && L.ordSrc)); // しまいに行く間も、前の指図のまま
                 if (L && L !== p && src && !L.job.help && !L.cmd && this.rolesOf(p).some(lv => lv.some(r => (ORDER[r] || []).includes(src)))) {
-                    const oN = L.ordN, near = oN && this.room(p) > 0 && this.nearStore(p, s => this.free(s) > 0) && this.wantRes((NODE[oN[1]] || {}).res) ? this.nearestNode(p, oN[1], oN[0]) : null; // 班長が とっている所の近く（12マス）で同じものを
+                    if (!L.job.src) for (const lv of this.rolesOf(p)) for (const r of lv) { const O = ORDER[r] || []; for (const k of O) { if (k === src) break; if (k === 'need') continue; const j = this.jobOf(k, p); if (j) return j; } } // 班長がしまいに行く間: もっと先にする仕事（建てる・片づけなど）があれば、そちらへ
+                    const oN = src !== 'site' && L.ordN, near = oN && this.room(p) > 0 && this.nearStore(p, s => this.free(s) > 0) && this.wantRes((NODE[oN[1]] || {}).res) ? this.nearestNode(p, oN[1], oN[0]) : null; // 班長が とっている所の近く（12マス）で同じものを（予定地の下の木は、決まったものだけなので のぞく）
                     const j = near ? Object.assign(near, { src }) : this.jobOf(src, p);
                     if (j) { j.fol = L.id; if (L.path && L.path.length > 6 && Math.hypot(L.x - p.x, L.y - p.y) < 5) { p.mar = L.id; p.mrank = this.squads()[p.sq].indexOf(p); p.path = null; } return j; }
                 }
