@@ -1086,7 +1086,7 @@
             { const tf = st.trf; if (tf) for (let i = 0; i < tf.length; i++) if (tf[i]) tf[i] = (tf[i] * 0.6) | 0; } // 🛤 通った 数は 少しずつ わすれる
             st.meet = 7; this.say = { text: '☀ 朝の 集まり！', col: '#e8c050', t: 4 }; // 🙌 朝は 旗の まわりに 集まってから 仕事へ（2026-12-07）
             st.day++;
-            { const r = rng(st.seed + st.day * 131); if (r() < 0.35) { const a = 15 + r() * 70; st.rain = { d: st.day, a, b: Math.min(DAY - 5, a + 30 + r() * 40) }; } else st.rain = null; } // 🌧 雨の 日（日を すすめた あとに きめる。前だと きのうの 雨に なって ふらない）
+            { const r = rng((st.seed ^ Math.imul(st.day, 2654435761)) >>> 0); r(); r(); if (r() < 0.35) { const a = 15 + r() * 70; st.rain = { d: st.day, a, b: Math.min(DAY - 5, a + 30 + r() * 40) }; } else st.rain = null; } // 🌧 雨の 日（日を すすめた あとに きめる。前だと きのうの 雨に なって ふらない）
             st.mons.forEach(m => st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.6 })); st.mons = []; st.spawnQ = [];
             this.gainIq(null, 1 + st.ppl.filter(p => !p.down).length * 0.5); // 🧠 夜を こえると 少し かしこく（みんなで 1つ）
             { const g = new Map(); st.blds.forEach(b => { if (b.tq && !b.aiOk && b.done) { b.aiOk = true; g.set(b.grp, b.tq); } }); g.forEach(id => this.tplScore(id, 1)); } // 🧠 考えて 建てたのが 夜を こえた → 👍

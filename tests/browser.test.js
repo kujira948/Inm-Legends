@@ -1664,6 +1664,56 @@ module.exports = async function browserTest() {
             ok(o.list && o.start && o.spawn && o.rest && o.again && o.draw && o.pause && o.repick, '灯の底 🎯 練習場: 敵と 強さを えらぶ・たおすと 少し休んで また出る・えらびなおす ' + r);
             ok(o.area && o.team && o.boss && o.bossNoEnd && o.mobs && o.end && o.retry && o.other && o.back && o.quit, '灯の底 🎯 練習場: 底の主でも おわらない・ざこは 3びき・たおれたら もう一度 / ほかの敵・記録しない ' + r);
         }
+        // 🗡 灯の底 わざを ふやす・🔖 しるし（2026-12-07）: どの強いむしも 5つ いじょう・全部 最後まで うごく・全体攻撃は かならず よけられる・紫は パリィできない・無敵の から・しるし 10こ
+        {
+            const r = await A(`(() => { try { const W = DeepWorld, D = W.DATA, out = {}, bad = []; const keep = localStorage.getItem('inamu_deep'); W._d = null; W.open(); W.startPrac('mantis', 1); W.stop(); const DT = 1 / 60;
+                const fresh = (marks) => { const g = W.g; g.prac = { t: 'mantis', tier: 1, n: 0, wait: 1e9 }; g.foes = []; g.orbs = []; g.waves = []; g.fx = []; g.texts = []; g.over = false; g.slowT = 0; g.stop = 0; g.t = 100; g.diff = 1; g.areaI = g.stageArea = 0; g.marks = marks || []; Object.assign(g.p, { x: 1200, y: D.GROUND, vx: 0, vy: 0, hp: 99, maxHp: 99, inv: 0, dodgeT: 0, dodgeCD: 0, parryT: 0, sta: 100, face: 1, onGround: true, ward: false, wardAt: 0, rallyAt: 0, rallyT: 0, hasteT: 0, mikiri: 0, echoT: 0, lungeT: 0, hold: false, charge: 0, airJ: 1 }); W.keys = {}; W.press = {}; return g; };
+                const foe = (t, dx, tier) => { const e = W.addFoe(t, W.g.p.x + dx), F = D.FOES[t]; e.tier = tier || 1; e.cd = 99; e.face = dx > 0 ? -1 : 1; if (F.hang) e.y = D.HANG; if (F.hover) e.y = D.HOVER; return e; };
+                const go = (e, m) => { e.mv = { m, i: -1 }; W.nextStep(e); };
+                // 5つ いじょう（体力が まんたん・強さ1 でも）。ぬしは もとからの わざも ある
+                fresh(); const few = []; for (const t of Object.keys(D.MOVES)) { W.g.foes = []; const e = foe(t, 200), s = new Set(); for (const d of [60, 160, 300, 500]) D.MOVES[t].forEach(m => { if (W.canMove(e, m, d)) s.add(m.name); }); const big = D.MOVES[t].filter(m => m.big); if (s.size < (D.FOES[t].boss ? 4 : 5) || !(t === 'poisonspider' || big.length) || big.some(m => s.has(m.name))) few.push(t + s.size); e.hp = e.max * 0.5; if (!big.every(m => W.canMove(e, m, 300))) few.push(t + 'big'); }
+                out.five = few.length === 0; if (few.length) out.few = few.join();
+                // 全部の わざが 最後まで うごいて 絵も 出る
+                let orb = 0; for (const t of Object.keys(D.MOVES)) for (const m of D.MOVES[t]) { const g = fresh(), e = foe(t, 200, 3); go(e, m); let n = 0; while (e.mv && n < 900) { W.update(DT); e.cd = 99; orb = Math.max(orb, g.orbs.length); if (n % 9 === 0) W.draw(); n++; } if (n >= 900 || e.hide || e.iv > 0 || !isFinite(e.x + g.p.x + g.p.y)) bad.push(t + m.name); }
+                out.run = bad.length === 0; out.orbs = orb <= D.ORB_MAX && orb > 12; if (bad.length) out.bad = bad.slice(0, 5).join();
+                // 🟪 マップ全体: いちばん むずかしくても、正しく うごけば 当たらない
+                const hit = []; for (const t of Object.keys(D.MOVES)) for (const m of D.MOVES[t]) if (m.big) for (let q = 0; q < 3; q++) { const g = fresh(), p = g.p; g.diff = 4; g.areaI = g.stageArea = 2; p.x = 60 + Math.random() * 2280; const e = foe(t, 200, 10); go(e, m); let n = 0;
+                    while (e.mv && n < 900) { const S = m.steps[e.mv.i], N = S.st === 'wind' ? m.steps[e.mv.i + 1] : S.st === 'act' ? S : null; W.keys = {}; if (N && N.zone) { const z = N.zone(e, p);
+                        if (m.kind === 'layers') { if (z[0].y2 < D.GROUND) { if (p.y < D.GROUND - 10) W.keys.down = true; } else if (S.st === 'act' || e.stT < 0.16) { if (p.onGround) W.press.jump = performance.now(); W.keys.jump = true; } }
+                        else { const safe = x => !z.some(a => W.zoneHit(a, { x, y: p.y })); if (!safe(p.x) || !safe(p.x - 8) || !safe(p.x + 8)) { let d = 0; for (let s = 4; s < 420 && !d; s += 4) for (const k of [1, -1]) if (!d && p.x + k * s > 20 && p.x + k * s < 2380 && safe(p.x + k * s) && safe(p.x + k * (s + 8))) d = k; W.keys[d > 0 ? 'right' : 'left'] = true; } } }
+                        e.cd = 99; W.update(DT); n++; } if (p.hp < 99) hit.push(t + m.name); }
+                out.avoid = hit.length === 0; if (hit.length) out.hit = hit.join();
+                // 🟪 紫は パリィ できない・ざこにも 当たる・つかれて 何度も 出さない
+                { const g = fresh(), m = D.MOVES.rhino.find(q => q.big), e = foe('rhino', 200), mob = foe('crawl', -300); mob.hp = mob.max = 100; go(e, m); while (e.st === 'wind') { W.update(DT); e.cd = 99; } const h = g.p.hp; g.p.inv = 0; g.p.parryT = 0.2; const a = W.incoming(e, 1, null, null); out.np = a === 'hit' && g.p.hp < h && mob.hp < 100;
+                  const e2 = foe('mantis', 100); go(e2, D.MOVES.mantis[0]); while (e2.st === 'wind') W.nextStep(e2); g.p.inv = 0; g.p.parryT = 0.2; out.canPar = W.incoming(e2, 1, null, null) === 'parry'; }
+                { const g = fresh(), e = foe('rhino', 200); e.hp = e.max * 0.5; let n = 0, k = 0; for (let i = 0; i < 60; i++) { W.pickMove(e, 200); if (e.mv.m.big) n++; } out.gap = n <= 1; g.t += D.BIG_GAP + 1; for (let i = 0; i < 80; i++) { W.pickMove(e, 200); if (e.mv.m.big) k++; } out.gap = out.gap && k === 1; }
+                // 🛡 無敵: さす・溜め突きは きかない → はね返した 弾・影返しで われて すき
+                { const g = fresh(), e = foe('rhino', 60), h = e.hp; e.iv = 4; W.strike(e, 50); W.strike(e, 50, true); out.iv = e.hp === h && e.iv > 0; W.hurtFoe(e, 10, 'はね返し'); out.ivBreak = !(e.iv > 0) && e.stun >= D.IV_STUN - 0.01 && e.hp < h; e.iv = 4; e.stun = 0; W.counter(e); out.ivBreak = out.ivBreak && !(e.iv > 0); }
+                // 🔖 しるし
+                const M = {};
+                { let g = fresh(['mantis']), e = foe('rhino', 60); e.hp = e.max = 9999; g.p.mikiri = 1; W.strike(e, 10); const h = e.hp; for (let i = 0; i < 20; i++) { e.cd = 99; W.update(DT); } M.mantis = e.hp < h && h - e.hp < 9999 - h; }
+                { const g = fresh(['rhino']), e = foe('mantis', 60); g.p.parryT = 0.1; W.incoming(e, 1); g.p.inv = 0; const w = g.p.ward, h = g.p.hp; W.hurtPlayer(1); const s = g.p.hp === h; g.p.inv = 0; g.p.parryT = 0.1; W.incoming(e, 1); M.rhino = w && s && !g.p.ward; }
+                { const g = fresh(['spider']), e = foe('mantis', 60); e.face = 1; e.hp = e.max = 9999; W.strike(e, 5); const b = foe('boss1', 60); b.face = 1; W.strike(b, 5); M.spider = e.slowT > b.slowT && b.slowT > 0; }
+                { const g = fresh(['hornet']), e = foe('mantis', 60); g.p.onGround = false; g.p.airJ = 0; g.p.sta = 50; g.p.dodgeT = 0.28; g.p.mikiriShown = false; W.incoming(e, 1); M.hornet = g.p.airJ === 1 && g.p.sta > 50; }
+                { const g = fresh(['scorpion']), e = foe('shell', 60); e.hp = e.max = 9999; W.strike(e, 100); const a = 9999 - e.hp; W.strike(e, 100, true); const h = e.hp; W.strike(e, 100); M.scorpion = a < 30 && h - e.hp > 90; }
+                { const g = fresh(['blademantis']), e = foe('mantis', 60); g.p.parryMax = 0.2; g.p.parryT = 0.2; W.incoming(e, 1); const a = g.p.hasteT; g.p.hasteT = 0; g.p.inv = 0; g.p.parryT = 0.04; W.incoming(e, 1); M.blademantis = a > 1 && !(g.p.hasteT > 0); }
+                { const go2 = mk => { const g = fresh(mk); g.p.hold = true; g.p.charge = 0.4; W.keys.attack = true; W.press.dodge = performance.now(); W.update(DT); return g.p.dodgeT > 0 ? g.p.charge : -1; }; M.steelbeetle = go2(['steelbeetle']) >= 0.39 && go2([]) < 0.1; }
+                { const g = fresh(['poisonspider']), e = foe('mantis', 60); e.hp = e.max = 9999; g.p.hp = 50; W.hurtPlayer(1); for (let i = 0; i < 3; i++) W.strike(e, 5); const a = g.p.hp; g.p.inv = 0; W.hurtPlayer(1); for (let i = 0; i < 3; i++) W.strike(e, 5); M.poisonspider = a === 50 && g.p.hp === 49; }
+                { const go3 = mk => { const g = fresh(mk), p = g.p; g.orbs.push({ x: p.x + 14, y: p.y - 20, vx: -200, vy: 0, r: 7, life: 2, foe: true, dmg: 1 }); p.parryT = 0.2; p.parryMax = 0.2; W.update(DT); return g.orbs.filter(o => !o.foe && !o.dead).length; }; M.queenbee = go3(['queenbee']) === 3 && go3([]) === 1; }
+                { const go4 = mk => { const g = fresh(mk), e = foe('mantis', 60), q = foe('crawl', 160); for (let i = 0; i < 6; i++) g.orbs.push({ x: g.p.x + i * 20, y: 300, vx: 0, vy: 0, r: 7, life: 2, foe: true, dmg: 1 }); W.counter(e); return g.orbs.filter(o => o.dead).length + (q.stun > 0 ? 10 : 0); }; M.sandking = go4(['sandking']) === 16 && go4([]) === 0; }
+                out.marks = Object.keys(D.MARKS).every(k => M[k] === true) && Object.keys(D.MARKS).length === 10; if (!out.marks) out.M = M;
+                // もらう・3つまで・練習場では もらわない・ためせる・チュートリアルでは なし
+                W.finish(false, true); const d = W.data(); d.marks = []; d.eqM = []; W.start(); W.stop(); { const g = W.g; g.foes = []; ['mantis', 'rhino', 'spider', 'hornet'].forEach(t => { const e = W.addFoe(t, 1200); W.killFoe(e); }); out.gain = d.marks.length === 4 && d.eqM.length === 3 && g.marks.length === 3 && JSON.parse(localStorage.getItem('inamu_deep')).marks.length === 4; W.draw(); W.finish(false, true); }
+                document.querySelectorAll('#dp-dialog').forEach(q => { q.hidden = true; }); W.openMarks(); const card = t => document.querySelector('#dp-dialog .dp-mark[data-mark="' + t + '"]'); card('hornet').click(); out.max = d.eqM.length === 3 && !d.eqM.includes('hornet'); card('rhino').click(); card('hornet').click(); out.swap = d.eqM.join() === 'mantis,spider,hornet' && card('sandking').disabled && document.getElementById('dp-markb').textContent.includes('3 / 3'); document.getElementById('dp-dialog').hidden = true;
+                W._pm = null; W.openPrac(); out.prac = !card('sandking').disabled; W.startPrac('queenbee', 1); W.stop(); { const g = W.g, e = W.addFoe('queenbee', 1200); W.killFoe(e); out.prac = out.prac && g.marks.length === 3 && d.marks.length === 4; W.finish(false, true); }
+                W.close(); if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null; W._pm = null;
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            const o = /^\{/.test(r) ? JSON.parse(r) : {};
+            ok(o.five && o.run && o.orbs, '灯の底 🗡 わざ: 強いむし・ぬしは 5つ いじょう・全部 最後まで うごく・弾は 多すぎない ' + r);
+            ok(o.avoid && o.np && o.canPar && o.gap, '灯の底 🟪 マップ全体の 攻撃: かならず よけられる・パリィできない・ざこにも 当たる・つづけて 出さない ' + r);
+            ok(o.iv && o.ivBreak, '灯の底 🛡 無敵の からは はね返した 弾・影返しで われる ' + r);
+            ok(o.marks && o.gain && o.max && o.swap && o.prac, '灯の底 🔖 しるし: 10この 効きめ・たおすと もらう・3つまで・練習場で ためせる ' + r);
+        }
         // 🕯 灯の底（2026-12-05 その9）: さすは はなしたときに出る（溜めのとき先に出ない）・スペース / クリックで さす・二段ジャンプ・小さく速く
         {
             const r = await A(`(() => { try { const W = DeepWorld, out = {}; const keep = localStorage.getItem('inamu_deep'); W._d = null;
