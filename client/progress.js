@@ -171,6 +171,7 @@ const Progress = {
         const on = (id, f) => { const el = document.getElementById(id); if (el) el.addEventListener('click', f); };
         on('btn-achievements', () => { if (window.Meta) Meta.openAch('inamu'); else this.open('ach'); });
         on('btn-missions', () => { if (window.Meta) Meta.openDaily(); });
+        on('btn-calendar', () => { if (window.Meta) Meta.openCal(); });
         on('btn-progress-close', () => this.close());
         const modal = document.getElementById('progress-modal');
         if (modal) modal.addEventListener('click', e => { if (e.target === modal) this.close(); });

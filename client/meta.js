@@ -13,8 +13,11 @@
 (function () {
     'use strict';
     const K = { stars: 'inamu_stars', gs: 'inamu_gstats', daily: 'inamu_daily', weekly: 'inamu_weekly', play: 'inamu_playtime', login: 'inamu_daily_bonus', reward: 'inamu_daily_reward' };
-    // 🎁 デイリーボーナス（2026-12-01）: 1日1回、はじめて開いたとき。続けて来るほど多い（7日でひとまわり。1日あくと1日目から）
-    const LOGIN_BONUS = [30, 40, 50, 60, 80, 100, 250];
+    // 🗓 ログインカレンダー（2026-12-08・前は7日でひとまわりのデイリーボーナス）: 1日1回、はじめて開いたとき、その日のマスの🌟をもらう。休んだ日のマスはもらえないだけで、最初には戻らない
+    //   ふつう50・土日100・10日と20日200・月の最後の日300。その月に来た日数（CAL_N）でも もらえる
+    const CAL_N = [[5, 100], [10, 200], [15, 300], [20, 400], [25, 500]];
+    const calDays = ym => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate(), calWd = (ym, d) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1, d)).getUTCDay();
+    const calPrize = (ym, d) => d === calDays(ym) ? 300 : d === 10 || d === 20 ? 200 : calWd(ym, d) % 6 === 0 ? 100 : 50;
     // 🎮 あそびのごほうび（2026-12-01）: ゲームを1回遊び終わるたびに 🌟（勝ち・クリアは多め）。1日 150 まで
     const PLAY_REWARD = { play: 3, win: 6 }, PLAY_REWARD_MAX = 150;
     const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
@@ -820,31 +823,47 @@
             box.appendChild(list);
             return box;
         },
-        // ---------------- 🎁 デイリーボーナス・🎮 あそびのごほうび ----------------
-        loginState() { return Object.assign({ last: '', streak: 0, total: 0 }, load(K.login, {})); },
+        // ---------------- 🗓 ログインカレンダー・🎮 あそびのごほうび ----------------
+        // { last: 最後にもらった日, total, ym: 今の月, days: [来た日], got: [もらった日数のごほうび] }
+        loginState() {
+            const s = Object.assign({ last: '', total: 0, ym: '', days: [], got: [] }, load(K.login, {})), ym = today().slice(0, 7);
+            if (s.ym !== ym) {
+                const old = !s.ym && s.last.slice(0, 7) === ym ? +s.last.slice(8) : 0, n = Math.min(old, s.streak || 0); // 前の形（続けて来た日数だけ）→ 今月の分を印にする
+                s.ym = ym; s.days = Array.from({ length: n }, (q, i) => old - n + 1 + i); s.got = [];
+            }
+            if (!Array.isArray(s.days)) s.days = []; if (!Array.isArray(s.got)) s.got = []; delete s.streak; return s;
+        },
+        calPrize, CAL_N,
         // 今日まだもらっていなければ、もらう（画面を出す）。もらったら true
         loginBonus(silent) {
-            const s = this.loginState(), d = today();
+            const s = this.loginState(), d = today(), day = +d.slice(8);
             if (s.last === d) return false;
-            const y = jstDate(); y.setUTCDate(y.getUTCDate() - 1);
-            const streak = s.last === y.toISOString().slice(0, 10) ? s.streak + 1 : 1;
-            const n = LOGIN_BONUS[(streak - 1) % LOGIN_BONUS.length];
-            save(K.login, { last: d, streak, total: (s.total || 0) + n });
-            const w = this.wallet(); w.stars += n; w.earned += n; save(K.stars, w); this.changed();
-            if (!silent) this.showLogin(streak, n);
+            const n = calPrize(s.ym, day); s.last = d; if (!s.days.includes(day)) s.days.push(day);
+            const ms = CAL_N.filter(([k]) => s.days.length >= k && !s.got.includes(k)), all = n + ms.reduce((q, c) => q + c[1], 0); ms.forEach(c => s.got.push(c[0]));
+            s.total += all; save(K.login, s);
+            const w = this.wallet(); w.stars += all; w.earned += all; save(K.stars, w); this.changed();
+            if (!silent) this.showLogin(n, ms);
             return true;
         },
-        showLogin(streak, n) {
-            const box = mk('div', 'login-box');
-            box.appendChild(mk('div', 'login-head', `${streak}日目 🌟+${n}`));
-            const row = mk('div', 'login-days');
-            const cyc = (streak - 1) % LOGIN_BONUS.length;
-            LOGIN_BONUS.forEach((v, i) => { const c = mk('div', 'login-day' + (i < cyc ? ' got' : i === cyc ? ' now' : '')); c.append(mk('b', '', `${i + 1}日目`), mk('span', '', `🌟${v}`)); row.appendChild(c); });
-            box.appendChild(row);
-            box.appendChild(mk('div', 'daily-note', '毎日来ると、もらえるスターが増えます（7日目は 🌟250）。1日あくと1日目から。遊び終わるたびにも 🌟（1日 150 まで）'));
-            try { const m = window.Hub && Hub.popup('🎁 デイリーボーナス', '', box); if (m) m.dataset.kind = 'login'; } catch (e) {}
-            try { if (window.SoundManager) SoundManager.sfx('ui', 'achieve', { gap: 0, important: true }); } catch (e) {}
+        // n: 今日もらった🌟（ボタンから開いたときはなし）・ms: いっしょにもらった日数のごほうび
+        showLogin(n, ms) {
+            const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+            const s = this.loginState(), ym = s.ym, now = +today().slice(8), last = calDays(ym), box = mk('div', 'login-box'), cal = mk('div', 'cal-grid');
+            if (n) { const h = mk('div', 'login-head', `🌟+${n}`); box.appendChild(h); (ms || []).forEach(([k, v]) => box.appendChild(mk('div', 'login-ms', `今月${k}日来た！ 🌟+${v}`))); }
+            box.appendChild(mk('div', 'cal-top', `${+ym.slice(5)}月　来た日 ${s.days.length}日`));
+            ['日', '月', '火', '水', '木', '金', '土'].forEach((q, i) => cal.appendChild(mk('b', 'cal-w w' + i, q)));
+            for (let i = 0; i < calWd(ym, 1); i++) cal.appendChild(mk('span', 'cal-no'));
+            for (let d = 1; d <= last; d++) {
+                const got = s.days.includes(d), v = calPrize(ym, d), c = mk('div', 'cal-d w' + calWd(ym, d) + (got ? ' got' : d < now ? ' miss' : '') + (d === now ? ' now' : '') + (v >= 200 ? ' big' : '') + (got && d === now && n ? ' new' : ''));
+                c.dataset.d = d; c.append(mk('b', '', String(d)), mk('span', '', `🌟${v}`)); if (got) c.appendChild(mk('i', 'cal-st', '済')); cal.appendChild(c);
+            }
+            box.appendChild(cal);
+            const row = mk('div', 'cal-ms'); CAL_N.forEach(([k, v]) => { const c = mk('div', 'cal-m' + (s.got.includes(k) ? ' got' : '')); c.append(mk('b', '', `${k}日`), mk('span', '', `🌟${v}`)); row.appendChild(c); });
+            box.append(mk('div', 'cal-mt', '今月来た日数のごほうび'), row);
+            try { const m = window.Hub && Hub.popup('🗓 ログインカレンダー', '', box); if (m) m.dataset.kind = 'login'; } catch (e) {}
+            if (n) try { if (window.SoundManager) SoundManager.sfx('ui', 'achieve', { gap: 0, important: true }); } catch (e) {}
         },
+        openCal() { if (!(window.Account && Account.info()) || !this.loginBonus()) this.showLogin(0); },
         playReward(game, data) {
             const d = today(), r = Object.assign({ day: '', got: 0 }, load(K.reward, {}));
             if (r.day !== d) { r.day = d; r.got = 0; }

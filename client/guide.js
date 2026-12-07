@@ -37,7 +37,7 @@
                 { text: '💬 チャット: 右下のボタン。押してみよう！', target: '#dm-fab', check: () => window.DM && DM.isOpen() },
                 { text: '全体チャット・部屋のチャット（部屋にいるとき）・ひとりと話すチャットを、ここから選ぶ。とじるときは ✕。', target: '#dm-box', check: () => !(window.DM && DM.isOpen()) },
                 { text: '📮 意見箱: 「こうしてほしい」「バグを見つけた」は、ここから送ると、管理する人に直接とどく。', target: '#top-right .tr-fb', next: true },
-                { text: '🎁 毎日のログインボーナスと、遊ぶたびのあそびのごほうびでもスターがたまる。毎日来てね！', next: true },
+                { text: '🗓 毎日来るとログインカレンダーのスター、遊ぶたびのあそびのごほうびでもスターがたまる。毎日来てね！', next: true },
                 { text: 'これでおしまい！ このガイドは、左の「📖 ガイド」でいつでも見られる。さっそく遊んでみよう！', target: '.hb-guide', next: true }
             ];
             Coach.run('guide', 'ガイド', steps, () => { closePopup(); }, '📖');

@@ -280,6 +280,7 @@
             dl.textContent = `📅 ミッション ${dc.done}/${dc.n}`; dl.classList.toggle('has', dc.claimable > 0);
             dl.onclick = () => window.Meta && Meta.openDaily();
             const tools = document.createElement('div'); tools.className = 'hub-tools'; tools.appendChild(dl);
+            const cal = document.createElement('button'); cal.className = 'btn-sub hub-how hub-cal'; cal.textContent = '🗓 カレンダー'; cal.onclick = () => window.Meta && Meta.openCal(); tools.appendChild(cal);
             if (window.Skins && Skins.CAT[this.current]) { const sk = document.createElement('button'); sk.className = 'btn-sub hub-how hub-skin'; sk.textContent = '🎨 スキン'; sk.onclick = () => Skins.open(this.current); tools.appendChild(sk); }
             const how = document.createElement('button'); how.className = 'btn-sub hub-how'; how.textContent = 'ℹ ' + (G.howName || '遊び方');
             how.onclick = () => Hub.popup(`📖 ${G.name}の${G.howName || '遊び方'}`, G.howto || '');

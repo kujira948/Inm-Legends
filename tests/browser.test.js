@@ -1150,12 +1150,14 @@ module.exports = async function browserTest() {
                 C.cam = { x: c.x + 0.5, y: c.y + 0.5, z: 3 }; C.draw(); out.draw = true;
                 // 📜 朝の 報告
                 C.REPORT = true; st.t = D.DAY + D.NIGHT - 0.05; st.spawnQ = []; st.mons = []; C.step(0.2);
-                const body = C.el.dbody; out.report = !C.el.dialog.hidden && body.classList.contains('cl-rep') && body.querySelectorAll('.cl-rp-card').length === 2 && body.querySelectorAll('.cl-rp-cell').length >= 2 && body.querySelectorAll('.cl-rp-stars button').length === 3 && /指図/.test(body.textContent) && !!st.lastRep;
+                const body = C.el.dbody; out.report = !C.el.dialog.hidden && body.classList.contains('cl-rep') && body.querySelectorAll('.cl-rp-card').length === 2 && body.querySelectorAll('.cl-rp-cell').length >= 2 && body.querySelectorAll('.cl-rp-it').length === 6 && body.querySelectorAll('.cl-rp-stars button').length === 30 && /指図/.test(body.textContent) && !!st.lastRep;
                 out.stop = !C.el.dialog.hidden; // 出ている あいだは 時間が 止まる（loop は dialog が 出ていると update しない）
-                const tr0 = Object.assign({}, C.cmdr().tr); body.querySelectorAll('.cl-rp-stars button')[2].click();
-                out.rate = st.lastRep.star === 3 && JSON.stringify(C.cmdr().tr) !== JSON.stringify(tr0) && C.cmdr().stars.slice(-1)[0] === 3 && !!body.querySelector('.cl-rp-stars button.on');
-                const cap0 = (C.cmdr().tr.gc = 0, C.stockCap()); C.cmdr().tr.gc = 2; out.trait = C.stockCap() > cap0; C.cmdr().tr.gc = 0;
+                // ★1〜5: 決定するまで変えられる・★1は力を入れる（+2）・★4は腕が上がる
+                const pr = (k, v) => body.querySelector('.cl-rp-it[data-rate="' + k + '"] [data-star="' + v + '"]').click(), fo = C.cmdr().f; for (const k in fo) fo[k] = 0; L.sk = { build: 5 }; const b0 = L.sk.build, cap0 = C.stockCap();
+                pr('gather', 5); pr('gather', 1); pr('build', 4); pr('guard', 3); out.wait = !st.lastRep.stars && !fo.gather && body.querySelectorAll('[data-rate="gather"] .on').length === 1 && /決定/.test(body.querySelector('.cl-rp-go').textContent);
                 body.querySelector('.cl-rp-go').click(); out.go = C.el.dialog.hidden;
+                out.rate = st.lastRep.stars.gather === 1 && st.lastRep.stars.build === 4 && st.lastRep.stars.craft === undefined && C.foc('gather') === 2 && !C.foc('build') && !C.foc('guard') && L.sk.build > b0 && C.cmdr().hist.length === 1 && C.stockCap() > cap0;
+                { const all = {}; D.RATE.forEach(q => { all[q[0]] = 1; }); for (let i = 0; i < 4; i++) C.rate(st.lastRep, all); out.max = D.RATE.reduce((n, q) => n + C.foc(q[0]), 0) === D.FOC_MAX && D.RATE.every(q => C.foc(q[0]) <= 3); st.cmdr = { tr: { gc: 2, gw: 1, sk: -1 }, stars: [3] }; out.old = C.foc('gather') === 2 && C.foc('guard') === 1 && C.foc('sell') === 0 && !C.cmdr().tr; }
                 C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '📣 いなむ～: 5人ずつの 班・班長と 同じ 仕事・後ろに ならんで 歩く・司令官の 吹き出しと 線・記録・📜 朝の 報告（班の カード・時間の 表・⭐で くせが 変わる・つづける） ' + r);
@@ -1258,7 +1260,7 @@ module.exports = async function browserTest() {
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '👋 いなむ～: ちがう 班の 人と すれちがうと 手を ふる・夜は たき火を かこんで すわる・雨の 日は 走る ' + r);
         }
-        // 📣 いなむ～: 端からでも帰れる・手があいた班も見回りか整列・60人まで（2026-12-07）
+        // 📣 いなむ～: 端からでも帰れる・手があいた班も見回りか整列・30人まで（2026-12-07・12-08に60人から）
         {
             const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, N = Colony.DATA.N; C.REPORT = false; st.mons = []; st.coin = 0;
                 { const a = C.regs().a, m = C.mainReg(), g = (x, y) => Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) <= 2 && C.walk(x, y); let bad = 0, n = 0; for (let i = 0; i < N * N; i += 53) { if (a[i] !== m) continue; n++; if (!C.path(i % N + 0.5, Math.floor(i / N) + 0.5, g, c.x, c.y)) bad++; } out.edge = n > 40 && bad === 0; out.n = [n, bad];
@@ -1267,23 +1269,69 @@ module.exports = async function browserTest() {
                 while (st.ppl.length < 20) C.addPerson(c.x + 0.5, c.y + 2.5);
                 { const oj = C.jobOf0, os = C.autoSell; C.jobOf0 = () => null; st.t = 20; st.meet = 0; let tour = 0, line = 0, none = 0, n = 0, near = 0, tn = 0; for (let s = 0; s < 900; s++) { st.mons = []; st.t = Math.min(st.t, 120); C.update(1 / 20); if (s > 300 && s % 20 === 0) st.ppl.forEach(p => { n++; const k = C.jobCat(p.job); if (k === 'tour') { tour++; const L = C.leaderOf(p); if (L !== p) { tn++; if (Math.hypot(L.x - p.x, L.y - p.y) < 9) near++; } } else if (k === 'line') line++; else none++; }); }
                   C.jobOf0 = oj; out.drill = [tour, line, none, n, near, tn]; out.drillOk = tour > n * 0.2 && line > n * 0.2 && none < n * 0.12 && near > tn * 0.8; st.t = 20; st.ppl.forEach(p => { p.think = 0; }); C.step(6); out.back = st.ppl.filter(p => p.job && p.job.k !== 'drill').length > 10; }
-                while (st.ppl.length < 59) C.addPerson(c.x + 0.5, c.y + 2.5); st.coin = 1e9; out.hire60 = C.hire() === true && st.ppl.length === 60; const c0 = st.coin; out.max = C.hire() === false && C.doHire(3) === 0 && C.autoHire() === null && st.ppl.length === 60 && st.coin === c0;
-                C.tab = 'ppl'; C._pk = ''; C.renderAll(); const hb = document.querySelector('[data-hire]'); out.btn = !!hb && hb.disabled && /60人まで/.test(hb.textContent);
+                while (st.ppl.length < 29) C.addPerson(c.x + 0.5, c.y + 2.5); st.coin = 1e9; out.hire30 = C.hire() === true && st.ppl.length === 30; const c0 = st.coin; out.max = C.hire() === false && C.doHire(3) === 0 && C.autoHire() === null && st.ppl.length === 30 && st.coin === c0;
+                C.tab = 'ppl'; C._pk = ''; C.renderAll(); const hb = document.querySelector('[data-hire]'); out.btn = !!hb && hb.disabled && /30人まで/.test(hb.textContent);
                 C.REPORT = true; C.el.dialog.hidden = true; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep); return JSON.stringify(out); } catch (e) { return e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false|null/.test(r), '📣 いなむ～: 端からでも帰って休める・手があいた班は見回りか整列・雇えるのは60人まで ' + r);
+            ok(/^\{/.test(r) && !/false|null/.test(r), '📣 いなむ～: 端からでも帰って休める・手があいた班は見回りか整列・雇えるのは30人まで ' + r);
         }
-        // 🏘 いなむ～: 人が 20・40・60人に なると 名前と 旗が 変わる（2026-12-07）
+        // 🍲 いなむ～: 腕前・畑・鶏小屋・釣り場・台所・夕ごはん・行商人・お祭り（2026-12-08）
+        {
+            const r = await A(`(() => { try {
+                const C = Colony, keep = localStorage.getItem('inamu_colony'), out = {}; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; C.REPORT = false; const st = C.st, c = C.core(), D = C.DATA; Object.assign(st.research.done, { farm: 1, fish: 1, cook: 1, fest: 1, saw: 1, loom: 1 });
+                const N = D.N, free = (x, y, w, h) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = (y + j) * N + x + i; if (!C.walk(x + i, y + j) || C.occ[q] || st.obj[q]) return false; } return true; };
+                const put = (t, o) => { const w = D.B[t].w || 1, h = D.B[t].h || 1; for (let r = 3; r < 60; r++) for (let a = 0; a < 40; a++) { const x = Math.round(c.x + Math.cos(a / 40 * 6.283 + (o || 0)) * r), y = Math.round(c.y + Math.sin(a / 40 * 6.283 + (o || 0)) * r); if (!free(x, y, w, h) || C.canPlace(t, x, y)) continue; C.place(t, x, y); const b = st.blds[st.blds.length - 1]; b.done = true; b.hp = b.maxHp; b.got = {}; C.rebuildOcc(); return b; } return null; };
+                st.mons = []; st.spawnQ = []; st.t = 10; const p = st.ppl[0], q = st.ppl[1], g = C.gift(p);
+                // 💪 腕前: 仕事をすると上がる・得意は2倍・仕事が早くなる
+                p.sk = {}; const o = D.SK.map(s => s[0]).find(k => k !== g), m0 = C.workMul(p, o); C.addSk(p, o, 12); C.addSk(p, g, 6); out.sk = C.skLv(p, o) === 1 && C.skLv(p, g) === 1 && C.workMul(p, o) > m0; C.addSk(p, o, 1e6); out.skMax = C.skLv(p, o) === 5 && /名人/.test(C.title(p));
+                // 🥕 畑: 育つ → とる・🐔 鶏小屋: 朝に卵
+                const F = put('field'), H = put('coop', 1), K = put('kitchen', 2); F.grow = 0; C.lifeTick(D.DAY * 0.3); out.grow = F.grow > 0.3 && F.grow < 1; F.grow = 1; const j = C.jobOf('farm', p); out.farm = !!j && j.b === F.id; C.morningLife(); out.egg = H.out.egg === 3;
+                // 🎣 釣り場は水のとなりだけ
+                { let dry = null, wet = null; for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) { if (C.occ[y * N + x]) continue; const w = C.canPlace('dock', x, y); if (w === '' && !wet) wet = [x, y]; if (/水/.test(w) && !dry) dry = [x, y]; } out.dock = !!dry && !!wet && C.place('dock', wet[0], wet[1]) === '' && st.blds[st.blds.length - 1].wd.length === 2; }
+                // 🍲 台所は自分でごはんを作る・夕方に食べると次の日まで元気
+                c.inv.veg = 10; C.autoCook(); out.cook = K.q.length > 0 || !!K.batch; c.inv.meal = 5; p.fed = q.fed = 0; const w0 = C.workMul(p); C.eat(); out.eat = p.fed === st.day + 1 && c.inv.meal === 3 && (st.day++, C.workMul(p) > w0); st.day--;
+                // 🛒 行商人: 買う・売る・足りないと断る
+                const T = st.trader = C.newTrader(); out.deals = T.deals.length === 4; T.deals = [{ k: 'buy', item: 'iron', n: 2, coin: 50, left: 1 }, { k: 'sell', item: 'wood', n: 3, coin: 30, left: 1 }]; st.coin = 10; out.poor = !C.trade(0) && st.coin === 10; st.coin = 60; c.inv.wood = 5; out.trade = !!C.trade(0) && st.coin === 10 && c.inv.iron === 2 && !C.trade(0) && !!C.trade(1) && st.coin === 40 && c.inv.wood === 2; out.tdlg = C.openTrader() && document.querySelectorAll('[data-deal]').length === 2; C.el.dialog.hidden = true; st.trader = null;
+                // 🎪 お祭り: ごちそうを1つ使う・3日に1回・終わると次の日まで元気
+                put('stage', 3); out.noFeast = !C.festStart(); c.inv.feast = 2; out.fest = !!C.festStart() && c.inv.feast === 1 && !!st.fest && !C.festOk(); for (let i = 0; i < 240 && st.fest; i++) C.festStep(0.1); out.festEnd = !st.fest && p.joy === st.day + 1; st.day += 3; out.fest3 = C.festOk(); C.draw();
+                C.REPORT = true; C.el.dialog.hidden = true; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false|null/.test(r), '🍲 いなむ～: 腕前・畑・卵・釣り場・台所・夕ごはん・行商人・お祭り ' + r);
+        }
+        // 👑 いなむ～: 都づくり（30人で開く・6つの強化・記念の建物とにぎわい・ごほうび）（2026-12-08）
+        {
+            const r = await A(`(() => { try {
+                const C = Colony, keep = localStorage.getItem('inamu_colony'), out = {}; localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; C.REPORT = false; const st = C.st, c = C.core(), D = C.DATA; Object.assign(st.research.done, { farm: 1, fish: 1, cook: 1, fest: 1, saw: 1, loom: 1 });
+                const N = D.N, free = (x, y, w, h) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = (y + j) * N + x + i; if (!C.walk(x + i, y + j) || C.occ[q] || st.obj[q]) return false; } return true; };
+                const put = (t, o) => { const w = D.B[t].w || 1, h = D.B[t].h || 1; for (let r = 3; r < 60; r++) for (let a = 0; a < 40; a++) { const x = Math.round(c.x + Math.cos(a / 40 * 6.283 + (o || 0)) * r), y = Math.round(c.y + Math.sin(a / 40 * 6.283 + (o || 0)) * r); if (!free(x, y, w, h) || C.canPlace(t, x, y)) continue; C.place(t, x, y); const b = st.blds[st.blds.length - 1]; b.done = true; b.hp = b.maxHp; b.got = {}; C.rebuildOcc(); return b; } return null; };
+                st.mons = []; st.spawnQ = []; st.t = 10; st.coin = 1e6; const p = st.ppl[0];
+                out.lock = !C.cityOpen() && C.cityUp('work') === false && C.openCity() === false && !C.treat() && /30人/.test(C.place('flower', c.x + 2, c.y + 2)) && st.coin === 1e6;
+                while (st.ppl.length < 30) C.addPerson(c.x + 0.5, c.y + 1.5); C.checkTown(); C.el.dialog.hidden = true; out.open = C.cityOpen();
+                // 強化: 払う・効く・高くなる・10段まで
+                const v = () => [C.workMul(p), C.speedOf(p), C.maxHp(p), C.city('atk'), 2 - C.city('wall'), C.capB(c)], v0 = v(); st.coin = 1000; out.pay = C.cityUp('work') && st.coin === 700 && C.cityCost('work') === 390; st.coin = 1e6; D.CITY.slice(1).forEach(q => C.cityUp(q[0])); const v1 = v(); out.work = v1.every((x, i) => x > v0[i]); out.cap = C.totalCap()[1] === C.capB(c) && C.capB(c) === 108;
+                for (let i = 0; i < 9; i++) C.cityUp('work'); const k0 = st.coin; out.max = C.cityLv('work') === 10 && C.cityUp('work') === false && st.coin === k0; st.coin = 0; out.poor = C.cityUp('hp') === false && C.cityLv('hp') === 1;
+                // 画面
+                st.coin = 1000; C.tab = 'ppl'; C._pk = ''; C.renderAll(); document.querySelector('[data-citybtn]').click(); out.dlg = !C.el.dialog.hidden && document.querySelectorAll('[data-city]').length === 6 && document.querySelector('[data-city="work"]').disabled; document.querySelector('[data-city="walk"]').click(); out.click = C.cityLv('walk') === 2 && st.coin === 610;
+                document.querySelector('[data-treat]').click(); out.treat = st.coin === 10 && p.joy === st.day + 1 && document.querySelector('[data-treat]').disabled && !C.treat(); document.querySelector('[data-mon]').click(); out.mon = C.el.dialog.hidden && C.tab === 'build' && C.bcat === 'city' && ['flower', 'statue', 'fount', 'bell', 'palace'].every(t => document.querySelector('[data-b="' + t + '"]'));
+                // 記念の建物: お金で置く・やめると全部、建てたあとは半分戻る・にぎわい・こわされても建て直せる
+                st.coin = 100; out.few = /お金/.test(C.place('flower', c.x + 2, c.y + 2)); st.coin = 1e5; const A0 = put('statue'); out.coin = st.coin === 1e5 - 600; C.remove(A0); out.half = st.coin === 1e5 - 300; const s1 = put('statue'); s1.done = false; C.remove(s1); out.full = st.coin === 1e5 - 300;
+                st.t += 0.1; const w0 = C.workMul(p), P = put('palace', 2); st.t += 0.1; out.charm = C.charm() === 40 && C.workMul(p) > w0; for (let i = 0; i < 12; i++) put('flower', i * 0.5); st.t += 0.1; out.chN = C.charm() === 50;
+                C.destroy(P); st.t += 0.1; out.break = st.blds.includes(P) && !P.done && C.charm() === 10 && C.coinWhy('flower') === ''; const k1 = st.coin; C.remove(P); out.breakHalf = st.coin === k1 + 10000;
+                // 建てる人がちゃんと建てる・保存して開ける
+                const X = put('bell', 4); X.done = false; X.prog = 0; let n = 0; while (!X.done && n++ < 3000) { st.t = 60; st.mons = []; C.update(0.1); C.el.dialog.hidden = true; } out.build = X.done; C.draw(); C.save(); C.load(); out.save = C.cityLv('work') === 10 && C.st.blds.some(b => b.type === 'bell');
+                C.REPORT = true; C.el.dialog.hidden = true; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false|null/.test(r), '👑 いなむ～: 都づくり（30人で開く・6つの強化・記念の建物・にぎわい・ごほうび・返金・保存） ' + r);
+        }
+        // 🏘 いなむ～: 人が10・20・30人になると 名前と 旗が 変わる（2026-12-07）
         {
             const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA, N = D.N;
                 C.REPORT = false; st.t = 10; st.mons = []; st.spawnQ = [];
                 const nm0 = C.townName(), col0 = C.flagCol(); out.vil = /村$/.test(nm0) && !(st.tlv > 0);
-                while (st.ppl.length < 19) C.addPerson(c.x + 0.5, c.y + 1.5); out.not = C.checkTown() === false;
+                while (st.ppl.length < 9) C.addPerson(c.x + 0.5, c.y + 1.5); out.not = C.checkTown() === false;
                 C.addPerson(c.x + 0.5, c.y + 1.5); out.up = C.checkTown() === true && st.tlv === 1 && /町$/.test(C.townName()) && C.flagCol() !== col0 && !C.el.dialog.hidden && /町に なった/.test(C.el.dbody.textContent);
                 C.el.dialog.hidden = true; out.once = C.checkTown() === false; C.renderTop(); out.top = C.el.res.textContent.includes(C.townName());
-                while (st.ppl.length < 60) C.addPerson(c.x + 0.5, c.y + 1.5); C.checkTown(); out.miyako = st.tlv === 3 && /都$/.test(C.townName()); C.el.dialog.hidden = true; C.draw();
+                while (st.ppl.length < 30) C.addPerson(c.x + 0.5, c.y + 1.5); C.checkTown(); out.city = [...C.el.dbody.querySelectorAll('button')].some(b => /都づくり/.test(b.textContent)); out.miyako = st.tlv === 3 && /都$/.test(C.townName()); C.el.dialog.hidden = true; C.draw();
                 C.REPORT = true; C.el.dialog.hidden = true; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
-            ok(/^\{/.test(r) && !/false/.test(r), '🏘 いなむ～: 20人で 町・60人で 都（名前と 旗の 色と 星・大きく 知らせる・1回だけ） ' + r);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏘 いなむ～: 10人で町・30人で都（名前と 旗の 色と 星・大きく 知らせる・1回だけ） ' + r);
         }
         // 🏘 いなむ～: ほかの人の 町を 見る（一覧 → 見る 画面で 動く・自分の 町と 保存は そのまま・もどる）（2026-12-07）
         {
@@ -1526,7 +1574,7 @@ module.exports = async function browserTest() {
                 const rp = st.ppl[0]; rp.restOK = false; out.restNoAsk = C.restOk(rp) === true && !st.ask;
                                 // 👥 多く やとえる（2026-12-06）: やとう 値段の ふえ方を ひくく・人が 多いと かんたんな 絵・はなす 計算は となりの マスだけ
                 const h0 = st.hires; st.hires = 19; out.cheap = C.hireCost() < 250; st.hires = h0;
-                for (let i = 0; i < 40; i++) { st.coin = 1e9; C.hire(); } st.ppl.forEach(q => { q.x = c.x + 0.5 + (q.id % 7) * 0.3; q.y = c.y + 1.5 + (q.id % 5) * 0.3; }); C.cam.x = c.x; C.cam.y = c.y; C.draw(); out.lite = C._lite === true;
+                while (st.ppl.length < 42) C.addPerson(c.x + 0.5, c.y + 1.5); st.ppl.forEach(q => { q.x = c.x + 0.5 + (q.id % 7) * 0.3; q.y = c.y + 1.5 + (q.id % 5) * 0.3; }); C.cam.x = c.x; C.cam.y = c.y; C.draw(); out.lite = C._lite === true;
                 const A = st.ppl[0], Bq = st.ppl[1]; A.path = null; Bq.path = null; A.x = Bq.x = c.x + 3.5; A.y = Bq.y = c.y + 3.5; for (let i = 0; i < 30; i++) C.separate(0.016); out.sep = Math.hypot(A.x - Bq.x, A.y - Bq.y) > 0.2;
                 st.t = 10; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
@@ -2229,7 +2277,19 @@ module.exports = async function browserTest() {
             ok(r.score > 0, 'ランキングの点が計算される (' + r.score + ')');
             ok(await A(`(() => { localStorage.removeItem('inamu_daily_bonus'); const s0 = Meta.stars(); const a = Meta.loginBonus(true); const s1 = Meta.stars(); const b = Meta.loginBonus(true);
                 localStorage.removeItem('inamu_daily_reward'); Meta.emit('reversi', 'result', { win: true, mode: 'cpu' }); const got = JSON.parse(localStorage.getItem('inamu_daily_reward') || '{}').got;
-                return a && !b && s1 - s0 === 30 && Meta.loginState().streak === 1 && got === 6; })()`), '🎁 デイリーボーナス（1日1回・1日目は🌟30）・🎮 プレイ報酬（勝ちは🌟6・1日150まで）');
+                return a && !b && s1 - s0 === Meta.calPrize(new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7), new Date(Date.now() + 9 * 3600e3).getUTCDate()) && Meta.loginState().days.length === 1 && got === 6; })()`), '🗓 ログインカレンダー（1日1回）・🎮 プレイ報酬（勝ちは🌟6・1日150まで）');
+            // 🗓 ログインカレンダー: マスのごほうび・休んでも戻らない・来た日数のごほうび・月が変わる・前の形から（2026-12-08）
+            const cal = await A(`(() => { const now = Date.now, K = 'inamu_daily_bonus', keep = localStorage.getItem(K), out = {}; try {
+                const go = d => { Date.now = () => Date.parse(d + 'T03:00:00Z'); const s0 = Meta.stars(); return Meta.loginBonus(true) ? Meta.stars() - s0 : -1; };
+                const P = Meta.calPrize; out.prize = P('2026-12', 8) === 50 && P('2026-12', 5) === 100 && P('2026-12', 6) === 100 && P('2026-12', 10) === 200 && P('2026-12', 20) === 200 && P('2026-12', 31) === 300 && P('2027-02', 28) === 300 && P('2028-02', 28) === 50 && P('2028-02', 29) === 300;
+                localStorage.removeItem(K); out.day1 = go('2026-12-01') === 50 && go('2026-12-01') === -1; out.miss = go('2026-12-03') === 50 && Meta.loginState().days.join() === '1,3'; go('2026-12-05'); go('2026-12-08');
+                out.five = go('2026-12-10') === 300 && Meta.loginState().got.join() === '5'; out.next = go('2026-12-11') === 50;
+                document.querySelectorAll('[data-kind="login"]').forEach(e => e.remove()); Meta.openCal(); const q = s => document.querySelectorAll(s); out.view = q('.cal-d').length === 31 && q('.cal-d.got').length === 6 && q('.cal-d.miss').length === 5 && q('.cal-d.now').length === 1 && q('.cal-no').length === 2 && q('.cal-m').length === 5 && q('.cal-m.got').length === 1; const x = document.querySelector('#hub-popup .hub-popup-title button'); if (x) x.click();
+                out.month = go('2027-01-01') === 50 && Meta.loginState().days.join() === '1' && Meta.loginState().got.length === 0;
+                localStorage.setItem(K, JSON.stringify({ last: '2026-12-07', streak: 4, total: 300 })); out.old = go('2026-12-08') === 150 && Meta.loginState().days.join() === '4,5,6,7,8' && Meta.loginState().total === 450;
+                localStorage.setItem(K, JSON.stringify({ last: '2026-12-02', streak: 9, total: 1 })); Date.now = () => Date.parse('2026-12-04T03:00:00Z'); out.old2 = Meta.loginState().days.join() === '1,2';
+                } catch (e) { out.err = e.stack; } Date.now = now; if (keep === null) localStorage.removeItem(K); else localStorage.setItem(K, keep); out.btn = !!document.getElementById('btn-calendar'); return JSON.stringify(out); })()`);
+            ok(/^\{/.test(cal) && !/false|err/.test(cal), '🗓 ログインカレンダー: マスのごほうび・休んでも戻らない・来た日数・月が変わる・前の形 ' + cal);
             // 🏅 実績を20こずつ追加（全部のゲーム）・キングは記録から取れる実績がある
             const ac = await A(`(() => { const n = {}; for (const g of Meta.GAME_ORDER) n[g] = Meta.list(g).length;
                 const s = TowerDefense.meta(); s.coins = 20000; TowerDefense.writeSave(s); TowerDefense.checkAch();
