@@ -1682,8 +1682,8 @@
                         let m0 = null; for (const m of st.mons) { const d = Math.hypot(m.x - c.x, m.y - c.y); if (m.hp > 0 && (!m0 || d < m0.d)) m0 = { m, d }; }
                         if (m0 && m0.d < 24) {
                             // 考えなおしている 一瞬の 人も 数える（ぬくと 番号が ずれて 同じ マスに 2人 立つ）
-                            const Ls = st.ppl.filter(q => !q.down && (q.job ? q.job.k === 'camp' && q.job.arm : !q.cmd && !q.sleeping && q.eq.weapon && (q.fight || 'near') !== 'none')).sort((a, b) => a.id - b.id), k = Ls.indexOf(p), n = Ls.length, a = Math.atan2(m0.m.y - c.y - 0.5, m0.m.x - c.x - 0.5);
-                            const lx = Math.round(c.x + 0.5 + Math.cos(a) * 2.6 - Math.sin(a) * (k - (n - 1) / 2) - 0.5), ly = Math.round(c.y + 0.5 + Math.sin(a) * 2.6 + Math.cos(a) * (k - (n - 1) / 2) - 0.5);
+                            const Ls = st.ppl.filter(q => !q.down && (q.job ? q.job.k === 'camp' && q.job.arm : !q.cmd && !q.sleeping && q.eq.weapon && (q.fight || 'near') !== 'none')).sort((a, b) => a.id - b.id), k = Ls.indexOf(p), n = Ls.length, a = Math.round(Math.atan2(m0.m.y - c.y - 0.5, m0.m.x - c.x - 0.5) / (Math.PI / 8)) * (Math.PI / 8); // 向きは16方向にそろえる（敵が少し動くたびに四捨五入が変わって、2人が同じマスに立つのを防ぐ）
+                            const lx = Math.round(c.x + 0.5 + Math.cos(a) * 2.6 - Math.sin(a) * (k - (n - 1) / 2) - 0.499), ly = Math.round(c.y + 0.5 + Math.sin(a) * 2.6 + Math.cos(a) * (k - (n - 1) / 2) - 0.499);
                             g = (x, y) => Math.max(Math.abs(x - lx), Math.abs(y - ly)) <= (this.walk(lx, ly) && !this.occ[idx(lx, ly)] ? 0 : 1) && this.walk(x, y) && !this.occ[idx(x, y)]; face = m0.m.x; j.line = true;
                             if (n >= 2 && this._rally !== st.day) { this._rally = st.day; this.say = { text: '⚔ 横に ならべ！', col: '#ff5a6e', t: 2.5 }; }
                         }
