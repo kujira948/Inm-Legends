@@ -32,12 +32,12 @@ function validateBlock(st) {
 }
 
 // マップの順番・難しさは client/td.js の MAPS と同じ（2026-11-29: マップごとに難しさが決まったので、難しさはえらばない）
-const MAP_JP = ['草原の道', '月夜のうずまき', '川ぞいの村', '砂漠のジグザグ', '雪山の近道'];
-const MAP_LV = [1, 2, 3, 4, 5];
+const MAP_JP = ['草原の道', '月夜のうずまき', '川ぞいの村', '砂漠のジグザグ', '雪山の近道', '桜の分かれ道', '泥の沼地', '古い遺跡', '火山のふもと', '空の城'];
+const MAP_LV = [1, 2, 3, 4, 5, 2, 3, 4, 5, 5];
 function validateKing(st) {
     const mode = st.mode === 'vs' ? 'vs' : 'coop';
     const n = [2, 3, 4].includes(+st.n) ? +st.n : 2;
-    const map = Math.max(0, Math.min(4, Math.floor(+st.map) || 0));
+    const map = Math.max(0, Math.min(MAP_JP.length - 1, Math.floor(+st.map) || 0));
     return { settings: { mode, n, map }, max: n, min: 2, desc: `キング ${mode === 'vs' ? '⚔ 対戦' : '🤝 協力'} ${n}人まで・${MAP_JP[map]}（難しさ★${MAP_LV[map]}）` };
 }
 
@@ -216,4 +216,4 @@ function activity(ws) {
 }
 function isInRoom(ws) { const r = roomOf(ws); return !!(r && !r.over); }
 
-module.exports = { handle, onClose, activity, isInRoom, leave, validateReversi, validateBlock, validateKing, startReversi: (p, st) => start('reversi', p, st), startBlock: (p, st) => start('block', p, st), startKing: (p, st) => start('king', p, st), _rooms: rooms, KING_WAIT };
+module.exports = { handle, onClose, activity, isInRoom, leave, validateReversi, validateBlock, validateKing, startReversi: (p, st) => start('reversi', p, st), startBlock: (p, st) => start('block', p, st), startKing: (p, st) => start('king', p, st), _rooms: rooms, KING_WAIT, MAP_JP, MAP_LV };

@@ -25,7 +25,13 @@
         river: { g1: '#4a9a6a', g2: '#43905f', p1: '#c9b98a', p2: '#bfae7d', edge: '#8a7a52', deco: ['#7fd3ff', '#ffffff', '#b2f5ea'] },
         night: { g1: '#2f5a4a', g2: '#2a5243', p1: '#8f7f62', p2: '#857558', edge: '#5d5240', deco: ['#ffe066', '#c3a6ff', '#9be7ff'], dark: true },
         desert: { g1: '#e0c27a', g2: '#d8b86e', p1: '#b98a52', p2: '#ae7f48', edge: '#8a6235', deco: ['#6fbf73', '#f08c5a', '#fff3c4'] },
-        snow: { g1: '#e8f1f8', g2: '#dce8f2', p1: '#a9b8c8', p2: '#9eadbd', edge: '#7d8b99', deco: ['#9fd3ff', '#ffffff', '#c8e6ff'] }
+        snow: { g1: '#e8f1f8', g2: '#dce8f2', p1: '#a9b8c8', p2: '#9eadbd', edge: '#7d8b99', deco: ['#9fd3ff', '#ffffff', '#c8e6ff'] },
+        // 2026-12-07 の5つ。rock: 置けないマスの絵（drawRock）
+        sakura: { g1: '#8fae6e', g2: '#86a566', p1: '#c9b49a', p2: '#bfa98e', edge: '#94806a', deco: ['#e7b3c0', '#f2d3da', '#d796a8'], rock: 'tree' },
+        swamp: { g1: '#5d6b4a', g2: '#566444', p1: '#8d8064', p2: '#83775c', edge: '#5f563f', deco: ['#8fa05a', '#a9b07a', '#3f4a36'], rock: 'pool' },
+        ruin: { g1: '#8f8c74', g2: '#87846c', p1: '#b9b19a', p2: '#aea68f', edge: '#77705c', deco: ['#6f7a56', '#a49c84', '#5f5a4a'], rock: 'pillar' },
+        volcano: { g1: '#4c4346', g2: '#453c3f', p1: '#7d6a62', p2: '#73615a', edge: '#33292b', deco: ['#b0553a', '#6a5a5c', '#8a4a38'], rock: 'lava' },
+        sky: { g1: '#b9c6d6', g2: '#b0bdce', p1: '#d9cfb6', p2: '#cfc4aa', edge: '#95896c', deco: ['#ffffff', '#e6d7a0', '#8fa6c4'], rock: 'cloud' }
     };
     // ---------------- 🔥💧🌿✨🌑 属性 ----------------
     const ELEM = {
@@ -55,8 +61,17 @@
         { name: '月夜のうずまき', theme: 'night', lv: 2, els: ['dark', 'light'], hp: 1.25, mana: 80, lives: 15, path: [[-1, 0], [14, 0], [14, 8], [1, 8], [1, 2], [12, 2], [12, 6], [4, 6], [4, 4], [9, 4]] },
         { name: '川ぞいの村', theme: 'river', lv: 3, els: ['water', 'grass', 'fire'], hp: 1.3, mana: 80, lives: 12, path: [[-1, 4], [2, 4], [2, 1], [6, 1], [6, 7], [10, 7], [10, 1], [13, 1], [13, 5], [16, 5]] },
         { name: '砂漠のジグザグ', theme: 'desert', lv: 4, els: ['fire', 'light', 'dark'], hp: 1.85, mana: 80, lives: 12, path: [[-1, 7], [2, 7], [2, 1], [5, 1], [5, 7], [8, 7], [8, 1], [11, 1], [11, 7], [14, 7], [14, 3], [16, 3]] },
-        { name: '雪山の近道', theme: 'snow', lv: 5, els: ['water', 'light', 'fire', 'dark', 'grass'], hp: 2.6, mana: 80, lives: 10, path: [[-1, 2], [9, 2], [9, 5], [4, 5], [4, 8], [16, 8]] }
+        { name: '雪山の近道', theme: 'snow', lv: 5, els: ['water', 'light', 'fire', 'dark', 'grass'], hp: 2.6, mana: 80, lives: 10, path: [[-1, 2], [9, 2], [9, 5], [4, 5], [4, 8], [16, 8]] },
+        // 2026-12-07 仕掛けのあるステージ。番号は記録に使うので、並べ替えない（増やすときは最後に）。after: これをクリアすると開く（ないときは1つ前）
+        //   path2: もう1本の道（終わりは同じ城）・rocks: 置けないマス・pow: 力の石（上の塔の攻撃 ×1.5）・mud: 敵がおそくなる道・hot: 敵が速くなる道・gim: 仕掛けの説明
+        { name: '桜の分かれ道', theme: 'sakura', lv: 2, after: 0, els: ['grass', 'light'], hp: 1.15, mana: 90, lives: 15, gim: '敵は2つの道から来る', path: [[-1, 1], [6, 1], [6, 4], [10, 4], [10, 1], [13, 1], [13, 6], [16, 6]], path2: [[-1, 7], [6, 7], [6, 4], [10, 4], [10, 1], [13, 1], [13, 6], [16, 6]], rocks: [[2, 4], [8, 2], [8, 6], [11, 3], [15, 2]] },
+        { name: '泥の沼地', theme: 'swamp', lv: 3, after: 1, els: ['water', 'dark', 'grass'], hp: 1.35, mana: 80, lives: 12, gim: '泥の道では敵がおそくなる。水の上には置けない', path: [[-1, 6], [4, 6], [4, 2], [8, 2], [8, 6], [12, 6], [12, 1], [16, 1]], mud: [[4, 5], [4, 4], [4, 3], [8, 3], [8, 4], [8, 5], [12, 5], [12, 4], [12, 3]], rocks: [[3, 4], [5, 4], [5, 5], [7, 4], [7, 3], [9, 4], [9, 5], [11, 4], [11, 3], [13, 4]] },
+        { name: '古い遺跡', theme: 'ruin', lv: 4, after: 2, els: ['light', 'dark', 'fire'], hp: 2.3, mana: 80, lives: 12, gim: '力の石に置くと攻撃が1.5倍になる', path: [[-1, 4], [3, 4], [3, 1], [12, 1], [12, 4], [6, 4], [6, 7], [16, 7]], pow: [[5, 3], [10, 2], [8, 5], [13, 6]], rocks: [[1, 1], [1, 2], [4, 6], [2, 7], [7, 2], [7, 3], [9, 3], [11, 5], [14, 2], [14, 3], [10, 8]] },
+        { name: '火山のふもと', theme: 'volcano', lv: 5, after: 3, els: ['fire', 'dark', 'water'], hp: 2.4, mana: 90, lives: 10, gim: '赤い道では敵が速くなる。溶岩の上には置けない', path: [[-1, 1], [8, 1], [8, 4], [2, 4], [2, 7], [13, 7], [13, 3], [16, 3]], hot: [[3, 1], [4, 1], [5, 1], [6, 4], [5, 4], [4, 4], [6, 7], [7, 7], [8, 7], [9, 7], [13, 6], [13, 5], [13, 4]], rocks: [[4, 2], [5, 2], [4, 0], [5, 5], [5, 3], [7, 6], [8, 6], [8, 8], [14, 5], [12, 5]] },
+        { name: '空の城', theme: 'sky', lv: 5, after: 4, els: ['light', 'water', 'dark', 'fire', 'grass'], hp: 3.0, mana: 100, lives: 10, gim: '両側から敵が来る。力の石もある', path: [[-1, 1], [14, 1], [14, 4], [8, 4]], path2: [[16, 7], [1, 7], [1, 4], [8, 4]], pow: [[4, 2], [11, 6]], rocks: [[0, 3], [0, 4], [0, 5], [15, 3], [15, 4], [15, 5], [7, 0], [8, 0], [7, 8], [8, 8], [5, 5], [10, 3]] }
     ];
+    const POW_X = 0.5, MUD_X = 0.6, HOT_X = 1.5; // 力の石（攻撃 +50%）・泥・赤い道
+    const afterOf = i => MAPS[i].after == null ? i - 1 : MAPS[i].after;
     const LV_NAME = [null, 'やさしい', 'ふつう', 'むずかしい', 'とてもむずかしい', '鬼'];
     const LV_COL = [null, '#7bed9f', '#f6e05e', '#ff9f43', '#ff6b6b', '#ff4dc4'];
     const lvStars = lv => '★'.repeat(lv) + '☆'.repeat(5 - lv);
@@ -96,7 +111,8 @@
         { id: 'clear', name: 'キングの盾', desc: 'どこかのマップをクリア（30ウェーブ）' },
         { id: 'star3', name: '完ぺきな守り', desc: '★3でクリア' },
         { id: 'hard', name: '鉄壁の王国', desc: '難しさ★3のマップをクリア', tier: 3, test: s => clearedLv(s) >= 3 },
-        { id: 'all_maps', name: '全土平定', desc: '5つのマップを全部クリア' },
+        { id: 'all_maps', name: '全土平定', desc: '1〜5のマップを全部クリア' },
+        { id: 'all_maps10', name: '仕掛けを越えて', desc: '6〜10のマップを全部クリア', tier: 4, test: s => MAPS.every((m, i) => i < 5 || ((s.maps || {})[i] || {}).stars) },
         { id: 'weak100', name: '弱点を見ぬく', desc: '弱点をついて敵を合わせて100体たおす', tier: 2, test: s => (s.weakKills || 0) >= 100 },
         { id: 'max5', name: '最強の布陣', desc: 'Lv5の塔を5つ同時に置く' },
         { id: 'thunder10', name: '天の怒り', desc: '1回の雷で8体以上たおす' },
@@ -112,9 +128,9 @@
         { id: 'bosses50', name: '大王狩り', desc: '図形の大王を50回たおす', tier: 3, test: s => (s.bosses || 0) >= 50 },
         { id: 'best75', name: '果てしない防衛', desc: 'ウェーブ75まで守る', tier: 3, test: s => Object.values(s.maps || {}).some(r => (r.best || 0) >= 75) },
         { id: 'best100', name: '百のウェーブ', desc: 'ウェーブ100まで守る', tier: 4, test: s => Object.values(s.maps || {}).some(r => (r.best || 0) >= 100) },
-        { id: 'star3x5', name: '完ぺきな王国', desc: '5つのマップを全部★3', tier: 4, test: s => MAPS.every((m, i) => ((s.maps || {})[i] || {}).stars >= 3) },
+        { id: 'star3x5', name: '完ぺきな王国', desc: '1〜5のマップを全部★3', tier: 4, test: s => MAPS.slice(0, 5).every((m, i) => ((s.maps || {})[i] || {}).stars >= 3) },
         { id: 'star3x3', name: '三つの完ぺき', desc: '★3のマップを3つ', tier: 3, test: s => MAPS.filter((m, i) => ((s.maps || {})[i] || {}).stars >= 3).length >= 3 },
-        { id: 'oni', name: '鬼の王', desc: '難しさ★5の「雪山の近道」をクリア', tier: 4, test: s => clearedLv(s) >= 5 },
+        { id: 'oni', name: '鬼の王', desc: '難しさ★5のマップをクリア', tier: 4, test: s => clearedLv(s) >= 5 },
         { id: 'lv4', name: '砂漠の覇者', desc: '難しさ★4のマップをクリア', tier: 3, test: s => clearedLv(s) >= 4 },
         { id: 'pulls50', name: 'ガチャ好き', desc: 'ガチャを合わせて50回', tier: 2, test: s => (s.pulls || 0) >= 50 },
         { id: 'pulls300', name: 'ガチャの王', desc: 'ガチャを合わせて300回', tier: 3, test: s => (s.pulls || 0) >= 300 },
@@ -304,12 +320,27 @@
     }
     function pathCellsOf(map) {
         const cells = new Set();
-        for (let i = 0; i < map.path.length - 1; i++) {
-            const [x0, y0] = map.path[i], [x1, y1] = map.path[i + 1];
+        for (const path of [map.path].concat(map.path2 ? [map.path2] : [])) for (let i = 0; i < path.length - 1; i++) {
+            const [x0, y0] = path[i], [x1, y1] = path[i + 1];
             const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
             for (let k = 0; k <= n; k++) { const xx = x0 + Math.sign(x1 - x0) * k, yy = y0 + Math.sign(y1 - y0) * k; if (xx >= 0 && xx < GW && yy >= 0 && yy < GH) cells.add(xx + ',' + yy); }
         }
         return cells;
+    }
+    const cellSet = L => new Set((L || []).map(c => c[0] + ',' + c[1]));
+    // 置けないマスの絵（s: マスの大きさ）。場所ごとに少し形を変える
+    function drawRock(x, kind, px, py, s, seed) {
+        const r = k => { const v = Math.sin(seed * 12.99 + k * 78.23) * 43758.5; return v - Math.floor(v); }, E = (cx, cy, rx, ry, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(px + cx * s, py + cy * s, rx * s, ry * s, 0, 0, Math.PI * 2); x.fill(); };
+        if (kind === 'tree') { E(0.5, 0.86, 0.3, 0.08, 'rgba(0,0,0,0.22)'); x.fillStyle = '#6b4f41'; x.fillRect(px + s * 0.45, py + s * 0.5, s * 0.1, s * 0.36); [[0.5, 0.34, 0.3], [0.3, 0.46, 0.2], [0.7, 0.46, 0.21], [0.5, 0.5, 0.22]].forEach(([a, b, q], i) => E(a, b, q, q * 0.86, i ? '#cf97a6' : '#dba9b5')); for (let k = 0; k < 5; k++) E(0.26 + r(k) * 0.5, 0.2 + r(k + 9) * 0.36, 0.035, 0.03, '#efd0d7'); }
+        else if (kind === 'pool') { E(0.5, 0.53, 0.5, 0.46, '#3c4a3a'); E(0.5, 0.52, 0.44, 0.39, '#41605c'); E(0.42, 0.42, 0.2, 0.07, 'rgba(190,215,200,0.22)'); if (r(1) > 0.4) { E(0.3 + r(2) * 0.4, 0.62, 0.11, 0.07, '#6f8a4c'); E(0.34 + r(2) * 0.4, 0.6, 0.025, 0.02, '#cdbfae'); } }
+        else if (kind === 'pillar') { const h = 0.3 + r(1) * 0.4; E(0.5, 0.86, 0.36, 0.1, 'rgba(0,0,0,0.25)'); x.fillStyle = '#7b7664'; x.fillRect(px + s * 0.2, py + s * 0.76, s * 0.6, s * 0.12); x.fillStyle = '#a19b86'; x.fillRect(px + s * 0.28, py + s * (0.78 - h), s * 0.44, s * h); x.fillStyle = 'rgba(0,0,0,0.16)'; for (const k of [0.4, 0.52, 0.64]) x.fillRect(px + s * k, py + s * (0.78 - h), s * 0.035, s * h); E(0.5, 0.78 - h, 0.22, 0.07, '#b8b29c'); if (r(2) > 0.5) E(0.3, 0.8, 0.12, 0.06, '#66724e'); }
+        else if (kind === 'lava') { E(0.5, 0.52, 0.5, 0.47, '#2b2123'); E(0.5, 0.52, 0.42, 0.38, '#9c3f26'); E(0.5, 0.52, 0.32, 0.27, '#c8663a'); E(0.36 + r(1) * 0.28, 0.46, 0.13, 0.07, '#e0a060'); E(0.4 + r(2) * 0.2, 0.64, 0.1, 0.05, '#3a2a2a'); }
+        else { x.fillStyle = '#7f9abb'; x.fillRect(px, py, s + 1, s + 1); E(0.32, 0.6, 0.26, 0.2, '#dfe7f0'); E(0.64, 0.56, 0.3, 0.24, '#eaf0f6'); E(0.5, 0.7, 0.36, 0.14, '#cfdae6'); }
+    }
+    function drawPow(x, px, py, s, t) { // 力の石
+        x.fillStyle = 'rgba(60,54,44,0.55)'; x.beginPath(); x.ellipse(px + s / 2, py + s / 2, s * 0.42, s * 0.42, 0, 0, Math.PI * 2); x.fill();
+        x.strokeStyle = `rgba(232,200,120,${0.65 + 0.25 * Math.sin(t * 2)})`; x.lineWidth = Math.max(1, s * 0.05); x.beginPath(); x.arc(px + s / 2, py + s / 2, s * 0.36, 0, Math.PI * 2); x.stroke();
+        x.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 - Math.PI / 2; x[i ? 'lineTo' : 'moveTo'](px + s / 2 + Math.cos(a) * s * 0.26, py + s / 2 + Math.sin(a) * s * 0.26); } x.closePath(); x.stroke();
     }
     function bar(x, px0, py0, w, f, col) { x.fillStyle = 'rgba(0,0,0,0.65)'; x.fillRect(px0, py0, w, 5); x.fillStyle = col; x.fillRect(px0 + 1, py0 + 1, Math.max(0, Math.min(1, f)) * (w - 2), 3); }
     const err = () => { if (remote) return; try { SoundManager.sfx('ui', 'error'); } catch (e) {} };
@@ -396,7 +427,7 @@
             for (const a of ACH) if (a.test && !got[a.id]) { let ok = false; try { ok = !!a.test(s, G); } catch (e) {} if (ok) this.unlock(a.id); }
         },
         // マップが遊べるか（前のマップをクリアすると次が開く）
-        unlocked(i) { if (i <= 0) return true; const m = this.meta().maps || {}; return !!(m[i - 1] || {}).stars; },
+        unlocked(i) { if (i <= 0) return true; const m = this.meta().maps || {}; return !!(m[afterOf(i)] || {}).stars; },
         homeRecords() {
             const s = this.meta(), m = s.maps || {};
             let cleared = 0, stars = 0, best = 0;
@@ -438,7 +469,7 @@
             this.el = { root, setup: $('td-setup'), game: $('td-game'), canvas: $('td-canvas'), hud: $('td-hud'), next: $('td-next'), bar: $('td-bar'), panel: $('td-panel'), skills: $('td-skills'), msg: $('td-msg'), dialog: $('td-dialog'), dialogBody: $('td-dialog-body'), maps: $('td-maps'), diffs: $('td-diffs'), net: $('td-net'), wait: $('td-wait'), banner: $('td-banner'), coins: $('td-coins'), stars: $('td-stars'), owned: $('td-owned'), tabs: $('td-tabs'), tabStage: $('td-tab-stage'), tabOther: $('td-tab-other'), reward: $('td-reward'), deckMini: $('td-deck-mini') };
             if (window.wideSetup) { this.el.setup.classList.add('ws-panel'); wideSetup(this.el.tabStage, '#td-diffs, #td-reward, #td-deck-mini, #td-btn-start, #td-btn-room', { inner: true }); }
             this.el.tabs.onclick = e => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.tab; snd('place', { gap: 0 }); this.renderSetup(); } };
-            this.el.maps.onclick = e => { const b = e.target.closest('.td-map'); if (!b) return; const i = +b.dataset.i; if (!this.unlocked(i)) { err(); this.toast(`🔒 「${MAPS[i - 1].name}」をクリアすると開きます`); return; } this.mapIdx = i; this.renderSetup(); };
+            this.el.maps.onclick = e => { const b = e.target.closest('.td-map'); if (!b) return; const i = +b.dataset.i; if (!this.unlocked(i)) { err(); this.toast(`🔒 「${MAPS[afterOf(i)].name}」をクリアすると開きます`); return; } this.mapIdx = i; this.renderSetup(); };
             $('td-btn-start').onclick = () => { if (!this.unlocked(this.mapIdx)) { err(); return; } this.start(); };
             $('td-btn-room').onclick = () => { this.close(); if (window.RoomsUI) RoomsUI.openFor('king'); };
             $('td-btn-close').onclick = () => this.close();
@@ -465,6 +496,8 @@
             const x = cv.getContext('2d'), th = THEMES[m.theme], cs = 10;
             const cells = pathCellsOf(m);
             for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) { x.fillStyle = cells.has(gx + ',' + gy) ? th.p1 : (gx + gy) % 2 ? th.g1 : th.g2; x.fillRect(gx * cs, gy * cs, cs, cs); }
+            for (const [k, c] of [['mud', 'rgba(60,44,24,0.45)'], ['hot', 'rgba(200,70,30,0.5)']]) for (const [a, b] of m[k] || []) { x.fillStyle = c; x.fillRect(a * cs, b * cs, cs, cs); }
+            for (const [a, b] of m.rocks || []) drawRock(x, th.rock, a * cs, b * cs, cs, a * 7 + b); for (const [a, b] of m.pow || []) drawPow(x, a * cs, b * cs, cs, 0);
             x.imageSmoothingEnabled = false;
             const e = m.path[m.path.length - 1]; x.drawImage(castleSprite(), Math.min(GW - 1, e[0]) * cs - 4, e[1] * cs - 8, 18, 18);
         },
@@ -576,7 +609,7 @@
                 for (let k = 0; k < 3; k++) big.appendChild(mk('span', k < n ? 'on' : '', '★'));
                 // 難しさ（★1〜★5）
                 const lv = mk('div', 'td-map-lv', `難しさ ${lvStars(m.lv)}`); lv.style.color = LV_COL[m.lv]; lv.title = LV_NAME[m.lv];
-                const best = mk('div', 'td-map-best', !open ? `🔒 ${i}. をクリアで開く` : r.best ? `最高 W${r.best}` : 'まだ');
+                const best = mk('div', 'td-map-best', !open ? `🔒 ${afterOf(i) + 1}. をクリアで開く` : r.best ? `最高 W${r.best}` : 'まだ');
                 b.append(cv, mk('div', 'td-map-name', `${i + 1}. ${m.name}`), lv, big, best);
                 if (!open) b.appendChild(mk('div', 'td-map-lock', '🔒'));
                 M.appendChild(b);
@@ -587,7 +620,7 @@
             L.append(mk('b', '', `🗺 ${m.name}　難しさ`), st, mk('span', 'td-lv-name', LV_NAME[m.lv]));
             const els = mk('div', 'td-lv-els', '出てくる敵の属性: ');
             m.els.forEach(e => { const c = mk('i', 'td-el', ELEM[e].icon + ELEM[e].name); c.style.borderColor = ELEM[e].col; els.appendChild(c); });
-            L.appendChild(els);
+            L.appendChild(els); if (m.gim) L.appendChild(mk('div', 'td-lv-gim', m.gim));
             // 報酬
             const mult = rewardMult(this.mapIdx), cc = clearCoins(mult), r = maps[this.mapIdx] || {};
             const R = this.el.reward; R.innerHTML = '';
@@ -751,20 +784,23 @@
         start() {
             const map = MAPS[this.mapIdx], M = this.meta(), g = M.gups;
             const D = { name: `難しさ${lvStars(map.lv)}`, hp: map.hp, mana: map.mana, lives: map.lives, reward: 1 };
-            const pathCells = pathCellsOf(map), pts = map.path.map(p => ({ x: p[0] + 0.5, y: p[1] + 0.5 }));
-            const segLen = []; let total = 0;
-            for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y); segLen.push(l); total += l; }
+            const pathCells = pathCellsOf(map), rocks = cellSet(map.rocks), pow = cellSet(map.pow), mud = cellSet(map.mud), hot = cellSet(map.hot);
+            const routes = [map.path].concat(map.path2 ? [map.path2] : []).map(P => { // 道（1本か2本）
+                const pts = P.map(p => ({ x: p[0] + 0.5, y: p[1] + 0.5 })), segLen = []; let total = 0;
+                for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y); segLen.push(l); total += l; }
+                return { pts, segLen, total };
+            }), { pts, segLen, total } = routes[0], far = Math.max(...routes.map(r => r.total));
             const deco = [];
-            for (let i = 0; i < 26; i++) { const gx = Math.floor(Math.random() * GW), gy = Math.floor(Math.random() * GH); if (!pathCells.has(gx + ',' + gy)) deco.push({ x: gx + 0.15 + Math.random() * 0.7, y: gy + 0.15 + Math.random() * 0.7, c: Math.floor(Math.random() * 3) }); }
+            for (let i = 0; i < 26; i++) { const gx = Math.floor(Math.random() * GW), gy = Math.floor(Math.random() * GH); if (!pathCells.has(gx + ',' + gy) && !rocks.has(gx + ',' + gy)) deco.push({ x: gx + 0.15 + Math.random() * 0.7, y: gy + 0.15 + Math.random() * 0.7, c: Math.floor(Math.random() * 3) }); }
             // ✨ スキンのつぶ: マップの上を、ずっと少しずつ（雪・火の粉・おかし・ネオン）
-            this.st = { map, D, theme: THEMES[map.theme], pathCells, pts, segLen, total, deco, wave: 0, lives: D.lives + (g.castle || 0), maxLives: D.lives + (g.castle || 0), mana: D.mana + 8 * (g.mana || 0), regen: 0, cdMul: 1 - 0.04 * (g.skill || 0), mult: rewardMult(this.mapIdx), earned: 0, deck: M.deck.slice(), ulv: Object.fromEntries(M.deck.map(k => [k, (M.units[k] || {}).lv || 0])), gups: { ...g }, towers: [], enemies: [], shots: [], fx: [], parts: [], nums: [], spawnQ: [], spawnT: 0, sel: null, pick: null, over: false, time: 0, waveActive: false, auto: 8, cleared: false, paused: false, skillCd: { thunder: 0, repair: 0, stop: 0 }, aiming: null, stopT: 0, shake: 0, castleFlash: 0, kills: 0, weakKills: 0 };
+            this.st = { map, D, theme: THEMES[map.theme], pathCells, rocks, pow, mud, hot, routes, far, rn: 0, pts, segLen, total, deco, wave: 0, lives: D.lives + (g.castle || 0), maxLives: D.lives + (g.castle || 0), mana: D.mana + 8 * (g.mana || 0), regen: 0, cdMul: 1 - 0.04 * (g.skill || 0), mult: rewardMult(this.mapIdx), earned: 0, deck: M.deck.slice(), ulv: Object.fromEntries(M.deck.map(k => [k, (M.units[k] || {}).lv || 0])), gups: { ...g }, towers: [], enemies: [], shots: [], fx: [], parts: [], nums: [], spawnQ: [], spawnT: 0, sel: null, pick: null, over: false, time: 0, waveActive: false, auto: 8, cleared: false, paused: false, skillCd: { thunder: 0, repair: 0, stop: 0 }, aiming: null, stopT: 0, shake: 0, castleFlash: 0, kills: 0, weakKills: 0 };
             this.speed = 1; this.el.root.querySelector('#td-btn-speed').textContent = '×1';
             this.el.root.querySelector('#td-btn-pause').textContent = '⏸';
             this.el.root.querySelector('#td-btn-speed').hidden = !!this.net; this.el.root.querySelector('#td-btn-pause').hidden = !!this.net;
             this.el.net.hidden = !this.net;
             this.el.setup.hidden = true; this.el.game.hidden = false; this.el.dialog.hidden = true;
             this.buildBar(); this.buildSkills(); this.layout(); this.renderNext(); this.renderPanel();
-            this.say('ユニットを選んで、草の上に置こう');
+            this.say(map.gim || 'ユニットを選んで、草の上に置こう');
             this.banner(`${map.name}（${D.name}）`);
             if (this.net) this.netSetup();
             snd('wave', { gap: 0 });
@@ -900,8 +936,8 @@
             else { const th = this.waveTheme(w); snd('wave', { gap: 0 }); this.banner(`ウェーブ ${w}${th ? '：' + th.name : ''}${st.spawnQ.some(q => q.t === 'mini') ? `（👑 親衛隊長: ${skText(bossSkills('mini', w))}）` : ''}`); }
             this.renderNext();
         },
-        posAt(d) {
-            const st = this.st;
+        posAt(d, r) { // r: 何本目の道
+            const st = this.st.routes[r || 0] || this.st.routes[0];
             let i = 0;
             while (i < st.segLen.length && d > st.segLen[i]) { d -= st.segLen[i]; i++; }
             if (i >= st.segLen.length) { const p = st.pts[st.pts.length - 1]; return { x: p.x, y: p.y, dir: 1 }; }
@@ -949,7 +985,7 @@
                 if (st.auto <= 0) this.nextWave(false);
             }
             if (st.mana >= 600) this.unlock('rich');
-            for (const t of st.towers) { t.haste = 0; t.power = 0; }
+            for (const t of st.towers) { t.haste = 0; t.power = st.pow.has(t.x + ',' + t.y) ? POW_X : 0; }
             for (const a of st.towers) if (a.spec.kind === 'aura') { const m = 1 + (a.lv - 1) * 0.3; for (const t of st.towers) if (t !== a && Math.hypot(t.x - a.x, t.y - a.y) <= a.spec.range + 0.01) { t.haste += a.spec.haste * m; t.power += a.spec.power * m; } }
             const frozen = st.stopT > 0;
             for (const e of st.enemies) {
@@ -962,18 +998,18 @@
                 if (e.dashT > 0) e.dashT -= dt;
                 if (e.poisonT > 0 && !(e.ghostT > 0)) { e.poisonT -= dt; e.hp -= e.poison * dt; if (e.hp <= 0) e.lastMul = e.poisonMul || 1; if (Math.random() < dt * 6) this.parts(e.x, e.y, '#a35bd6', 1, 0.4); }
                 if (E.heal && !frozen) for (const o of st.enemies) if (o !== e && o.hp > 0 && o.hp < o.max && Math.hypot(o.x - e.x, o.y - e.y) < 1.5) { o.hp = Math.min(o.max, o.hp + o.max * 0.03 * dt); if (Math.random() < dt * 3) this.parts(o.x, o.y, '#7bed9f', 1, 0.5); }
-                if (e.t === 'boss' && !frozen) { e.summon = (e.summon === undefined ? 6 : e.summon) - dt; if (e.summon <= 0) { e.summon = 6; for (let k = 0; k < 3; k++) this.spawn('swarm', e.max * 0.04, Math.max(0, e.d - 0.3 - k * 0.2), e.el); this.float(e.x, e.y - 0.8, '手下をよんだ！', '#ff9f9f'); } }
+                if (e.t === 'boss' && !frozen) { e.summon = (e.summon === undefined ? 6 : e.summon) - dt; if (e.summon <= 0) { e.summon = 6; for (let k = 0; k < 3; k++) this.spawn('swarm', e.max * 0.04, Math.max(0, e.d - 0.3 - k * 0.2), e.el, e.r); this.float(e.x, e.y - 0.8, '手下をよんだ！', '#ff9f9f'); } }
                 if (e.sk && !frozen && !(e.stunT > 0)) this.bossAct(e, dt); // 👑 特殊能力
-                if (frozen || e.stunT > 0) { const q = this.posAt(e.d); e.x = q.x; e.y = q.y + (E.fly ? -0.25 : 0); continue; }
-                const p = this.posAt(e.d);
+                if (frozen || e.stunT > 0) { const q = this.posAt(e.d, e.r); e.x = q.x; e.y = q.y + (E.fly ? -0.25 : 0); continue; }
+                const p = this.posAt(e.d, e.r), pc = st.mud.size || st.hot.size ? Math.floor(p.x) + ',' + Math.floor(p.y) : '', gx0 = E.fly || !pc ? 1 : st.mud.has(pc) ? MUD_X : st.hot.has(pc) ? HOT_X : 1; // 泥・赤い道（空の敵には効かない）
                 const blk = !E.fly && st.towers.find(t => t.spec.kind === 'block' && t.hp > 0 && Math.hypot(t.x + 0.5 - p.x, t.y + 0.5 - p.y) < 0.6);
                 if (blk) {
                     const dmgToShield = (E.size * 12 + st.wave * 1.2) * dt * (e.t === 'boss' ? 4 : 1) * blockMul(blk.spec, e.el);
                     blk.hp -= dmgToShield; blk.hitT = 0.1;
                     if (blk.hp <= 0) { st.towers.splice(st.towers.indexOf(blk), 1); this.burst(blk.x + 0.5, blk.y + 0.5, ELEM[blk.spec.el].col, 18); snd('blast'); if (st.sel === blk) { st.sel = null; this.renderPanel(); } }
-                } else e.d += e.speed * (1 - e.slow) * (e.dashT > 0 ? 2.2 : 1) * dt;
-                const q = this.posAt(e.d); e.x = q.x; e.y = q.y + (E.fly ? -0.25 : 0); e.dir = q.dir;
-                if (e.d >= st.total) {
+                } else e.d += e.speed * (1 - e.slow) * (e.dashT > 0 ? 2.2 : 1) * gx0 * dt;
+                const q = this.posAt(e.d, e.r); e.x = q.x; e.y = q.y + (E.fly ? -0.25 : 0); e.dir = q.dir;
+                if (e.d >= st.routes[e.r].total) {
                     e.hp = -1; e.escaped = true;
                     const dmg = E.lives || 1;
                     st.lives -= dmg; st.castleFlash = 0.35; st.shake = Math.max(st.shake, 0.25 + dmg * 0.1);
@@ -1004,7 +1040,7 @@
                     continue;
                 }
                 // ねらう敵: 一番強い敵（snipe）か、一番進んでいる敵。同じくらいなら弱点をつける敵を先に
-                const score = e => (sp.snipe ? e.hp : e.d) * (elMul(sp, e.el) > 1 ? 1.25 : elMul(sp, e.el) < 1 ? 0.8 : 1);
+                const score = e => (sp.snipe ? e.hp : e.d + st.far - st.routes[e.r].total) * (elMul(sp, e.el) > 1 ? 1.25 : elMul(sp, e.el) < 1 ? 0.8 : 1);
                 const target = inR.reduce((a, b) => score(b) > score(a) ? b : a);
                 const n = sp.burst || 1;
                 for (let i = 0; i < n; i++) {
@@ -1015,7 +1051,7 @@
                         break;
                     } else if (sp.kind === 'shell') {
                         const tg = i === 0 ? target : inR[Math.floor(Math.random() * inR.length)];
-                        const land = this.posAt(Math.min(st.total, tg.d + tg.speed * (1 - tg.slow) * 0.7));
+                        const land = this.posAt(Math.min(st.routes[tg.r].total, tg.d + tg.speed * (1 - tg.slow) * 0.7), tg.r);
                         st.shots.push({ shell: true, x0: cx, y0: cy, x1: land.x + (i ? (Math.random() - 0.5) * 0.8 : 0), y1: land.y, t: 0, dur: 0.7, delay: i * 0.12, dmg, sp, tw: t, spin: Math.random() * 6 });
                     } else {
                         st.shots.push({ x: cx, y: cy, tg: target, dmg, sp, tw: t, spd: 11, delay: i * 0.1, chain: sp.chain || 0, ang: 0 });
@@ -1055,7 +1091,7 @@
                 e.counted = true; st.kills++;
                 if ((e.lastMul || 1) > 1) st.weakKills++;
                 const rw = Math.max(1, Math.round((ENEMY[e.t].reward + Math.floor(st.wave / 10)) * TUNE.kill * st.D.reward * (1 + 0.08 * ((st.gups && st.gups.regen) || 0))));
-                if (ENEMY[e.t].split) for (let k = 0; k < 2; k++) this.spawn('swarm', e.max * 0.3, Math.max(0, e.d - k * 0.25), e.el); // 🧩 ぶんれつ: 2つにわかれる
+                if (ENEMY[e.t].split) for (let k = 0; k < 2; k++) this.spawn('swarm', e.max * 0.3, Math.max(0, e.d - k * 0.25), e.el, e.r); // 🧩 ぶんれつ: 2つにわかれる
                 if (st.pm) st.pm.forEach((m, i) => { st.pm[i] += rw; }); else st.mana += rw;
                 this.float(e.x, e.y - 0.3, `+💧${rw}`, '#9fe8ff');
                 this.burst(e.x, e.y, e.t === 'boss' ? '#ff5f6d' : ELEM[e.el].col, e.t === 'boss' ? 40 : 10);
@@ -1079,9 +1115,9 @@
         },
         // 弱点でたおした数を記録に足す
         saveWeak() { const st = this.st; if (!st || !st.weakKills) return; const n = st.weakKills - (st.weakSaved || 0); if (n <= 0) return; st.weakSaved = st.weakKills; const s = this.save(); s.weakKills = (s.weakKills || 0) + n; this.writeSave(s); },
-        spawn(type, hp, d, el) {
-            const E = ENEMY[type];
-            const e = ({ id: (this._eid = (this._eid || 0) + 1), t: type, el: ELEM[el] && el !== 'none' ? el : 'fire', hp, max: hp, d, speed: E.speed * (0.95 + Math.random() * 0.1), armor: E.armor + Math.floor(this.st.wave / 8), slowT: 0, slow: 0, poisonT: 0, poison: 0, stunT: 0, hitT: 0, anim: Math.random() * 6, x: -1, y: 0, dir: 1 });
+        spawn(type, hp, d, el, r) {
+            const E = ENEMY[type], st0 = this.st; if (r == null) r = st0.routes.length > 1 ? st0.rn++ % st0.routes.length : 0; // 道が2本: かわりばんこ
+            const e = ({ id: (this._eid = (this._eid || 0) + 1), t: type, el: ELEM[el] && el !== 'none' ? el : 'fire', hp, max: hp, d, r, speed: E.speed * (0.95 + Math.random() * 0.1), armor: E.armor + Math.floor(this.st.wave / 8), slowT: 0, slow: 0, poisonT: 0, poison: 0, stunT: 0, hitT: 0, anim: Math.random() * 6, x: -1, y: 0, dir: 1 });
             const sk = bossSkills(type, this.st.wave); if (sk.length) { e.sk = sk; e.skT = {}; sk.forEach((k, i) => { e.skT[k] = 3 + i * 1.7 + Math.random() * 2; }); }
             this.st.enemies.push(e); return e;
         },
@@ -1151,13 +1187,13 @@
             r.stars = Math.max(r.stars || 0, stars); r.best = Math.max(r.best || 0, st.wave); s.maps[k] = r; this.writeSave(s);
             if (window.Meta) Meta.emit('king', 'clear', { stars, lv: st.map.lv, map: this.mapIdx });
             this.unlock('clear'); if (stars === 3) this.unlock('star3');
-            if (MAPS.every((m, i) => (s.maps[i] || {}).stars)) this.unlock('all_maps');
+            if (MAPS.slice(0, 5).every((m, i) => (s.maps[i] || {}).stars)) this.unlock('all_maps');
             this.checkAch();
             const total = got.reduce((a, x) => a + x[1], 0);
             this.addCoins(total);
             snd('clear', { gap: 0 });
             this.burst(GW / 2, GH / 2, '#ffd700', 60);
-            const nextOpen = !prev && MAPS[k + 1] ? `\n🔓 次のマップ「${MAPS[k + 1].name}」（難しさ${lvStars(MAPS[k + 1].lv)}）が開いた！` : '';
+            const nextOpen = prev ? '' : MAPS.map((m, i) => i && afterOf(i) === k && !(s.maps[i] || {}).stars ? `\n🔓 「${m.name}」${lvStars(m.lv)}が開いた！` : '').join('');
             this.dialog(`🏆 ステージクリア！ ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, `${st.map.name}（${st.D.name}）を30ウェーブ守りきった！\n城のHP ${st.lives}/${st.maxLives}・たおした敵 ${st.kills}体（弱点で ${st.weakKills}体）\n\n${got.map(x => `${x[0]} 👑+${x[1]}`).join('\n')}\n👑 このステージで合計 +${st.earned}${nextOpen}\n\nこのまま続けると、どこまで守れるか挑戦できます。`, [['続ける', () => {}], ['ステージをえらぶ', () => this.toSetup()], ['🎰 ガチャ', () => { this.tab = 'gacha'; this.toSetup(); }]]);
         },
         saveBest() { if (this.net) return; const s = this.meta(); const k = this.mapIdx, r = s.maps[k] || {}; if (!r.best || this.st.wave > r.best) { r.best = this.st.wave; s.maps[k] = r; this.writeSave(s); } },
@@ -1194,6 +1230,7 @@
                     st.pick = null; st.sel = here; this.renderBar(); this.renderPanel(); this.say(`${unitDef(here.key).name}（Lv${here.lv}）を選びました`); return;
                 }
                 if ((sp.kind === 'block') !== onPath) { this.say(sp.kind === 'block' ? 'かべは道の上に置きます。' : '道の上には置けません（かべだけ置けます）。'); err(); return; }
+                if (st.rocks.has(gx + ',' + gy)) { this.say('ここには置けません。'); err(); return; }
                 if (st.mana < sp.cost) { this.say('💧マナが足りません。'); err(); return; }
                 st.mana -= sp.cost;
                 st.towers.push({ o: st.me || 0, key: st.pick, spec: sp, x: gx, y: gy, lv: 1, cd: 0, hp: sp.hp || 0, maxHp: sp.hp || 0, spent: sp.cost, haste: 0, power: 0, recoil: 0, hitT: 0, placed: st.time });
@@ -1229,9 +1266,9 @@
             const sp = t.spec;
             const info = document.createElement('div'); info.className = 'td-info';
             const name = document.createElement('b'); name.textContent = `${ELEM[sp.el].icon} ${sp.name} ${'★'.repeat(t.lv)}${sp.ulv ? `（ユニットLv${sp.ulv}）` : ''}`;
-            const dmg = sp.dmg * Math.pow(TUNE.lvx, t.lv - 1);
+            const onPow = st.pow.has(t.x + ',' + t.y), dmg = sp.dmg * Math.pow(TUNE.lvx, t.lv - 1) * (onPow ? 1 + POW_X : 1);
             const stat = document.createElement('span');
-            stat.textContent = sp.kind === 'block' ? `HP ${Math.ceil(t.hp)}/${t.maxHp}` : sp.kind === 'aura' ? `まわりの塔を強化（範囲 ${sp.range.toFixed(1)}マス）` : `攻撃 ${Math.round(dmg)}・範囲 ${(sp.range + (t.lv - 1) * 0.2).toFixed(1)}・${(1 / sp.cd).toFixed(1)}回/秒`;
+            stat.textContent = sp.kind === 'block' ? `HP ${Math.ceil(t.hp)}/${t.maxHp}` : sp.kind === 'aura' ? `まわりの塔を強化（範囲 ${sp.range.toFixed(1)}マス）` : `攻撃 ${Math.round(dmg)}・範囲 ${(sp.range + (t.lv - 1) * 0.2).toFixed(1)}・${(1 / sp.cd).toFixed(1)}回/秒${onPow ? '・力の石' : ''}`;
             const desc = document.createElement('span'); desc.className = 'td-desc'; desc.textContent = matchText(sp);
             info.append(name, stat, desc);
             const btns = document.createElement('div'); btns.className = 'td-actions';
@@ -1284,7 +1321,10 @@
                     if (!has(1, 0)) { if (P) x.fillRect(X(gx, gy), Y(gx, gy) + cs - t, cs, t); else x.fillRect(X(gx, gy) + cs - t, Y(gx, gy), t, cs); }
                 }
             }
+            for (const [a, b] of st.map.mud || []) { const u = X(a, b), v = Y(a, b); x.fillStyle = 'rgba(58,42,24,0.45)'; x.fillRect(u, v, cs + 1, cs + 1); x.fillStyle = 'rgba(30,22,12,0.35)'; for (let k = 0; k < 3; k++) { x.beginPath(); x.ellipse(u + cs * (0.25 + k * 0.25), v + cs * (0.3 + ((a * 3 + b + k * 2) % 4) * 0.14), cs * 0.12, cs * 0.06, 0, 0, Math.PI * 2); x.fill(); } }
+            for (const [a, b] of st.map.hot || []) { const u = X(a, b), v = Y(a, b); x.fillStyle = `rgba(190,66,32,${0.4 + 0.08 * Math.sin(st.time * 2 + a + b)})`; x.fillRect(u, v, cs + 1, cs + 1); x.strokeStyle = 'rgba(240,170,90,0.6)'; x.lineWidth = Math.max(1, cs * 0.04); x.beginPath(); x.moveTo(u + cs * 0.15, v + cs * 0.3); x.lineTo(u + cs * 0.45, v + cs * 0.5); x.lineTo(u + cs * 0.4, v + cs * 0.8); x.moveTo(u + cs * 0.45, v + cs * 0.5); x.lineTo(u + cs * 0.85, v + cs * 0.42); x.stroke(); }
             for (const d of st.deco) { x.fillStyle = th.deco[d.c]; const s = Math.max(2, cs * 0.08); x.fillRect(X(d.x, d.y), Y(d.x, d.y), s, s); x.fillRect(X(d.x, d.y) + s, Y(d.x, d.y) + s, s * 0.8, s * 0.8); }
+            x.imageSmoothingEnabled = true; for (const [a, b] of st.map.rocks || []) drawRock(x, th.rock, X(a, b), Y(a, b), cs, a * 7 + b); for (const [a, b] of st.map.pow || []) drawPow(x, X(a, b), Y(a, b), cs, st.time); x.imageSmoothingEnabled = false;
             if (th.dark) { x.fillStyle = 'rgba(10,20,50,0.25)'; x.fillRect(0, 0, c.width, c.height); }
             // 城
             const end = st.pts[st.pts.length - 1];
@@ -1299,7 +1339,7 @@
             if (st.pick && this.specs[st.pick]) {
                 const blk = this.specs[st.pick].kind === 'block', pul = 0.2 + 0.1 * Math.sin(performance.now() / 200);
                 x.fillStyle = blk ? `rgba(255,210,90,${pul})` : `rgba(255,255,255,${pul})`;
-                for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) { if (st.pathCells.has(gx + ',' + gy) !== blk) continue; if (st.towers.some(t => t.x === gx && t.y === gy)) continue; x.fillRect(X(gx, gy) + 1, Y(gx, gy) + 1, cs - 2, cs - 2); }
+                for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) { if (st.pathCells.has(gx + ',' + gy) !== blk || st.rocks.has(gx + ',' + gy)) continue; if (st.towers.some(t => t.x === gx && t.y === gy)) continue; x.fillRect(X(gx, gy) + 1, Y(gx, gy) + 1, cs - 2, cs - 2); }
             }
             // 塔
             for (const t of st.towers) {

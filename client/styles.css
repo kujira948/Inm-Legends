@@ -2659,6 +2659,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .td-lvbox { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; background: rgba(0, 0, 0, 0.3); border: 1px solid #34482e; border-radius: 12px; padding: 8px 12px; }
 .td-lv-stars { font-size: 1.5rem; letter-spacing: 2px; text-shadow: 0 0 8px currentColor, 0 2px 0 #000; }
 .td-lv-name { font-weight: bold; color: #fff; }
+.td-lv-gim { flex-basis: 100%; text-align: center; font-size: 0.85rem; color: #ffe0a0; }
 .td-lv-els { flex-basis: 100%; text-align: center; font-size: 0.8rem; color: #c9d6b8; }
 .td-el { font-style: normal; display: inline-block; margin: 0 2px; padding: 0 6px; border: 2px solid; border-radius: 999px; background: rgba(0, 0, 0, 0.35); color: #fff; font-weight: bold; }
 .td-dm-el, .td-card-el, .td-unit-el { position: absolute; font-style: normal; font-size: 0.7rem; line-height: 1; }
