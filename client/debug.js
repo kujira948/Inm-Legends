@@ -37,6 +37,7 @@
             switch (d.type) {
                 case 'adm_role': this.role = d.role || null; break;
                 case 'adm_res':
+                    if (d.star && this.fb) { const x = this.fb.find(y => y.id === d.star.id); if (x) x.star = d.star.n; if (this.isShown() && this.tab === 'fb') this.render(); this.say(d.text, !d.ok); break; } // 🌟 送った
                     if (d.fb) { this.fb = d.fb; if (this.isShown()) this.render(); break; }
                     if (d.survey) { this.survey = d.survey; if (this.isShown()) this.render(); break; }
                     if (d.rankSelf && !d.players) { if (this.data) this.data.rankSelf = d.rankSelf; this.say('✅ ' + d.text); if (this.isShown()) this.render(); break; }
@@ -216,6 +217,12 @@
                 const cp = this.btn('📋', () => copyText(x.text).then(ok => this.say(ok ? '📋 コピーしました' : '⚠ コピーできませんでした', !ok)), 'small');
                 cp.title = '文をコピー';
                 r.append(mk('span', 'dbg-ctime', ago(x.at)), mk('b', '', `${x.name} ${x.catJp}`), mk('span', 'dbg-ctext', x.text), reply, cp);
+                if (x.star) r.appendChild(mk('span', 'dbg-star', `🌟${x.star.toLocaleString()} 送った`));
+                if (this.lv() >= 2) { // 🌟 良かった意見にスターを送る
+                    const w = mk('span', 'dbg-starbox'), n = mk('input'); n.type = 'number'; n.min = 1; n.max = 100000; n.step = 1; n.placeholder = 'スター'; n.setAttribute('aria-label', '送るスターの数');
+                    const go = () => { const v = Math.floor(+n.value); if (!(v >= 1 && v <= 100000)) { this.say('⚠ スターの数は1〜100,000で入れてください', true); return; } if (!confirm(`「${x.name}」に🌟${v.toLocaleString()}を送りますか？`)) return; n.value = ''; this.req('fbstar', { id: x.id, n: v }); };
+                    n.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) go(); }; w.append(n, this.btn('🌟 送る', go, 'ok small')); r.appendChild(w);
+                }
                 if (this.lv() >= 2) r.appendChild(this.btn('🗑', () => { this.req('fbdel', { id: x.id }); this.fb = this.fb.filter(y => y.id !== x.id); this.render(); }, 'danger small'));
                 L.appendChild(r);
             });

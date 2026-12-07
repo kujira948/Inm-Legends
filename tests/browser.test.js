@@ -2296,6 +2296,16 @@ module.exports = async function browserTest() {
                 out.time = Meta.activeGame() === 'study' && !('study' in Meta.score().parts) && 'study' in Meta.profile().play; S.close(); out.close = !S.isOpen(); Hub.select('king'); return JSON.stringify(out); })()`);
             ok(!/false/.test(r), '勉強: 全部の問題が読める・採点・苦手だけ・選ぶ問題・自分の問題・記録 ' + r);
         }
+        // 🌟 意見箱のスター: ホームで1つずつ出る・意見の文・1回だけ増える・ほかのことをしている間は出ない
+        {
+            const r = await A(`(async () => { const out = {}, F = Feedback, $ = q => document.querySelector(q), sent = [], sleep = ms => new Promise(r => setTimeout(r, ms)), os = socket.send; socket.send = function (s) { if (/gift_ok/.test(s)) sent.push(JSON.parse(s).id); else os.call(socket, s); };
+                const hp = $('#hub-popup'); if (hp) hp.classList.add('hidden'); const g1 = { id: 'gt1', n: 1200, text: '<b>新しい</b>曲がほしい' }, g2 = { id: 'gt2', n: 30, text: '2つ目' }, s0 = Meta.stars(), e0 = Meta.wallet().earned;
+                const v = Home.visible; Home.visible = () => false; F.onServer({ type: 'star_gift', list: [g1, g2] }); out.wait = !$('#gift-pop') && F.gifts.length === 2; Home.visible = v; F.showGift();
+                const t = $('#gift-pop') && $('#gift-pop').textContent; out.text = !!t && t.includes('<b>新しい</b>曲がほしい') && t.includes('1,200') && t.includes('スターが送られました') && t.includes('これからも意見を書いてほしいです') && !$('#gift-pop blockquote b'); out.notYet = Meta.stars() === s0;
+                $('.gift-ok').click(); out.add = Meta.stars() === s0 + 1200 && Meta.wallet().earned === e0 + 1200 && sent.join() === 'gt1'; await sleep(400); out.second = !!$('#gift-pop') && $('#gift-pop').textContent.includes('2つ目'); $('.gift-ok').click(); out.both = Meta.stars() === s0 + 1230; await sleep(350);
+                F.onServer({ type: 'star_gift', list: [g1] }); out.once = !$('#gift-pop') && Meta.stars() === s0 + 1230 && sent.join() === 'gt1,gt2,gt1' && !F.gifts.length; delete socket.send; return JSON.stringify(out); })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🌟 意見箱: 送られたスターがホームに出る・1回だけ増える ' + r);
+        }
         // 📈 勉強: 正答率の推移（1回・1日・1週間ごと・科目と単元・解くと増える・リセットで消える）
         {
             const r = await A(`(() => { const out = {}, $ = q => document.querySelector(q), S = Study; localStorage.removeItem('inamu_study'); S.open(); $('#st-tabs [data-t="graph"]').click(); out.empty = !$('#st-graph svg') && /グラフが出ます/.test($('#st-graph').textContent);

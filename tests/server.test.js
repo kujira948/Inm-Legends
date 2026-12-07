@@ -436,13 +436,23 @@ module.exports = async function serverTest() {
             await adm(M, 'role', { pid: pN.pid, role: '' });
             // 📮 意見箱: 権限のある人（オンライン）にすぐ届く・続けては送れない・一覧に出る・オフラインだった人には次につないだときに届く
             {
-                const F = await client('Iken', 'acc_f_' + Date.now()); await sleep(150);
+                const tokF = 'acc_f_' + Date.now(), F = await client('Iken', tokF); await sleep(150);
                 F.send(JSON.stringify({ type: 'feedback', cat: 'idea', text: '新しい曲がほしい' })); await sleep(250);
                 const got = last(M, 'fb_new');
                 ok((last(F, 'fb_res') || {}).ok === true && got && got.item.text === '新しい曲がほしい' && got.item.name === 'Iken' && got.item.cat === 'idea' && !last(N, 'fb_new') && !/acc_f_/.test(JSON.stringify(got)), '📮 意見箱: 送った意見が、権限のある人にだけすぐ届く（token は出さない）');
                 F.send(JSON.stringify({ type: 'feedback', cat: 'bug', text: 'もう1つ' })); await sleep(200);
                 ok((last(F, 'fb_res') || {}).ok === false, '📮 意見箱: 続けては送れない');
                 ok(((await adm(M, 'fb')).fb || []).some(x => x.text === '新しい曲がほしい'), '📮 意見箱: 🛠 の一覧に出る');
+                { // 🌟 良かった意見にスターを送る: すぐ届く・つなぎ直すとまた届く・受け取ったら もう届かない・数がおかしい・権限がない
+                    const it = (await adm(M, 'fb')).fb.find(x => x.text === '新しい曲がほしい'), bad = [];
+                    for (const n of [0, -5, 1.5, 100001, 'x', null]) bad.push((await adm(M, 'fbstar', { id: it.id, n })).ok);
+                    const none = (await adm(F, 'fbstar', { id: it.id, n: 10 })).ok, gone = (await adm(M, 'fbstar', { id: 'nai', n: 10 })).ok, before = !last(F, 'star_gift');
+                    const r = await adm(M, 'fbstar', { id: it.id, n: 500 }); await sleep(100); const g = ((last(F, 'star_gift') || {}).list || [])[0] || {};
+                    const again = await client('Iken', tokF); await sleep(200); const g2 = ((last(again, 'star_gift') || {}).list || [])[0] || {};
+                    again.send(JSON.stringify({ type: 'gift_ok', id: g2.id })); await sleep(150); again.close(); const third = await client('Iken', tokF); await sleep(200);
+                    ok(bad.every(x => x === false) && none === false && gone === false && before && r.ok && r.star.n === 500 && g.n === 500 && g.text === '新しい曲がほしい' && g2.id === g.id && !last(third, 'star_gift') && (await adm(M, 'fb')).fb.find(x => x.id === it.id).star === 500 && !/acc_/.test(JSON.stringify(g)), '🌟 意見箱: 良かった意見にスターを送る（受け取るまで届く・受け取ったら届かない・数と権限を確かめる）');
+                    third.close();
+                }
                 const tokM2 = 'acc_m2_' + Date.now(), M2 = await client('Kanri2', tokM2); await sleep(150);
                 const pM2 = ((await adm(M, 'list', { q: 'Kanri2' })).players.list || [])[0];
                 await adm(M, 'role', { pid: pM2.pid, role: 'mod' }); M2.close(); await sleep(200);

@@ -492,6 +492,11 @@
             this.toast(`🌟+${n}${why ? '　' + why : ''}`);
             this.changed();
         },
+        // 🌟 送られたスター（id ごとに1回だけ）。はじめてなら true
+        gift(id, n) {
+            const w = this.wallet(), G = Array.isArray(w.gifts) ? w.gifts : []; if (!id || !(n > 0) || G.includes(id)) return false;
+            w.stars += n; w.earned += n; w.gifts = G.concat([id]).slice(-100); save(K.stars, w); this.changed(); return true;
+        },
         spend(n) { const w = this.wallet(); if (w.stars < n) return false; w.stars -= n; w.spent += n; save(K.stars, w); this.changed(); return true; },
         // 使ったスターを返す（なくなったスキンの分など）
         refund(n, why) { if (!(n > 0)) return; const w = this.wallet(); w.stars += n; w.spent = Math.max(0, w.spent - n); save(K.stars, w); this.toast(`🌟+${n.toLocaleString()}${why ? '　' + why : ''}`); this.changed(); },

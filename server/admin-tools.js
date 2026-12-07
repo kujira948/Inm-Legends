@@ -12,6 +12,8 @@
 //     権限のある人（管理者・副管理者・モデレーター）がオンラインなら、すぐ { type: 'fb_new' } で届ける（個人チャットに出る）。
 //     オフラインだった人には、次につないだとき（onRegister）に、まだ見ていない分を届ける（seen: 見た人の pid）。
 //     30秒に1回・1日10回まで。🛠 の「📮 意見箱」タブで一覧（action 'fb'）・消す（'fbdel'・副管理者から）
+//     🌟 良かった意見にスターを送る（2026-12-07・副管理者から）: action 'fbstar' { id, n }。書いた人の記録の gifts に入れて { type: 'star_gift', list } で届ける
+//       （オフラインなら次につないだとき）。画面が受け取ると { type: 'gift_ok', id } → gifts から消す。2回もらわないように、画面も受け取った id を財布に残す
 //   📊 アンケート（2026-12-06）: { type: 'survey', id, picks } で答える。1人（token）1回だけ。答えは その人の 記録の survey[id] に 残す。
 //     つないだとき { type: 'survey_state', done: [答えた id] } を 送る（まだなら 画面が 1回だけ 聞く）。🛠 の「📊 アンケート」タブで 数（action 'survey'）
 // =====================================================================
@@ -20,11 +22,12 @@ const WebSocket = require('ws');
 
 const LEVEL = { owner: 3, sub: 2, mod: 1 };
 const ROLE_JP = { owner: '管理者', sub: '副管理者', mod: 'モデレーター' };
-const NEED = { survey: 1, rankself: 1, list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, role: 3, rankset: 3, mktest: 3 };
+const NEED = { survey: 1, rankself: 1, list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, fbstar: 2, role: 3, rankset: 3, mktest: 3 };
 //   🏆 rankset（管理者）: その人をランキングに出すか（show 出す・hide 出さない・auto ふつう＝権限のある人とテストは出さない）
 //   🧪 mktest（管理者）: テストアカウントを作る（名前とパスワードを返す）。使い捨て: だれもつないでいなくなって10分たつか、作って24時間で消す
 const TEST_IDLE_MS = +process.env.TEST_IDLE_MS || 10 * 60 * 1000, TEST_MAX_MS = 24 * 3600 * 1000, TEST_SWEEP_MS = +process.env.TEST_SWEEP_MS || 60 * 1000; // （テストでは短くする）
 const FB_CAT = { bug: '🐞 不具合', idea: '💡 要望', review: '⭐ レビュー', other: '💬 その他' };
+const STAR_MAX = 100000; // 🌟 1回に送れるスター
 const FB_MAX = 300, FB_GAP_MS = 30000, FB_PER_DAY = 10;
 // 📊 アンケート（id → 何こまで えらべるか・えらべるもの）。画面（client/survey.js）と そろえる
 const SURVEYS = { fun1: { q: 'どの世界が おもしろい？', max: 3, opts: ['king', 'farm', 'colony', 'deep', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'] } };
@@ -87,6 +90,19 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
             if (next.length !== n) { Store.setFeedback(next); record(ws, '意見箱の意見を1つ消した'); }
             reply(ws, next.length !== n, next.length !== n ? '意見を消しました。' : 'その意見はもうありません。'); return true;
         }
+        if (act === 'fbstar') {
+            const list = Store.getFeedback(), it = list.find(i => i.id === data.id), n = Number(data.n);
+            if (!it) { reply(ws, false, 'その意見はもうありません。'); return true; }
+            if (!Number.isInteger(n) || n < 1 || n > STAR_MAX) { reply(ws, false, `スターの数は1〜${STAR_MAX.toLocaleString()}で入れてください。`); return true; }
+            const t = tokenOf(it.pid), d = t && Store.getUser(t);
+            if (!d) { reply(ws, false, '書いた人の記録がもうありません。'); return true; }
+            if (t === ws.userToken) { reply(ws, false, '自分の意見には送れません。'); return true; }
+            const g = { id: 'g' + Date.now().toString(36) + crypto.randomBytes(4).toString('hex'), n, text: it.text.slice(0, 1000), at: Date.now() };
+            d.gifts = (Array.isArray(d.gifts) ? d.gifts : []).concat([g]).slice(-50); Store.setUser(t, d);
+            it.star = (it.star || 0) + n; Store.setFeedback(list);
+            socketsOf(t).forEach(w => send(w, { type: 'star_gift', list: [g] }));
+            record(ws, `「${it.name}」の意見にスターを${n}送った`); reply(ws, true, `「${it.name}」に🌟${n.toLocaleString()}を送りました。`, { star: { id: it.id, n: it.star } }); return true;
+        }
         // 🏆 権限のある人は、自分をランキングに出すか決められる（ふつうは出ない）
         if (act === 'rankself') {
             const d = Store.getUser(ws.userToken); if (!d) { reply(ws, false, '記録が見つかりません。'); return true; }
@@ -128,7 +144,7 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
             }
             case 'wipe': {
                 // サーバーの記録（点・レート・保存した記録）を消し、その人の端末の記録も消す（オフラインなら、次につないだとき）
-                d.cloud = null; d.score = null; d.elo = startElo; d.ratedGames = 0; d.wins = 0; d.losses = 0; d.deck = null; d.discoveredChimeras = [];
+                d.cloud = null; d.score = null; delete d.gifts; d.elo = startElo; d.ratedGames = 0; d.wins = 0; d.losses = 0; d.deck = null; d.discoveredChimeras = [];
                 const on = socketsOf(t);
                 d.wipePending = !on.length; Store.setUser(t, d);
                 on.forEach(w => send(w, { type: 'adm_wipe' }));
@@ -161,7 +177,7 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         return true;
     }
     // ---------------- 📮 意見箱 ----------------
-    const fbOut = i => ({ id: i.id, at: i.at, name: i.name, pid: i.pid, from: i.from, cat: i.cat, catJp: FB_CAT[i.cat] || FB_CAT.other, text: i.text });
+    const fbOut = i => ({ id: i.id, at: i.at, name: i.name, pid: i.pid, from: i.from, cat: i.cat, catJp: FB_CAT[i.cat] || FB_CAT.other, text: i.text, star: i.star || 0 });
     // 権限のある人に届ける（見たことにする）
     function fbDeliver(w, item, late) {
         const me = pidOf(w.userToken);
@@ -169,6 +185,11 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         if (!item.seen.includes(me)) item.seen.push(me);
     }
     function feedback(ws, data) {
+        if (data.type === 'gift_ok') { // 🌟 受け取った → もう届けない
+            const t = ws.userToken, d = t && Store.getUser(t);
+            if (d && Array.isArray(d.gifts) && d.gifts.some(g => g.id === data.id)) { d.gifts = d.gifts.filter(g => g.id !== data.id); if (!d.gifts.length) delete d.gifts; Store.setUser(t, d); }
+            return true;
+        }
         if (data.type !== 'feedback') return false;
         const t = ws.userToken, d = t && Store.getUser(t);
         const no = text => { send(ws, { type: 'fb_res', ok: false, text }); return true; };
@@ -226,6 +247,7 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         }
         const d = Store.getUser(t); if (!d) return;
         send(ws, { type: 'survey_state', done: Object.keys(d.survey || {}) }); // 📊 まだ 答えていない アンケートは 画面が 1回 聞く
+        if (Array.isArray(d.gifts) && d.gifts.length && !d.wipePending) send(ws, { type: 'star_gift', list: d.gifts }); // 🌟
         if (d.wipePending) { d.wipePending = false; Store.setUser(t, d); send(ws, { type: 'adm_wipe' }); }
         if (d.acctRemoved) { d.acctRemoved = false; Store.setUser(t, d); send(ws, { type: 'adm_acct_removed' }); }
     }

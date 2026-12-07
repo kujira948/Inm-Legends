@@ -3655,7 +3655,7 @@ function handleServerMessage(data) {
             for (const id in (data.counts || {})) document.querySelectorAll('#lobby-chat-messages .lobby-chat-msg').forEach(r => { const s = r.dataset.id === String(id) && r.querySelector('.lobby-chat-read'); if (s) s.textContent = `既読 ${data.counts[id]}`; });
             if (window.DM) DM.onServer(data);
             break;
-        case 'fb_new': case 'fb_res': // 📮 意見箱（dm.js）
+        case 'fb_new': case 'fb_res': case 'star_gift': // 📮 意見箱（dm.js）
             if (window.Feedback) Feedback.onServer(data);
             break;
         case 'study_list': case 'study_thread': case 'study_error': case 'study_gone': // 💬 勉強「みんなの問題」（study.js）

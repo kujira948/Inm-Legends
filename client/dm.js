@@ -279,10 +279,28 @@
                 const it = d.item;
                 DM.onServer({ type: 'dm', from: it.pid || it.from || ('fb_' + it.id), name: it.name, text: `📮 意見箱 ${it.catJp}${d.late ? '（' + new Date(it.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '）' : ''}\n${it.text}`, time: it.at });
                 if (window.Debug && Debug.onFeedback) Debug.onFeedback(it);
+            } else if (d.type === 'star_gift') {
+                for (const g of Array.isArray(d.list) ? d.list : []) if (g && g.id && !this.gifts.some(x => x.id === g.id)) this.gifts.push(g);
+                this.showGift();
             }
+        },
+        // 🌟 良かった意見へのスター: ホームを見ているときに1つずつ出す（ほかのことをしている間は出さない）。「受け取る」で財布へ
+        gifts: [],
+        showGift() {
+            if (!this.gifts.length || document.getElementById('gift-pop')) return;
+            if (!(window.Home && Home.visible()) || (window.Account && !['active', 'none', '', undefined, null].includes(Account.state))) return;
+            const hp = document.getElementById('hub-popup'); if (hp && !hp.classList.contains('hidden')) return; // デイリーボーナスなどのあと
+            const g = this.gifts[0], got = () => { try { socket.send(JSON.stringify({ type: 'gift_ok', id: g.id })); } catch (e) {} this.gifts.shift(); };
+            if ((Meta.wallet().gifts || []).includes(g.id)) { got(); this.showGift(); return; } // もう受け取っている
+            const m = mkE('div', ''), box = mkE('div', 'gift-box'); m.id = 'gift-pop'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'スターが送られました');
+            const b = mkE('button', 'gift-ok', '受け取る');
+            b.onclick = () => { m.remove(); Meta.gift(g.id, g.n); got(); try { if (window.Account && Account.upload) Account.upload(); } catch (e) {} try { SoundManager.sfx('ui', 'win', { gap: 0 }); } catch (e) {} setTimeout(() => this.showGift(), 300); };
+            box.append(mkE('p', '', 'あなたのこの意見が良かったので、スターが送られました。'), mkE('blockquote', '', g.text), mkE('b', '', `🌟 +${Number(g.n).toLocaleString()}`), mkE('p', '', 'これからも意見を書いてほしいです。'), b);
+            m.appendChild(box); document.body.appendChild(m); b.focus(); try { SoundManager.sfx('ui', 'achieve', { gap: 0, important: true }); } catch (e) {}
         }
     };
     window.Feedback = Feedback;
+    setInterval(() => { try { Feedback.showGift(); } catch (e) {} }, 1500);
 
     // =====================================================================
     // ✍ レビューのおねがい（2026-12-01）: ときどき、右下に「この世界のレビューを書いてください！！」を出す
