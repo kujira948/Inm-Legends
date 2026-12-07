@@ -3645,6 +3645,37 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
 #st-go:disabled { filter: grayscale(0.7) brightness(0.8); cursor: default; }
 .st-weak .st-list { border: none; border-radius: 0; padding: 0; max-height: 32vh; }
 /* 💬 みんなの問題 */
+#st-graph { display: flex; flex-direction: column; gap: 14px; }
+#st-graph[hidden] { display: none; }
+.st-gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.st-gbar select { padding: 8px 12px; background: var(--ui-btn); border: 1px solid var(--ui-line-2); border-radius: 10px; color: var(--ui-text); font-family: inherit; font-size: 0.95rem; max-width: 100%; }
+.st-gbar option { background: #1a2340; color: #eef1fb; }
+.st-tiles { display: flex; flex-wrap: wrap; gap: 10px 36px; }
+.st-tile { display: flex; flex-direction: column; }
+.st-tile span, .st-tile small { color: var(--ui-sub); font-size: 0.85rem; min-height: 1.2em; }
+.st-tile b { font-size: 2rem; line-height: 1.25; }
+.st-chart { position: relative; }
+.st-chart svg { display: block; touch-action: pan-y; outline-offset: 4px; }
+.st-chart text { fill: var(--ui-sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+.st-chart .h { font-size: 13px; fill: var(--ui-text); }
+.st-chart .v { font-size: 14px; font-weight: bold; fill: var(--ui-text); }
+.st-chart .g { stroke: rgba(255, 255, 255, 0.07); }
+.st-chart .g0 { stroke: rgba(255, 255, 255, 0.22); }
+.st-chart .cr { stroke: rgba(255, 255, 255, 0.35); }
+.st-chart .ln { fill: none; stroke: #3fa672; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.st-chart .area { fill: #3fa672; opacity: 0.1; }
+.st-chart .dot { fill: #3fa672; stroke: var(--ui-panel); stroke-width: 2; }
+.st-chart .bar { fill: #5a82d6; opacity: 0.75; }
+.st-chart .bar.on { opacity: 1; }
+.st-tip { position: absolute; display: flex; flex-direction: column; padding: 8px 12px; background: #0d1326; border: 1px solid var(--ui-line-2); border-radius: 10px; pointer-events: none; max-width: 220px; box-sizing: border-box; }
+.st-tip[hidden] { display: none; }
+.st-tip b { font-size: 1.15rem; }
+.st-tip span { font-size: 0.85rem; }
+.st-tip small { color: var(--ui-sub); font-size: 0.8rem; overflow-wrap: anywhere; }
+.st-table summary { cursor: pointer; color: var(--ui-sub); }
+.st-table table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.st-table th, .st-table td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--ui-line); font-size: 0.9rem; font-weight: normal; }
+.st-table th { color: var(--ui-sub); }
 #st-board { display: flex; flex-direction: column; gap: 12px; }
 .st-bbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .st-bbar .bg-choice { justify-content: flex-start; }

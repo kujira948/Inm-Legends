@@ -11,6 +11,7 @@
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('ui', k, o || {}); } catch (e) {} };
     const { SUBJECTS, norm, make, parse, judge, ansText, altText } = window.StudyCore; // 採点・問題の書き方
+    const LOG_MAX = 1000; // 📈 正答率の記録は1000回分まで
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'たった今' : m < 60 ? `${m}分前` : m < 1440 ? `${Math.floor(m / 60)}時間前` : new Date(t).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }); };
     const sjName = k => { const x = SUBJECTS.find(s => s[0] === k) || SUBJECTS[SUBJECTS.length - 1]; return `${x[1]} ${x[2]}`; };
@@ -22,9 +23,10 @@
             if (this._d) return this._d;
             let d = null; try { d = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) {}
             if (!d || typeof d !== 'object' || Array.isArray(d)) d = {};
-            d = Object.assign({ sj: 'soc', set: 'history', mode: 'all', n: 10, order: 'mix', rec: {}, own: [], last: 0 }, d);
+            d = Object.assign({ sj: 'soc', set: 'history', mode: 'all', n: 10, order: 'mix', rec: {}, own: [], last: 0, log: [] }, d);
             if (!d.rec || typeof d.rec !== 'object') d.rec = {};
             d.own = (Array.isArray(d.own) ? d.own : []).filter(o => o && o.id && o.name && typeof o.csv === 'string');
+            d.log = (Array.isArray(d.log) ? d.log : []).filter(l => Array.isArray(l) && l[0] > 0 && l[3] > 0 && l[2] >= 0 && l[2] <= l[3]);
             return (this._d = d);
         },
         save() { try { localStorage.setItem(SAVE, JSON.stringify(this.data())); } catch (e) {} },
@@ -44,8 +46,9 @@
             root.innerHTML = `
                 <div id="st-setup" class="bg-panel">
                     <h2>📚 勉強</h2>
-                    <div id="st-tabs" class="ws-tabs"><button data-t="solve">📖 解く</button><button data-t="board">💬 みんなの問題</button></div>
+                    <div id="st-tabs" class="ws-tabs"><button data-t="solve">📖 解く</button><button data-t="graph">📈 正答率</button><button data-t="board">💬 みんなの問題</button></div>
                     <div id="st-board" hidden></div>
+                    <div id="st-graph" hidden></div>
                     <div id="st-sj" class="st-sj"></div>
                     <div id="st-sets" class="st-sets"></div>
                     <div class="bg-row"><span class="bg-label">出題</span><div class="bg-choice" id="st-mode"></div></div>
@@ -66,18 +69,19 @@
                 <div id="st-dialog" class="mg-dialog" hidden><div class="bg-panel" id="st-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#st-' + id);
-            this.el = { root, setup: $('setup'), quiz: $('quiz'), end: $('end'), tabs: $('tabs'), board: $('board'), sj: $('sj'), sets: $('sets'), mode: $('mode'), n: $('n'), order: $('order'), go: $('go'), weak: $('weak'), del: $('del'), title: $('title'), count: $('count'), fill: $('fill'), card: $('card'), q: $('q'), form: $('form'), inp: $('in'), res: $('res'), check: $('check'), show: $('show'), dialog: $('dialog'), body: $('dialog-body') };
-            if (window.wideSetup) wideSetup(this.el.setup, '.st-right', { top: 'h2, .ws-tabs, #st-board' }); this.el.wide = this.el.setup.querySelector('.ws-body');
+            this.el = { root, setup: $('setup'), quiz: $('quiz'), end: $('end'), tabs: $('tabs'), board: $('board'), graph: $('graph'), sj: $('sj'), sets: $('sets'), mode: $('mode'), n: $('n'), order: $('order'), go: $('go'), weak: $('weak'), del: $('del'), title: $('title'), count: $('count'), fill: $('fill'), card: $('card'), q: $('q'), form: $('form'), inp: $('in'), res: $('res'), check: $('check'), show: $('show'), dialog: $('dialog'), body: $('dialog-body') };
+            if (window.wideSetup) wideSetup(this.el.setup, '.st-right', { top: 'h2, .ws-tabs, #st-board, #st-graph' }); this.el.wide = this.el.setup.querySelector('.ws-body');
             this.el.tabs.onclick = e => { const b = e.target.closest('button'); if (b) { snd('click'); this.setTab(b.dataset.t); } };
             $('go').onclick = () => this.start();
             $('add').onclick = () => this.openAdd();
-            $('del').onclick = () => { const s = this.cur(); this.ask(`「${s.name}」を消しますか？`, '🗑 消す', () => { const d = this.data(); d.own = d.own.filter(o => o.id !== s.id); delete d.rec[s.id]; d.set = ''; this._sets = null; this.save(); this.renderSetup(); }); };
-            $('reset').onclick = () => { const s = this.cur(); this.ask(`「${s.name}」の記録と苦手な問題を消しますか？`, '🔄 リセット', () => { delete this.data().rec[s.id]; this.save(); this.renderSetup(); }); };
+            $('del').onclick = () => { const s = this.cur(); this.ask(`「${s.name}」を消しますか？`, '🗑 消す', () => { const d = this.data(); d.own = d.own.filter(o => o.id !== s.id); delete d.rec[s.id]; d.log = d.log.filter(l => l[1] !== s.id); d.set = ''; this._sets = null; this.save(); this.renderSetup(); }); };
+            $('reset').onclick = () => { const s = this.cur(); this.ask(`「${s.name}」の記録と苦手な問題を消しますか？`, '🔄 リセット', () => { const d = this.data(); delete d.rec[s.id]; d.log = d.log.filter(l => l[1] !== s.id); this.save(); this.renderSetup(); }); };
             $('close').onclick = () => this.close();
             $('exit').onclick = () => { if (this.run && this.run.ok + this.run.miss.length) this.finish(true); else this.toSetup(); };
             this.el.form.onsubmit = e => { e.preventDefault(); if (this._ime) return; if (this.run && this.run.done) this.next(); else this.check(); };
             this.el.show.onclick = () => this.answer(null, true);
             this.el.form.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) { this._ime = true; setTimeout(() => { this._ime = false; }, 0); } }); // 変換を決める Enter では答え合わせしない
+            window.addEventListener('resize', () => { if (this.isOpen() && this.tab === 'graph' && !this.el.setup.hidden) this.renderGraph(); });
             window.addEventListener('keydown', e => { // 1〜9 で選ぶ
                 if (!this.isOpen() || !this.run || this.run.done || this.el.quiz.hidden || !this.el.dialog.hidden || e.ctrlKey || e.altKey || e.metaKey || !/^[1-9]$/.test(e.key) || /^(INPUT|TEXTAREA)$/.test((e.target || {}).tagName || '')) return;
                 const b = this.el.inp.querySelectorAll('.st-opt')[+e.key - 1]; if (b) { e.preventDefault(); b.click(); }
@@ -101,7 +105,7 @@
 
         renderSetup() {
             const d = this.data(), s = this.cur(), E = this.el, weak = s ? this.weak(s) : []; if (d.mode === 'weak' && !weak.length) d.mode = 'all';
-            const board = this.tab === 'board'; E.tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === this.tab)); E.wide.hidden = board; E.board.hidden = !board; if (board) { this.renderBoard(); return; }
+            const board = this.tab === 'board', graph = this.tab === 'graph'; E.tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === this.tab)); E.wide.hidden = board || graph; E.board.hidden = !board; E.graph.hidden = !graph; if (board) { this.renderBoard(); return; } if (graph) { this.renderGraph(); return; }
             E.sj.innerHTML = ''; for (const [k, ic, nm] of SUBJECTS) { const n = this.sets().filter(x => x.sj === k).length; if (k === 'etc' && !n && d.sj !== k) continue; const b = mk('button', (k === d.sj ? 'on' : '') + (n ? '' : ' none')); b.dataset.sj = k; b.append(mk('i', '', ic), mk('b', '', nm), mk('small', '', n ? `${n}つ` : 'なし')); b.onclick = () => { d.sj = k; this.save(); snd('click'); this.renderSetup(); }; E.sj.appendChild(b); }
             for (const r of [E.mode, E.n, E.order]) r.parentNode.hidden = !s; E.go.disabled = !s; E.root.querySelector('#st-reset').hidden = !s; E.del.hidden = !s || !s.own; E.weak.hidden = !s;
             if (!s) { E.sets.innerHTML = ''; E.sets.appendChild(mk('p', 'st-empty', 'この科目の問題はまだありません。「問題を追加」から作れます。')); E.go.textContent = '▶ 始める'; return; }
@@ -119,6 +123,56 @@
             E.go.textContent = `▶ 始める・${d.n ? Math.min(d.n, pool) : pool}問`;
             E.weak.innerHTML = ''; E.weak.appendChild(mk('b', 'st-lh', `苦手な問題 ${weak.length}問`));
             if (weak.length) { const L = mk('div', 'st-list'); weak.forEach(q => L.appendChild(this.row(q))); E.weak.appendChild(L); } else E.weak.appendChild(mk('p', 'st-empty', '間違えた問題がここに残ります'));
+        },
+        // ---------------- 📈 正答率の推移 ----------------
+        // log: [始めた時刻, 単元, 正解, 解いた数]（1回ごと・LOG_MAX 回まで）。by: run 1回ごと・day 1日ごと・week 1週間ごと（月曜から）
+        points(by, sj, set) {
+            const of = {}; for (const s of this.sets()) of[s.id] = s; const M = new Map();
+            for (const [t, id, c, n] of this.data().log) {
+                const s = of[id]; if (!s || (sj && s.sj !== sj) || (set && id !== set)) continue;
+                const D = new Date(t); if (by !== 'run') { D.setHours(0, 0, 0, 0); if (by === 'week') D.setDate(D.getDate() - (D.getDay() + 6) % 7); }
+                const k = by === 'run' ? M.size : +D, p = M.get(k); if (p) { p.c += c; p.n += n; } else M.set(k, { t: +D, c, n, name: s.name });
+            }
+            return [...M.values()].sort((a, b) => a.t - b.t).slice(-30).map(p => Object.assign(p, { pct: Math.round(p.c / p.n * 100) }));
+        },
+        renderGraph() {
+            const G = this.el.graph, g = this.gf || (this.gf = { by: 'run', sj: '', set: '' }); G.innerHTML = '';
+            const again = (k, v) => { g[k] = v; if (k === 'sj') g.set = ''; snd('click'); this.renderGraph(); }, sel = (k, label, L) => { const s = mk('select'); s.dataset.k = k; s.setAttribute('aria-label', label); for (const [v, t] of L) { const o = mk('option', '', t); o.value = v; o.selected = g[k] === v; s.appendChild(o); } s.onchange = () => again(k, s.value); return s; };
+            const bar = mk('div', 'st-gbar'), by = mk('div', 'bg-choice'); for (const [v, t] of [['run', '1回ごと'], ['day', '1日ごと'], ['week', '1週間ごと']]) { const b = mk('button', g.by === v ? 'on' : '', t); b.dataset.by = v; b.onclick = () => again('by', v); by.appendChild(b); }
+            bar.append(by, sel('sj', '科目', [['', 'すべての科目'], ...SUBJECTS.filter(s => this.sets().some(x => x.sj === s[0])).map(s => [s[0], s[2]])]));
+            if (g.sj) bar.appendChild(sel('set', '単元', [['', 'すべての単元'], ...this.sets().filter(s => s.sj === g.sj).map(s => [s.id, s.name])])); G.appendChild(bar);
+            const P = this.points(g.by, g.sj, g.set); if (!P.length) { G.appendChild(mk('p', 'st-empty st-mid', '問題を解くと、ここに正答率のグラフが出ます')); return; }
+            const c = P.reduce((a, p) => a + p.c, 0), n = P.reduce((a, p) => a + p.n, 0), L = P[P.length - 1], B = P[P.length - 2], df = B ? L.pct - B.pct : null, unit = { run: '前の回', day: '前の日', week: '前の週' }[g.by];
+            const tiles = mk('div', 'st-tiles'); for (const [t, v, s] of [[g.by === 'run' ? '最後の回' : g.by === 'day' ? '最後の日' : '最後の週', `${L.pct}%`, df == null ? '' : df ? `${unit}より${df > 0 ? '＋' : '－'}${Math.abs(df)}` : `${unit}と同じ`], ['全体の正答率', `${Math.round(c / n * 100)}%`, `${c} / ${n}問正解`]]) { const e = mk('div', 'st-tile'); e.append(mk('span', '', t), mk('b', '', v), mk('small', '', s)); tiles.appendChild(e); } G.appendChild(tiles);
+            const box = mk('div', 'st-chart'); G.appendChild(box); this.drawGraph(box, P, g.by);
+            const det = mk('details', 'st-table'), tb = mk('table'), tr = (tag, A) => { const r = mk('tr'); A.forEach(t => r.appendChild(mk(tag, '', t))); tb.appendChild(r); }; det.appendChild(mk('summary', '', '表で見る')); tr('th', ['日付', ...(g.by === 'run' ? ['単元'] : []), '正答率', '正解', '解いた数']);
+            P.slice().reverse().forEach(p => tr('td', [this.gDate(p, g.by), ...(g.by === 'run' ? [p.name] : []), `${p.pct}%`, `${p.c}問`, `${p.n}問`])); det.appendChild(tb); G.appendChild(det);
+        },
+        gDate(p, by) { const D = new Date(p.t), d = `${D.getMonth() + 1}/${D.getDate()}`; return by === 'run' ? `${d} ${D.getHours()}:${String(D.getMinutes()).padStart(2, '0')}` : by === 'week' ? `${d}の週` : d; },
+        drawGraph(box, P, by) {
+            const NS = 'http://www.w3.org/2000/svg', W = Math.max(280, box.clientWidth || 600), H1 = 230, H2 = 70, T = 34, gap = 44, l = 46, r = 44, H = T + H1 + gap + H2 + 26, X = i => P.length < 2 ? (l + W - r) / 2 : l + 14 + i * (W - l - r - 28) / (P.length - 1), Y = v => T + H1 - v / 100 * H1;
+            const svg = document.createElementNS(NS, 'svg'), el = (k, a, t) => { const e = document.createElementNS(NS, k); for (const n in a) e.setAttribute(n, a[n]); if (t != null) e.textContent = t; svg.appendChild(e); return e; };
+            svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('tabindex', '0'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `正答率の推移。最後は${P[P.length - 1].pct}%`);
+            el('text', { x: 0, y: 14, class: 'h' }, '正答率'); for (const v of [0, 25, 50, 75, 100]) { el('line', { x1: l, x2: W - r, y1: Y(v), y2: Y(v), class: v ? 'g' : 'g0' }); el('text', { x: l - 8, y: Y(v) + 4, 'text-anchor': 'end' }, `${v}%`); }
+            const pts = P.map((p, i) => `${X(i).toFixed(1)},${Y(p.pct).toFixed(1)}`); if (P.length > 1) { el('path', { d: `M${X(0)},${Y(0)}L${pts.join('L')}L${X(P.length - 1)},${Y(0)}Z`, class: 'area' }); el('polyline', { points: pts.join(' '), class: 'ln' }); }
+            // 解いた問題の数（下の棒）
+            const y0 = T + H1 + gap + H2, mxN = Math.max(...P.map(p => p.n)), bw = Math.min(24, Math.max(3, (P.length > 1 ? X(1) - X(0) : 24) - 2)); el('text', { x: 0, y: y0 - H2 - 14, class: 'h' }, '解いた問題'); el('text', { x: l - 8, y: y0 - H2 + 4, 'text-anchor': 'end' }, `${mxN}問`); el('line', { x1: l, x2: W - r, y1: y0 - H2, y2: y0 - H2, class: 'g' });
+            const bars = P.map((p, i) => { const h = Math.max(2, p.n / mxN * H2), k = Math.min(4, bw / 2, h), x = X(i) - bw / 2; return el('path', { d: `M${x},${y0}v${-(h - k)}q0,${-k} ${k},${-k}h${bw - 2 * k}q${k},0 ${k},${k}v${h - k}z`, class: 'bar' }); }); el('line', { x1: l, x2: W - r, y1: y0, y2: y0, class: 'g0' });
+            // 日付は重ならない数だけ
+            const D = P.map(p => { const d = new Date(p.t); return `${d.getMonth() + 1}/${d.getDate()}`; }), m = Math.max(1, Math.ceil(P.length / Math.max(2, Math.floor((W - l - r) / 64)))); let was = ''; P.forEach((p, i) => { if ((P.length - 1 - i) % m || D[i] === was) return; was = D[i]; el('text', { x: X(i), y: y0 + 18, 'text-anchor': 'middle' }, D[i]); });
+            const cross = el('line', { y1: T, y2: y0, class: 'cr', visibility: 'hidden' }), dots = P.map((p, i) => el('circle', { cx: X(i), cy: Y(p.pct), r: P.length > 16 && i < P.length - 1 ? 0 : 4.5, class: 'dot' })), e = P.length - 1; el('text', { x: X(e) + 10, y: Y(P[e].pct) + 5, class: 'v' }, `${P[e].pct}%`);
+            const tip = mk('div', 'st-tip'); tip.hidden = true; let cur = -1;
+            const show = i => {
+                if (i === cur) return; cur = i; bars.forEach((b, k) => b.classList.toggle('on', k === i)); dots.forEach((c, k) => c.setAttribute('r', k === i ? 6 : P.length > 16 && k < P.length - 1 ? 0 : 4.5));
+                if (i < 0) { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); return; }
+                const p = P[i]; cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+                tip.innerHTML = ''; tip.append(mk('b', '', `${p.pct}%`), mk('span', '', `${p.c} / ${p.n}問正解`), mk('small', '', this.gDate(p, by) + (by === 'run' ? `・${p.name}` : ''))); tip.hidden = false;
+                const w = tip.offsetWidth; tip.style.left = `${Math.max(0, Math.min(W - w, X(i) + (X(i) > W / 2 ? -w - 12 : 12)))}px`; tip.style.top = `${T + 4}px`;
+            };
+            const at = ev => { const x = ev.clientX - svg.getBoundingClientRect().left; let b = 0; P.forEach((p, i) => { if (Math.abs(X(i) - x) < Math.abs(X(b) - x)) b = i; }); show(b); };
+            svg.addEventListener('pointermove', at); svg.addEventListener('pointerdown', at); svg.addEventListener('pointerleave', () => show(-1)); svg.addEventListener('focus', () => { if (cur < 0) show(P.length - 1); }); svg.addEventListener('blur', () => show(-1));
+            svg.addEventListener('keydown', ev => { const s = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (s) { ev.preventDefault(); show(Math.max(0, Math.min(P.length - 1, (cur < 0 ? P.length - 1 : cur) + s))); } });
+            box.innerHTML = ''; box.append(svg, tip);
         },
         row(q) { const r = mk('div', 'st-row'); r.append(mk('span', '', q.q), mk('b', '', ansText(q))); return r; },
 
@@ -150,6 +204,7 @@
         answer(ins, shown) {
             const R = this.run; if (!R || R.done) return; const q = R.deck[R.i], E = this.el, d = this.data(), rec = this.rec(R.set.id), ok = !!ins && judge(q, ins); R.done = true;
             if (ok) { R.ok++; rec.c++; if (R.review) rec.weak = rec.weak.filter(x => x !== q.q); } else { R.miss.push(q); rec.w++; if (!rec.weak.includes(q.q)) rec.weak.push(q.q); }
+            if (!R.log) { R.log = [R.t, R.set.id, 0, 0]; d.log.push(R.log); if (d.log.length > LOG_MAX) d.log.splice(0, d.log.length - LOG_MAX); } R.log[3]++; if (ok) R.log[2]++; // 📈 1回ごとの記録（途中でやめても残る）
             d.last = Date.now(); this.save(); snd(ok ? 'achieve' : 'error', { gap: 0 });
             E.card.classList.add(ok ? 'ok' : 'ng'); E.inp.querySelectorAll('input').forEach((x, i) => { x.disabled = true; const v = norm(x.value); x.classList.add(v && (q.ord ? [q.ans[i]] : q.ans).some(g => g.some(a => norm(a) === v)) ? 'ok' : 'ng'); });
             E.inp.querySelectorAll('.st-opt').forEach(b => { b.disabled = true; if (q.ans[0].some(a => norm(a) === norm(b.dataset.v))) b.classList.add('ok'); else if (ins && b.dataset.v === ins[0]) b.classList.add('ng'); });
@@ -165,7 +220,7 @@
             if (!quit) snd(pct >= 60 ? 'win' : 'go', { gap: 0 });
             const B = mk('div', 'st-endbtns'), add = (t, c, fn) => { const b = mk('button', c, t); b.onclick = fn; B.appendChild(b); return b; };
             if (R.miss.length) add('🔄 間違えた問題をもう一度', 'bg-big', () => this.start(shuffle(R.miss.slice()), { again: true }));
-            add('▶ 新しく始める', R.miss.length ? 'bg-back' : 'bg-big', () => { if (this.data().mode === 'weak' && !this.weak(R.set).length) this.data().mode = 'all'; this.start(); }); add('📚 単元を選ぶ', 'bg-back', () => this.toSetup()); E.appendChild(B);
+            add('▶ 新しく始める', R.miss.length ? 'bg-back' : 'bg-big', () => { if (this.data().mode === 'weak' && !this.weak(R.set).length) this.data().mode = 'all'; this.start(); }); add('📈 正答率の推移', 'bg-back', () => { const s = R.set; this.gf = { by: 'run', sj: s.sj, set: s.id }; this.page('setup'); this.setTab('graph'); }); add('📚 単元を選ぶ', 'bg-back', () => { this.tab = 'solve'; this.toSetup(); }); E.appendChild(B);
         },
 
         // ---------------- 自分の問題 ----------------

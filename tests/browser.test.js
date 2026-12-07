@@ -2282,6 +2282,18 @@ module.exports = async function browserTest() {
                 out.time = Meta.activeGame() === 'study' && !('study' in Meta.score().parts) && 'study' in Meta.profile().play; S.close(); out.close = !S.isOpen(); Hub.select('king'); return JSON.stringify(out); })()`);
             ok(!/false/.test(r), '勉強: 全部の問題が読める・採点・苦手だけ・選ぶ問題・自分の問題・記録 ' + r);
         }
+        // 📈 勉強: 正答率の推移（1回・1日・1週間ごと・科目と単元・解くと増える・リセットで消える）
+        {
+            const r = await A(`(() => { const out = {}, $ = q => document.querySelector(q), S = Study; localStorage.removeItem('inamu_study'); S.open(); $('#st-tabs [data-t="graph"]').click(); out.empty = !$('#st-graph svg') && /グラフが出ます/.test($('#st-graph').textContent);
+                $('#st-tabs [data-t="solve"]').click(); $('#st-go').click(); const R = S.run; for (let i = 0; i < 4; i++) { if (i < 3) S.answer(R.deck[R.i].ans.map(g => g[0])); else S.answer(null, true); if (i < 3) S.next(); } out.log = S.data().log.length === 1 && S.data().log[0].slice(1).join() === 'history,3,4'; S.finish(true);
+                [...S.el.end.querySelectorAll('button')].find(b => /正答率の推移/.test(b.textContent)).click(); out.end = S.gf.set === 'history' && !S.el.graph.hidden && !!$('#st-graph svg') && $('.st-tile b').textContent === '75%';
+                const now = new Date(); now.setHours(12, 0, 0, 0); const t = +now, D = S.data(); D.log = [[t - 9 * 864e5, 'history', 2, 10], [t - 864e5, 'history', 4, 10], [t - 864e5 + 6e4, 'verb_both', 10, 10], [t, 'history', 9, 10], ['x'], [t, 'history', 5, 2]]; S.save(); S._d = null; out.bad = S.data().log.length === 4;
+                const P = (b, j, u) => S.points(b, j, u).map(p => p.pct).join(); out.run = P('run') === '20,40,100,90'; out.day = P('day') === '20,70,90'; out.sj = P('run', 'en') === '100' && P('day', 'soc', 'history') === '20,40,90'; out.week = S.points('week').reduce((a, p) => a + p.n, 0) === 40 && S.points('week').length <= 3;
+                S.gf = null; S.renderGraph(); const sv = $('#st-graph svg'), b = sv.getBoundingClientRect(); sv.dispatchEvent(new PointerEvent('pointermove', { clientX: b.left + 50, clientY: b.top + 50 })); out.tip = !$('.st-tip').hidden && $('.st-tip b').textContent === '20%'; sv.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); out.key = $('.st-tip b').textContent === '40%';
+                out.table = document.querySelectorAll('.st-table tr').length === 5 && document.querySelectorAll('.st-chart .bar').length === 4; const se = $('[data-k="sj"]'); se.value = 'en'; se.onchange(); out.pick = document.querySelectorAll('.st-chart .bar').length === 1 && !!$('[data-k="set"]');
+                S.setTab('solve'); $('#st-sj [data-sj="soc"]').click(); $('#st-sets [data-id="history"]').click(); $('#st-reset').click(); S.el.body.querySelector('.bg-choice button').click(); out.reset = S.data().log.length === 1; S.close(); localStorage.removeItem('inamu_study'); S._d = null; Hub.select('king'); return JSON.stringify(out); })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '📈 勉強: 正答率の推移のグラフ ' + r);
+        }
         // 💬 みんなの問題: 投稿 → ほかの人が質問・回答（答えは送られてこない）→ 正解すると答えと回答が見える → 消す
         {
             const B = await br.open(url, { name: 'Toku', width: 900, height: 700 }); await sleep(1500);
