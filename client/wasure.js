@@ -9,7 +9,10 @@
     const D = window.WasureData, G = window.WasureGen, P = window.WasurePal, A = window.WasureArt;
     const { T, TILES, ITEMS, RECIPES, FOES, TIME, TEXT, GOALS } = D;
     const SAVE = 'inamu_wasure', GRAV = 50, JUMP_V = Math.sqrt(2 * GRAV * 3.4), PAL_JUMP = Math.sqrt(2 * GRAV * 4.2), WALK = 7, REACH = 5;
-    const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('ui', k, Object.assign({ gap: 60 }, o || {})); } catch (e) {} };
+    // 🔊 わすれ野の音: 離れた所の音は左右にふって小さく。画面の外は鳴らさない
+    const ws = (k, o, x) => { try { if (!window.SoundManager) return; const W = window.Wasure, p = W && W.st && W.st.p; let pan = 0; if (x != null && p) { const d = x - p.x; if (Math.abs(d) > 30) return; pan = clamp(d / 20, -0.8, 0.8); } SoundManager.sfx('ws', k, Object.assign({ gap: 50, pan }, o || {})); } catch (e) {} };
+    // 掘る・こわす音は、相手の材でかえる
+    const mat = (v) => { const d = TILES[v] || {}; return d.tree || v === T.TRUNK ? 'Wood' : d.ore ? 'Ore' : d.tier >= 1 || v === T.STONE ? 'Stone' : 'Dirt'; };
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
     const solidV = v => !!(TILES[v] && TILES[v].solid);
     const isTool = id => !!(ITEMS[id] && (ITEMS[id].tool || ITEMS[id].weapon || ITEMS[id].mask));
@@ -110,6 +113,8 @@
             if (this.el.root) this.el.root.hidden = true;
             if (window.Hub && Hub.current === 'wasure') Hub.renderRecords();
         },
+        // 🎧 BGM（music.js の BGM.pick が聞く）: 昼は野の歌、霧が来てからと夜は霧の夜
+        bgm() { const st = this.st; if (!st || !st.awake) return 'bgm_wsday'; const ph = this.phase(); return ph === 'night' || (ph === 'dusk' && this.fogFront() >= 0) ? 'bgm_wsnight' : 'bgm_wsday'; },
         paused() { return !!this.panel || !this.el.dlg.hidden || !this.st.awake; },
 
         // ---------------- はじめ ----------------
@@ -208,7 +213,7 @@
             if (st.t >= this.dayLen() + TIME.DUSK + TIME.NIGHT) this.newDay(false);
             const ph = this.phase(), d0 = this.dayLen();
             // 🌫 霧の知らせ（60秒前・30秒前）
-            for (const s of [60, 30]) if (st.t >= d0 - s && st.t < d0 && !st.warned[s]) { st.warned[s] = 1; this.mark('fog'); this.toast(TEXT.fogSoon); }
+            for (const s of [60, 30]) if (st.t >= d0 - s && st.t < d0 && !st.warned[s]) { st.warned[s] = 1; this.mark('fog'); this.toast(TEXT.fogSoon); ws('fogWarn', { gap: 0 }); }
             if (ph === 'dusk' && !st.warned.dusk) { st.warned.dusk = 1; st.fogm = G.fogMask(st.w); }
             if (st.fogDirty && (st.fogT -= dt) <= 0) { st.fogT = 0.3; st.fogDirty = false; st.fogm = G.fogMask(st.w); }
             // 🚶 自分
@@ -217,13 +222,14 @@
             const dir = (k.right ? 1 : 0) - (k.left ? 1 : 0);
             if (p.dodgeT > 0) p.vx = p.face * 14;
             else { const tv = dir * sp; p.vx += (tv - p.vx) * Math.min(1, dt * (p.onG ? 18 : 8)); if (dir) p.face = dir; }
-            if (k.jump && p.onG) { p.vy = -JUMP_V; p.onG = false; k.jumpHeld = true; }
+            if (k.jump && p.onG) { p.vy = -JUMP_V; p.onG = false; k.jumpHeld = true; ws('jump', { gap: 120 }); }
             if (!k.jump && p.vy < -6) p.vy *= 0.85; // 短く押すと低く
-            if (k.dodge && p.dodgeCD <= 0) { k.dodge = false; p.dodgeT = 0.3; p.dodgeCD = 1.2; p.slowT = 0; snd('click', { gap: 0 }); }
+            if (k.dodge && p.dodgeCD <= 0) { k.dodge = false; p.dodgeT = 0.3; p.dodgeCD = 1.2; p.slowT = 0; ws('dodge', { gap: 0 }); }
             const wasG = p.onG; if (!wasG) p.peak = Math.min(p.peak, p.y);
             this.move(p, dt, k.down);
-            if (p.onG && !wasG) { const fall = p.y - p.peak; if (fall > 8) this.hurt(Math.round((fall - 8) * 6), null); p.peak = p.y; }
+            if (p.onG && !wasG) { const fall = p.y - p.peak; if (fall > 1.5) ws('land', { gap: 100, pitch: fall > 6 ? 0.8 : 1 }); if (fall > 8) this.hurt(Math.round((fall - 8) * 6), null); p.peak = p.y; }
             if (p.onG) p.peak = p.y;
+            if (p.onG && Math.abs(p.vx) > 2) { p.stepT = (p.stepT || 0) + dt * Math.abs(p.vx); if (p.stepT > 2.2) { p.stepT = 0; ws('step', { gap: 0, pitch: 0.9 + Math.random() * 0.2 }); } }
             // ⛏ 掘る・⚔ 攻撃（押している間）
             p.digging = false;
             if (this.mouse.l && st.awake) this.act(dt);
@@ -233,10 +239,10 @@
                 const o = st.drops[i]; if (o.until != null && st.t > o.until && st.t < this.dayLen()) { st.drops.splice(i, 1); continue; }
                 const dx = p.x - o.x, dy = (p.y - 0.9) - (o.y - 0.4), dd = Math.hypot(dx, dy);
                 if (dd < 2.2) { o.x += dx * dt * 8; o.y += dy * dt * 8; }
-                if (dd < 0.7) { if (o.pile) for (const id in o.pile) this.give(id, o.pile[id]); else this.give(o.id, o.n); st.drops.splice(i, 1); snd('click', { gap: 30 }); }
+                if (dd < 0.7) { if (o.pile) for (const id in o.pile) this.give(id, o.pile[id]); else this.give(o.id, o.n); st.drops.splice(i, 1); ws('pick', { gap: 40, pitch: 0.95 + Math.random() * 0.15 }); }
             }
             // 🌫 霧
-            if (this.fogAt(p.x, p.y - 1)) { p.fogT += dt; p.clearT = 0; if (p.fogT > this.endure()) this.hurt(p.max * TIME.FOG_HURT * dt, 'fog'); }
+            if (this.fogAt(p.x, p.y - 1)) { if (p.fogT === 0) ws('fogIn', { gap: 2000 }); p.fogT += dt; p.clearT = 0; if (p.fogT > this.endure()) this.hurt(p.max * TIME.FOG_HURT * dt, 'fog'); }
             else if (p.fogT > 0) { p.clearT += dt; if (p.clearT >= TIME.CLEAR) { p.fogT = 0; p.clearT = 0; } }
             this.updatePal(dt);
             this.updateFoes(dt);
@@ -260,7 +266,7 @@
         hurt(n, from) {
             const st = this.st, p = st.p;
             if (from !== 'fog' && (p.hurtT > 0 || p.dodgeT > 0)) return false;
-            p.hp -= n; if (from !== 'fog') { p.hurtT = 0.6; p.flash = 0.06; snd('error', { gap: 80 }); }
+            p.hp -= n; if (from !== 'fog') { p.hurtT = 0.6; p.flash = 0.06; ws('hurt', { gap: 80 }); }
             if (from && from !== 'fog') { st.hits = st.hits || {}; st.hits[from] = (st.hits[from] || 0) + 1; if (st.hits[from] % 6 === 0) P.note(st.pal.s, 'foe', { type: from }, st.play); }
             if (p.hp <= 0) this.die(from);
             return true;
@@ -270,7 +276,7 @@
             for (const id in p.inv) { if (isTool(id) || ITEMS[id].keep) continue; const n = Math.floor(p.inv[id] / 3); if (n > 0) { pile[id] = n; this.take(id, n); } }
             if (Object.keys(pile).length) st.drops.push({ x: p.x, y: p.y, pile, id: 'cloth', n: 0 });
             if (from && FOES[from]) P.note(st.pal.s, 'foe', { type: from }, st.play);
-            st.stats.deaths++;
+            st.stats.deaths++; ws('die', { gap: 0 });
             let sx = st.w.room.x0 + 2.5, sy = st.w.room.y1 + 1;
             if (st.bed != null && st.w.t[st.bed] === T.BED) { sx = st.bed % G.W + 0.5; sy = Math.floor(st.bed / G.W) + 1; }
             p.x = sx; p.y = sy; p.vx = p.vy = 0; p.hp = p.max; p.fogT = 0; p.peak = sy;
@@ -285,17 +291,18 @@
             // 近くにわすれものがいれば攻撃
             const near = st.foes.filter(f => !f.die && Math.abs(f.x - p.x) < 2.6 && Math.abs((f.y - f.h / 2) - (p.y - 0.9)) < 2 && Math.sign(f.x - p.x || 1) === p.face);
             if (near.length && (Math.hypot(a.fx - near[0].x, a.fy - (near[0].y - near[0].h / 2)) < 2.5 || !this.inReach(a.x, a.y) || this.tileAt(a.x, a.y) === T.AIR)) {
-                if (p.atkCD <= 0) { p.atkCD = 0.45; p.swingT = 0.3; st.act.fight = st.play; const dmg = this.weapon(); near.forEach(f => this.hitFoe(f, dmg, p.x)); snd('click', { gap: 0 }); }
+                if (p.atkCD <= 0) { p.atkCD = 0.45; p.swingT = 0.3; st.act.fight = st.play; const dmg = this.weapon(); near.forEach(f => this.hitFoe(f, dmg, p.x)); ws('swing', { gap: 0 }); }
                 return;
             }
             if (!this.inReach(a.x, a.y)) { st.dig = null; return; }
             const v = this.tileAt(a.x, a.y), def = TILES[v]; if (v === T.AIR || !def || def.hard >= 1e8) { st.dig = null; return; }
             const tool = this.bestTool(), i = G.idx(a.x, a.y);
-            if (def.tier > tool.tier) { if (!st.dig || st.dig.i !== i) { this.mark('question'); this.toast(def.tier === 2 ? '石のつるはしがいる' : 'つるはしがいる'); } st.dig = { i, k: 0 }; return; }
+            if (def.tier > tool.tier) { if (!st.dig || st.dig.i !== i) { this.mark('question'); this.toast(def.tier === 2 ? '石のつるはしがいる' : 'つるはしがいる'); ws('nope', { gap: 0 }); } st.dig = { i, k: 0 }; return; }
             if (!st.dig || st.dig.i !== i) st.dig = { i, k: 0 };
             const help = P.active(st.pal.s, 'job:dig')[0], q = st.pal, mult = help && q.curl <= 0 && Math.hypot(q.x - (a.x + 0.5), q.y - a.y) < 4 ? 1 + 0.15 * (help.lv + 1) : 1;
             st.dig.k += dt * tool.power * mult / def.hard; p.digging = true; st.act.dig = st.play;
             if (Math.random() < dt * 8) this.dust(a.x + 0.5, a.y + 0.5, v, 1);
+            if ((st.digS = (st.digS || 0) - dt) <= 0) { st.digS = 0.22; ws('dig' + mat(v), { gap: 0, pitch: 0.92 + Math.random() * 0.16 }, a.x + 0.5); }
             if (st.dig.k >= 1) { st.dig = null; this.breakTile(a.x, a.y); }
         },
         breakTile(x, y) {
@@ -305,6 +312,7 @@
                 const seen = new Set([i]), q = [[x, y]]; let trunks = 0;
                 while (q.length && seen.size < 60) { const [a, b] = q.shift(); const tv = this.tileAt(a, b); if (tv === T.TRUNK) trunks++; G.setTile(st.w, a, b, T.AIR, false); for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) { const X = a + dx, Y = b + dy, j = G.idx(X, Y); if (X >= 0 && X < G.W && Y >= 0 && !seen.has(j) && TILES[this.tileAt(X, Y)].tree) { seen.add(j); q.push([X, Y]); } } }
                 if (trunks) this.give('wood', clamp(Math.round(trunks * 1.6), 6, 12));
+                ws(trunks >= 3 ? 'treeFall' : 'breakWood', { gap: 0 }, x + 0.5);
                 this.dust(x + 0.5, y + 0.5, T.TRUNK, 8);
             } else {
                 G.setTile(st.w, x, y, T.AIR, false);
@@ -314,10 +322,11 @@
                 if (st.bed === i) st.bed = null;
                 if (def.ore) P.note(st.pal.s, 'ore', { ore: def.drop }, st.play);
                 this.dust(x + 0.5, y + 0.5, v, 8);
+                ws(v === T.CHEST || v === T.DOOR || v === T.DOOR_OPEN || v === T.BENCH || v === T.BED ? 'breakWood' : 'break' + mat(v), { gap: 0 }, x + 0.5);
                 // 上の木・きのこ・明かりは、支えがなくなると落ちる
                 const up = this.tileAt(x, y - 1); if (up === T.MUSH || up === T.TORCH) { G.setTile(st.w, x, y - 1, T.AIR, false); this.give(TILES[up].drop, 1); }
             }
-            st.fogDirty = true; snd('click', { gap: 20 });
+            st.fogDirty = true;
         },
         dust(x, y, v, n) { const st = this.st, col = { [T.DIRT]: A.C.straw[2], [T.GRASS]: A.C.green[1], [T.STONE]: A.C.blue[2], [T.COAL]: A.C.ink[1], [T.COPPER]: A.C.copper, [T.TRUNK]: A.C.straw[3] }[v] || A.C.paper[2]; for (let i = 0; i < n; i++) st.fx.push({ x, y, vx: (Math.random() - 0.5) * 6, vy: -Math.random() * 6, g: 30, t: 0.4 + Math.random() * 0.3, col, s: 2 }); if (st.fx.length > 200) st.fx.splice(0, st.fx.length - 200); },
         // 🧱 置く・開く（右クリック）
@@ -327,9 +336,9 @@
             if (def && def.toggle != null) { // 扉・ふた
                 G.setTile(st.w, a.x, a.y, def.toggle, true);
                 if (v === T.DOOR || v === T.DOOR_OPEN) for (const dy of [-1, 1]) { const o = this.tileAt(a.x, a.y + dy); if (o === v) G.setTile(st.w, a.x, a.y + dy, def.toggle, true); }
-                st.fogDirty = true; st.fogT = 0; snd('click', { gap: 0 }); return;
+                st.fogDirty = true; st.fogT = 0; ws(TILES[def.toggle] && solidV(def.toggle) ? 'doorClose' : 'door', { gap: 0 }, a.x + 0.5); return;
             }
-            if (v === T.CHEST) { this.openChest(i); return; }
+            if (v === T.CHEST) { ws('chest', { gap: 0 }); this.openChest(i); return; }
             if (v === T.BED) { this.sleep(i); return; }
             if (v === T.BENCH || v === T.FURNACE) { this.openInv(); return; }
             if (TILES[v] && TILES[v].drop === 'mush' && v === T.MUSH) { this.breakTile(a.x, a.y); return; }
@@ -349,16 +358,16 @@
             if (id === 'bed') { st.bed = i; this.toast('ここで目がさめるようになった'); }
             if (id === 'torch') { const gap = st.lastTorch == null ? 0 : Math.abs(st.lastTorch - a.x); P.note(st.pal.s, 'torch', { gap }, st.play); st.lastTorch = a.x; }
             if (['bench', 'furnace'].includes(id)) st.made[id] = true;
-            st.fogDirty = true; st.fogT = 0; snd('click', { gap: 0 }); this.renderGoal();
+            st.fogDirty = true; st.fogT = 0; ws(id === 'torch' ? 'torch' : sol && TILES[pv] && (TILES[pv].tier >= 1 || pv === T.STONE) ? 'placeStone' : 'place', { gap: 0, pitch: 0.95 + Math.random() * 0.1 }, a.x + 0.5); this.renderGoal();
         },
-        eat(id) { const st = this.st, p = st.p; if (p.hp >= p.max) return; P.note(st.pal.s, 'heal', { f: p.hp / p.max }, st.play); this.take(id, 1); p.hp = Math.min(p.max, p.hp + ITEMS[id].heal); snd('click', { gap: 0 }); },
+        eat(id) { const st = this.st, p = st.p; if (p.hp >= p.max) return; P.note(st.pal.s, 'heal', { f: p.hp / p.max }, st.play); this.take(id, 1); p.hp = Math.min(p.max, p.hp + ITEMS[id].heal); ws('eat', { gap: 0 }); },
         sleep(i) {
             const st = this.st, ph = this.phase();
             st.bed = i;
             if (ph !== 'night' && ph !== 'dusk') { this.toast('ここで目がさめるようになった。夜に寝られる'); return; }
             if (st.foes.some(f => Math.hypot(f.x - st.p.x, f.y - st.p.y) < 12)) { this.toast('近くにわすれものがいて、寝られない'); return; }
             if (this.fogAt(st.p.x, st.p.y - 1)) { this.toast('霧の中では寝られない'); return; }
-            st.foes = []; this.newDay(true); st.p.hp = st.p.max; this.toast('朝になった');
+            st.foes = []; this.newDay(true); st.p.hp = st.p.max; this.toast('朝になった'); ws('sleep', { gap: 0 }); setTimeout(() => { if (this.isOpen()) ws('morning', { gap: 0 }); }, 900);
         },
 
         // ---------------- 相棒 ----------------
@@ -369,7 +378,7 @@
             q.mq.push(k); q.mq.sort((a, b) => D.MARKS[a] - D.MARKS[b]);
         },
         learned(k) {
-            const st = this.st, q = st.pal; q.learn = { k, t: 4 }; this.mark('idea'); snd('achieve', { gap: 0 });
+            const st = this.st, q = st.pal; q.learn = { k, t: 4 }; this.mark('idea'); ws('knot', { gap: 0 });
             this.toast(`${TEXT.learned}。${P.line(k)}`);
         },
         updatePal(dt) {
@@ -377,7 +386,7 @@
             q.atkCD = Math.max(0, q.atkCD - dt); q.flash = Math.max(0, (q.flash || 0) - dt); q.knots = s.knots.length;
             // 札
             if (q.mark) { q.mark.t -= dt; if (q.mark.t <= 0) q.mark = null; }
-            if (!q.mark && q.mq.length) q.mark = { k: q.mq.shift(), t: 1.6 };
+            if (!q.mark && q.mq.length) { q.mark = { k: q.mq.shift(), t: 1.6 }; const c = { question: 'chirpQ', sad: 'chirpSad', sweat: 'chirpSad', surprise: 'chirpBig', fog: 'chirpBig', red: 'chirpBig', idea: null }[q.mark.k]; if (c !== null) ws(c || 'chirp', { gap: 300 }, q.x); }
             // 丸まっている（体力がない）: 30秒か、2秒さわると起きる
             if (q.curl > 0) {
                 q.curl -= dt; q.vx = 0;
@@ -471,6 +480,7 @@
                     else if (f.leap) { if (f.onG) f.leap = false; }
                     else { f.vx = f.dir * F.speed; if (ad < 3 && f.cd <= 0 && f.onG) { f.tel = 0.5; f.cd = 2.5; } if (f.hitX && f.onG) f.vy = -11; }
                 }
+                if (f.tel > 0 && !f.telS) { f.telS = 1; ws('tel', { gap: 60, pitch: f.type === 'kite' ? 1.3 : f.type === 'cup' ? 0.8 : 1 }, f.x); } else if (f.tel <= 0) f.telS = 0;
                 f.hitX = 0; if (f.type !== 'kite') this.move(f, dt);
                 // ぶつかる（攻撃の動きの間だけ）
                 const hitting = f.type === 'glove' ? f.leap : f.type === 'cup' ? f.rolling : f.type === 'kite' ? f.dive > 0 : f.leap || f.tel <= 0;
@@ -502,7 +512,7 @@
         hitFoe(f, dmg, fromX) {
             if (f.die) return;
             f.hp -= dmg; f.flash = 0.04; f.vx = Math.sign(f.x - fromX || 1) * 5; f.vy = -4; f.tel = 0; f.leap = false; f.rolling = false; f.dive = 0; f.lastDist = Math.abs(f.x - this.st.p.x);
-            this.dust(f.x, f.y - f.h / 2, -1, 3);
+            this.dust(f.x, f.y - f.h / 2, -1, 3); ws('hit', { gap: 30, pitch: f.hp <= 0 ? 0.8 : 1 }, f.x);
             if (f.hp <= 0) { f.die = 0.001; f.vx = 0; }
         },
         // 思い出した: 光の粒が集まって、元の品になる
@@ -511,9 +521,9 @@
             st.stats.rem++; P.note(st.pal.s, 'fight', { dist: f.lastDist == null ? 2 : f.lastDist }, st.play);
             for (const id in F.drop) this.give(id, F.drop[id]);
             st.pity[f.type] = (st.pity[f.type] || 0) + 1;
-            if (f.old || Math.random() < 0.08 || st.pity[f.type] >= 11) { st.pity[f.type] = 0; this.give(F.item, 1); this.toast(`${F.name}が思い出した。${ITEMS[F.item].name}を拾った`); }
+            if (f.old || Math.random() < 0.08 || st.pity[f.type] >= 11) { st.pity[f.type] = 0; this.give(F.item, 1); this.toast(`${F.name}が思い出した。${ITEMS[F.item].name}を拾った`); ws('keepsake', { gap: 0 }); }
             for (let i = 0; i < 10; i++) st.fx.push({ x: f.x + Math.cos(i) * 1.2, y: f.y - 0.5 + Math.sin(i) * 1.2, vx: -Math.cos(i) * 2.2, vy: -Math.sin(i) * 2.2, t: 0.5, col: A.C.amber, s: 2 });
-            snd('achieve', { gap: 200 });
+            ws('remember', { gap: 200 }, f.x);
         },
 
         // ---------------- 光 ----------------
@@ -653,7 +663,7 @@
         make(r) {
             if (!this.canMake(r)) return; const st = this.st;
             for (const [id, n] of Object.entries(r.need)) this.take(id, n);
-            this.give(r.out, r.n || 1); st.made[r.out] = true; snd('achieve', { gap: 0 }); this.openInv(); this.renderGoal();
+            this.give(r.out, r.n || 1); st.made[r.out] = true; ws('craft', { gap: 0 }); this.openInv(); this.renderGoal();
         },
         openInv() {
             const st = this.st, P0 = this.el.panel; this.panel = 'inv'; P0.innerHTML = ''; P0.hidden = false;

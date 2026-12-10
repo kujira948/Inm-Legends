@@ -1023,7 +1023,7 @@
     // ---------------- BGM（ほかの世界・ホーム） ----------------
     const BGM = {
         on: false, vol: 0.5, cur: null, curId: null,
-        load() { try { const s = JSON.parse(localStorage.getItem('inamu_bgm') || '{}'); this.on = !!s.on; if (typeof s.vol === 'number') this.vol = s.vol; } catch (e) {} },
+        load() { try { const raw = localStorage.getItem('inamu_bgm'); const s = JSON.parse(raw || '{}'); this.on = raw ? !!s.on : true; if (typeof s.vol === 'number') this.vol = s.vol; else if (!raw) this.vol = 0.4; } catch (e) {} }, // 2026-12-10: まだ決めていない人は ON（大きさ 40）
         save() { try { localStorage.setItem('inamu_bgm', JSON.stringify({ on: this.on, vol: this.vol })); } catch (e) {} },
         set(on, vol) { if (on !== undefined) this.on = !!on; if (vol !== undefined) this.vol = Math.max(0, Math.min(1, vol)); this.save(); if (this.cur) this.cur.setVol(this.level()); this.tick(); },
         level() { return this.vol * 0.55; },
@@ -1032,9 +1032,15 @@
             if (!this.on || this.vol <= 0) return null;
             const open = n => window[n] && window[n].isOpen && window[n].isOpen();
             if (open('RhythmGame')) return null;
+            // 🎧 2026-12-10: 世界ごとの BGM（music-scores.js の bgm_…）
+            if (open('Wasure')) return window.Wasure.bgm ? Wasure.bgm() : 'bgm_wsday';
+            if (open('DeepWorld')) return 'bgm_deep';
+            if (open('Colony')) return 'bgm_colony';
+            if (open('Study')) return 'bgm_study';
+            if (open('BoardGames') || open('Mahjong') || open('Reversi')) return 'bgm_table';
             if (open('BlockGame')) return 'neon';
-            if (open('IdleFarm')) return 'matsuri';
-            if (open('TowerDefense')) return 'cola';
+            if (open('IdleFarm')) return 'bgm_farm';
+            if (open('TowerDefense')) return 'bgm_king';
             try { if (typeof gameState !== 'undefined' && gameState.isPlaying) return 'secret'; } catch (e) {}
             return 'march';
         },
@@ -1044,6 +1050,7 @@
             if (this.cur) { this.cur.stop(1.2); this.cur = null; this.curId = null; }
             const SM = window.SoundManager;
             if (!id || !SM || !SM.ctx || SM.ctx.state !== 'running') return;
+            if (!SONGS[id]) return;
             this.cur = play(SONGS[id], { loop: true, gap: 1.0, vol: this.level(), fadeIn: 1.5, at: SM.ctx.currentTime + 0.3 });
             this.curId = id;
         },

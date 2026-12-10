@@ -2468,12 +2468,36 @@ module.exports = async function browserTest() {
             const want = { king: 35, farm: 210, shogi: 41, chess: 41, mahjong: 41, reversi: 40, block: 43, rhythm: 42 };
             ok(Object.keys(want).every(g => ac.n[g] === want[g]) && ac.king && ac.farm && ac.mj, '実績: どのゲームにも20こずつ増えた ' + JSON.stringify(ac.n));
             // 🎼 リズムの曲（2026-12-03 作り直し）: 楽譜に書きまちがいがない・12曲それぞれジャンルがある・難しいほどノーツが多い・長押し/同時押し/キメがある・譜面は毎回同じ
-            ok(await A(`(() => { const ids = Object.keys(Music.SONGS); if (ids.length !== 12 || Music._warn.length) return 'warn ' + ids.length + ' ' + Music._warn.slice(0, 3);
+            ok(await A(`(() => { const ids = Object.keys(Music.SONGS).filter(id => !Music.SONGS[id].score.bgm); if (ids.length !== 12 || Music._warn.length) return 'warn ' + ids.length + ' ' + Music._warn.slice(0, 3);
                 for (const id of ids) { const d = Music.SONGS[id]; if (!d.genre) return 'genre ' + id; const c = Music.compose(d); if (!c.events.some(e => e.ch === 'kime') && id !== 'lofi' && id !== 'techno') return 'kime ' + id;
                     const n = [0, 1, 3, 5].map(k => Music.chart(d, k)); if (!(n[0].notes.length < n[1].notes.length && n[1].notes.length < n[2].notes.length && n[2].notes.length < n[3].notes.length)) return 'count ' + id;
                     const ap = n[3].notes, tm = {}; ap.forEach(x => tm[x.t.toFixed(3)] = (tm[x.t.toFixed(3)] || 0) + 1); if (!Object.values(tm).some(v => v >= 2)) return 'chord ' + id;
                     if (JSON.stringify(Music.chart(d, 3).notes) !== JSON.stringify(n[2].notes)) return 'same ' + id; }
                 return ids.some(id => Music.chart(Music.SONGS[id], 0).notes.some(x => x.type === 'hold')) ? 'ok' : 'hold'; })()`) === 'ok', 'リズム: 12曲の楽譜に書きまちがいがない・ジャンル・キメ・難しいほどノーツが多い・同時押し・譜面は毎回同じ');
+            // 🎧 BGM だけの曲（2026-12-10）: 8曲・書きまちがいがない・リズムの一覧には出ない・世界ごとに曲が変わる・まだ決めていない人は ON
+            { const r = await A(`(() => { const o = {}, B = Music.BGM, bg = Object.keys(Music.SONGS).filter(id => Music.SONGS[id].score.bgm); Music._warn.length = 0;
+                o.n = bg.length === 8 && bg.every(id => { const c = Music.compose(Music.SONGS[id]); return c.len > 50 && c.events.some(e => e.isLead) && c.events.some(e => e.ch === 'bass'); }) && !Music._warn.length;
+                o.notRhythm = !document.querySelector('#rh-root') || ![...document.querySelectorAll('#rh-root *')].some(e => /野の歌|霧の夜/.test(e.textContent));
+                const on0 = B.on, v0 = B.vol; B.on = true; B.vol = 0.5; const pick = n => { const w = window[n], o0 = w.isOpen; w.isOpen = () => true; const id = B.pick(); w.isOpen = o0; return id; };
+                o.pick = [['DeepWorld', 'bgm_deep'], ['Colony', 'bgm_colony'], ['Study', 'bgm_study'], ['TowerDefense', 'bgm_king'], ['IdleFarm', 'bgm_farm'], ['Mahjong', 'bgm_table'], ['Wasure', 'bgm_wsday']].every(([n, id]) => !window[n] || pick(n) === id);
+                B.on = on0; B.vol = v0; const raw = localStorage.getItem('inamu_bgm'); localStorage.removeItem('inamu_bgm'); B.load(); o.def = B.on === true && B.vol === 0.4; if (raw) localStorage.setItem('inamu_bgm', raw); B.load();
+                return JSON.stringify(o); })()`);
+              ok(!/false/.test(r), '🎧 BGM: 世界ごとの8曲に書きまちがいがない・リズムの一覧に出ない・世界ごとに曲が変わる・はじめは ON ' + r); }
+            // 🔊 効果音（2026-12-10）: 勉強は5問続けて正解で別の音・いなむ～は画面の外の音を鳴らさず左右にふる・わすれ野は掘る相手で音が変わる
+            { const r = await A(`(() => { const o = {}, S = SoundManager, f0 = S.sfx, got = []; S.sfx = (g, k, op) => got.push([g, k, op || {}]);
+                try {
+                    const raw = localStorage.getItem('inamu_study'), St = window.Study, R0 = St.run, d0 = St._d, set = St.sets()[0];
+                    St.run = { set, t: Date.now(), ok: 0, miss: [], qt: performance.now() };
+                    for (let i = 0; i < 6; i++) St.grade(set.qs[0], i < 5); St.grade(set.qs[0], true);
+                    o.study = got.filter(x => x[0] === 'st').map(x => x[1]).join() === 'ok,ok,ok,ok,combo,ng,ok';
+                    St.run = R0; St._d = d0; if (raw == null) localStorage.removeItem('inamu_study'); else localStorage.setItem('inamu_study', raw);
+                    got.length = 0; const C = window.Colony, cam0 = C.cam, W0 = C.W, H0 = C.H, io = C.isOpen; C.isOpen = () => true; C.cam = { x: 50, y: 50, z: 2.2 }; C.W = 800; C.H = 600;
+                    const far = C.sfxAt('chop', 200, 200), left = C.sfxAt('chop', 45, 50), zoom = (C.cam = { x: 50, y: 50, z: 1 }, C.sfxAt('mine', 50, 50));
+                    o.colony = far === false && left === true && got[0][2].pan < -0.3 && got[1][2].vol < 1;
+                    C.cam = cam0; C.W = W0; C.H = H0; C.isOpen = io;
+                } finally { S.sfx = f0; }
+                return JSON.stringify(o); })()`);
+              ok(!/false/.test(r), '🔊 効果音: 勉強は5問続けて正解で別の音・いなむ～は画面の外を鳴らさず左右にふる ' + r); }
             ok(await A(`(() => { const has = (id, chs) => { const c = Music.compose(Music.SONGS[id]).events; return chs.every(ch => c.some(e => e.ch === ch)); };
                 return has('matsuri', ['koto', 'shami', 'shime', 'kane', 'taiko', 'wood']) && has('march', ['brass', 'bell', 'piano', 'str', 'tamb', 'ghost']) && has('rock', ['harmg', 'mute', 'gtr', 'tom']) && has('swing', ['clar', 'brass', 'scratch', 'snap']) && has('techno', ['acid', 'stab', 'rim', 'cow']) && has('trance', ['tim', 'horn', 'hit', 'riser', 'boom']); })()`), 'リズム: 曲ごとにジャンルに合った楽器（祭り: 琴・三味線・太鼓 / マーチ: ブラス・グロッケン / メタル: ツインギター / スウィング: クラリネット / テクノ: アシッド / トランス: ティンパニ）');
             ok(await A(`(() => { Meta.openDaily(); const n = document.querySelectorAll('.daily-row').length; Meta.openAch('shogi'); const a = document.querySelectorAll('.ach-row').length; document.querySelector('#hub-popup button').click(); return n === 12 && a >= 18; })()`), 'デイリーは10個・将棋の実績が出る');

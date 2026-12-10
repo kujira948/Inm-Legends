@@ -10,6 +10,8 @@
     const SAVE = 'inamu_study', OWN_MAX = 5, OWN_Q = 300, OWN_LEN = 30000; // 5科目で15万文字まで（アカウントの記録の上限は51万文字）
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('ui', k, o || {}); } catch (e) {} };
+    // 🔊 勉強の音（正解・まちがい・5問続けて正解・終わり）
+    const sts = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('st', k, Object.assign({ gap: 0 }, o || {})); } catch (e) {} };
     const { SUBJECTS, norm, make, parse, judge, ansText, altText } = window.StudyCore; // 採点・問題の書き方
     const LOG_MAX = 1000; // 📈 正答率の記録は1000回分まで
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -250,7 +252,7 @@
             const R = this.run, d = this.data(), S = this.setOf(q) || R.set, rec = this.rec(S.id), ms = Math.max(0, Math.min(600000, performance.now() - (R.qt || performance.now()))); R.spent = (R.spent || 0) + ms;
             if (ok) { R.ok++; rec.c++; if (R.review) rec.weak = rec.weak.filter(x => x !== q.q); } else { R.miss.push(q); rec.w++; if (!rec.weak.includes(q.q)) rec.weak.push(q.q); }
             R.logs = R.logs || {}; let L = R.logs[S.id]; if (!L) { L = R.logs[S.id] = [R.t, S.id, 0, 0, 0]; d.log.push(L); if (d.log.length > LOG_MAX) d.log.splice(0, d.log.length - LOG_MAX); } L[3]++; if (ok) L[2]++; L[4] = Math.round(L[4] + ms); // 📈 1回ごと・単元ごとの記録（途中でやめても残る）
-            d.last = Date.now(); this.save(); this.stat(); snd(ok ? 'achieve' : 'error', { gap: 0 }); if (window.Meta) Meta.emit('study', 'answer', { ok }); // 📅 ミッション
+            d.last = Date.now(); this.save(); this.stat(); R.streak = ok ? (R.streak || 0) + 1 : 0; sts(!ok ? 'ng' : R.streak % 5 === 0 ? 'combo' : 'ok', { pitch: ok ? 1 + Math.min(4, (R.streak - 1) % 5) * 0.03 : 1 }); if (window.Meta) Meta.emit('study', 'answer', { ok }); // 📅 ミッション
         },
         showRes(q, ins, ok, shown) {
             const E = this.el, vs = this.vsActive();
@@ -264,7 +266,7 @@
             if (n >= 5 && window.Meta) Meta.emit('study', 'result', { n, ok: R.ok }); // 5問から「今日した世界」に数える
             this.page('end'); E.innerHTML = ''; E.append(mk('h2', '', quit ? 'ここまでの結果' : pct === 100 ? '🎉 全問正解！' : '結果'), mk('p', 'st-score', `${R.ok} / ${n}問正解`), mk('p', 'st-pct', `正答率 ${pct}%`), mk('p', 'st-time', `${this.timeText(R)}・かかった時間 ${durT(R.spent)}`));
             if (R.miss.length) { const L = mk('div', 'st-list'); L.appendChild(mk('b', 'st-lh', '間違えた問題')); R.miss.forEach(q => L.appendChild(this.row(q))); E.appendChild(L); }
-            if (!quit) snd(pct >= 60 ? 'win' : 'go', { gap: 0 });
+            if (!quit) { if (pct >= 60) sts('done'); else snd('go', { gap: 0 }); }
             const B = mk('div', 'st-endbtns'), add = (t, c, fn) => { const b = mk('button', c, t); b.onclick = fn; B.appendChild(b); return b; };
             if (R.miss.length) add('🔄 間違えた問題をもう一度', 'bg-big', () => this.start(shuffle([...new Set(R.miss)]), { again: true, set: R.set }));
             const bd = R.set.board; // 💬 みんなの問題を続けて解いたとき
@@ -312,7 +314,7 @@
             const S = this.data(); S.th = S.th || {}; if (d.th.mine) { S.th[d.th.id] = Date.now(); this.save(); }
             if (old && old.id === d.th.id && old.open === d.th.open && !d.edited) this.renderPosts(); else this.renderBoard(); // 書いている途中の文は消さない
             if (d.made && d.n > 1) this.bmsg(`${d.n}問を1問ずつ投稿しました`);
-            if (d.res != null) { snd(d.res ? 'achieve' : 'error', { gap: 0 }); this.bmsg(d.res ? '正解！' : '不正解。もう一度答えるか、答えを見ることができます', false); if (!d.res) this.el.board.querySelectorAll('.st-ins input').forEach(x => { x.value = ''; }); }
+            if (d.res != null) { sts(d.res ? 'ok' : 'ng'); this.bmsg(d.res ? '正解！' : '不正解。もう一度答えるか、答えを見ることができます', false); if (!d.res) this.el.board.querySelectorAll('.st-ins input').forEach(x => { x.value = ''; }); }
         },
         // ▶ 続けて解く: サーバーから答えごともらって、ふつうの問題と同じ画面で解く（問題数・♾ は「解く」の設定。まとめ1つのときは全部）
         boardQuiz(d) {

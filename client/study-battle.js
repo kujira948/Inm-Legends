@@ -10,6 +10,7 @@
     const ST = window.Study, C = window.StudyCore, B = C.BATTLE;
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('ui', k, o || {}); } catch (e) {} };
+    const sts = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('st', k, Object.assign({ gap: 0 }, o || {})); } catch (e) {} };
     // CPU: 1問にかかる秒・正解する確率
     const CPU = [['易しい', 14, 0.6], ['普通', 10, 0.75], ['難しい', 7, 0.85], ['とても難しい', 4.5, 0.95]];
     // ✏ 鉛筆の剣士（もとは右向き。相手は CSS で左向きにする）
@@ -69,9 +70,9 @@
         vsHp() { const v = this.run.vs, race = v.rule === 'race'; for (const [k, s] of [['me', v.seat], ['op', 1 - v.seat]]) { const e = this.el.hud.querySelector('.sv-side.' + k), n = race ? v.got[s] : v.hp[s]; e.querySelector('.sv-n').textContent = race ? `${n} / ${v.goal}` : n; e.classList.toggle('low', !race && n <= Math.max(3, Math.round(v.max * 0.2))); e.querySelectorAll('.sv-hp i').forEach((x, i) => x.classList.toggle('on', i < n)); } },
         vsTick() {
             const R = this.run, v = R && R.vs; if (!v) { clearInterval(this._vt); return; } const now = performance.now(), T = this.el.hud.querySelector('.sv-time');
-            if (now < v.at) { const n = Math.ceil((v.at - now) / 1000); if (n !== v.shown) { v.shown = n; T.textContent = n; snd('tick'); } return; }
-            if (R.i < 0) { this.el.quiz.classList.remove('wait'); snd('start'); if (v.cpu) v.cpu.next = now + this.cpuSec(R.deck[0]) * 1000; this.next(); }
-            const left = Math.max(0, Math.ceil((v.end - now) / 1000)); if (left !== v.shown) { v.shown = left; T.textContent = clock(left); T.classList.toggle('low', left <= 10); if (left <= 5 && left > 0) snd('tick'); }
+            if (now < v.at) { const n = Math.ceil((v.at - now) / 1000); if (n !== v.shown) { v.shown = n; T.textContent = n; sts('tick'); } return; }
+            if (R.i < 0) { this.el.quiz.classList.remove('wait'); sts('go'); if (v.cpu) v.cpu.next = now + this.cpuSec(R.deck[0]) * 1000; this.next(); }
+            const left = Math.max(0, Math.ceil((v.end - now) / 1000)); if (left !== v.shown) { v.shown = left; T.textContent = clock(left); T.classList.toggle('low', left <= 10); if (left <= 5 && left > 0) sts('tick', { pitch: 1.2 }); }
             if (v.mode === 'net') { if (typeof socket === 'undefined' || !socket || socket.readyState !== WebSocket.OPEN) this.vsEnd(null, 'cut'); return; }
             const race = v.rule === 'race', cq = k => race ? R.deck[v.cpu.seq[Math.min(k, v.cpu.seq.length - 1)]] : R.deck[k % R.deck.length];
             while (v.cpu.next <= now && v.cpu.next < v.end) { // 🤖 画面が止まっていたときは、その間のぶんも
@@ -94,7 +95,7 @@
             const v = this.run.vs, me = seat === v.seat, H = this.el.hud, A = H.querySelector('.sv-f.' + (me ? 'me' : 'op')), D = H.querySelector('.sv-f.' + (me ? 'op' : 'me'));
             const play = (e, c) => { e.classList.remove('atk', 'hit', 'miss', 'crit'); void e.offsetWidth; e.classList.add(...c); }, pop = (e, t, c) => { const p = mk('b', 'sv-pop ' + c, t); e.appendChild(p); setTimeout(() => p.remove(), 900); };
             if (!ok) { play(A, ['miss']); return; }
-            play(A, ['atk']); play(D, ['hit']); if (r.dmg) pop(D, r.dmg, r.dmg > 1 ? 'crit' : ''); if (r.heal) pop(A, r.heal, 'heal'); if (!me) snd('error', { gap: 0 }); this.vsHp();
+            play(A, ['atk']); play(D, ['hit']); if (r.dmg) pop(D, r.dmg, r.dmg > 1 ? 'crit' : ''); if (r.heal) pop(A, r.heal, 'heal'); sts(me ? 'attack' : 'damaged', { pitch: r.dmg > 1 ? 0.85 : 1 }); this.vsHp();
         },
 
         // ---------------- 終わり ----------------

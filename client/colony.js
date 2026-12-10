@@ -869,7 +869,7 @@
             for (let dy = 0; dy < (D.h || 1); dy++) for (let dx = 0; dx < (D.w || 1); dx++) { const i = idx(x + dx, y + dy); if (st.obj[i] && !NODE[st.obj[i]]) { st.obj[i] = 0; delete st.regrow[i]; this.tileDirty(i); } } // 残骸・苗は どける（木や 岩は 人が とってから）
             const b = { id: st.nextId++, type, x, y, hp: Math.round(D.hp * 0.3), maxHp: D.hp, prog: 0, done: false, cd: 0, got: {} };
             if (D.cap) b.inv = {}; if (D.prod) { b.q = []; b.out = {}; } if (D.crop) b.grow = 0; if (D.shore) b.wd = this.shoreDir(x, y);
-            st.blds.push(b); this.rebuildOcc(); snd('click', { gap: 30 });
+            st.blds.push(b); this.rebuildOcc(); this.clSnd('place', { gap: 30 });
             return '';
         },
         // 🪓 予定地の 下に 木や 岩が ある（とってから 建てる）・🧪 研究が まだ
@@ -915,7 +915,7 @@
             const st = this.st, c = this.hireCost(); if (st.ppl.length >= MAXP) { snd('error'); this.flash(`雇えるのは${MAXP}人まで`); return false; } if (st.coin < c) { snd('error'); return false; }
             st.coin -= c; st.hires++; st.stats.hired++;
             const k = this.core(), p = this.addPerson(k.x + 0.5 + (Math.random() - 0.5) * 2, k.y + 1.5);
-            this.log(`👤 ${p.name} を雇った！`); snd('win', { gap: 0 });
+            this.log(`👤 ${p.name} を雇った！`); this.clSnd('hire', { gap: 0 });
             this.emitStat(); return true;
         },
         // 💰 売る（しまってあるところから。コアから先に）・市場があると1.5倍
@@ -924,7 +924,7 @@
             const st = this.st; let left = n, got = 0;
             for (const b of this.stores().sort((a, c) => (c.type === 'core') - (a.type === 'core'))) { const t = Math.min(left, Math.max(0, this.avail(b, k))); if (t <= 0) continue; addTo(b.inv, k, -t); left -= t; got += t; if (!left) break; }
             if (!got) return 0;
-            const c = got * this.sellPrice(k); st.coin += c; st.stats.sold += c; snd('click', { gap: 20 }); return c;
+            const c = got * this.sellPrice(k); st.coin += c; st.stats.sold += c; this.clSnd('coin', { gap: 20 }); return c;
         },
         startResearch(id) {
             const st = this.st, r = R.find(x => x.id === id); if (!r || st.research.done[id] || st.research.cur) return false;
@@ -1167,7 +1167,7 @@
             this.log(`🌙 ${day}日目の夜。👾 ${list.length}体 来る！${day % 5 === 0 ? ' 👑 まおうも いる！' : ''} 🏠 みんな 家へ 帰る`);
             st.ppl.forEach(p => { if (!p.down && !p.cmd && p.job && !['fight', 'sleep'].includes(p.job.k)) { p.job = null; p.path = null; p.working = false; p.think = 0; } }); // 🏃 仕事を やめて 帰る
             this.say = { text: '🌙 みんな 家へ！', col: '#7a7fa8', t: 3 }; st.meet = 0;
-            snd('count', { gap: 0 });
+            this.clSnd('night', { gap: 0 });
         },
         dawn() {
             const st = this.st;
@@ -1184,7 +1184,7 @@
             for (const k of Object.keys(st.regrow)) { const g = st.regrow[k]; if (--g.d <= 0) { const i = +k; if (!this.occ[i] && (st.obj[i] === NODE[g.o].rem || st.obj[i] === O_SPROUT)) { st.obj[i] = g.o; st.amt[i] = NODE[g.o].hp; this.tileDirty(i); this.accCache = new Map(); this.flowDirty = true; } delete st.regrow[k]; } }
             this.morningLife();
             this.log(`☀ ${st.day}日目の朝。${st.day - 1}日目の夜を守りきった！`);
-            snd('win', { gap: 0 });
+            this.clSnd('dawn', { gap: 0 });
             if (this.visit) return; // 🏘 見ている 町は 記録しない
             const b = this.best(); if (st.day - 1 > (b.days || 0)) try { localStorage.setItem(BEST_KEY, JSON.stringify({ days: st.day - 1, ppl: st.ppl.length, at: Date.now() })); } catch (e) {}
             try { if (window.Meta) Meta.emit(KIND, 'result', { night: true, days: st.day - 1, ppl: st.ppl.length }); } catch (e) {}
@@ -1308,7 +1308,7 @@
             st.mons.push({ id: st.nextId++, k: q.k, x, y, hp: Math.round(D.hp * mult), maxHp: Math.round(D.hp * mult), cd: 0, anim: Math.random() * 6 });
         },
         kill(m) {
-            const st = this.st, D = MON[m.k]; st.stats.kills++; st.coin += D.coin; if (D.boss) { st.stats.bossKills++; this.log('👑 まおうをたおした！ 💰+' + D.coin); this.ev('👑 まおうを たおした'); }
+            const st = this.st, D = MON[m.k]; st.stats.kills++; st.coin += D.coin; this.sfxAt('kill', m.x, m.y, { gap: 60 }); if (D.boss) { st.stats.bossKills++; this.log('👑 まおうをたおした！ 💰+' + D.coin); this.ev('👑 まおうを たおした'); }
             { const R = this.rep(); R.kills = (R.kills || 0) + 1; }
             if (D.drop) this.pile(m.x, m.y, D.drop);
             st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.5 }, { k: 'txt', x: m.x, y: m.y - 0.3, text: '💰+' + D.coin, t: 0, dur: 0.9 });
@@ -1755,9 +1755,10 @@
                     if (p.workT >= iv) {
                         p.workT -= iv;
                         const n = Math.min(pow, st.amt[i], this.room(p));
-                        st.amt[i] -= n; addTo(p.inv, D.res, n); st.stats.gathered += n; addTo(this.repSq(p.sq || 0).got, D.res, n);
+                        st.amt[i] -= n; addTo(p.inv, D.res, n); this.sfxAt(D.tool === 'pick' ? 'mine' : 'chop', x + 0.5, y + 0.5, { gap: 90, pitch: 0.9 + Math.random() * 0.2 }); st.stats.gathered += n; addTo(this.repSq(p.sq || 0).got, D.res, n);
                         st.fx.push({ k: 'txt', x: x + 0.5, y: y, text: `${I[D.res].ic}+${n}`, t: 0, dur: 0.7 });
                         if (st.amt[i] <= 0) {
+                            if (o === O_TREE) this.sfxAt('fell', x + 0.5, y + 0.5, { gap: 120 });
                             if (o === O_TREE && Math.random() < 0.5) { if (this.room(p) > 0) addTo(p.inv, 'sapling', 1); else this.pile(x + 0.5, y + 0.5, { sapling: 1 }); st.fx.push({ k: 'txt', x: x + 0.5, y: y - 0.4, text: '🌱+1', t: 0, dur: 0.9 }); } // 🌱 苗が 落ちる
                             st.obj[i] = D.rem || 0; if (D.rem) st.regrow[i] = { o, d: D.days }; else delete st.regrow[i];
                             if (this.occ[i]) { st.obj[i] = 0; delete st.regrow[i]; } // 🪓 予定地の 下 → なにも のこさない
@@ -1811,7 +1812,7 @@
                         const D = B[b.type]; if (!this.ready({ need: D.cost, got: b.got })) return done();
                         b.prog += w; b.hp = Math.min(b.maxHp, Math.round(D.hp * (0.3 + 0.7 * b.prog / D.work)));
                         if (b.prog >= D.work && D.plant) { const ii = idx(b.x, b.y); st.blds = st.blds.filter(q => q !== b); st.obj[ii] = O_SPROUT; st.regrow[ii] = { o: O_TREE, d: 1 }; this.tileDirty(ii); this.rebuildOcc(); st.fx.push({ k: 'txt', x: b.x + 0.5, y: b.y, text: '🌱', t: 0, dur: 0.9 }); snd('click', { gap: 40 }); done(); } // 🌱 植えた → 1日で 木
-                        else if (b.prog >= D.work) { b.done = true; b.hp = b.maxHp; b.got = {}; st.stats.built++; this.repSq(p.sq || 0).built++; this.ev(`🔨 ${D.name}が できた・${sqName(p.sq || 0)}`); st.ppl.forEach(q => { if (!q.down && !q.sleeping && Math.hypot(q.x - b.x, q.y - b.y) < 7) q.jumpT = 0.7; }); this.rebuildOcc(); this.assignBeds(); snd('click', { gap: 40 }); this.emitStat(); done(); } // 🎉 できたら まわりの 人が ジャンプ
+                        else if (b.prog >= D.work) { b.done = true; b.hp = b.maxHp; b.got = {}; this.sfxAt('built', b.x + 0.5, b.y + 0.5, { gap: 150 }); st.stats.built++; this.repSq(p.sq || 0).built++; this.ev(`🔨 ${D.name}が できた・${sqName(p.sq || 0)}`); st.ppl.forEach(q => { if (!q.down && !q.sleeping && Math.hypot(q.x - b.x, q.y - b.y) < 7) q.jumpT = 0.7; }); this.rebuildOcc(); this.assignBeds(); snd('click', { gap: 40 }); this.emitStat(); done(); } // 🎉 できたら まわりの 人が ジャンプ
                     } else if (b.up) {
                         const T = B[b.up.to]; if (!this.ready({ need: T.cost, got: b.up.got })) return done();
                         b.up.prog += w;
@@ -1837,7 +1838,7 @@
                     p.working = true; this.train(p, 'craft', dt); st.research.prog += dt * this.workMul(p, 'craft');
                     if (st.research.prog >= cur.pts) {
                         st.research.done[cur.id] = true; this.ev(`🧪 ${cur.name}を 研究した`); st.research.cur = null; st.research.prog = 0; st.research.got = {};
-                        this.log(`🧪 研究「${cur.name}」ができた！ ${cur.desc}`); snd('achieve', { gap: 0 });
+                        this.log(`🧪 研究「${cur.name}」ができた！ ${cur.desc}`); this.clSnd('research', { gap: 0 });
                         this.emitStat(); done();
                     }
                     return;
@@ -1945,7 +1946,7 @@
                         return;
                     }
                     p.path = null; p.face = m.x < p.x ? -1 : 1;
-                    this.train(p, 'fight', dt); if (p.cd <= 0) { m.hp -= (W.atk || 2) * (1 + 0.1 * this.skLv(p, 'fight')) * (1 + 0.05 * this.foc('guard')) * this.city('atk'); m.hitT = 0.2; p.cd = W.rng ? 1 : 0.8; if (W.rng) st.shots.push({ x0: p.x, y0: p.y, x1: m.x, y1: m.y, t: 0, dur: 0.18, col: '#ffe08a' }); }
+                    this.train(p, 'fight', dt); if (p.cd <= 0) { m.hp -= (W.atk || 2) * (1 + 0.1 * this.skLv(p, 'fight')) * (1 + 0.05 * this.foc('guard')) * this.city('atk'); m.hitT = 0.2; p.cd = W.rng ? 1 : 0.8; this.sfxAt(W.rng ? 'shoot' : 'hit', m.x, m.y, { gap: 60, pitch: 0.9 + Math.random() * 0.2 }); if (W.rng) st.shots.push({ x0: p.x, y0: p.y, x1: m.x, y1: m.y, t: 0, dur: 0.18, col: '#ffe08a' }); }
                     return;
                 }
             }
@@ -2243,7 +2244,7 @@
             // 近くの人をなぐる（家の中で寝ている人は安全・外で寝ている人は無防備で 1.5倍）
             const near = st.ppl.find(p => !p.down && !this.safe(p) && Math.hypot(p.x - m.x, p.y - m.y) < 0.75);
             if (near && m.cd <= 0) {
-                near.hp -= D.dmg * (near.sleeping ? 1.5 : 1); m.cd = 1; near.hurt = 0.2;
+                near.hp -= D.dmg * (near.sleeping ? 1.5 : 1); m.cd = 1; near.hurt = 0.2; this.sfxAt('hurt', near.x, near.y, { gap: 90 });
                 if (near.hp <= 0) { near.down = true; near.sleeping = false; near.job = null; near.path = null; this.repSq(near.sq || 0).down++; this.ev(`💫 ${near.name}が たおれた`); if (sum(near.inv)) { this.pile(near.x, near.y, near.inv); near.inv = {}; } this.log(`💫 ${near.name} がたおれた（朝になると起きる）`); }
                 return;
             }
@@ -2267,12 +2268,12 @@
             else if (!this.wet(nx, m.y)) m.x = nx; else if (!this.wet(m.x, ny)) m.y = ny;
             m.face = dx < 0 ? -1 : 1;
             const b = this.bAt(Math.floor(m.x), Math.floor(m.y));
-            if (b && B[b.type].trap && b.done && !D.fly && (b.cd || 0) <= 0) { m.hp -= B[b.type].trap; m.hitT = 0.2; b.cd = 0.8; b.hp -= 5; st.fx.push({ k: 'spark', x: m.x, y: m.y, t: 0, dur: 0.3 }); if (b.hp <= 0) this.destroy(b); }
+            if (b && B[b.type].trap && b.done && !D.fly && (b.cd || 0) <= 0) { m.hp -= B[b.type].trap; m.hitT = 0.2; b.cd = 0.8; b.hp -= 5; this.sfxAt('trap', m.x, m.y, { gap: 80 }); st.fx.push({ k: 'spark', x: m.x, y: m.y, t: 0, dur: 0.3 }); if (b.hp <= 0) this.destroy(b); }
         },
         wet(x, y) { x = Math.floor(x); y = Math.floor(y); return inb(x, y) && this.st.ter[idx(x, y)] === T_WATER; },
         safe(p) { if (!p.sleeping || !p.restBed) return false; const b = this.bmap.get(p.restBed); return !!(b && B[b.type].door && b.done); },
         destroy(b) {
-            const st = this.st, D = B[b.type];
+            const st = this.st, D = B[b.type]; this.sfxAt('breakB', b.x + 0.5, b.y + 0.5, { gap: 100 });
             if (D.coin) { b.done = false; b.prog = 0; b.hp = Math.round(D.hp * 0.3); b.paid = 1; st.fx.push({ k: 'puff', x: b.x + 0.5, y: b.y + 0.5, t: 0, dur: 0.6 }); st.ppl.forEach(p => { if (p.job && p.job.b === b.id) { p.job = null; p.path = null; } }); this.rebuildOcc(); this.log(`💥 ${D.name}がこわされた。また建て直す`); return; } // 👑 払ったお金はむだにならない
             const drop = {}; for (const k in b.inv || {}) addTo(drop, k, b.inv[k]); for (const k in b.out || {}) addTo(drop, k, b.out[k]);
             st.blds = st.blds.filter(x => x !== b);
@@ -2291,7 +2292,7 @@
                 const [w, h] = this.dims(b), cx = b.x + w / 2, cy = b.y + h / 2; let best = null;
                 for (const m of st.mons) { const d = Math.hypot(m.x - cx, m.y - cy); if (d <= D.range && (!best || d < best.d)) best = { m, d }; }
                 if (!best) continue;
-                b.cd = D.cd; const m = best.m;
+                b.cd = D.cd; const m = best.m; this.sfxAt('shoot', cx, cy, { gap: 80, pitch: D.splash ? 0.7 : 1.1 });
                 if (D.splash) { for (const q of st.mons) if (Math.hypot(q.x - m.x, q.y - m.y) <= D.splash) { q.hp -= D.dmg * this.city('atk'); q.hitT = 0.2; } st.fx.push({ k: 'boom', x: m.x, y: m.y, t: 0, dur: 0.4 }); }
                 else { m.hp -= D.dmg * this.city('atk'); m.hitT = 0.2; }
                 st.shots.push({ x0: cx, y0: cy - 0.3, x1: m.x, y1: m.y, t: 0, dur: D.splash ? 0.3 : 0.15, col: D.splash ? '#ffb347' : b.type === 'ctower' ? '#c49bff' : '#fff3c4' });
@@ -2473,6 +2474,16 @@
             this.W = w; this.H = h; this.dpr = dpr;
         },
         toScreen(x, y) { const z = this.cam.z * TS; return [(x - this.cam.x) * z + this.W / 2, (y - this.cam.y) * z + this.H / 2]; },
+        // 🔊 その場所の音: 画面の外は鳴らさない・左右にふる・遠く(引いた画面)は小さく（2026-12-10）
+        sfxAt(k, x, y, o) {
+            try {
+                if (!window.SoundManager || !this.isOpen() || !this.W) return false;
+                const [sx, sy] = this.toScreen(x, y), m = 40; if (sx < -m || sy < -m || sx > this.W + m || sy > this.H + m) return false;
+                const pan = Math.max(-0.8, Math.min(0.8, (sx / this.W - 0.5) * 1.6)), far = Math.max(0.35, Math.min(1, this.cam.z / 2.2));
+                SoundManager.sfx('cl', k, Object.assign({ gap: 70, pan, vol: far }, o || {})); return true;
+            } catch (e) { return false; }
+        },
+        clSnd(k, o) { try { if (window.SoundManager && this.isOpen()) SoundManager.sfx('cl', k, Object.assign({ gap: 60 }, o || {})); } catch (e) {} },
         toWorld(sx, sy) { const z = this.cam.z * TS; return [(sx - this.W / 2) / z + this.cam.x, (sy - this.H / 2) / z + this.cam.y]; },
         draw() {
             const st = this.st, c = this.el.cv, x = c.getContext('2d'); if (!st || !this.W) return;

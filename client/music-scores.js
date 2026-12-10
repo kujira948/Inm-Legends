@@ -648,4 +648,186 @@
         inst: { lead: I.piano, str2: I.str2, piano: I.piano, str: I.str, pizz: I.pizz, saw: I.saw, hit: I.hit, bass: I.sub },
         mix: { rev: 0.45, lead: { rv: 0.3, dl: 0.1 }, str2: { pan: -0.1, rv: 0.45 }, piano: { pan: 0.2, rv: 0.3 }, str: { pan: -0.15, rv: 0.5 }, pizz: { pan: 0.3, rv: 0.25 }, saw: { rv: 0.3, vol: 0.8 }, hit: { rv: 0.45 }, hat: { pan: 0.2 }, ride: { pan: 0.3 }, _: { rv: 0.1 } }
     };
+
+    // =====================================================================
+    // 🎧 BGM だけの曲（2026-12-10）: 世界ごとに、しずかに流れる曲。リズムの曲の一覧には出さない（bgm: true）
+    //   どれも短い形をくり返す（ループ）。メロディは高くしすぎず、効果音のじゃまにならないように
+    // =====================================================================
+    const B = (o) => Object.assign({ bgm: true }, o);
+    // ───── 🪢 野の歌（わすれ野の昼）F: オルゴールとフルート。歩く速さ ─────
+    M.bgm_wsday = B({
+        name: '🪢 野の歌', genre: 'BGM', bpm: 84, seed: 301,
+        chords: { I: 'Fmaj7 Csus4', A: 'Fmaj7 Am7 Bbmaj7 C6 Dm7 Am7 Bbmaj7 Csus4,C', B: 'Gm7 Am7 Bbmaj7 F/A Gm7 Am7 Bbmaj7 Csus4', O: 'Fmaj7 Fmaj7' },
+        mel: {
+            A: 'r:2 C5:2 F5:3 G5:1 A5:4 G5:2 F5:2 | E5:6 C5:2 r:4 A4:2 C5:2 | D5:3 F5:1 Bb5:4 A5:2 G5:2 F5:2 D5:2 | E5:8 r:4 C5:2 E5:2 |'
+                + ' F5:3 E5:1 D5:4 r:2 A4:2 D5:2 F5:2 | E5:4 C5:4 r:4 G4:2 A4:2 | Bb4:3 C5:1 D5:4 F5:2 E5:2 D5:2 Bb4:2 | C5:12 r:4',
+            B: 'Bb4:2 D5:2 G5:4 F5:2 D5:2 Bb4:4 | C5:2 E5:2 A5:4 G5:2 E5:2 C5:4 | D5:2 F5:2 Bb5:4 A5:2 F5:2 D5:2 F5:2 | A5:6 G5:2 F5:4 r:4 |'
+                + ' G5:3 F5:1 D5:4 Bb4:4 D5:4 | E5:3 D5:1 C5:4 A4:4 C5:4 | D5:2 F5:2 Bb5:2 A5:2 G5:2 F5:2 E5:2 D5:2 | C5:8 r:8',
+            O: 'A5:8 G5:4 C5:4 | F5:16'
+        },
+        drums: { walk: { k: 'x.......x.......', rim: '....o.......o...', shaker: 'x.o.x.o.x.o.x.o.' }, end: { k: 'x...............' } },
+        bass: { A: 'R:6 5:2 R:4 >:4', L: 'R:16', Z: 'r:16' },
+        parts: { box: { ch: 'bell', arp: '0.1.2.1.0.1.2.1.', len: 2, c: 72, v: 0.4 }, pad: { ch: 'pad', pad: true, c: 60 } },
+        form: [
+            { s: 'intro', n: 2, ch: 'I', bs: 'L', pt: ['box', 'pad'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'walk', bs: 'A', pt: ['box'] },
+            { s: 'B', n: 8, ch: 'B', mel: 'B', leadCh: 'bell', dr: 'walk', bs: 'A', pt: ['pad'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'walk', bs: 'A', pt: ['box', 'pad'] },
+            { s: 'outro', n: 2, ch: 'O', mel: 'O', dr: 'end', bs: ['L', 'Z'], pt: ['pad'] }
+        ],
+        inst: { kit: 'lofi', lead: I.flute, bell: I.bell, pad: I.pad, bass: I.upright },
+        mix: { gain: 1.2, rev: 0.5, lead: { rv: 0.35, dl: 0.15 }, bell: { pan: 0.3, rv: 0.4, dl: 0.12 }, pad: { rv: 0.5 }, shaker: { pan: 0.35 }, rim: { pan: -0.2 }, _: { rv: 0.15 } }
+    });
+    // ───── 🌫 霧の夜（わすれ野の夜）Dm: ほとんど音のない、遠いフルートと鐘 ─────
+    M.bgm_wsnight = B({
+        name: '🌫 霧の夜', genre: 'BGM', bpm: 64, seed: 307,
+        chords: { I: 'Dm9 Bbmaj7', A: 'Dm9 Bbmaj7 Gm9 A7sus4 Dm9 Fmaj7 Gm7 A7', O: 'Dm9 Dm9' },
+        mel: {
+            A: 'r:4 A4:4 D5:6 E5:2 | F5:8 E5:4 D5:4 | r:4 Bb4:4 D5:4 C5:4 | A4:12 r:4 | r:4 A4:2 D5:2 F5:4 G5:4 | A5:8 G5:4 F5:4 | E5:4 D5:4 Bb4:4 C5:4 | A4:16',
+            O: 'D5:16 | r:16'
+        },
+        drums: { far: { tim: 'o...............................' } },
+        bass: { A: 'R:16', Z: 'r:16' },
+        parts: { pad: { ch: 'pad', pad: true, c: 57 }, str: { ch: 'str', pad: true, c: 64, v: 0.5 }, drop: { ch: 'bell', arp: '0.......2.......', len: 6, c: 74, v: 0.3 } },
+        form: [
+            { s: 'intro', n: 2, ch: 'I', bs: 'A', pt: ['pad'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'far', bs: 'A', pt: ['pad'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', leadCh: 'bell', dr: 'far', bs: 'A', pt: ['pad', 'str', 'drop'] },
+            { s: 'outro', n: 2, ch: 'O', mel: 'O', bs: ['A', 'Z'], pt: ['pad'] }
+        ],
+        inst: { lead: I.flute, bell: I.bell, pad: I.pad, str: I.str, bass: I.sub },
+        mix: { gain: 1.3, rev: 0.65, lead: { rv: 0.5, dl: 0.25 }, bell: { pan: 0.25, rv: 0.55, dl: 0.3 }, pad: { rv: 0.6 }, str: { pan: -0.2, rv: 0.6 }, bass: { vol: 0.6 } }
+    });
+    // ───── 🕯 灯の底 Em: ホルンと鐘、心臓のようなキック ─────
+    M.bgm_deep = B({
+        name: '🕯 灯の底', genre: 'BGM', bpm: 76, seed: 311,
+        chords: { I: 'Em Cmaj7', A: 'Em Cmaj7 Am7 B7 Em G/D Cmaj7 B7', B: 'Am7 D9 Gmaj7 Cmaj7 F#m7b5 B7 Em Em', O: 'Em Em' },
+        mel: {
+            A: 'E4:4 G4:4 B4:6 A4:2 | G4:4 E4:4 r:8 | A4:4 C5:4 E5:6 D5:2 | D#5:8 B4:4 r:4 | E5:4 F#5:2 G5:2 B5:6 A5:2 | G5:4 F#5:4 D5:8 | E5:3 D5:1 C5:4 B4:4 A4:4 | B4:12 r:4',
+            B: 'C5:2 E5:2 A5:4 G5:4 E5:4 | F#5:2 A5:2 C6:4 B5:4 A5:4 | B5:6 A5:2 F#5:4 D5:4 | E5:8 G5:4 B4:4 | A5:4 F#5:4 C5:4 E5:4 | D#5:6 F#5:2 B5:8 | G5:4 F#5:4 E5:4 B4:4 | E5:16',
+            O: 'B4:8 G4:4 E4:4 | E4:16'
+        },
+        drums: { pulse: { k: 'x.o.............', shaker: '....o.......o...' }, walk: { k: 'x.o.......x.....', s: '........o.......', shaker: '..o...o...o...o.' }, end: { tim: 'x...............' } },
+        bass: { A: 'R:8 5:4 R:4', L: 'R:16', Z: 'r:16' },
+        parts: { str: { ch: 'str', pad: true, c: 55 }, bellA: { ch: 'bell', arp: '0...1...2...1...', len: 4, c: 76, v: 0.3 } },
+        form: [
+            { s: 'intro', n: 2, ch: 'I', dr: 'pulse', bs: 'L', pt: ['str'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'pulse', bs: 'A', pt: ['str'] },
+            { s: 'B', n: 8, ch: 'B', mel: 'B', leadCh: 'bell', dr: 'walk', bs: 'A', pt: ['str', 'bellA'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'walk', bs: 'A', pt: ['str', 'bellA'] },
+            { s: 'outro', n: 2, ch: 'O', mel: 'O', dr: 'end', bs: ['L', 'Z'], pt: ['str'] }
+        ],
+        inst: { kit: 'lofi', lead: I.horn, bell: I.bell, str: I.str, bass: I.sub },
+        mix: { gain: 1.25, rev: 0.6, lead: { rv: 0.45, dl: 0.2 }, bell: { pan: 0.3, rv: 0.55, dl: 0.25 }, str: { pan: -0.15, rv: 0.55 }, shaker: { pan: 0.4 }, _: { rv: 0.2 } }
+    });
+    // ───── 🌾 田んぼの昼（農園）D: 篠笛と琴、太鼓と締太鼓 ─────
+    M.bgm_farm = B({
+        name: '🌾 田んぼの昼', genre: 'BGM', bpm: 96, seed: 313, scale: ['D', 'E', 'F#', 'A', 'B'],
+        chords: { I: 'D G/D', A: 'D Bm G A D Bm Em7 A', B: 'G A F#m Bm G A D D', O: 'D D' },
+        mel: {
+            A: 'A4:2 B4:2 D5:4 E5:2 D5:2 B4:4 | A4:4 F#4:4 A4:8 | B4:2 D5:2 E5:4 F#5:2 E5:2 D5:4 | E5:8 r:4 A4:4 | D5:2 E5:2 F#5:4 A5:2 F#5:2 E5:4 | D5:4 B4:4 F#4:8 | E5:2 D5:2 B4:4 A4:2 B4:2 D5:4 | E5:12 r:4',
+            B: 'B4:2 D5:2 B4:2 A4:2 B4:8 | E5:2 F#5:2 E5:2 D5:2 E5:8 | F#5:4 E5:4 A4:4 B4:4 | D5:4 B4:4 F#4:8 | B4:2 D5:2 E5:4 D5:2 B4:2 A4:4 | A4:2 B4:2 D5:4 E5:4 F#5:4 | A5:4 F#5:4 E5:4 D5:4 | D5:16',
+            O: 'F#5:4 E5:4 D5:8 | D5:16'
+        },
+        drums: { dance: { taiko: 'x.......x.......', shime: '....x.......x.x.', shaker: 'x.o.x.o.x.o.x.o.' }, fill: { taiko: 'x.......x...x.x.', shime: '....x...xxxxxxxx' }, end: { taiko: 'x...............' } },
+        bass: { A: 'R:4 5:4 R:4 5:4', L: 'R:16', Z: 'r:16' },
+        parts: { koto: { ch: 'koto', arp: '0...1...2...3...', len: 3, c: 62, v: 0.5 }, pad: { ch: 'pad', pad: true, c: 60, v: 0.7 } },
+        form: [
+            { s: 'intro', n: 2, ch: 'I', dr: 'end', bs: 'L', pt: ['koto', 'pad'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'dance', fill: 'fill', bs: 'A', pt: ['koto'] },
+            { s: 'B', n: 8, ch: 'B', mel: 'B', leadCh: 'koto', dr: 'dance', fill: 'fill', bs: 'A', pt: ['pad'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'dance', bs: 'A', pt: ['koto', 'pad'] },
+            { s: 'outro', n: 2, ch: 'O', mel: 'O', dr: 'end', bs: ['L', 'Z'], pt: ['pad'] }
+        ],
+        inst: { lead: I.flute, koto: I.koto, pad: I.pad, bass: I.upright },
+        mix: { gain: 1.2, rev: 0.45, lead: { rv: 0.3, dl: 0.12 }, koto: { pan: 0.25, rv: 0.3 }, pad: { rv: 0.5 }, shaker: { pan: -0.3 }, shime: { pan: 0.2 }, _: { rv: 0.15 } }
+    });
+    // ───── 🏕 たき火の村（いなむ～）G: クラリネットとギターのつま弾き ─────
+    M.bgm_colony = B({
+        name: '🏕 たき火の村', genre: 'BGM', bpm: 104, seed: 317,
+        chords: { I: 'G Cadd9', A: 'G D/F# Em7 Cadd9 G D/F# Cadd9 D', B: 'Em7 Cadd9 G D Em7 Cadd9 Am7 D', O: 'G G' },
+        mel: {
+            A: 'D5:2 B4:2 D5:2 G5:4 F#5:2 E5:2 D5:2 | A4:4 D5:4 F#5:4 E5:4 | E5:2 G5:2 B5:4 A5:2 G5:2 E5:4 | D5:6 E5:2 G5:8 | D5:2 B4:2 D5:2 G5:4 A5:2 B5:2 G5:2 | F#5:4 A5:4 D5:8 | E5:2 G5:2 C6:4 B5:2 A5:2 G5:4 | A5:8 F#5:4 D5:4',
+            B: 'B4:4 E5:4 G5:4 F#5:2 E5:2 | E5:4 D5:2 C5:2 G4:8 | B4:2 D5:2 G5:4 B5:4 A5:4 | F#5:8 A5:4 r:4 | G5:3 F#5:1 E5:4 B4:4 E5:4 | E5:4 G5:4 C6:4 B5:2 A5:2 | A5:4 G5:2 E5:2 C5:4 E5:4 | D5:12 r:4',
+            O: 'B5:4 A5:4 G5:8 | G5:16'
+        },
+        drums: { walk: { k: 'x.......x.......', s: '....x.......x...', tamb: '..x...x...x...x.' }, walkB: { k: 'x.....x.x.......', s: '....x.......x..g', h: 'x.x.x.x.x.x.x.x.', tamb: '....x.......x...' }, fill: { k: 'x.......x.......', s: '....x...x.x.x.xx' }, end: { k: 'x...............', c: 'o...............' } },
+        bass: { A: 'R:4 5:2 R:2 8:4 5:4', L: 'R:16', Z: 'r:16' },
+        parts: { gtr: { ch: 'pluck', arp: '0.1.2.3.2.1.0.1.', len: 2, c: 60, v: 0.5 }, pad: { ch: 'pad', pad: true, c: 60, v: 0.7 } },
+        form: [
+            { s: 'intro', n: 2, ch: 'I', bs: 'L', pt: ['gtr'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'walk', fill: 'fill', bs: 'A', pt: ['gtr'] },
+            { s: 'B', n: 8, ch: 'B', mel: 'B', dr: 'walkB', fill: 'fill', bs: 'A', pt: ['gtr', 'pad'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'walkB', bs: 'A', pt: ['gtr', 'pad'] },
+            { s: 'outro', n: 2, ch: 'O', mel: 'O', dr: 'end', bs: ['L', 'Z'], pt: ['pad'] }
+        ],
+        inst: { kit: 'lofi', lead: I.clar, pluck: I.pluck, pad: I.pad, bass: I.upright },
+        mix: { gain: 1.2, rev: 0.4, lead: { rv: 0.3, dl: 0.1 }, pluck: { pan: 0.3, rv: 0.25 }, pad: { rv: 0.45 }, tamb: { pan: -0.35 }, hat: { pan: 0.2 }, _: { rv: 0.12 } }
+    });
+    // ───── 🏰 城の見はり（キングディフェンス）Cm: 金管と小太鼓の行進 ─────
+    M.bgm_king = B({
+        name: '🏰 城の見はり', genre: 'BGM', bpm: 112, seed: 331,
+        chords: { I: 'Cm Ab', A: 'Cm Ab Eb Bb Cm Ab Fm G', B: 'Ab Bb Gm Cm Ab Bb Gsus4 G', O: 'Cm Cm' },
+        mel: {
+            A: 'C5:4 Eb5:2 G5:2 C6:6 Bb5:2 | Ab5:4 G5:2 F5:2 Eb5:8 | G5:4 Bb5:2 G5:2 Eb5:4 G5:4 | F5:6 D5:2 Bb4:8 | C5:4 Eb5:2 G5:2 C6:4 D6:4 | Eb6:4 D6:2 C6:2 Ab5:8 | Ab5:4 F5:4 C6:4 Ab5:4 | B5:8 D6:4 G5:4',
+            B: 'Eb5:2 Eb5:2 Ab5:4 C6:4 Ab5:4 | F5:2 F5:2 Bb5:4 D6:4 Bb5:4 | G5:2 Bb5:2 D6:4 Bb5:4 G5:4 | C6:8 G5:4 Eb5:4 | Ab5:4 C6:4 Eb6:6 C6:2 | D6:4 Bb5:4 F5:8 | G5:4 C6:4 D6:8 | B5:12 r:4',
+            O: 'G5:4 B5:4 C6:8 | C6:16'
+        },
+        drums: { march: { k: 'x.......x.......', s: '....x..o....x.oo', h: 'x.x.x.x.x.x.x.x.' }, marchB: { k: 'x...x...x...x...', s: 'x.oox.o.x.oox.o.', tim: 'x...............' }, roll: { k: 'x...............', s: 'o.o.x.x.xxxxXXXX' }, end: { k: 'x...............', c: 'x...............', tim: 'x...............' } },
+        bass: { A: 'R:4 R:2 5:2 R:4 5:4', L: 'R:16', Z: 'r:16' },
+        parts: { str: { ch: 'str', pad: true, c: 60 }, horn: { ch: 'horn', rh: 'x.......x.......', len: 6, c: 55, v: 0.6 } },
+        form: [
+            { s: 'intro', n: 2, ch: 'I', dr: 'marchB', bs: 'L', pt: ['str', 'horn'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'march', fill: 'roll', bs: 'A', pt: ['str'] },
+            { s: 'B', n: 8, ch: 'B', mel: 'B', dr: 'marchB', fill: 'roll', bs: 'A', pt: ['str', 'horn'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'march', bs: 'A', pt: ['str', 'horn'] },
+            { s: 'outro', n: 2, ch: 'O', mel: 'O', dr: 'end', bs: ['L', 'Z'], pt: ['str'] }
+        ],
+        inst: { lead: I.brass, horn: I.horn, str: I.str, bass: I.pbass },
+        mix: { gain: 1.1, rev: 0.45, lead: { rv: 0.25, dl: 0.08 }, horn: { pan: -0.25, rv: 0.35 }, str: { pan: 0.2, rv: 0.45 }, hat: { pan: 0.25 }, snare: { rv: 0.15 }, _: { rv: 0.15 } }
+    });
+    // ───── 📚 放課後の図書室（勉強）Eb: ビブラフォンとエレピ、はねる16分 ─────
+    M.bgm_study = B({
+        name: '📚 放課後の図書室', genre: 'BGM', bpm: 80, seed: 337, swing: { u: 16, a: 0.35 },
+        chords: { I: 'Ebmaj7 Abmaj7', A: 'Ebmaj7 Cm7 Fm7 Bb7 Gm7 C7 Fm7 Bb7', B: 'Abmaj7 Bb7 Gm7 Cm7 Fm7 Bb7 Ebmaj7 Ebmaj7', O: 'Ebmaj7 Ebmaj7' },
+        mel: {
+            A: 'r:2 G5:2 Bb5:2 D6:2 C6:4 Bb5:4 | G5:6 Eb5:2 C5:8 | r:2 Ab5:2 C6:2 Eb6:2 D6:4 C6:2 Ab5:2 | Bb5:8 r:4 F5:2 G5:2 | Bb5:4 A5:2 Bb5:2 D6:4 Bb5:4 | G5:4 E5:4 C5:8 | Ab5:2 G5:2 F5:2 Eb5:2 C5:4 Ab4:4 | Bb4:12 r:4',
+            B: 'C5:2 Eb5:2 G5:4 Ab5:4 G5:4 | F5:4 D5:4 Bb4:8 | D5:2 F5:2 Bb5:4 G5:4 D5:4 | Eb5:6 G5:2 C6:8 | C6:4 Ab5:4 F5:4 Eb5:4 | D5:4 F5:4 Ab5:4 Bb5:4 | G5:4 Bb5:4 Eb6:8 | D6:4 Bb5:4 G5:8',
+            O: 'Bb5:8 G5:8 | Eb5:16'
+        },
+        drums: { soft: { k: 'x.......x.......', h: 'x.x.x.x.x.x.x.x.' }, beat: { k: 'x......x..x.....', s: '....x.......x...', h: 'x.xox.xox.xox.xo' }, end: { k: 'x...............' } },
+        bass: { A: 'R:6 R:2 5:4 >:4', L: 'R:16', Z: 'r:16' },
+        parts: { ep: { ch: 'ep', rh: 'x.....x...x.....', len: 4, c: 60, n: 4, v: 0.8 }, epI: { ch: 'ep', rh: 'x.......x.......', len: 7, c: 60, n: 4 } },
+        form: [
+            { s: 'intro', n: 2, ch: 'I', bs: 'L', pt: ['epI'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'soft', bs: 'A', pt: ['ep'] },
+            { s: 'B', n: 8, ch: 'B', mel: 'B', dr: 'beat', bs: 'A', pt: ['ep'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'beat', bs: 'A', pt: ['ep'] },
+            { s: 'outro', n: 2, ch: 'O', mel: 'O', dr: 'end', bs: ['L', 'Z'], pt: ['epI'] }
+        ],
+        inst: { kit: 'lofi', lead: I.vibe, ep: I.ep, pad: I.pad, bass: I.upright },
+        mix: { gain: 1.35, rev: 0.5, lead: { rv: 0.3, dl: 0.15 }, ep: { pan: -0.2, rv: 0.3 }, hat: { pan: 0.2 }, snare: { rv: 0.15 }, _: { rv: 0.12 } }
+    });
+    // ───── ♟ 盤の前で（将棋・チェス・麻雀・リバーシ）Am: ピアノとストリングス。考えるじゃまをしない ─────
+    M.bgm_table = B({
+        name: '♟ 盤の前で', genre: 'BGM', bpm: 72, seed: 347,
+        chords: { I: 'Am7 Fmaj7', A: 'Am7 Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7 Am7', B: 'Fmaj7 G Em7 Am7 Dm7 G7 Cmaj7 E7', O: 'Am7 Am7' },
+        mel: {
+            A: 'E5:4 A5:4 G5:2 E5:2 C5:4 | D5:4 F5:4 A5:6 G5:2 | F5:4 D5:4 B4:8 | C5:4 E5:4 G5:4 B5:4 | A5:6 G5:2 F5:4 E5:4 | D5:4 F5:4 A5:4 B4:4 | G#5:6 E5:2 B4:8 | A4:12 r:4',
+            B: 'C5:2 F5:2 A5:4 C6:4 A5:4 | B5:4 D6:4 G5:8 | E5:2 G5:2 B5:4 D6:4 B5:4 | C6:8 A5:4 E5:4 | F5:4 A5:4 C6:4 D6:4 | B5:6 G5:2 F5:8 | E5:4 G5:4 B5:4 C6:4 | B5:8 G#5:4 E5:4',
+            O: 'C6:8 B5:4 E5:4 | A5:16'
+        },
+        drums: { brush: { r: 'o.....o.o.....o.' } },
+        bass: { A: 'R:8 5:8', L: 'R:16', Z: 'r:16' },
+        parts: { str: { ch: 'str', pad: true, c: 57, v: 0.7 }, pno: { ch: 'piano', rh: '..x...x...x...x.', len: 2, c: 57, v: 0.45 } },
+        form: [
+            { s: 'intro', n: 2, ch: 'I', bs: 'L', pt: ['str'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', bs: 'A', pt: ['str'] },
+            { s: 'B', n: 8, ch: 'B', mel: 'B', dr: 'brush', bs: 'A', pt: ['str', 'pno'] },
+            { s: 'A', n: 8, ch: 'A', mel: 'A', dr: 'brush', bs: 'A', pt: ['str', 'pno'] },
+            { s: 'outro', n: 2, ch: 'O', mel: 'O', bs: ['L', 'Z'], pt: ['str'] }
+        ],
+        inst: { lead: I.piano, piano: I.piano, str: I.str, bass: I.upright },
+        mix: { gain: 1.3, rev: 0.55, lead: { rv: 0.35, dl: 0.1 }, piano: { pan: 0.2, rv: 0.35 }, str: { pan: -0.2, rv: 0.55 }, ride: { pan: 0.3 }, _: { rv: 0.2 } }
+    });
 })();

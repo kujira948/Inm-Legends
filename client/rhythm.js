@@ -24,7 +24,8 @@
     // レーンの色（6レーンのときは、4色をくり返す）
     const laneCol = l => LANE_COL[LANES === 6 ? [0, 1, 2, 3, 1, 0][l] : l];
     // 🎼 曲の一覧（2026-12-03 作り直し）: 楽譜は music-scores.js。長さ（len）は曲から計算する（曲がないときの目安 64秒）
-    const SONGS = Object.keys(window.MusicScores || {}).map(id => { const s = window.MusicScores[id]; return { id, name: s.name, genre: s.genre, bpm: s.bpm, seed: s.seed, len: 64 }; });
+    const SONGS = Object.keys(window.MusicScores || {}).filter(id => !window.MusicScores[id].bgm).map(id => // 🎧 BGM だけの曲（bgm: true）は出さない（2026-12-10）
+        { const s = window.MusicScores[id]; return { id, name: s.name, genre: s.genre, bpm: s.bpm, seed: s.seed, len: 64 }; });
     if (window.Music) SONGS.forEach(s => { try { const d = Music.SONGS[s.id]; if (d) s.len = Math.round(Music.compose(d).len); } catch (e) {} });
     // 曲と難しさごとのレベル（1〜15）: ノーツの多さから
     const LV_CACHE = {};
