@@ -20,6 +20,7 @@
     const DAY = 165, NIGHT = 105; // 2026-12-03: 昼と夜を1.5倍に（前は 110・70）
     const SAVE_KEY = 'inamu_colony', BEST_KEY = 'inamu_colony_best';
     const MIND_KEY = 'inamu_colony_mind'; // 🧠 みんなの 頭の良さと しつけ（2026-12-06）: コアが こわされても 次の 回へ ひきつぐ { iq, brain }
+    const FORE = 30; // 🌙 夜の何秒前に 知らせるか
     const BELT_MAX = 30; // 🏭 運び道の数
     const AUTOSAVE = 15; // 💾 何秒ごとに自動で保存するか
     // 💾 マス（Uint8Array）を短い文字にする（保存が小さくなり、アカウントにも入る）
@@ -202,13 +203,17 @@
     const ROLES = [['auto', 'おまかせ', '🔁'], ['gather', '採取', '🌲'], ['mine', '採掘', '⛏'], ['build', '建築', '🔨'], ['haul', '運搬', '📦'], ['craft', '製造', '🔧'], ['research', '研究', '🧪'], ['guard', '防衛', '⚔']];
     const ROLE_COL = { auto: '#d6dbe6', gather: '#6abe45', mine: '#9aa3b2', build: '#e0a100', haul: '#c8893c', craft: '#ff8a3d', research: '#5fd8ff', guard: '#ff5a6e' };
     const MON = {
-        slime: { name: 'スライム', hp: 30, spd: 1.3, dmg: 3, col: '#6fd36f', r: 0.34, from: 1, coin: 1, drop: { gel: 1 } },
-        wolf: { name: 'オオカミ', hp: 26, spd: 2.6, dmg: 3, col: '#b8c0cc', r: 0.32, from: 2, coin: 1, drop: { fang: 1 } },
-        golem: { name: 'ゴーレム', hp: 160, spd: 0.9, dmg: 12, col: '#a07850', r: 0.46, from: 4, breaker: 2.5, coin: 4, drop: { stone: 4 } },
-        bat: { name: 'コウモリ', hp: 18, spd: 2.8, dmg: 2, col: '#8e5bd6', r: 0.28, from: 5, fly: true, coin: 1 },
-        troll: { name: 'トロル', hp: 420, spd: 0.8, dmg: 20, col: '#5f8a5a', r: 0.55, from: 9, breaker: 3, coin: 10, drop: { fang: 3 } },
-        boss: { name: 'まおう', hp: 800, spd: 0.9, dmg: 26, col: '#d63a5a', r: 0.7, boss: true, breaker: 3, coin: 60, drop: { crystal: 2, gold: 2 } }
+        slime: { hint: 'ゆっくり来る', name: 'スライム', hp: 30, spd: 1.3, dmg: 3, col: '#6fd36f', r: 0.34, from: 1, coin: 1, drop: { gel: 1 } },
+        wolf: { hint: '速い。壁と罠で止める', name: 'オオカミ', hp: 26, spd: 2.6, dmg: 3, col: '#b8c0cc', r: 0.32, from: 2, coin: 1, drop: { fang: 1 } },
+        golem: { hint: '壁をこわす。かたい壁で止める', name: 'ゴーレム', hp: 160, spd: 0.9, dmg: 12, col: '#a07850', r: 0.46, from: 4, breaker: 2.5, coin: 4, drop: { stone: 4 } },
+        bat: { hint: '空をとぶ。塔でうつ', name: 'コウモリ', hp: 18, spd: 2.8, dmg: 2, col: '#8e5bd6', r: 0.28, from: 5, fly: true, coin: 1 },
+        troll: { hint: '壁をこわす。とても強い', name: 'トロル', hp: 420, spd: 0.8, dmg: 20, col: '#5f8a5a', r: 0.55, from: 9, breaker: 3, coin: 10, drop: { fang: 3 } },
+        crow: { name: 'カラス', hp: 16, spd: 2.8, dmg: 2, col: '#3a3a44', r: 0.27, from: 2, fly: true, crop: true, coin: 1, hint: '畑の野菜を食べる。かがり火などの光をきらう' }, // 2026-12-11 夜の敵を 守り方で 分ける
+        digger: { name: 'あなほり', hp: 70, spd: 1.5, dmg: 4, col: '#8a6a4a', r: 0.34, from: 3, dig: true, coin: 3, hint: '壁の下をくぐって箱から盗む。罠をふむと出てくる' },
+        turtle: { name: 'よろいガメ', hp: 150, spd: 0.7, dmg: 8, col: '#6a7a5a', r: 0.44, from: 6, armor: 0.2, coin: 5, hint: '矢がほとんど効かない。剣か大砲で' },
+        boss: { hint: '5日ごとに来る', name: 'まおう', hp: 800, spd: 0.9, dmg: 26, col: '#d63a5a', r: 0.7, boss: true, breaker: 3, coin: 60, drop: { crystal: 2, gold: 2 } }
     };
+    { const IC = { slime: '🟢', wolf: '🐺', golem: '🗿', bat: '🦇', troll: '👹', crow: '🐦', digger: '🦡', turtle: '🐢', boss: '👑' }; for (const k in MON) MON[k].ic = IC[k] || '👾'; }
     const NAMES = ['コメ太', 'イネ子', 'もみじ', 'あわ吉', 'ソーダ', 'ラムネ', 'こむぎ', 'ぬか助', 'はるか', 'ひえ丸', 'きびこ', 'たけし', 'みのり', 'あおば', 'つくし', 'わら太', 'すずな', 'なずな', 'ごろう', 'さくら', 'かえで', 'ゆず', 'まめ', 'くるみ', 'しじみ', 'たまき', 'ふうか', 'りく'];
     const KIND = 'colony';
     // 役わりごとの仕事の順番（need: 足りない材料をとる）
@@ -1095,6 +1100,7 @@
             if (this.say && (this.say.t -= dt) <= 0) this.say = null; if (this.cmdLines) this.cmdLines.forEach(l => { l.t -= dt; });
             this._fT = (this._fT || 0) - dt; if (st.mons.length && (!this.fdist || this._fT <= 0)) { this.flow(); this._fT = 0.5; } // 👾 人へ 向かう 道（人が 動くので 0.5秒ごと）
             const before = st.t; st.t += dt;
+            if (before < DAY - FORE && st.t >= DAY - FORE) this.foretell(); // 🌙 夜の知らせ
             if (before < DAY && st.t >= DAY) this.dusk();
             if (st.t >= DAY + NIGHT) { st.t -= DAY + NIGHT; this.dawn(); }
             if (st.spawnQ.length && this.isNight()) { while (st.spawnQ.length && st.spawnQ[0].at <= st.t) this.spawn(st.spawnQ.shift()); }
@@ -1116,7 +1122,8 @@
             this.idleCheck(dt);
             this.separate(dt);
             for (const m of st.mons) this.monster(m, dt);
-            st.mons = st.mons.filter(m => m.hp > 0 || (this.kill(m), false));
+            if (st.under && st.under.length) this.updUnder(dt); // 🕳
+            st.mons = st.mons.filter(m => !m.gone && (m.hp > 0 || (this.kill(m), false)));
             this.defense(dt);
             for (const s of st.shots) s.t += dt; st.shots = st.shots.filter(s => s.t < s.dur);
             for (const f of st.fx) f.t += dt; st.fx = st.fx.filter(f => f.t < f.dur);
@@ -1157,15 +1164,28 @@
             if (!p.path || !p.path.length) { const tx = Math.floor(p.x), ty = Math.floor(p.y); nx = Math.max(tx + 0.12, Math.min(tx + 0.88, nx)); ny = Math.max(ty + 0.12, Math.min(ty + 0.88, ny)); }
             if (this.walk(Math.floor(nx), Math.floor(ny))) { p.x = nx; p.y = ny; }
         },
-        dusk() {
-            this.eat(); this.st.fest = null; this.st.trader = null;
+        // 🌙 夜の知らせ（2026-12-11「夕方に予告して選ばせる」）: 夜の FORE 秒前に 今夜くる敵と 方角を決めて 見せる。dusk はそれを使う
+        planNight() {
             const st = this.st, day = st.day, list = [], r = rng(st.seed + day * 977);
             let left = 2 + day * 2 + Math.floor(Math.pow(day, 1.5));
             if (day % 5 === 0) { list.push('boss'); left -= 12; }
-            const kinds = Object.keys(MON).filter(k => !MON[k].boss && MON[k].from <= day);
-            while (left > 0) { const k = kinds[Math.floor(r() * kinds.length)], c = k === 'troll' ? 8 : k === 'golem' ? 4 : k === 'slime' ? 1 : 1.5; list.push(k); left -= c; }
+            const kinds = Object.keys(MON).filter(k => !MON[k].boss && MON[k].from <= day), COST = { troll: 8, golem: 4, turtle: 3, digger: 2, slime: 1, crow: 1 };
+            while (left > 0) { const k = kinds[Math.floor(r() * kinds.length)], c = COST[k] || 1.5; list.push(k); left -= c; }
             const dirs = 1 + Math.min(3, Math.floor(day / 3)), base = r() * Math.PI * 2;
-            st.spawnQ = list.map((k, i) => ({ k, at: DAY + 2 + (i / list.length) * NIGHT * 0.55, a: base + (i % dirs) * Math.PI * 2 / dirs + (r() - 0.5) * 0.7, r: r() }));
+            st.plan = { day, dirs: Array.from({ length: dirs }, (_, i) => ({ a: base + i * Math.PI * 2 / dirs, n: {} })), q: list.map((k, i) => ({ k, at: DAY + 2 + (i / list.length) * NIGHT * 0.55, a: base + (i % dirs) * Math.PI * 2 / dirs + (r() - 0.5) * 0.7, r: r(), d: i % dirs })) };
+            st.plan.q.forEach(q => { const n = st.plan.dirs[q.d].n; n[q.k] = (n[q.k] || 0) + 1; });
+            return st.plan;
+        },
+        dirName(a) { const N8 = ['東', '南東', '南', '南西', '西', '北西', '北', '北東']; return N8[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]; },
+        nightText(P) { return P.dirs.map(d => `${this.dirName(d.a)}から ${Object.keys(d.n).map(k => MON[k].ic + d.n[k]).join(' ')}`); },
+        foretell() {
+            const st = this.st, P = this.planNight(); if (this.visit) return;
+            this.log(`🌙 もうすぐ夜。${this.nightText(P).join('・')}`); this.ev(`🌙 今夜: ${this.nightText(P).join('・')}`); this.clSnd('night', { gap: 0 }); this._nk = '';
+        },
+        dusk() {
+            this.eat(); this.st.fest = null; this.st.trader = null;
+            const st = this.st, day = st.day, P = st.plan && st.plan.day === day ? st.plan : this.planNight(), list = P.q.map(q => q.k);
+            st.spawnQ = P.q.map(q => ({ k: q.k, at: q.at, a: q.a, r: q.r }));
             this.log(`🌙 ${day}日目の夜。👾 ${list.length}体 来る！${day % 5 === 0 ? ' 👑 まおうも いる！' : ''} 🏠 みんな 家へ 帰る`);
             st.ppl.forEach(p => { if (!p.down && !p.cmd && p.job && !['fight', 'sleep'].includes(p.job.k)) { p.job = null; p.path = null; p.working = false; p.think = 0; } }); // 🏃 仕事を やめて 帰る
             this.say = { text: '🌙 みんな 家へ！', col: '#7a7fa8', t: 3 }; st.meet = 0;
@@ -1178,7 +1198,7 @@
             st.meet = 7; this.say = { text: '☀ 朝の 集まり！', col: '#e8c050', t: 4 }; // 🙌 朝は 旗の まわりに 集まってから 仕事へ（2026-12-07）
             st.day++;
             { const r = rng((st.seed ^ Math.imul(st.day, 2654435761)) >>> 0); r(); r(); if (r() < 0.35) { const a = 15 + r() * 70; st.rain = { d: st.day, a, b: Math.min(DAY - 5, a + 30 + r() * 40) }; } else st.rain = null; } // 🌧 雨の 日（日を すすめた あとに きめる。前だと きのうの 雨に なって ふらない）
-            st.mons.forEach(m => st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.6 })); st.mons = []; st.spawnQ = [];
+            st.mons.forEach(m => st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.6 })); st.mons = []; st.spawnQ = []; st.under = []; st.plan = null; this._nk = '';
             this.gainIq(null, 1 + st.ppl.filter(p => !p.down).length * 0.5); // 🧠 夜を こえると 少し かしこく（みんなで 1つ）
             { const g = new Map(); st.blds.forEach(b => { if (b.tq && !b.aiOk && b.done) { b.aiOk = true; g.set(b.grp, b.tq); } }); g.forEach(id => this.tplScore(id, 1)); } // 🧠 考えて 建てたのが 夜を こえた → 👍
             st.ppl.forEach(p => { if (p.down) { p.down = false; p.hp = Math.round(this.maxHp(p) * 0.3); } if (p.shelter) { p.shelter = false; p.sleeping = false; p.restBed = 0; p.job = null; } if (p.job && (p.job.k === 'fight' || p.job.k === 'patrol' || p.job.k === 'camp')) p.job = null; });
@@ -1307,12 +1327,14 @@
             let x = 0, y = 0, hit = false;
             for (let t = 0; t < 40 && !hit; t++) { const rr = 30 + q.r * 10 - t * 0.5, a = q.a + t * 0.13; x = Math.min(N - 1, Math.max(0, c.x + 0.5 + Math.cos(a) * rr)); y = Math.min(N - 1, Math.max(0, c.y + 0.5 + Math.sin(a) * rr)); hit = ok(x, y); }
             for (let t = 0; t < 600 && !hit; t++) { const rr = 18 + Math.random() * 26, a = q.a + (Math.random() - 0.5) * (1 + t / 100); x = Math.min(N - 1, Math.max(0, c.x + 0.5 + Math.cos(a) * rr)); y = Math.min(N - 1, Math.max(0, c.y + 0.5 + Math.sin(a) * rr)); hit = ok(x, y); }
-            st.mons.push({ id: st.nextId++, k: q.k, x, y, hp: Math.round(D.hp * mult), maxHp: Math.round(D.hp * mult), cd: 0, anim: Math.random() * 6 });
+            const m = { id: st.nextId++, k: q.k, x, y, hp: Math.round(D.hp * mult), maxHp: Math.round(D.hp * mult), cd: 0, anim: Math.random() * 6 };
+            if (D.dig) { m.under = true; m.ox = x; m.oy = y; (st.under = st.under || []).push(m); } else st.mons.push(m);
         },
         kill(m) {
             const st = this.st, D = MON[m.k]; st.stats.kills++; st.coin += D.coin; this.sfxAt('kill', m.x, m.y, { gap: 60 }); if (D.boss) { st.stats.bossKills++; this.log('👑 まおうをたおした！ 💰+' + D.coin); this.ev('👑 まおうを たおした'); }
             { const R = this.rep(); R.kills = (R.kills || 0) + 1; }
             if (D.drop) this.pile(m.x, m.y, D.drop);
+            if (m.loot && sum(m.loot)) { this.pile(m.x, m.y, m.loot); this.log('🕳 あなほりを たおして、盗まれた物を とりかえした'); }
             st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.5 }, { k: 'txt', x: m.x, y: m.y - 0.3, text: '💰+' + D.coin, t: 0, dur: 0.9 });
         },
         gameOver() {
@@ -1919,7 +1941,7 @@
                     return;
                 }
                 case 'camp': { // 🚩 夜: 旗の まわり（2マス）に 集まって 少し 待つ（2秒ごとに また 考える）
-                    const c = this.core(); if (!c || !this.isNight()) return done();
+                    const c0 = this.core(), c = j.arm && st.guardAt ? st.guardAt : c0; if (!c0 || !this.isNight()) return done(); // 🛡 戦える人は「守る場所」へ（2026-12-11）
                     let g = this.campGoal(p, c.x, c.y, 0, j.arm ? 3 : 2), face = c.x + 0.5;
                     if (!j.arm) { const F = this.fireAt(); if (F) { const R2 = st.ppl.filter(q => q.job && q.job.k === 'camp' && !q.job.arm).length > 7 ? 2 : 1; g = this.campGoal(p, F.x, F.y, 1, R2); face = F.x + 0.5; } } // 🔥 たき火を かこむ
                     if (j.arm && st.mons.length) { // ⚔ 敵が 来たら 敵の 方を 向いて 横 1列に ならぶ（弓の 人が 前で うてる）
@@ -1954,7 +1976,7 @@
                         return;
                     }
                     p.path = null; p.face = m.x < p.x ? -1 : 1;
-                    this.train(p, 'fight', dt); if (p.cd <= 0) { m.hp -= (W.atk || 2) * (1 + 0.1 * this.skLv(p, 'fight')) * (1 + 0.05 * this.foc('guard')) * this.city('atk'); m.hitT = 0.2; p.cd = W.rng ? 1 : 0.8; this.sfxAt(W.rng ? 'shoot' : 'hit', m.x, m.y, { gap: 60, pitch: 0.9 + Math.random() * 0.2 }); if (W.rng) st.shots.push({ x0: p.x, y0: p.y, x1: m.x, y1: m.y, t: 0, dur: 0.18, col: '#ffe08a' }); }
+                    this.train(p, 'fight', dt); if (p.cd <= 0) { m.hp -= (W.atk || 2) * (1 + 0.1 * this.skLv(p, 'fight')) * (1 + 0.05 * this.foc('guard')) * this.city('atk') * (W.rng ? MON[m.k].armor || 1 : 1); m.hitT = 0.2; p.cd = W.rng ? 1 : 0.8; this.sfxAt(W.rng ? 'shoot' : 'hit', m.x, m.y, { gap: 60, pitch: 0.9 + Math.random() * 0.2 }); if (W.rng) st.shots.push({ x0: p.x, y0: p.y, x1: m.x, y1: m.y, t: 0, dur: 0.18, col: '#ffe08a' }); }
                     return;
                 }
             }
@@ -2246,6 +2268,8 @@
         monster(m, dt) {
             const st = this.st, D = MON[m.k];
             m.cd = Math.max(0, m.cd - dt); m.anim += dt * 4; m.hitT = Math.max(0, (m.hitT || 0) - dt);
+            if (D.dig) { if ((m.upT -= dt) <= 0) { m.gone = true; m.under = true; (st.under = st.under || []).push(m); } return; } // 🕳 地上に出ている間は 動けない（目を回している・盗んでいる）
+            if (D.crop && this.crowAct(m, dt)) return; // 🐦
             // 🎯 いちばん 近い ねらい（外の 人・人が 寝ている 家）。0.5秒ごとに 見なおす（2026-12-07）
             if ((m.tgT = (m.tgT || 0) - dt) <= 0 || !m.tg) { m.tgT = 0.5; let best = null; for (const i of (this._mtg && this._mtg.t === st.t ? this._mtg.v : (this._mtg = { t: st.t, v: this.monTargets() }).v)) { const x = i % N + 0.5, y = (i - i % N) / N + 0.5, d = Math.hypot(x - m.x, y - m.y); if (!best || d < best.d) best = { x, y, d, i }; } if (!best) { const c = this.core(); best = c ? { x: c.x + 0.5, y: c.y + 0.5, i: -1 } : { x: m.x, y: m.y, i: -1 }; } m.tg = best; }
             const cx = m.tg.x, cy = m.tg.y;
@@ -2278,6 +2302,39 @@
             const b = this.bAt(Math.floor(m.x), Math.floor(m.y));
             if (b && B[b.type].trap && b.done && !D.fly && (b.cd || 0) <= 0) { m.hp -= B[b.type].trap; m.hitT = 0.2; b.cd = 0.8; b.hp -= 5; this.sfxAt('trap', m.x, m.y, { gap: 80 }); st.fx.push({ k: 'spark', x: m.x, y: m.y, t: 0, dur: 0.3 }); if (b.hp <= 0) this.destroy(b); }
         },
+        // 🕳 あなほり（2026-12-11）: 地中を まっすぐ 箱へ。罠の上を通ると 地上に出て 目を回す（5秒・罠の2倍）。箱に着くと 盗んで 地上に出て（2.5秒）、また もぐって 帰る
+        updUnder(dt) {
+            const st = this.st, L = st.under; st.under = [];
+            for (const m of L) {
+                if (m.hp <= 0) continue; m.anim += dt * 4; const D = MON[m.k];
+                let tx = m.ox, ty = m.oy, tb = null;
+                if (!m.loot) { let best = null; for (const b of this.stores()) { if (!this.used(b)) continue; const [w, h] = this.dims(b), d = Math.hypot(b.x + w / 2 - m.x, b.y + h / 2 - m.y); if (!best || d < best.d) best = { b, d, x: b.x + w / 2, y: b.y + h / 2 }; } if (best) { tx = best.x; ty = best.y; tb = best.b; } else m.loot = {}; }
+                const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy) || 1, sp = D.spd * dt;
+                if (d < (tb ? 1.1 : 0.6)) {
+                    if (tb) { m.loot = {}; let n = 8; for (const k of Object.keys(tb.inv)) { const t = Math.min(n, tb.inv[k]); if (t <= 0) continue; addTo(tb.inv, k, -t); addTo(m.loot, k, t); n -= t; if (n <= 0) break; } this.surface(m, 2.5); this.ev(`🕳 あなほりが ${B[tb.type].name}から盗んだ`); this.log(`🕳 あなほりが ${B[tb.type].name}から ${Object.keys(m.loot).map(k => I[k].ic + m.loot[k]).join(' ')} を盗んだ`); continue; }
+                    if (m.loot && sum(m.loot)) this.log(`🕳 あなほりが 盗んだ物を 持っていった`); continue; // 帰った
+                }
+                m.x += dx / d * Math.min(sp, d); m.y += dy / d * Math.min(sp, d); m.face = dx < 0 ? -1 : 1;
+                const b = this.bAt(Math.floor(m.x), Math.floor(m.y));
+                if (b && B[b.type].trap && b.done && (b.cd || 0) <= 0) { m.hp -= B[b.type].trap * 2; b.cd = 0.8; b.hp -= 5; m.hitT = 0.2; this.sfxAt('trap', m.x, m.y, { gap: 80 }); st.fx.push({ k: 'spark', x: m.x, y: m.y, t: 0, dur: 0.3 }); if (b.hp <= 0) this.destroy(b); if (m.hp > 0) { this.surface(m, 5); st.fx.push({ k: 'txt', x: m.x, y: m.y - 0.5, text: '💫', t: 0, dur: 1 }); } continue; }
+                st.under.push(m);
+            }
+        },
+        surface(m, t) { const st = this.st; m.under = false; m.gone = false; m.upT = t; st.mons.push(m); st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.5 }); },
+        // 🐦 カラス（2026-12-11）: 育った畑へ とんで 食べる。光る建物の光に入ると にげる（4回で 帰る）。畑がなければ ふつうの とぶ敵
+        litBy(x, y) { for (const b of this.st.blds) { const D = B[b.type]; if (!D.light || !b.done || b.type === 'core') continue; const [w, h] = this.dims(b); if (Math.hypot(x - b.x - w / 2, y - b.y - h / 2) <= D.light * LIGHT_K * 0.8) return b; } return null; },
+        crowAct(m, dt) {
+            const st = this.st, D = MON[m.k];
+            if (m.scare > 0) { m.scare -= dt; const dx = m.x - m.sx, dy = m.y - m.sy, d = Math.hypot(dx, dy) || 1; m.x = Math.max(0, Math.min(N - 1, m.x + dx / d * D.spd * 1.3 * dt)); m.y = Math.max(0, Math.min(N - 1, m.y + dy / d * D.spd * 1.3 * dt)); m.face = dx < 0 ? -1 : 1; return true; }
+            const lb = this.litBy(m.x, m.y);
+            if (lb) { const [w, h] = this.dims(lb); m.sx = lb.x + w / 2; m.sy = lb.y + h / 2; m.scare = 1.4; m.fear = (m.fear || 0) + 1; st.fx.push({ k: 'txt', x: m.x, y: m.y - 0.6, text: '💦', t: 0, dur: 0.8 }); if (m.fear >= 4) { m.gone = true; st.fx.push({ k: 'puff', x: m.x, y: m.y, t: 0, dur: 0.5 }); } return true; }
+            let f = m.fd && this.bmap.get(m.fd); if (!f || !f.done || !(f.grow > 0.05)) { f = null; let best = null; for (const b of st.blds) { if (!B[b.type].crop || !b.done || !(b.grow > 0.15)) continue; const d = Math.hypot(b.x + 0.5 - m.x, b.y + 0.5 - m.y); if (!best || d < best.d) best = { b, d }; } f = best && best.b; m.fd = f ? f.id : 0; }
+            if (!f) return false;
+            const dx = f.x + 0.5 - m.x, dy = f.y + 0.5 - m.y, d = Math.hypot(dx, dy);
+            if (d > 0.3) { const sp = D.spd * dt; m.x += dx / d * Math.min(sp, d); m.y += dy / d * Math.min(sp, d); m.face = dx < 0 ? -1 : 1; return true; }
+            const was = f.grow; f.grow = Math.max(0, f.grow - dt * 0.35); if (was >= 0.15 && f.grow < 0.15 && !m.ate) { m.ate = 1; this.ev('🐦 カラスが 畑を あらした'); } if (f.grow <= 0) { m.ate = 0; m.fd = 0; }
+            return true;
+        },
         wet(x, y) { x = Math.floor(x); y = Math.floor(y); return inb(x, y) && this.st.ter[idx(x, y)] === T_WATER; },
         safe(p) { if (!p.sleeping || !p.restBed) return false; const b = this.bmap.get(p.restBed); return !!(b && B[b.type].door && b.done); },
         destroy(b) {
@@ -2302,13 +2359,13 @@
                 if (!best) continue;
                 b.cd = D.cd; const m = best.m; this.sfxAt('shoot', cx, cy, { gap: 80, pitch: D.splash ? 0.7 : 1.1 });
                 if (D.splash) { for (const q of st.mons) if (Math.hypot(q.x - m.x, q.y - m.y) <= D.splash) { q.hp -= D.dmg * this.city('atk'); q.hitT = 0.2; } st.fx.push({ k: 'boom', x: m.x, y: m.y, t: 0, dur: 0.4 }); }
-                else { m.hp -= D.dmg * this.city('atk'); m.hitT = 0.2; }
+                else { m.hp -= D.dmg * this.city('atk') * (MON[m.k].armor || 1); m.hitT = 0.2; } // 🐢 矢は よろいに 効きにくい
                 st.shots.push({ x0: cx, y0: cy - 0.3, x1: m.x, y1: m.y, t: 0, dur: D.splash ? 0.3 : 0.15, col: D.splash ? '#ffb347' : b.type === 'ctower' ? '#c49bff' : '#fff3c4' });
             }
             // 🚩 旗は 研究「旗の守り」で 近くの 敵を うつ（2026-12-07 コアの かわり）
             const c = this.core(); if (!c || !this.done('core')) return;
             c.cd = Math.max(0, (c.cd || 0) - dt);
-            if (c.cd <= 0) { let best = null; for (const m of st.mons) { const d = Math.hypot(m.x - c.x - 0.5, m.y - c.y - 0.5); if (d <= 5 && (!best || d < best.d)) best = { m, d }; } if (best) { best.m.hp -= 12 * this.city('atk'); best.m.hitT = 0.2; c.cd = 0.7; st.shots.push({ x0: c.x + 0.5, y0: c.y + 0.5, x1: best.m.x, y1: best.m.y, t: 0, dur: 0.15, col: '#ffe08a' }); } }
+            if (c.cd <= 0) { let best = null; for (const m of st.mons) { const d = Math.hypot(m.x - c.x - 0.5, m.y - c.y - 0.5); if (d <= 5 && (!best || d < best.d)) best = { m, d }; } if (best) { best.m.hp -= 12 * this.city('atk') * (MON[best.m.k].armor || 1); best.m.hitT = 0.2; c.cd = 0.7; st.shots.push({ x0: c.x + 0.5, y0: c.y + 0.5, x1: best.m.x, y1: best.m.y, t: 0, dur: 0.15, col: '#ffe08a' }); } }
         },
 
         // ---------------- 🎨 描く ----------------
@@ -2507,6 +2564,7 @@
             for (const q of st.piles) { if (!vis(q.x, q.y, 1)) continue; const [sx, sy] = this.toScreen(q.x, q.y); x.fillStyle = '#c8a46a'; x.beginPath(); x.ellipse(sx, sy + S * 0.1, S * 0.3, S * 0.22, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1; x.stroke(); x.fillStyle = '#8a6a3a'; x.fillRect(sx - S * 0.06, sy - S * 0.2, S * 0.12, S * 0.14); }
             for (const b of st.blds) { if (!vis(b.x, b.y, 3)) continue; this.drawB(x, b, S, now); }
             if (st.belts && st.belts.length || st.blds.some(b => b.loop)) this.drawBelts(x, S, now); // 🏭
+            if (st.plan || st.guardAt || (st.under && st.under.length)) this.drawNightPlan(x, S, now); // 🌙
             { let nv = 0; for (const p of st.ppl) if (vis(p.x, p.y, 2)) nv++; this._lite = nv > 30 || (window.Gfx && Gfx.lv === 'low' && nv > 12); } // ⚡ 人が 多く 見えるときは かんたんな 絵
             for (const p of st.ppl) { if (!vis(p.x, p.y, 2)) continue; this.drawP(x, p, S, now); }
             { const c = this.core(); if (c && vis(c.x, c.y, 4)) this.drawCmdr(x, S, now); if (st.trader) this.drawTrader(x, S, now); }
@@ -2814,6 +2872,9 @@
             if (D.fly) { x.fillStyle = D.col; const wv = 0.25 + Math.abs(Math.sin(m.anim * 3)) * 0.3; x.beginPath(); x.ellipse(sx - r * 1.1, yy - r * 0.2, r * 0.9, r * wv, -0.4, 0, Math.PI * 2); x.ellipse(sx + r * 1.1, yy - r * 0.2, r * 0.9, r * wv, 0.4, 0, Math.PI * 2); x.fill(); }
             x.fillStyle = m.hitT > 0 ? '#ffffff' : D.col; x.beginPath(); x.ellipse(sx, yy, r * sq, r / sq, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = Math.max(1, S * 0.05); x.stroke();
             if (m.k === 'wolf') { x.fillStyle = D.col; x.beginPath(); x.moveTo(sx - r * 0.6, yy - r * 0.6); x.lineTo(sx - r * 0.35, yy - r * 1.25); x.lineTo(sx - r * 0.05, yy - r * 0.75); x.moveTo(sx + r * 0.6, yy - r * 0.6); x.lineTo(sx + r * 0.35, yy - r * 1.25); x.lineTo(sx + r * 0.05, yy - r * 0.75); x.fill(); }
+            if (m.k === 'crow') { const f = m.face || 1; x.fillStyle = '#b8964a'; x.beginPath(); x.moveTo(sx + f * r * 0.7, yy - r * 0.1); x.lineTo(sx + f * r * 1.35, yy + r * 0.05); x.lineTo(sx + f * r * 0.7, yy + r * 0.25); x.closePath(); x.fill(); }
+            if (m.k === 'digger') { x.strokeStyle = '#d8c8a8'; x.lineWidth = Math.max(1, S * 0.05); for (const s of [-1, 1]) { x.beginPath(); x.moveTo(sx + s * r * 0.5, yy + r * 0.5); x.lineTo(sx + s * r * 0.85, yy + r * 0.95); x.moveTo(sx + s * r * 0.35, yy + r * 0.6); x.lineTo(sx + s * r * 0.55, yy + r * 1.05); x.stroke(); } }
+            if (m.k === 'turtle') { x.fillStyle = '#4a5a3e'; x.beginPath(); x.ellipse(sx, yy - r * 0.25, r * 0.95, r * 0.6, 0, Math.PI, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(200, 210, 170, 0.5)'; x.lineWidth = Math.max(1, S * 0.04); x.beginPath(); x.moveTo(sx - r * 0.5, yy - r * 0.3); x.lineTo(sx, yy - r * 0.75); x.lineTo(sx + r * 0.5, yy - r * 0.3); x.stroke(); }
             if (D.boss || m.k === 'troll') { x.fillStyle = D.boss ? '#ffd700' : '#c8c0a8'; x.beginPath(); x.moveTo(sx - r * 0.6, yy - r * 0.8); x.lineTo(sx - r * 0.4, yy - r * 1.4); x.lineTo(sx - r * 0.1, yy - r * 0.95); x.lineTo(sx + r * 0.1, yy - r * 1.5); x.lineTo(sx + r * 0.3, yy - r * 0.95); x.lineTo(sx + r * 0.6, yy - r * 1.4); x.lineTo(sx + r * 0.6, yy - r * 0.8); x.closePath(); x.fill(); }
             x.fillStyle = D.boss || m.k === 'golem' ? '#ffdd55' : '#fff'; const ex = (m.face || 1) * r * 0.15;
             x.beginPath(); x.arc(sx - r * 0.32 + ex, yy - r * 0.12, r * 0.2, 0, Math.PI * 2); x.arc(sx + r * 0.32 + ex, yy - r * 0.12, r * 0.2, 0, Math.PI * 2); x.fill();
@@ -2918,6 +2979,7 @@
                 else if (T === 'cmd-haul') { const b = this.bAt(tx, ty); if (!b || !b.inv || !b.done) { this.flash('しまう場所（旗・収納箱）を押してね'); return; } this.order(p, { k: 'haul', item: this.toolArg.item, n: this.toolArg.n, to: b.id }); this.flash(`📦 ${p.name}: ${I[this.toolArg.item].n}を${B[b.type].name}へ運ぶ`); }
                 this.setTool(null); this._pk = ''; this.renderPanel(); return;
             }
+            if (T === 'guardat') { if (!this.walk(tx, ty)) { this.flash('そこには立てない'); return; } st.guardAt = { x: tx, y: ty }; this.mark(tx, ty, '🛡'); this.flash('🛡 夜は 戦える人が ここで守る'); snd('click', { gap: 0 }); this.setTool(null); this._nk = ''; this.renderNight(); return; }
             if (T === 'belt') { const a = this.bmap.get(this.toolArg.from), b = this.bAt(tx, ty); if (!b) { this.flash('運ぶ先の建物を押してね'); return; } const why = this.makeBelt(a, b); if (why) { this.flash(why); snd('error'); return; } const L = this.belts()[this.belts().length - 1]; this.flash(`🏭 ${this.beltName(L)}　${I[L.item].ic}${I[L.item].n}を運ぶ`); snd('click', { gap: 0 }); this.setTool(null); this.sel = { b: b.id }; this.tab = 'sel'; this._pk = ''; this.renderPanel(); return; }
             if (T) { this.tryPlace(tx, ty); this.renderPanel(); return; }
             { const Q = this.traderXY(); if (Q && !Q.mv && Math.hypot(Q.x - wx, Q.y - wy) < 0.9) { this.openTrader(); return; } } // 🛒
@@ -3045,13 +3107,13 @@
             root.innerHTML = `
                 <div id="cl-top"><div class="cl-clock"><b id="cl-day"></b><i id="cl-tbar"><i></i></i></div><div id="cl-res"></div>
                     <div class="cl-topbtns"><button id="cl-perfb" title="重さ" hidden>📊</button><button id="cl-watch" title="見る">👀</button><button id="cl-spd" title="速さ（スペースで止める）"></button><button id="cl-tut" title="チュートリアル">🎓</button><button id="cl-help" title="遊び方">❓</button><button id="cl-exit" title="ホームへ">🚪</button></div></div>
-                <div id="cl-view"><canvas id="cl-cv"></canvas><button id="cl-boxbtn" title="範囲選択（PCは Shift を押しながらドラッグでも）">⬚ 範囲選択</button><div id="cl-msg"></div><small id="cl-saved"></small><pre id="cl-perf" hidden></pre><div id="cl-toolbar" hidden></div><button id="cl-wexit" hidden>✕ もどる</button><button id="cl-wtown" hidden>🏘 ほかの 町</button></div>
+                <div id="cl-view"><canvas id="cl-cv"></canvas><button id="cl-boxbtn" title="範囲選択（PCは Shift を押しながらドラッグでも）">⬚ 範囲選択</button><div id="cl-msg"></div><small id="cl-saved"></small><pre id="cl-perf" hidden></pre><div id="cl-night" hidden></div><div id="cl-toolbar" hidden></div><button id="cl-wexit" hidden>✕ もどる</button><button id="cl-wtown" hidden>🏘 ほかの 町</button></div>
                 <div id="cl-panel" hidden></div>
                 <div id="cl-bar"><button data-t="build">🔨<span>建てる</span></button><button data-t="ppl">👥<span>人</span></button><button data-t="store">📦<span>倉庫・売る</span></button><button data-t="prod">🔧<span>製造</span></button><button data-t="lab">🧪<span>研究</span></button><button data-t="brain">🧠<span>しつけ</span></button><button data-t="info">📊<span>記録</span></button></div>
                 <div id="cl-dialog" class="mg-dialog" hidden><div class="bg-panel" id="cl-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
-            this.el = { perf: $('cl-perf'), perfb: $('cl-perfb'), root, cv: $('cl-cv'), view: $('cl-view'), day: $('cl-day'), tbar: root.querySelector('#cl-tbar i'), res: $('cl-res'), spd: $('cl-spd'), msg: $('cl-msg'), panel: $('cl-panel'), bar: $('cl-bar'), tb: $('cl-toolbar'), dialog: $('cl-dialog'), dbody: $('cl-dialog-body') };
+            this.el = { night: $('cl-night'), perf: $('cl-perf'), perfb: $('cl-perfb'), root, cv: $('cl-cv'), view: $('cl-view'), day: $('cl-day'), tbar: root.querySelector('#cl-tbar i'), res: $('cl-res'), spd: $('cl-spd'), msg: $('cl-msg'), panel: $('cl-panel'), bar: $('cl-bar'), tb: $('cl-toolbar'), dialog: $('cl-dialog'), dbody: $('cl-dialog-body') };
             $('cl-exit').onclick = () => this.close();
             // 💾 ほかのタブ・アプリに行ったとき、ページを閉じる・読みこみ直すときも保存（アカウントに送る前に保存したいので capture で先に）
             const bye = () => { if (this.raf && this.st) this.save(); };
@@ -3099,7 +3161,7 @@
             this.tool = t; this.toolArg = arg || null; const tb = this.el.tb; if (!tb) return;
             if (!t) { this._hk = null; this.renderHint(); return; } // null: かならず作り直す（'' だと「だれも選んでいない」と同じで、帯が消えなかった）
             this._hk = 'tool'; tb.hidden = false; tb.classList.remove('cl-hint'); tb.innerHTML = '';
-            const txt = arg && arg.pids ? (t === 'cmd-move' ? `📍 ${arg.pids.length}人で行く場所を押してね` : `⛏ ${arg.pids.length}人でとるものを押してね（近くの同じものを分ける）`) : t === 'del' ? '🗑 こわす（押す・ドラッグで囲むと まとめて。材料の半分がその場に出る）' : t === 'up' ? '⬆ グレードアップ（押す・ドラッグで囲むと まとめて）' : t === 'cmd-move' ? (arg && arg.stay ? '📍 待つ場所を押してね（「🔁 自動」までそこにいる）' : '📍 行く場所を押してね（着いたら仕事にもどる）') : t === 'cmd-gather' ? '⛏ とる木・しげみ・岩を押してね' : t === 'cmd-haul' ? `📦 ${I[arg.item].ic}${I[arg.item].n}を運ぶ先（旗・収納箱）を押してね` : t === 'belt' ? '➡ 運ぶ先の建物を押してね' : t === 'bp' ? '📐 設計図に する 建物を ドラッグで 囲む' : `${B[t].ic} ${B[t].name}（${fmtCost(B[t].cost)}）${B[t].paint ? '・なぞると続けて置ける' : ''}`;
+            const txt = arg && arg.pids ? (t === 'cmd-move' ? `📍 ${arg.pids.length}人で行く場所を押してね` : `⛏ ${arg.pids.length}人でとるものを押してね（近くの同じものを分ける）`) : t === 'del' ? '🗑 こわす（押す・ドラッグで囲むと まとめて。材料の半分がその場に出る）' : t === 'up' ? '⬆ グレードアップ（押す・ドラッグで囲むと まとめて）' : t === 'cmd-move' ? (arg && arg.stay ? '📍 待つ場所を押してね（「🔁 自動」までそこにいる）' : '📍 行く場所を押してね（着いたら仕事にもどる）') : t === 'cmd-gather' ? '⛏ とる木・しげみ・岩を押してね' : t === 'cmd-haul' ? `📦 ${I[arg.item].ic}${I[arg.item].n}を運ぶ先（旗・収納箱）を押してね` : t === 'belt' ? '➡ 運ぶ先の建物を押してね' : t === 'guardat' ? '🛡 戦える人が夜に守る場所を押してね' : t === 'bp' ? '📐 設計図に する 建物を ドラッグで 囲む' : `${B[t].ic} ${B[t].name}（${fmtCost(B[t].cost)}）${B[t].paint ? '・なぞると続けて置ける' : ''}`;
             tb.append(mk('b', '', txt));
             const x = mk('button', '', '✋ やめる'); x.onclick = () => { this.setTool(null); this._pk = ''; this.renderPanel(); }; tb.appendChild(x);
         },
@@ -3155,6 +3217,7 @@
             if (this.el.res._t !== r) { this.el.res._t = r; this.el.res.textContent = r; }
             const sp = this.speed ? `⏩ ×${this.speed}` : '⏸ 止まっている'; if (this.el.spd._t !== sp) { this.el.spd._t = sp; this.el.spd.textContent = sp; }
             this.el.bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === this.tab));
+            this.renderNight();
             { const ad = !!(window.Debug && Debug.isAdmin && Debug.isAdmin()); if (this.el.perfb.hidden === ad) this.el.perfb.hidden = !ad; if (!ad && this.perfOn) this.perfTog(false); }
         },
         // ---------------- 🏭 運び道（2026-12-11「工場ゲーっぽく・人をベルトコンベヤーの代わりに」） ----------------
@@ -3238,6 +3301,28 @@
             }
             // 🔁 ずっと作る場所の 止まっているわけ: ⏳ 材料待ち・📦 できたものが いっぱい
             if (S >= 12) for (const b of st.blds) { if (!b.loop || !b.done || !B[b.type].prod) continue; const r = b.batch && RC.find(z => z.id === b.batch.r), m = sum(b.out) >= 8 ? '📦' : r && !this.ready({ need: r.in, got: b.batch.got }) ? '⏳' : ''; if (!m) continue; const [w] = this.dims(b), [sx, sy] = this.toScreen(b.x + w - 0.1, b.y + 0.15); x.globalAlpha = 0.95; x.font = `${Math.max(10, S * 0.42) | 0}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(m, sx, sy); }
+            x.restore();
+        },
+        // 🌙 今夜の知らせの欄（夜の FORE 秒前 〜 朝）: 方角ごとの敵・それぞれの弱いところ・戦える人の守る場所
+        renderNight() {
+            const st = this.st, el = this.el.night; if (!el || !st) return; const P = st.plan && st.plan.day === st.day ? st.plan : null, show = !!P && !this.visit && !this.watch;
+            const key = show ? [P.day, st.guardAt ? st.guardAt.x + ',' + st.guardAt.y : '', this._nmin ? 1 : 0].join('|') : '-'; if (this._nk === key) return; this._nk = key; el.hidden = !show; if (!show) return; el.innerHTML = '';
+            const hd = mk('button', 'cl-nhead', `🌙 今夜の知らせ・${P.q.length}体 ${this._nmin ? '▸' : '▾'}`); hd.onclick = () => { this._nmin = !this._nmin; this._nk = ''; this.renderNight(); }; el.appendChild(hd); if (this._nmin) return;
+            this.nightText(P).forEach(t => el.appendChild(mk('div', 'cl-nrow', t)));
+            [...new Set(P.q.map(q => q.k))].filter(k => ['bat', 'golem', 'crow', 'digger', 'turtle'].includes(k)).forEach(k => { const h = mk('small', 'cl-nhint', `${MON[k].ic}${MON[k].name}　${MON[k].hint || ''}`); h.dataset.mon = k; el.appendChild(h); });
+            const g = mk('button', 'cl-nbtn', st.guardAt ? '🛡 守る場所をかえる' : '🛡 戦える人の守る場所を決める'); g.dataset.guard = '1'; g.onclick = () => { this.setTool('guardat'); snd('click', { gap: 0 }); }; el.appendChild(g);
+            if (st.guardAt) { const r = mk('button', 'cl-nbtn', '🚩 旗のまわりで守る'); r.dataset.guard = 'core'; r.onclick = () => { st.guardAt = null; this._nk = ''; this.renderNight(); }; el.appendChild(r); }
+        },
+        // 地図: 来る方角の矢印と敵・守る場所・地中の あなほり
+        drawNightPlan(x, S, now) {
+            const st = this.st, c = this.core(), P = st.plan && st.plan.day === st.day ? st.plan : null; x.save(); x.textAlign = 'center'; x.textBaseline = 'middle';
+            if (P && c && (!this.isNight() || st.spawnQ.length)) for (const d of P.dirs) {
+                const R0 = 16, wx = Math.max(1, Math.min(N - 2, c.x + 0.5 + Math.cos(d.a) * R0)), wy = Math.max(1, Math.min(N - 2, c.y + 0.5 + Math.sin(d.a) * R0)); let [sx, sy] = this.toScreen(wx, wy); sx = Math.max(40, Math.min(this.W - 40, sx)); sy = Math.max(60, Math.min(this.H - 40, sy));
+                const ux = -Math.cos(d.a), uy = -Math.sin(d.a), k = 16 + Math.sin(now * 4) * 3; x.globalAlpha = 0.85; x.fillStyle = '#b8505a'; x.beginPath(); x.moveTo(sx + ux * k, sy + uy * k); x.lineTo(sx - uy * 9, sy + ux * 9); x.lineTo(sx + uy * 9, sy - ux * 9); x.closePath(); x.fill();
+                const t = Object.keys(d.n).map(k2 => MON[k2].ic + d.n[k2]).join(' '); x.font = '13px "DotGothic16", sans-serif'; const w = x.measureText(t).width + 10; x.fillStyle = 'rgba(30, 14, 18, 0.85)'; x.fillRect(sx - ux * 26 - w / 2, sy - uy * 26 - 10, w, 20); x.fillStyle = '#f0d8d8'; x.fillText(t, sx - ux * 26, sy - uy * 26 + 1);
+            }
+            if (st.guardAt) { const [sx, sy] = this.toScreen(st.guardAt.x + 0.5, st.guardAt.y + 0.5); x.globalAlpha = 0.9; x.strokeStyle = '#8fb0d8'; x.lineWidth = 2; x.setLineDash([4, 3]); x.beginPath(); x.arc(sx, sy, S * 1.6, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); x.font = `${Math.max(12, S * 0.6) | 0}px "DotGothic16", sans-serif`; x.fillText('🛡', sx, sy); }
+            for (const m of st.under || []) { const [sx, sy] = this.toScreen(m.x, m.y); if (sx < -20 || sy < -20 || sx > this.W + 20 || sy > this.H + 20) continue; const r = S * 0.34; x.globalAlpha = 0.85; x.fillStyle = '#5a4430'; x.beginPath(); x.ellipse(sx, sy + r * 0.3, r * 1.1, r * 0.5, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = '#8a6a4a'; for (let i = 0; i < 3; i++) { const a = m.anim * 2 + i * 2.1; x.beginPath(); x.arc(sx + Math.cos(a) * r * 0.7, sy + Math.sin(a) * r * 0.25, Math.max(1.5, r * 0.18), 0, Math.PI * 2); x.fill(); } }
             x.restore();
         },
         // 📊 重さの表示（2026-12-11・管理者だけ）: 1秒ごとに、計算・絵・道さがし・敵の道・下の欄・保存に かかった時間
@@ -3682,6 +3767,6 @@
         // テスト用: まとめて時間を進める（描かない）
         step(sec, dt) { dt = dt || 0.1; for (let t = 0; t < sec; t += dt) this.update(dt); }
     };
-    CL.DATA = { CITY, CITY_MAX, MAXP, SK, SK_LV, RATE, FOC_MAX, TOWN, N, B, R, RC, I, MON, NODE, DAY, NIGHT };
+    CL.DATA = { FORE, BELT_MAX, CITY, CITY_MAX, MAXP, SK, SK_LV, RATE, FOC_MAX, TOWN, N, B, R, RC, I, MON, NODE, DAY, NIGHT };
     window.Colony = CL;
 })();

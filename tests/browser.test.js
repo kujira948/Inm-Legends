@@ -1704,6 +1704,33 @@ module.exports = async function browserTest() {
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 木の上にも おける（人が どける）・研究まちの 予定地・🌱 苗を 植えると 木・ドラッグで 一気に・やとう／休む／かたづける 前に 聞く ' + r);
         }
+        // 🌙 いなむ～ 夜の知らせ・守り方で分かれる敵（2026-12-11）: 夜の前に方角と敵と弱いところ・守る場所・あなほり（罠で出る・盗む・たおすと返る）・カラス（畑・光をきらう）・よろいガメ（矢が効きにくい）
+        {
+            const r = await A(`(async () => { try { const C = Colony, D = C.DATA, o = {}, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; C.ASK = false; C.REPORT = false; const st = C.st, c = C.core();
+                st.day = 7; st.t = D.DAY - D.FORE - 0.3; C.step(0.5); C.renderTop(); const el = C.el.night, P = st.plan;
+                o.fore = !!P && P.day === 7 && P.q.length > 5 && !el.hidden && /今夜の知らせ/.test(el.textContent) && /から/.test(el.textContent) && el.querySelectorAll('.cl-nhint').length >= 2 && !/[（）]/.test(el.textContent) && P.q.some(q => ['crow', 'digger', 'turtle'].includes(q.k));
+                C.draw(); st.t = D.DAY - 0.05; C.step(0.1); o.dusk = st.spawnQ.length === P.q.length && st.spawnQ.every((q, i) => q.k === P.q[i].k);
+                // 守る場所
+                el.querySelector('[data-guard="1"]').click(); o.tool = C.tool === 'guardat'; let gx = 0, gy = 0; for (let k = 6; k < 20 && !gx; k++) if (C.walk(c.x + k, c.y)) { gx = c.x + k; gy = c.y; } const [sx, sy] = C.toScreen(gx + 0.5, gy + 0.5); C.tap(sx, sy); o.guard = st.guardAt && st.guardAt.x === gx && !C.tool;
+                st.spawnQ = []; st.mons = []; st.under = []; const arm = st.ppl[0]; arm.eq.weapon = arm.eq.weapon || 'wsword'; arm.fight = 'near'; arm.job = null; arm.cmd = null; C.step(12); o.camp = Math.hypot(arm.x - gx, arm.y - gy) < 4.5;
+                // あなほり: 地中から箱へ・罠で出て目を回す・盗む・たおすと返る
+                c.inv = { wood: 30 }; C.spawn({ k: 'digger', a: 0, r: 0 }); const m = st.under[0]; o.under = !!m && !st.mons.includes(m);
+                m.x = c.x + 0.5 + 0.9; m.y = c.y + 0.5; C.updUnder(0.05); o.steal = st.mons.includes(m) && (m.loot.wood || 0) === 8 && c.inv.wood === 22;
+                C.step(3); o.back = st.under.includes(m) && !st.mons.includes(m); m.hp = 0; C.updUnder(0.1); st.under = [];
+                C.spawn({ k: 'digger', a: 0, r: 0 }); const m2 = st.under[0]; let tp = null; for (let k = 3; k < 12 && !tp; k++) if (!C.place('trap', c.x + k, c.y + 3)) { tp = st.blds[st.blds.length - 1]; tp.done = true; tp.hp = tp.maxHp; } C.rebuildOcc(); m2.x = tp.x + 0.5; m2.y = tp.y + 0.5 - 0.02; const h2 = m2.hp; C.updUnder(0.01); o.trap = st.mons.includes(m2) && m2.hp === h2 - D.B.trap.trap * 2 && m2.upT > 4;
+                m2.loot = { stone: 3 }; m2.hp = 0; const pl0 = st.piles.length; C.step(0.2); o.give = st.piles.length > pl0;
+                // カラス: 畑を食べる・光をきらう
+                st.mons = []; let fd = null; for (let k = 8; k < 30 && !fd; k++) if (!C.place('field', c.x - k, c.y + 6)) { fd = st.blds[st.blds.length - 1]; fd.done = true; fd.grow = 1; } C.rebuildOcc();
+                o.field = !!fd && !C.litBy(fd.x + 0.5, fd.y + 0.5); C.spawn({ k: 'crow', a: 0, r: 0 }); const cw = st.mons[st.mons.length - 1]; cw.x = fd.x + 0.5; cw.y = fd.y + 0.5; for (let i = 0; i < 20; i++) C.monster(cw, 0.1); o.eat = fd.grow < 0.5;
+                let tc = null; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) if (!tc && !C.place('torch', fd.x + dx, fd.y + dy)) { tc = st.blds[st.blds.length - 1]; tc.done = true; } C.rebuildOcc(); fd.grow = 1; const x0 = cw.x; cw.scare = 0; C.monster(cw, 0.1); C.monster(cw, 0.3); o.scare = !!tc && cw.fear === 1 && Math.hypot(cw.x - tc.x, cw.y - tc.y) > Math.hypot(x0 - tc.x, fd.y + 0.5 - tc.y);
+                // よろいガメ: 矢は 0.2倍
+                st.mons = []; C.spawn({ k: 'turtle', a: 0, r: 0 }); const tu = st.mons[0]; let tw = null; for (let k = 3; k < 12 && !tw; k++) if (!C.place('tower', Math.floor(tu.x) + k, Math.floor(tu.y))) { tw = st.blds[st.blds.length - 1]; tw.done = true; tw.cd = 0; } C.rebuildOcc(); tu.x = tw.x + 2.5; tu.y = tw.y + 0.5; tu.hp = tu.maxHp = 9999; const ht = tu.hp; C.defense(0.01); o.armor = !!tw && Math.abs((ht - tu.hp) - D.B.tower.dmg * C.city('atk') * 0.2) < 0.01;
+                C.draw(); o.draw = true;
+                // 朝に 消える
+                st.t = D.DAY + D.NIGHT - 0.05; C.step(0.1); C.renderTop(); o.dawn = !st.plan && !(st.under || []).length && el.hidden;
+                C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep); return JSON.stringify(o); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🌙 いなむ～ 夜の知らせ: 方角と敵と弱いところ・守る場所・あなほりは罠で出て盗んでたおすと返る・カラスは畑を食べて光をきらう・よろいガメは矢が効きにくい・朝に消える ' + r);
+        }
         // 🏭 いなむ～ 運び道（2026-12-11「工場ゲーっぽく・人をベルトコンベヤーの代わりに」）: ずっと作る・決めた1人が A → B へ運びつづける・つまると止まる・夜は休む
         {
             const r = await A(`(async () => { try { const C = Colony, o = {}, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; C.ASK = false; C.REPORT = false; const st = C.st, c = C.core();
@@ -1714,7 +1741,7 @@ module.exports = async function browserTest() {
                 o.same = C.makeBelt(S, S) !== ''; const m1 = C.makeBelt(c, S), m2 = C.makeBelt(S, X), m3 = C.makeBelt(S, X); o.mk = m1 === '' && m2 === '' && m3 !== ''; if (!o.mk) return JSON.stringify([m1, m2, m3, S.type, X.type]);
                 const [L1, L2] = st.belts; o.items = L1.item === 'wood' && L2.item === 'plank'; o.men = L1.p && L2.p && L1.p !== L2.p && st.ppl.filter(p => p.belt).length === 2;
                 C.step(90); o.flow = (X.inv.plank || 0) > 0 && L1.n > 0 && L2.n > 0 && C.beltRate(L2) > 0 && !(c.inv.plank > 0); o.st = L1.st + '/' + L2.st; if (!o.flow) o.dbg = JSON.stringify([S.batch, S.out, c.inv.wood, L1.n, L2.n, st.ppl.map(p => (p.role || '') + ':' + (p.job ? p.job.k : '-') + (p.belt ? 'B' : ''))]);
-                const w2 = st.ppl.find(p => p.id === L2.p); o.status = /運び道/.test(C.statusOf(w2));
+                const w2 = st.ppl.find(p => p.id === L2.p); o.status = false; for (let i = 0; i < 40 && !o.status; i++) { C.step(0.1); o.status = /運び道/.test(C.statusOf(w2)); }
                 C.tab = 'prod'; C._pk = ''; C.renderPanel(); const P = C.el.panel; o.panel = P.querySelectorAll('.cl-belt').length === 2 && /1分に/.test(P.textContent) && !!P.querySelector('[data-loop="plank"].on');
                 C.draw(); o.draw = true;
                 // 押してつなぐ: 箱 → 製材所 は 材料にならないので つながらない・建物の欄から

@@ -3234,6 +3234,12 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 .cl-belt { background: rgba(40, 32, 22, 0.55); border: 1px solid #5a4a34; border-radius: 6px; padding: 5px 8px; display: flex; flex-direction: column; gap: 2px; }
 .cl-belt > b { font-size: 0.82rem; color: #f0e2c0; }
 .cl-belt > small { font-size: 0.74rem; color: #c8bca0; }
+#cl-night { position: absolute; left: 8px; top: 72px; z-index: 3; max-width: min(280px, 70%); background: rgba(16, 14, 30, 0.86); border: 1px solid #5a4a6a; border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; font-size: 0.78rem; color: #e4dcef; }
+#cl-night .cl-nhead { background: none; border: 0; color: #f0d8a8; font: inherit; font-weight: bold; text-align: left; padding: 0; cursor: pointer; }
+#cl-night .cl-nrow { color: #f0d8d8; }
+#cl-night .cl-nhint { color: #b8b0c8; font-size: 0.72rem; line-height: 1.35; }
+#cl-night .cl-nbtn { margin-top: 3px; font-size: 0.75rem; padding: 4px 6px; }
+.cl-watching #cl-night { display: none !important; }
 #cl-perf { position: absolute; right: 8px; top: 46px; z-index: 4; margin: 0; font: 0.72rem/1.45 "DotGothic16", monospace; color: #d8e4f0; background: rgba(8, 14, 28, 0.82); border: 1px solid #3a4a66; border-radius: 6px; padding: 6px 9px; pointer-events: none; white-space: pre; }
 @keyframes cl-saved { 0% { opacity: 0; } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 /* 💤 おやすみ中（afk.js・2026-12-05）: 動きのない、軽い画面 */
