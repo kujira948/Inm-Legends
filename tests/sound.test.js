@@ -12,9 +12,11 @@ module.exports = function soundTest() {
     vm.createContext(box);
     vm.runInContext(C('sfx.js') + '\n;this.R = SOUND_RECIPES;', box);
     const R = box.R;
-    // 📝 呼んでいる名前が全部ある（わすれ野・いなむ～・勉強）
+    // 📝 呼んでいる名前が全部ある（わすれ野・いなむ～・勉強）。わすれ野は2段めのファイルも見る
     const want = [
         ['wasure.js', 'ws', /\bws\('(\w+)'(?!\s*\+)/g],
+        ['wasure-foes.js', 'ws', /\bws\('(\w+)'(?!\s*\+)/g],
+        ['wasure-town.js', 'ws', /\bws\('(\w+)'(?!\s*\+)/g],
         ['colony.js', 'cl', /\b(?:sfxAt|clSnd)\('(\w+)'/g],
         ['study.js', 'st', /\bsts\('(\w+)'/g],
         ['study-battle.js', 'st', /\bsts\('(\w+)'/g]

@@ -55,6 +55,23 @@ module.exports = function wasureTest() {
         const same = w.t.every((v, i) => v === w2.t[i]) && w.placed.size === w2.placed.size && [...w.placed].every(i => w2.placed.has(i));
         ok(same && s.length < 30000, '💾 わすれ野の保存: 開くと1マスもちがわない・30KBより小さい ' + s.length);
     }
+    // 🪢 2段めの土地（番号30こ）: 鉄・琥珀・水晶がある・太い根の帯は1マスも欠けない・台と宝箱がある・閉じた部屋から外へ出られない・停留所のまわりはなだらか
+    {
+        const bad = [];
+        for (let s = 1; s <= 30; s++) {
+            const w = G.gen(s * 7919), c = {}; for (const v of w.t) c[v] = (c[v] || 0) + 1;
+            let thick = 0; for (let x = 0; x < G.W; x++) for (const y of [110, 111]) if (w.t[G.idx(x, y)] === T.THICK) thick++;
+            const altars = Object.values(w.sites).every(S => w.t[S.altar] === T.ALTAR), chests = Object.keys(w.loot).length >= 8 && Object.keys(w.loot).every(i => w.t[i] === T.CHEST);
+            let shut = true;
+            for (const k of ['wheel', 'table', 'ship', 'train']) {
+                const a = w.sites[k].a, st = [G.idx(a.x0 + 1, a.y1)], seen = new Set(st);
+                while (st.length) { const i = st.pop(), x = i % G.W, y = (i / G.W) | 0; if (x < a.x0 || x > a.x1 || y < a.y0 || y > a.y1) { shut = false; break; } for (const j of [i - 1, i + 1, i - G.W, i + G.W]) { const v = w.t[j]; if (seen.has(j) || G.solid(v) || v === T.DOOR) continue; seen.add(j); st.push(j); } }
+            }
+            const u = w.sites.umbrella.a; let step = 0; for (let x = u.x0 - 18; x < u.x1 + 18; x++) step = Math.max(step, Math.abs(w.surf[x + 1] - w.surf[x]));
+            if (!(c[T.IRON] > 200 && c[T.AMBER] > 60 && c[T.QUARTZ] > 80 && c[T.WATER] > 1500 && thick === G.W * 2 && altars && chests && shut && step <= 2)) bad.push({ s, iron: c[T.IRON], amber: c[T.AMBER], thick, altars, chests, shut, step });
+        }
+        ok(!bad.length, '🪢 2段めの土地: 鉄・琥珀・水晶・湖がある・太い根の帯は欠けない・台と宝箱・閉じた部屋から出られない・停留所のまわりはなだらか ' + JSON.stringify(bad.slice(0, 3)));
+    }
     // 🧠 相棒: 決めた数でちょうど覚える・やり方を変えると変わる・同時に3つ・10分で1つめ
     {
         const s = P.create();

@@ -3951,6 +3951,11 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
 .ws-inv { display: flex; flex-direction: column; gap: 4px; }
 .ws-item { display: flex; align-items: center; gap: 8px; background: #fffaf0; border: 1px solid #bfb39a; padding: 2px 8px; text-align: left; font-size: 14px; color: #27251f; }
 .ws-make { display: flex; flex-direction: column; gap: 4px; }
+.ws-irow { display: flex; gap: 4px; align-items: stretch; }
+.ws-irow .ws-item { flex: 1; }
+.ws-toss { background: #efe6d2; border: 1px solid #bfb39a; color: #5a5650; font-size: 12px; padding: 0 8px; }
+.ws-item.on { background: #e8dcbc; box-shadow: inset 3px 0 0 #8a6d3b; }
+.ws-map { display: block; width: min(600px, 84vw); image-rendering: pixelated; background: #27251f; }
 .ws-recipe { display: flex; align-items: center; gap: 8px; padding: 2px 4px; border-bottom: 1px dashed #bfb39a; }
 .ws-recipe.ok { background: rgba(200, 178, 122, 0.25); }
 .ws-recipe.unknown { opacity: 0.6; }

@@ -2391,6 +2391,71 @@ module.exports = async function browserTest() {
                 return JSON.stringify(o); })()`);
             ok(!/false/.test(r), '🪢 わすれ野: 管理者だけに出る・目をさます・歩く・掘る・素手で石は掘れない・作る・置く・保存・霧・口おおい・わすれもの・相棒が覚える・手帳・寝る ' + r);
         }
+        // 🪢 わすれ野 2段め（2026-12-10）: 古い保存を引っ越す・水と息・水が流れる・大わすれ（台・糸のかべ・夜が止まる・勝つ・逃げる）・扉・部屋と住人・お守り・帰り糸
+        {
+            const r = await A(`(async () => {
+                const o = {}, W = Wasure, D = WasureData, G = WasureGen, T = D.T, wait = ms => new Promise(r => setTimeout(r, ms));
+                localStorage.setItem('inamu_wasure', JSON.stringify({ v: 1, w: { seed: 12345, d: '' }, day: 3, t: 500, play: 900, p: { x: 5, y: 5, hp: 80, inv: { wood: 7, pick1: 1 }, bar: ['pick1'], sel: 0 }, pal: { s: Object.assign(WasurePal.create('ムギ', 1), { knots: [{ key: 'ore:coal', t: 1 }] }), x: 3, y: 5, hp: 60 }, chests: { '100': { coal: 4 } }, got: { wood: 7 }, made: {}, stats: { rem: 2, deaths: 0 } }));
+                W.open(); await wait(150); cancelAnimationFrame(W.raf); W.raf = 0;
+                const st = W.st, p = st.p, run = (sec, f) => { for (let i = 0; i < sec / 0.05; i++) { if (f) f(); W.update(0.05); } };
+                o.migrate = /土地が広がった/.test(W.el.dlg.textContent) && st.w.w === 600 && p.inv.wood === 7 && p.inv.coal === 4 && st.pal.s.name === 'ムギ' && st.pal.s.knots.length === 1 && st.day === 3 && st.t <= 60 && JSON.parse(localStorage.getItem('inamu_wasure')).v === 2;
+                W.el.dlg.querySelector('.ws-btns button').click(); st.spawnT = 1e9; st.t = 30;
+                const go = (x, y) => { p.x = x; p.y = y; p.vx = p.vy = 0; p.peak = y; st.pal.x = x - 1; st.pal.y = y; st.foes = []; };
+                // 水: 頭が水の中だと息が減る。なくなると痛い
+                let lx = 45; for (let x = 30; x < 60; x++) if (st.w.surf[x] > st.w.surf[lx]) lx = x;
+                go(lx + 0.5, G.WATER_Y + 5); run(2, () => { st.foes = []; }); o.air = p.air < 19 && p.air > 10 && p.wet;
+                p.air = 0.1; const h0 = p.hp; run(1, () => { st.foes = []; }); o.drown = p.hp < h0;
+                p.hp = p.max; W.keys.jump = true; run(3, () => { st.foes = []; }); W.keys.jump = false; o.swim = p.y < G.WATER_Y + 2;
+                // 水が流れる: 下があいていれば落ちる
+                const wx = 300, wy = st.w.surf[300] - 6, cnt = () => { let n = 0; for (const v of st.w.t) if (v === T.WATER) n++; return n; }; const n0 = cnt();
+                for (let y = wy; y < st.w.surf[300]; y++) st.w.t[G.idx(wx, y)] = T.AIR; st.w.t[G.idx(wx, wy)] = T.WATER; W.wakeWater(wx, wy); run(1.5);
+                o.flow = st.w.t[G.idx(wx, wy)] === T.AIR && st.w.t[G.idx(wx, st.w.surf[300] - 1)] === T.WATER && cnt() === n0 + 1;
+                // 大わすれ: 台に呼ぶ品を置く → 糸のかべ・夜は進まない・BGM
+                const S = st.w.sites.umbrella, B = D.BOSSES.umbrella, ax = S.altar % G.W, ay = Math.floor(S.altar / G.W); go(ax - 1.5, ay + 1); run(0.5);
+                p.inv[B.summon] = 0; W.mouse.x = (ax + 0.5 - W.cam.x) * W.S; W.mouse.y = (ay + 0.5 - W.cam.y) * W.S; o.altarAt = W.tileAt(ax, ay) === T.ALTAR && W.inReach(ax, ay); W.use();
+                o.noSummon = !st.boss && /置く台/.test(W.el.toast.textContent);
+                W.give(B.summon, 1); W.use(); const f = st.boss && st.boss.f;
+                o.boss = !!f && f.boss && st.boss.k === 'umbrella' && !p.inv[B.summon] && S.shut.every(i => st.w.t[i] === T.BARRIER) && W.bgm() === 'bgm_king';
+                const t0 = st.t; run(2); o.timeStop = st.t === t0;
+                W.save(); o.saveNoWall = !G.decode(JSON.parse(localStorage.getItem('inamu_wasure')).w).t.some(v => v === T.BARRIER) && S.shut.every(i => st.w.t[i] === T.BARRIER);
+                // 逃げる: 部屋から出ると、呼ぶ品がもどる
+                p.x = S.a.x1 + 6; run(0.1); o.flee = !st.boss && p.inv[B.summon] === 1 && S.shut.every(i => st.w.t[i] !== T.BARRIER) && !st.foes.some(x => x.boss);
+                // 勝つ: 一度めはごほうび・相棒の札がふえる
+                go(S.a.x0 + 4.5, S.a.y1 + 1); W.startBoss('umbrella'); const f2 = st.boss.f, ch0 = st.pal.s.ch || 0; p.hp = 1e9; p.max = 1e9;
+                W.hitFoe(f2, f2.hp + 10, p.x); run(2); p.hp = p.max = 100;
+                o.win = !st.boss && st.beaten.umbrella === 1 && p.inv.spearU === 1 && p.inv.rainbone === 1 && st.pal.s.ch === ch0 + 1 && /待ちぼうけの傘/.test(W.el.dlg.textContent) && WasurePal.slots(st.pal.s) === 3 + st.pal.s.ch;
+                W.el.dlg.querySelector('.ws-btns button').click();
+                W.give(B.summon, 1); W.startBoss('umbrella'); W.hitFoe(st.boss.f, 1e6, p.x); run(2); o.again = st.beaten.umbrella === 2 && p.inv.spearU === 1 && p.inv.ticket >= 20; W.el.dlg.querySelector('.ws-btns button').click();
+                // 扉: 糸の扉は雨にぬれた骨でほどける・太い根ははさみで切る
+                const Wh = st.w.sites.wheel, di = Wh.shut[0], dx = di % G.W, dy = Math.floor(di / G.W); o.tdoor0 = st.w.t[di] === T.TDOOR;
+                go(dx - 1.5, dy + 1); run(0.2); W.mouse.x = (dx + 0.5 - W.cam.x) * W.S; W.mouse.y = (dy + 0.5 - W.cam.y) * W.S; W.use(); o.tdoor = o.tdoor0 && st.w.t[di] === T.AIR;
+                const ty = 110; let tx = 300; go(tx + 0.5, ty); st.w.t[G.idx(tx, ty - 1)] = T.AIR; st.w.t[G.idx(tx, ty - 2)] = T.AIR; st.w.t[G.idx(tx, ty - 3)] = T.AIR;
+                const aimT = () => { W.mouse.x = (tx + 0.5 - W.cam.x) * W.S; W.mouse.y = (ty + 0.5 - W.cam.y) * W.S; }; aimT(); W.mouse.l = true; run(1, () => { p.x = tx + 0.5; p.y = ty; p.vy = 0; aimT(); }); W.mouse.l = false; o.thick0 = st.w.t[G.idx(tx, ty)] === T.THICK;
+                W.give('scissors', 1); p.bar[0] = 'scissors'; p.sel = 0; aimT(); W.mouse.l = true; run(2, () => { p.x = tx + 0.5; p.y = ty; p.vy = 0; aimT(); }); W.mouse.l = false; o.thick = o.thick0 && st.w.t[G.idx(tx, ty)] !== T.THICK;
+                // 部屋と住人: 囲って扉・明かり・寝床 → 物売りが来る → わすれた品で思い出す → 切符で買う
+                const x0 = 290, fl = st.w.surf[290] - 1;
+                for (let x = x0; x <= x0 + 9; x++) for (let y = fl - 5; y <= fl + 1; y++) { const i = G.idx(x, y); st.w.t[i] = (x === x0 || x === x0 + 9 || y === fl - 5 || y === fl + 1) ? T.PLANK : T.AIR; st.w.placed.add(i); }
+                st.w.t[G.idx(x0 + 9, fl)] = T.DOOR; st.w.t[G.idx(x0 + 9, fl - 1)] = T.DOOR; const bi = G.idx(x0 + 4, fl); st.w.t[bi] = T.BED; st.w.placed.add(bi);
+                go(x0 + 6.5, fl + 1); W.townRooms(); o.noTorch = !st.res.seller;
+                st.w.t[G.idx(x0 + 2, fl - 3)] = T.TORCH; W.townRooms(); o.room = st.roomN === 1 && st.res.seller && st.res.seller.bed === bi && !st.res.smith;
+                const q = W.resPos('seller'); W.mouse.x = (q.x - W.cam.x) * W.S; W.mouse.y = (q.y - 1 - W.cam.y) * W.S; W.use(); o.stranger = /知らない人/.test(W.el.dlg.textContent) && W.el.dlg.querySelectorAll('.ws-btns button').length === 1;
+                W.el.dlg.querySelector('.ws-btns button').click(); W.give('wallet', 1); W.use(); W.el.dlg.querySelector('.ws-btns button').click();
+                o.remember = st.res.seller.mem && !p.inv.wallet;
+                p.inv.ticket = 10; W.use(); const buy = [...W.el.panel.querySelectorAll('.ws-recipe')].find(e => /買う/.test(e.textContent)); const before = JSON.stringify(p.inv); buy.querySelector('button').click();
+                o.shop = /物売り/.test(W.el.panel.textContent) && p.inv.ticket < 10 && JSON.stringify(p.inv) !== before; W.closePanel();
+                // お守り: 3つまで・たこ糸で空中でもう1回跳べる
+                for (const id of ['kitec', 'sweepc', 'rainc', 'bellc']) W.give(id, 1);
+                o.charm3 = W.toggleCharm('kitec') && W.toggleCharm('sweepc') && W.toggleCharm('rainc') && !W.toggleCharm('bellc') && p.charms.length === 3;
+                W.toggleCharm('rainc'); go(x0 - 6.5, st.w.surf[x0 - 7]); run(0.3); W.keys.jump = true; run(0.15); W.keys.jump = false; run(0.05); const y1 = p.y; W.keys.jump = true; run(0.2); W.keys.jump = false; o.dj = p.dj === 1 && p.y < y1 - 0.5;
+                run(2);
+                // 帰り糸: 寝床へもどる
+                st.bed = bi; W.give('returnthread', 1); go(100.5, st.w.surf[100]); W.goHome(); o.home = Math.abs(p.x - (x0 + 4.5)) < 0.1 && !p.inv.returnthread;
+                // 地図
+                W.openMap(); o.map = !!W.el.panel.querySelector('canvas.ws-map'); W.closePanel();
+                W.draw(); o.draw = true; W.close();
+                return JSON.stringify(o); })()`);
+            ok(!/false/.test(r), '🪢 わすれ野 2段め: 古い保存を引っ越す・息・泳ぐ・水が流れる・台・糸のかべ・夜が止まる・保存にかべを入れない・逃げる・勝つ・2度め・扉・太い根・部屋と住人・思い出す・買う・お守り3つ・空中でもう1回・帰り糸・地図 ' + r);
+        }
         // 🔤 字体（2026-12-05）: キャンバスの字も ホームの タイトルと同じ ドットの DotGothic16・字の ふちどりは つけない
         {
             const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', 'client'), bad = [];
