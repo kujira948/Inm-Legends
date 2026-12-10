@@ -3891,3 +3891,7 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
     #dp-menu .dp-pick canvas { height: 52px; }
 }
 @media (max-width: 480px) { .hub-tools { gap: 6px; flex-wrap: wrap; } .hub-tools .hub-how { flex: 1 1 40%; font-size: 0.82rem; padding: 9px 2px; } }
+
+/* 🌍 非公開の世界（管理者にだけ出る） */
+.hub-item .hub-hid { margin-left: auto; font-size: 11px; padding: 1px 6px; border-radius: 8px; background: rgba(255,255,255,.12); color: #c9c2b0; }
+.dbg-worlds .dbg-alabel { width: 12em; min-width: 12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

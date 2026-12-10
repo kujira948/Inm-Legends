@@ -631,6 +631,7 @@ R8-main/
 **💬 みんなの問題の作り直し（2026-12-10）**: study-board.js は t.items（前の t.q t.a t.o t.note は読むときに items へ）。post { items, title, group }・edit・merge { ids, title }・quiz { sj } か { id }（答えごと送る・自分の物は入らない）・delby（権限のある人）。1人100問（items の合計）・1つの文は1000文字まで。画面は postCard（⌨ 答えはいくつでも／☑ 正しい選択肢と違う選択肢をいくつでも）・openMerge・boardQuiz（set.board があると結果から「みんなの問題へ」）。study-core の make は、正しい選択肢がいくつもある選ぶ問題を作れる（全部選ぶ）。main.js の study_quiz・study_deleted を Study.onServer へ
 文字の上限（2026-12-10）: CHAT_MAX_LENGTH 500（全体・個人・部屋のチャット）。みんなの問題は LEN（1000）。勉強の答え200・単元名30・自分の問題30000・譜面名40・お知らせ1000
 🔑 passreset（管理者だけ）: パスワードは scrypt で保存しているので見られない。Accounts.resetPass が新しい8文字を作って返し、🛠 の人の行に出る
+🌍 世界の公開・非公開（worldvis・管理者だけ）: Store の worlds（はじめは inamu だけ非公開）。world_vis でみんなに届き、Hub.hid に入る。非公開の世界は管理者にだけ「非公開」の印つきで出て遊べる。🛠 の「🌍 世界」タブで切りかえる
 - **🕯 灯の底 みんなでの操作感を同じに・通信を軽く（2026-12-10）**
   - ほかの人の画面: `dp_snap` は `R`（送った時計）・`T`（host の時間）つき。`pushSnap` でためて、`playSnaps` が少しおくれて host の時間どおりに再生する（間は線でつなぐ）。返すのは敵の世界が進んだ時間で、`guestFoes`・`updateOrbs`・地形・壁はこの時間で進む。自分だけゆっくり（見切り）のあとは、攻撃していない間に少しずつ追いつく。
   - 当たり: 敵の攻撃は `atkOf(e)`（host とほかの人で同じ）。ほかの人に当たるかは、その人の画面で見る（`dp_hit` はなくした）。弾・波も id で残して自分の画面で当てる。はね返しは `dp_ev {k:'ref'}`、host は届いた場所から弾を返す。

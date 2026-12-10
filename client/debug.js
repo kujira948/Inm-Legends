@@ -35,7 +35,7 @@
         // ---------------- サーバーから ----------------
         onServer(d) {
             switch (d.type) {
-                case 'adm_role': this.role = d.role || null; break;
+                case 'adm_role': this.role = d.role || null; if (window.Hub && Hub.drawer) Hub.render(); break;
                 case 'adm_res':
                     if (d.star && this.fb) { const x = this.fb.find(y => y.id === d.star.id); if (x) x.star = d.star.n; if (this.isShown() && this.tab === 'fb') this.render(); this.say(d.text, !d.ok); break; } // 🌟 送った
                     if (d.fb) { this.fb = d.fb; if (this.isShown()) this.render(); break; }
@@ -80,7 +80,7 @@
                 document.body.appendChild(m); this.box = m;
             }
             this.box.classList.remove('hidden');
-            if (this.tab === 'local' && !this.isAdmin()) this.tab = 'players';
+            if ((this.tab === 'local' || this.tab === 'worlds') && !this.isAdmin()) this.tab = 'players';
             this.render(); this.refresh();
         },
         close() { if (this.box) this.box.classList.add('hidden'); },
@@ -92,7 +92,7 @@
             const rb = this.btn(rs ? '🏆 自分をランキングに出す: ON' : '🙈 自分をランキングに出さない', () => this.req('rankself', { mode: rs ? 'hide' : 'show' }), rs ? 'ok small' : 'small');
             rb.title = '押すと切りかわります'; who.appendChild(rb);
             const tabs = mk('div', 'dbg-tabs');
-            [['players', '👥 プレイヤー'], ['chat', '💬 チャット'], ['fb', '📮 意見箱'], ['survey', '📊 アンケート'], ['log', '📜 記録']].concat(this.isAdmin() ? [['local', '🧪 この端末']] : []).forEach(([k, l]) => { const b = mk('button', k === this.tab ? 'on' : '', l + (k === 'fb' && this.fbUnread ? ` (${this.fbUnread})` : '')); b.onclick = () => { this.tab = k; if (k === 'fb') { this.req('fb'); this.fbUnread = 0; this.renderBadge(); } if (k === 'survey') this.req('survey'); this.render(); }; tabs.appendChild(b); });
+            [['players', '👥 プレイヤー'], ['chat', '💬 チャット'], ['fb', '📮 意見箱'], ['survey', '📊 アンケート'], ['log', '📜 記録']].concat(this.isAdmin() ? [['worlds', '🌍 世界'], ['local', '🧪 この端末']] : []).forEach(([k, l]) => { const b = mk('button', k === this.tab ? 'on' : '', l + (k === 'fb' && this.fbUnread ? ` (${this.fbUnread})` : '')); b.onclick = () => { this.tab = k; if (k === 'fb') { this.req('fb'); this.fbUnread = 0; this.renderBadge(); } if (k === 'survey') this.req('survey'); this.render(); }; tabs.appendChild(b); });
             B.append(who, tabs);
             const body = mk('div', 'dbg-body'); B.appendChild(body);
             if (this.tab === 'players') this.renderPlayers(body);
@@ -100,11 +100,24 @@
             else if (this.tab === 'log') this.renderLog(body);
             else if (this.tab === 'fb') this.renderFb(body);
             else if (this.tab === 'survey') this.renderSurvey(body);
+            else if (this.tab === 'worlds') this.renderWorlds(body);
             else this.renderLocal(body);
             B.appendChild(mk('div', 'dbg-note' + (/^⚠/.test(this.note) ? ' bad' : ''), this.note || 'ボタンを押すと、サーバーに頼みます'));
             if (sc) { B.scrollTop = sc[0]; B.querySelectorAll('.dbg-list').forEach((x, i) => { x.scrollTop = sc[i + 1] || 0; }); }
         },
         btn(label, fn, cls) { const b = mk('button', 'dbg-btn' + (cls ? ' ' + cls : ''), label); b.onclick = e => { e.stopPropagation(); try { fn(); } catch (er) { this.say('⚠ ' + er.message, true); } }; return b; },
+        // 🌍 世界の公開・非公開（管理者だけ）: 非公開の世界は、管理者にだけ一覧に出る
+        renderWorlds(P) {
+            const L = mk('div', 'dbg-list dbg-worlds');
+            (window.Hub && Hub.worlds ? Hub.worlds() : []).forEach(w => {
+                const r = mk('div', 'dbg-arow'); r.dataset.id = w.id;
+                r.append(mk('span', 'dbg-alabel', `${w.icon} ${w.name}`),
+                    this.btn('公開', () => this.req('worldvis', { id: w.id, name: w.name, hide: false }), w.hidden ? '' : 'on'),
+                    this.btn('非公開', () => this.req('worldvis', { id: w.id, name: w.name, hide: true }), w.hidden ? 'on' : ''));
+                L.appendChild(r);
+            });
+            P.append(mk('div', 'dbg-dim', '非公開の世界は、管理者にだけ出ます'), L);
+        },
         renderPlayers(P) {
             const bar = mk('div', 'dbg-search');
             const inp = mk('input'); inp.type = 'search'; inp.placeholder = '名前・アカウント名でさがす'; inp.value = this.q; inp.maxLength = 20;

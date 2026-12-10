@@ -43,13 +43,13 @@
     const scrollLobby = sel => setTimeout(() => { const e = document.querySelector(sel); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100);
 
     const GENRES = [
-        // 🥤 いなむーレジェンズは重いので遊べなくした（2026-12-02）。GAMES.inamu・記録・コードはデータとして残す（hidden）
-        { name: '🏰 いなむー系', items: ['king', 'farm', 'colony', 'deep'] }, // 🕯 灯の底も いなむー系（2026-12-05）
+        // 🥤 いなむーレジェンズは重いので非公開（2026-12-02）。🌍 非公開の世界は管理者にだけ出る（2026-12-10・Hub.hid は サーバーの world_vis）
+        { name: '🏰 いなむー系', items: ['king', 'farm', 'colony', 'deep', 'inamu'] }, // 🕯 灯の底も いなむー系（2026-12-05）
         { name: '🎲 テーブルの世界', items: ['shogi', 'chess', 'mahjong', 'reversi'] },
         { name: '🌍 ほかの世界', items: ['block', 'rhythm', 'study'] }
     ];
     const GAMES = {
-        inamu: { hidden: true,
+        inamu: {
             icon: '🥤', name: 'いなむーレジェンズ',
             records: () => {
                 const S = window.Progress ? Progress.stats() : {}, G = window.Meta ? Meta.G('inamu') : {};
@@ -182,19 +182,30 @@
             this.drawer.querySelector('.hub-drawer-back').onclick = () => this.closeDrawer();
             this.drawer.querySelector('.hub-drawer-close').onclick = () => this.closeDrawer();
             const saved = (() => { try { return localStorage.getItem('inamu_home_game'); } catch (e) { return null; } })();
-            this.current = GAMES[saved] && !GAMES[saved].hidden ? saved : 'king';
+            this.want = GAMES[saved] ? saved : 'king'; this.current = this.canSee(this.want) ? this.want : this.firstSeen();
             this.render();
             setInterval(() => { if (!document.hidden && !(window.Afk && Afk.on) && !document.getElementById('menu').classList.contains('hidden')) { this.renderRecords(); if (window.Meta) Meta.renderBar(); } }, 5000);
         },
         select(id) {
-            if (!GAMES[id] || GAMES[id].hidden) id = 'king';
-            this.current = id;
+            if (!GAMES[id] || !this.canSee(id)) id = this.firstSeen();
+            this.current = this.want = id;
             try { localStorage.setItem('inamu_home_game', id); } catch (e) {}
             this.closeDrawer();
             try { if (window.SoundManager) SoundManager.sfx('ui', 'click'); } catch (e) {}
             this.render();
         },
         openDrawer() { this.drawer.classList.add('open'); },
+        // 🌍 公開・非公開（2026-12-10）: 非公開の世界は管理者にだけ出る
+        hid: new Set(['inamu']),
+        staff() { return !!(window.Debug && Debug.isAdmin && Debug.isAdmin()); },
+        canSee(id) { return !!GAMES[id] && (!this.hid.has(id) || this.staff()); },
+        firstSeen() { const L = [].concat(...GENRES.map(g => g.items)); return L.find(id => this.canSee(id)) || 'king'; },
+        worlds() { return [].concat(...GENRES.map(g => g.items)).map(id => ({ id, icon: GAMES[id].icon, name: GAMES[id].name, hidden: this.hid.has(id) })); },
+        setVis(list) {
+            this.hid = new Set(Array.isArray(list) ? list : []);
+            if (this.drawer) this.render();
+            if (window.Debug && Debug.isShown && Debug.isShown() && Debug.tab === 'worlds') Debug.render();
+        },
         // 長い文は別の画面で出す（ホームの箱がのびないように）
         popup(title, text, node) {
             let m = document.getElementById('hub-popup');
@@ -222,18 +233,20 @@
                 const h = document.createElement('div'); h.className = 'hub-genre'; h.textContent = g.name; box.appendChild(h);
                 // ジャンルの中は、自分がよく遊んでいる順（遊んだ時間が長い順。同じなら元の順）
                 const play = id => { try { return window.Meta ? Meta.playTime(id) : 0; } catch (e) { return 0; } };
-                for (const id of g.items.slice().sort((a, b) => play(b) - play(a))) {
+                for (const id of g.items.filter(x => this.canSee(x)).sort((a, b) => play(b) - play(a))) {
                     const G = GAMES[id];
                     const b = document.createElement('button'); b.className = 'hub-item' + (id === this.current ? ' on' : ''); b.dataset.id = id;
                     const i = document.createElement('span'); i.className = 'hub-icon'; i.textContent = G.icon;
                     const n = document.createElement('span'); n.className = 'hub-name'; n.textContent = G.name;
                     b.append(i, n);
+                    if (this.hid.has(id)) b.appendChild(Object.assign(document.createElement('span'), { className: 'hub-hid', textContent: '非公開' }));
                     b.onclick = () => this.select(id);
                     box.appendChild(b);
                 }
             }
         },
         render() {
+            const w = this.want || this.current; this.current = this.canSee(w) ? w : this.firstSeen();
             const G = GAMES[this.current];
             this.listHTML(this.list);
             this.listHTML(this.drawer.querySelector('.hub-list-inner'));

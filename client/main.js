@@ -3669,6 +3669,9 @@ function handleServerMessage(data) {
         case 'town_list': case 'town_data': // 🏘 いなむ～ ほかの人の 町（colony.js）
             if (window.Colony) Colony.onServer(data);
             break;
+        case 'world_vis': // 🌍 世界の公開・非公開（hub.js）
+            if (window.Hub && Hub.setVis) Hub.setVis(data.hidden);
+            break;
         case 'survey_state': case 'survey_res': // 📊 アンケート（survey.js）
             if (window.Survey) Survey.onServer(data);
             break;

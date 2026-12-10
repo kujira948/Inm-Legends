@@ -167,6 +167,19 @@ module.exports = async function browserTest() {
         ok(await A(`!document.getElementById('game-home').classList.contains('hidden') && document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('hub-recbox').textContent.includes('麻雀の記録') && [...document.querySelectorAll('#game-home .hub-btn')].map(b => b.textContent).join('|') === '▶ 遊ぶ|🌐 部屋で対戦|👥 交代で遊ぶ'`), 'ゲームの一覧で選ぶと、そのゲームのホーム（ボタン・記録）に変わる・テーブルゲームは「▶ 遊ぶ」');
         await A(`Hub.select('inamu'); 1`); // 🥤 いなむーレジェンズは遊べなくした → キングのホームへ
         ok(await A(`Hub.current === 'king' && document.querySelector('#menu .home-main').classList.contains('hidden') && !document.querySelector('.hub-item[data-id="inamu"]') && !Meta.GAME_ORDER.includes('inamu') && !Meta.dailyState('daily').list.some(it => /inamu/.test(it.id)) && !Meta.dailyState('weekly').list.some(it => /inamu/.test(it.id))`), '🥤 いなむーレジェンズは遊べない（ゲームの一覧・実績・ミッションに出ない・選ぶとキングへ）');
+        // 🌍 非公開の世界: ふつうの人には出ない・管理者には「非公開」の印つきで出て遊べる・🛠 の「🌍 世界」で切りかえる
+        {
+            const r = await A(`(() => { const o = {}, has = id => !!document.querySelector('#hub-list .hub-item[data-id="' + id + '"], .hub-list-inner .hub-item[data-id="' + id + '"]');
+                Hub.setVis(['inamu', 'chess']); o.hideChess = !has('chess') && !has('inamu') && has('shogi');
+                Hub.select('chess'); o.noPick = Hub.current !== 'chess';
+                const r0 = Debug.role; Debug.role = 'owner'; Hub.render(); o.adminSee = has('chess') && has('inamu') && /非公開/.test(document.querySelector('.hub-item[data-id="chess"]').textContent) && !/非公開/.test(document.querySelector('.hub-item[data-id="shogi"]').textContent);
+                Hub.select('chess'); o.adminPick = Hub.current === 'chess';
+                Debug.tab = 'worlds'; Debug.open(); const rows = [...document.querySelectorAll('#dbg-popup .dbg-worlds .dbg-arow')]; const ch = rows.find(x => x.dataset.id === 'chess');
+                o.tab = rows.length >= 12 && !!ch && ch.querySelector('.dbg-btn.on').textContent === '非公開' && rows.find(x => x.dataset.id === 'king').querySelector('.dbg-btn.on').textContent === '公開';
+                Debug.close(); Debug.tab = 'players'; Debug.role = r0; Hub.setVis(['inamu']); o.back = Hub.current === 'chess' && has('chess') && !has('inamu');
+                Hub.select('king'); return JSON.stringify(o); })()`);
+            ok(!/false/.test(r), '🌍 非公開の世界: ふつうの人には出ない・管理者には印つきで出て遊べる・🛠 の「🌍 世界」 ' + r);
+        }
         // 🏠 ホームの欄: ランキング（今週・全体）・お知らせ（アカウントの案内）・部屋の一覧・右の壁のゲームの一覧（開け閉め）・オフライン
         ok(await A(`(async () => {
             const btns = [...document.querySelectorAll('#home-btns .home-big-btn')]; if (btns.length !== 4 || !document.querySelector('#home-btns .hb-guide') || !document.querySelector('#top-right .tr-fb') || document.querySelector('#top-right .tr-ach').textContent.includes('実績')) return false;

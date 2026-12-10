@@ -22,8 +22,9 @@ const WebSocket = require('ws');
 
 const LEVEL = { owner: 3, sub: 2, mod: 1 };
 const ROLE_JP = { owner: '管理者', sub: '副管理者', mod: 'モデレーター' };
-const NEED = { survey: 1, rankself: 1, list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, fbstar: 2, role: 3, rankset: 3, mktest: 3, passreset: 3 };
+const NEED = { survey: 1, rankself: 1, list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, fbstar: 2, role: 3, rankset: 3, mktest: 3, passreset: 3, worldvis: 3 };
 //   🏆 rankset（管理者）: その人をランキングに出すか（show 出す・hide 出さない・auto ふつう＝権限のある人とテストは出さない）
+//   🌍 worldvis（管理者）: 世界を公開・非公開にする。非公開の世界は、管理者にだけ一覧に出る（hub.js）。みんなに world_vis で知らせる
 //   🔑 passreset（管理者）: その人のパスワードを新しくして返す（今のパスワードは scrypt で保存しているので見られない）
 //   🧪 mktest（管理者）: テストアカウントを作る（名前とパスワードを返す）。使い捨て: だれもつないでいなくなって10分たつか、作って24時間で消す
 const TEST_IDLE_MS = +process.env.TEST_IDLE_MS || 10 * 60 * 1000, TEST_MAX_MS = 24 * 3600 * 1000, TEST_SWEEP_MS = +process.env.TEST_SWEEP_MS || 60 * 1000; // （テストでは短くする）
@@ -31,6 +32,7 @@ const FB_CAT = { bug: '🐞 不具合', idea: '💡 要望', review: '⭐ レビ
 const STAR_MAX = 100000; // 🌟 1回に送れるスター
 const FB_MAX = 300, FB_GAP_MS = 30000, FB_PER_DAY = 10;
 // 📊 アンケート（id → 何こまで えらべるか・えらべるもの）。画面（client/survey.js）と そろえる
+const WORLDS_HIDDEN = ['inamu']; // 🌍 はじめから非公開の世界
 const SURVEYS = { fun1: { q: 'どの世界が おもしろい？', max: 3, opts: ['king', 'farm', 'colony', 'deep', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'] } };
 
 module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, startElo, chat, onlineChanged }) {
@@ -46,6 +48,8 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
     const muteLeft = t => { const d = t && Store.getUser(t); return d && d.muteUntil > Date.now() ? d.muteUntil - Date.now() : 0; };
     const fmtLeft = ms => ms >= 86400000 ? `${Math.ceil(ms / 86400000)}日` : ms >= 3600000 ? `${Math.ceil(ms / 3600000)}時間` : `${Math.ceil(ms / 60000)}分`;
 
+    const hiddenWorlds = () => { const w = Store.getWorlds(); return w ? w.hidden.slice() : WORLDS_HIDDEN.slice(); };
+    const tellWorlds = ws => { const o = { type: 'world_vis', hidden: hiddenWorlds() }; if (ws) send(ws, o); else for (const w of sockets()) send(w, o); };
     // 一覧（オンラインの人が先・あとは来た順）。q は名前・アカウント名で探す
     function listPlayers(q) {
         const online = new Map();
@@ -114,6 +118,14 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         if (act === 'mktest') {
             const r = Accounts.createTest(); record(ws, `テストアカウント「${r.name}」を作った`);
             reply(ws, true, `🧪 テストアカウントを作りました。ログイン名「${r.name}」・パスワード「${r.pass}」（使い捨て: だれも使わなくなって10分か、24時間で消えます）`, { test: { name: r.name, pass: r.pass } }); return true;
+        }
+        if (act === 'worldvis') {
+            const id = String(data.id || '');
+            if (!/^[a-z]{2,12}$/.test(id)) { reply(ws, false, 'その世界は見つかりません。'); return true; }
+            let L = hiddenWorlds().filter(x => x !== id); if (data.hide) L.push(id); L = L.slice(-40);
+            Store.setWorlds({ hidden: L }); tellWorlds();
+            const nm = String(data.name || id).slice(0, 20);
+            record(ws, `「${nm}」を${data.hide ? '非公開' : '公開'}に`); reply(ws, true, `「${nm}」を${data.hide ? '非公開' : '公開'}にしました。`, { worlds: L }); return true;
         }
         if (act === 'chatclear') { const n = chat.remove(() => true); record(ws, `チャットを全部消した（${n}件）`); reply(ws, true, `チャットを${n}件消しました。`); return true; }
         // ここからは、だれか1人にすること
@@ -247,6 +259,7 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
     }
     // つないだとき: 権限を知らせる・オフラインの間に消されたものを片づける・まだ見ていない意見を届ける
     function onRegister(ws) {
+        tellWorlds(ws);
         const t = ws.userToken; if (!t) return;
         const r = roleOf(ws); if (r) send(ws, { type: 'adm_role', role: r });
         if (r) {

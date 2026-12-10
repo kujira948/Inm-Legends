@@ -457,6 +457,19 @@ module.exports = async function serverTest() {
                 ok(!last(T2, 'acct_ok') && !(await adm(M, 'list', { q: tr.test.name })).players.list.some(p => p.acct === tr.test.name), '🧪 テストアカウントは使い捨て（だれも使わなくなったら消える）');
                 T2.close();
             }
+            {
+                const v0 = (last(M, 'world_vis') || {}).hidden || [];
+                const noN = (await adm(N, 'worldvis', { id: 'chess', hide: true })).ok === false;
+                N.msgs = N.msgs.filter(x => x.type !== 'world_vis');
+                const ok1 = (await adm(M, 'worldvis', { id: 'chess', hide: true })).ok; await sleep(150);
+                const toN = ((last(N, 'world_vis') || {}).hidden || []).includes('chess');
+                const W2 = await client('WV', 'acc_wv_' + Date.now()); await sleep(200);
+                const join = ((last(W2, 'world_vis') || {}).hidden || []).join();
+                await adm(M, 'worldvis', { id: 'chess', hide: false }); await sleep(150);
+                const back = !((last(W2, 'world_vis') || {}).hidden || ['chess']).includes('chess');
+                W2.close();
+                ok(v0.join() === 'inamu' && noN && ok1 && toN && join === 'inamu,chess' && back, '🌍 管理者は世界を公開・非公開にできる・みんなに届く・新しくつないだ人にも届く ' + JSON.stringify({ v0, noN, ok1, toN, join, back }));
+            }
             await adm(M, 'role', { pid: pN.pid, role: '' });
             // 📮 意見箱: 権限のある人（オンライン）にすぐ届く・続けては送れない・一覧に出る・オフラインだった人には次につないだときに届く
             {
