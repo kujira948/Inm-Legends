@@ -1704,6 +1704,15 @@ module.exports = async function browserTest() {
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 木の上にも おける（人が どける）・研究まちの 予定地・🌱 苗を 植えると 木・ドラッグで 一気に・やとう／休む／かたづける 前に 聞く ' + r);
         }
+        // 📊 いなむ～ 重さの表示（2026-12-11・管理者だけ）
+        {
+            const r = await A(`(async () => { try { const C = Colony, o = {}, keep = localStorage.getItem('inamu_colony'), ia = Debug.isAdmin; C.open(true); C.el.dialog.hidden = true;
+                Debug.isAdmin = () => false; C.renderTop(); o.hide = C.el.perfb.hidden; Debug.isAdmin = () => true; C.renderTop(); o.show = !C.el.perfb.hidden;
+                C.el.perfb.click(); await new Promise(r => setTimeout(r, 1300)); const t = C.el.perf.textContent; o.text = !C.el.perf.hidden && /計算/.test(t) && /道さがし/.test(t) && /人の考え/.test(t) && !/NaN|undefined/.test(t) && !/[（）]/.test(t);
+                Debug.isAdmin = () => false; C.renderTop(); o.off = !C.perfOn && C.el.perf.hidden; Debug.isAdmin = ia;
+                C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep); return JSON.stringify(o); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '📊 いなむ～: 重さの表示は管理者だけ・計算と絵と道さがしの時間が出る ' + r);
+        }
         // 🕯 灯の底（2026-12-07 その6）: 灯もりの強み・灯の欠片・最大の灯・カメラ・弾は斬れない・着地・📜 灯の書・10体・新しい敵
         {
             const r = await A(`(() => { try { const W = DeepWorld, D = W.DATA, out = {}; const keep = localStorage.getItem('inamu_deep'); localStorage.removeItem('inamu_deep'); W._d = null; W.open();

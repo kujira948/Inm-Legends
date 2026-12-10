@@ -3227,6 +3227,7 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 /* 🏕 いなむ～: 💾 自動で保存したしるし（2026-12-05） */
 #cl-saved { position: absolute; left: 8px; top: 46px; z-index: 3; font-size: 0.72rem; color: #c8f7c5; background: rgba(10, 20, 40, 0.75); border: 1px solid #3f7a4a; border-radius: 999px; padding: 2px 9px; opacity: 0; white-space: nowrap; pointer-events: none; }
 #cl-saved.on { animation: cl-saved 2.2s ease-out; }
+#cl-perf { position: absolute; right: 8px; top: 46px; z-index: 4; margin: 0; font: 0.72rem/1.45 "DotGothic16", monospace; color: #d8e4f0; background: rgba(8, 14, 28, 0.82); border: 1px solid #3a4a66; border-radius: 6px; padding: 6px 9px; pointer-events: none; white-space: pre; }
 @keyframes cl-saved { 0% { opacity: 0; } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 /* 💤 おやすみ中（afk.js・2026-12-05）: 動きのない、軽い画面 */
 #afk-screen { position: fixed; inset: 0; z-index: 2147483000; background: #070b16; display: flex; align-items: center; justify-content: center; padding: 16px; cursor: pointer; }

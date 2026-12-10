@@ -3034,14 +3034,14 @@
             const root = mk('div', 'mg-root cl-root'); root.id = 'cl-root'; root.hidden = true;
             root.innerHTML = `
                 <div id="cl-top"><div class="cl-clock"><b id="cl-day"></b><i id="cl-tbar"><i></i></i></div><div id="cl-res"></div>
-                    <div class="cl-topbtns"><button id="cl-watch" title="見る">👀</button><button id="cl-spd" title="速さ（スペースで止める）"></button><button id="cl-tut" title="チュートリアル">🎓</button><button id="cl-help" title="遊び方">❓</button><button id="cl-exit" title="ホームへ">🚪</button></div></div>
-                <div id="cl-view"><canvas id="cl-cv"></canvas><button id="cl-boxbtn" title="範囲選択（PCは Shift を押しながらドラッグでも）">⬚ 範囲選択</button><div id="cl-msg"></div><small id="cl-saved"></small><div id="cl-toolbar" hidden></div><button id="cl-wexit" hidden>✕ もどる</button><button id="cl-wtown" hidden>🏘 ほかの 町</button></div>
+                    <div class="cl-topbtns"><button id="cl-perfb" title="重さ" hidden>📊</button><button id="cl-watch" title="見る">👀</button><button id="cl-spd" title="速さ（スペースで止める）"></button><button id="cl-tut" title="チュートリアル">🎓</button><button id="cl-help" title="遊び方">❓</button><button id="cl-exit" title="ホームへ">🚪</button></div></div>
+                <div id="cl-view"><canvas id="cl-cv"></canvas><button id="cl-boxbtn" title="範囲選択（PCは Shift を押しながらドラッグでも）">⬚ 範囲選択</button><div id="cl-msg"></div><small id="cl-saved"></small><pre id="cl-perf" hidden></pre><div id="cl-toolbar" hidden></div><button id="cl-wexit" hidden>✕ もどる</button><button id="cl-wtown" hidden>🏘 ほかの 町</button></div>
                 <div id="cl-panel" hidden></div>
                 <div id="cl-bar"><button data-t="build">🔨<span>建てる</span></button><button data-t="ppl">👥<span>人</span></button><button data-t="store">📦<span>倉庫・売る</span></button><button data-t="prod">🔧<span>製造</span></button><button data-t="lab">🧪<span>研究</span></button><button data-t="brain">🧠<span>しつけ</span></button><button data-t="info">📊<span>記録</span></button></div>
                 <div id="cl-dialog" class="mg-dialog" hidden><div class="bg-panel" id="cl-dialog-body"></div></div>`;
             document.body.appendChild(root);
             const $ = id => root.querySelector('#' + id);
-            this.el = { root, cv: $('cl-cv'), view: $('cl-view'), day: $('cl-day'), tbar: root.querySelector('#cl-tbar i'), res: $('cl-res'), spd: $('cl-spd'), msg: $('cl-msg'), panel: $('cl-panel'), bar: $('cl-bar'), tb: $('cl-toolbar'), dialog: $('cl-dialog'), dbody: $('cl-dialog-body') };
+            this.el = { perf: $('cl-perf'), perfb: $('cl-perfb'), root, cv: $('cl-cv'), view: $('cl-view'), day: $('cl-day'), tbar: root.querySelector('#cl-tbar i'), res: $('cl-res'), spd: $('cl-spd'), msg: $('cl-msg'), panel: $('cl-panel'), bar: $('cl-bar'), tb: $('cl-toolbar'), dialog: $('cl-dialog'), dbody: $('cl-dialog-body') };
             $('cl-exit').onclick = () => this.close();
             // 💾 ほかのタブ・アプリに行ったとき、ページを閉じる・読みこみ直すときも保存（アカウントに送る前に保存したいので capture で先に）
             const bye = () => { if (this.raf && this.st) this.save(); };
@@ -3049,6 +3049,7 @@
             window.addEventListener('pagehide', bye, true); window.addEventListener('beforeunload', bye, true);
             $('cl-boxbtn').onclick = () => this.setBoxMode(!this.boxMode);
             $('cl-help').onclick = () => this.help();
+            $('cl-perfb').onclick = () => this.perfTog();
             $('cl-tut').onclick = () => this.tutorial();
             $('cl-spd').onclick = () => this.setSpeed(this.speed >= 3 ? 0 : this.speed + 1);
             $('cl-watch').onclick = () => this.toggleWatch(true); $('cl-wexit').onclick = () => this.toggleWatch(false); $('cl-wtown').onclick = () => this.askTowns();
@@ -3070,11 +3071,12 @@
             cancelAnimationFrame(this.raf); this.last = performance.now(); this._saveT = 0;
             const loop = now => {
                 this.raf = requestAnimationFrame(loop); const rdt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now; // 🐛 2026-12-05: 最初の1回は時間がマイナスになることがあり、建物が赤く光ったままになっていた（止めているとき）
-                if (this.st && !this.st.over && this.speed > 0 && this.el.dialog.hidden) { for (let i = 0; i < this.speed; i++) this.update(rdt); }
+                const pt0 = performance.now(); if (this.st && !this.st.over && this.speed > 0 && this.el.dialog.hidden) { for (let i = 0; i < this.speed; i++) this.update(rdt); } if (this.perfOn) this.perfAdd('u', performance.now() - pt0);
                 if (this.watch && this.st) this.watchCam(rdt); // 👀
                 this.coreHit = Math.max(0, (this.coreHit || 0) - rdt);
                 if (this.st) this.st.ppl.forEach(p => { p.hurt = Math.max(0, (p.hurt || 0) - rdt); });
-                if (!window.Gfx || Gfx.drawNow(this)) this.draw(); // ⚡ 画質 低は 1秒に 30回
+                if (!window.Gfx || Gfx.drawNow(this)) { const pt1 = performance.now(); this.draw(); if (this.perfOn) { this.perfAdd('d', performance.now() - pt1); this._perf.fd++; } } // ⚡ 画質 低は 1秒に 30回
+                if (this.perfOn) this.perfTick();
                 if ((this._uiT = (this._uiT || 0) + rdt) > 0.3) { this._uiT = 0; this.renderTop(); if (this.tab && this.tab !== 'build') this.renderPanel(true); }
                 if ((this._saveT = (this._saveT || 0) + rdt) > AUTOSAVE) this.save(); // 💾 オートセーブ
             };
@@ -3143,6 +3145,22 @@
             if (this.el.res._t !== r) { this.el.res._t = r; this.el.res.textContent = r; }
             const sp = this.speed ? `⏩ ×${this.speed}` : '⏸ 止まっている'; if (this.el.spd._t !== sp) { this.el.spd._t = sp; this.el.spd.textContent = sp; }
             this.el.bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === this.tab));
+            { const ad = !!(window.Debug && Debug.isAdmin && Debug.isAdmin()); if (this.el.perfb.hidden === ad) this.el.perfb.hidden = !ad; if (!ad && this.perfOn) this.perfTog(false); }
+        },
+        // 📊 重さの表示（2026-12-11・管理者だけ）: 1秒ごとに、計算・絵・道さがし・敵の道・下の欄・保存に かかった時間
+        perfTog(on) {
+            this.perfOn = on === undefined ? !this.perfOn : !!on; this.el.perf.hidden = !this.perfOn; this.el.perf.textContent = '📊 はかっている…';
+            if (this.perfOn && !this._pw) { this._pw = true; const me = this; for (const k of ['path', 'flow', 'save', 'renderPanel', 'findJob']) { const f0 = this[k]; this[k] = function (...a) { if (!me.perfOn) return f0.apply(this, a); const t = performance.now(); try { return f0.apply(this, a); } finally { const P = me._perf; P[k] = (P[k] || 0) + performance.now() - t; P[k + 'N'] = (P[k + 'N'] || 0) + 1; } }; } }
+            this._perf = { f: 0, fd: 0, u: 0, d: 0, um: 0, dm: 0, t0: performance.now() };
+        },
+        perfAdd(k, v) { const P = this._perf; P[k] += v; if (v > P[k + 'm']) P[k + 'm'] = v; },
+        perfTick() {
+            const P = this._perf, now = performance.now(); P.f++; const sec = (now - P.t0) / 1000; if (sec < 1) return;
+            const st = this.st || { ppl: [], mons: [], blds: [], piles: [] }, ms = v => (v || 0).toFixed(1), per = k => ms((P[k] || 0) / sec);
+            const L = [`📊 1秒に${Math.round(P.f / sec)}回・速さ×${this.speed}`, `計算 ${ms(P.u / Math.max(1, P.f))}ms・最長 ${ms(P.um)}ms`, `絵 ${ms(P.d / Math.max(1, P.fd))}ms・最長 ${ms(P.dm)}ms`,
+                `1秒あたり`, `　人の考え ${per('findJob')}ms・${P.findJobN || 0}回`, `　道さがし ${per('path')}ms・${P.pathN || 0}回`, `　敵の道 ${per('flow')}ms・${P.flowN || 0}回`, `　下の欄 ${per('renderPanel')}ms`, `　保存 ${per('save')}ms`,
+                `人${st.ppl.length} 敵${st.mons.length} 建物${st.blds.length} 物の山${(st.piles || []).length}`];
+            this.el.perf.textContent = L.join('\n'); this._perf = { f: 0, fd: 0, u: 0, d: 0, um: 0, dm: 0, t0: now };
         },
         // 下の欄（中身が変わったときだけ作り直す）
         renderPanel(soft) {
