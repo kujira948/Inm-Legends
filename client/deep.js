@@ -69,7 +69,8 @@
     const SMALL_FX = new Set(['dot', 'ink', 'shard', 'spark', 'rise', 'ghost']); // 🖥 画質 中・低で へらす 小さな粒
     const REJOIN_KEY = 'inamu_dp_rejoin'; // ↩ 切れたあと もどるため（部屋・席・key）
     const CDK = { stT: 1, stun: 1, brk: 1, iv: 1 }, POS = { x: 1, y: 1, vx: 1, vy: 1 }; // 👥 へっていくだけの時間・場所と速さ（snap）
-    const ME_NO = new Set('anim sq sqV lampA lampV blinkT hoodX hoodVX hoodY hoodVY lastFace calmT sheath idleT walk jumpBuf coyote atkBuf atkCD parryCD parryCDMax dodgeCD staWait staFlash dx0 dy0 wardAt rallyAt shadeAt hitN mothN mrN rallyN mikiriShown'.split(' ')); // 👥 ほかの人の画面に いらないもの（dp_me）
+    const EMOTES = ['👋', '👍', '❗', '❓', '🙏', '😊', '😢', '💤'], EMO_SEC = 2.5; // 💬 エモート（2026-12-10）: 頭の上に出す。数字キー 1〜8 か 上の 💬
+    const ME_NO = new Set('anim sq sqV lampA lampV blinkT hoodX hoodVX hoodY hoodVY lastFace calmT sheath idleT walk jumpBuf coyote atkBuf atkCD parryCD parryCDMax dodgeCD staWait staFlash dx0 dy0 wardAt rallyAt shadeAt hitN mothN mrN rallyN mikiriShown emo'.split(' ')); // 👥 ほかの人の画面に いらないもの（dp_me）
     const RAISE_SEC = 2, RAISE_R = 70, MATE_EV = ['nPar', 'nMik', 'nHurt', 'nCtr', 'nHeal', 'nAtk', 'nRaise']; // 👥 たおれた なかまの そばで 🫙 を 長おしすると おこせる（2026-12-06）
     const ATK = 14, CTR_K = 1.17, SLOW = { t: 0.75, k: 0.12 }, PARRY_SLOW = { t: 0.3, k: 0.05 }; // 🗡 さす強さ（前は 12）・影返しの倍率（前は 1.6）・見切りと影返しのスロー・パリィのスロー（本当の秒, 速さ）
     const ATK_ST = new Set(['act', 'land', 'quake', 'sweep', 'charge', 'nova', 'slash', 'jump']); // ⚔ 攻撃を出している形
@@ -662,7 +663,7 @@
                 </div>
                 <div id="dp-game" hidden>
                     <canvas id="dp-canvas"></canvas>
-                    <div class="dp-top"><button id="dp-pause" title="一時停止">⏸</button></div>
+                    <div class="dp-top"><button id="dp-emo" title="エモート 1〜8">💬</button><button id="dp-pause" title="一時停止">⏸</button><div id="dp-emos" hidden>${EMOTES.map((e, i) => `<button data-i="${i}" title="${i + 1}">${e}</button>`).join('')}</div></div>
                     <div id="dp-tut" hidden><div class="dp-tut-step"></div><b class="dp-tut-title"></b><p class="dp-tut-text"></p><div class="dp-tut-btns"><button id="dp-tut-skip">⏭ 飛ばす</button><button id="dp-tut-quit">🚪 チュートリアルをやめる</button></div></div>
                     <div id="dp-pad">
                         <div class="dp-pad-l"><button data-k="left">◀</button><button data-k="down" class="dp-b-down">▼</button><button data-k="right">▶</button></div>
@@ -684,11 +685,14 @@
             $('dp-room').onclick = () => { this.close(); if (window.RoomsUI) RoomsUI.openFor('deep'); };
             $('dp-close').onclick = () => { if (this.net && !this.g) { this.leaveNet(); this.toMenu(); return; } this.close(); };
             $('dp-pause').onclick = () => this.pause();
+            $('dp-emo').onclick = () => { $('dp-emos').hidden = !$('dp-emos').hidden; };
+            $('dp-emos').querySelectorAll('button').forEach(b => { b.onclick = () => { this.emote(+b.dataset.i); $('dp-emos').hidden = true; }; });
             // ⌨ キー
             const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'down', KeyS: 'down', KeyZ: 'attack', KeyJ: 'attack', KeyX: 'parry', KeyK: 'attack', KeyE: 'parry', KeyC: 'dodge', KeyL: 'dodge', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyV: 'heal', KeyQ: 'heal' };
             window.addEventListener('keydown', e => {
                 if (!this.isOpen() || !this.g || this.g.over) return;
                 if (e.code === 'Escape' || e.code === 'KeyP') { if (this.g.paused) this.resume(); else this.pause(); e.preventDefault(); return; }
+                const en = /^(Digit|Numpad)([1-8])$/.exec(e.code); if (en) { e.preventDefault(); this.emote(+en[2] - 1); return; }
                 const k = KEYMAP[e.code]; if (!k) return;
                 e.preventDefault(); if (!this.keys[k]) this.press[k] = performance.now(); this.keys[k] = true;
             });
@@ -1930,6 +1934,24 @@
         //   ほかの人が さす・ひるませる・弾を消す・はね返す → dp_ev で host へ（番号 n つき。host は dp_snap の ak で どこまで入れたかを返す）。むしの体力は 人数 × 0.7 ずつ ふえる。たおれても 強いむし・ぬしを たおすと もどる
         isHost() { return !!(this.net && this.net.host); },
         isGuest() { return !!(this.net && !this.net.host); },
+        // 💬 エモート: 自分の頭の上に出す。👥 みんなでのときは なかまの画面にも
+        emote(i) {
+            const g = this.g; if (!g || g.over || g.paused || !EMOTES[i]) return false;
+            if (g.p.emo && g.t - g.p.emo.at < 0.6) return false;
+            g.p.emo = { i, at: g.t }; sfx('pickc', { gap: 0 });
+            if (this.net) this.netSend({ type: 'dp_emo', i });
+            return true;
+        },
+        drawEmo(c, who) {
+            const e = who && who.emo, g = this.g; if (!e) return;
+            const t = g.t - e.at; if (t < 0 || t > EMO_SEC) return;
+            const s = Math.min(1, 0.6 + t * 3), a = Math.min(1, (EMO_SEC - t) / 0.4), x = who.x, y = who.y - 80;
+            c.save(); c.globalAlpha = a; c.translate(x, y); c.scale(s, s);
+            c.fillStyle = 'rgba(16, 22, 36, 0.82)'; c.strokeStyle = 'rgba(207, 224, 255, 0.35)'; c.lineWidth = 1.5;
+            c.beginPath(); c.moveTo(-18, -17); c.lineTo(18, -17); c.quadraticCurveTo(24, -17, 24, -11); c.lineTo(24, 9); c.quadraticCurveTo(24, 15, 18, 15); c.lineTo(5, 15); c.lineTo(0, 22); c.lineTo(-5, 15); c.lineTo(-18, 15); c.quadraticCurveTo(-24, 15, -24, 9); c.lineTo(-24, -11); c.quadraticCurveTo(-24, -17, -18, -17); c.closePath(); c.fill(); c.stroke();
+            c.font = '22px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(EMOTES[e.i], 0, -1);
+            c.restore();
+        },
         netSend(o) { try { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(o)); } catch (e) {} },
         netK() { return this.net ? 1 + 0.7 * (this.net.n - 1) : 1; },
         mates() { const g = this.g; return g && g.mates ? Object.values(g.mates).filter(m => !m.gone) : []; },
@@ -2253,6 +2275,7 @@
             }
             const N = this.net, g = this.g; if (!N || !g) return;
             if (d.type === 'dp_me') this.mateState(d.seat, d.s);
+            else if (d.type === 'dp_emo') { const m = g.mates[d.seat]; if (m && EMOTES[d.i]) m.emo = { i: d.i, at: g.t }; }
             else if (d.type === 'dp_snap' && !N.host) this.pushSnap(d.s);
             else if (d.type === 'dp_ev' && N.host) this.onEv(d.seat, d.e);
             else if (d.type === 'dp_raise') { if (d.to != null && N.host) this.reviveBot(g.mates[d.to]); else this.raisedBy(d.from); }
@@ -2642,6 +2665,8 @@
             if (p.hp > 0) { c.fillStyle = gl; c.fillRect(p.x - 100, p.y - 130, 200, 200); }
             if (this.net && p.hp <= 0) this.drawKnight(c, p, CH, 0.3); // 👥 倒れたら自分も仲間と同じに薄く（2026-12-07「死んだあと透明にならない」）
             else if (!(p.inv > 0 && p.dodgeT <= 0 && p.lungeT <= 0 && Math.floor(p.inv * 14) % 2 && !p.parryOK)) { if (p.shade > 0) c.globalAlpha = 0.45; this.drawKnight(c, p, CH, p.shade > 0 ? 0.45 : 1); c.globalAlpha = 1; }
+            if (this.net) for (const m of this.mates()) this.drawEmo(c, m);
+            this.drawEmo(c, p);
             if (p.ward && p.hp > 0) { c.strokeStyle = 'rgba(255,233,168,0.75)'; c.lineWidth = 2; c.beginPath(); c.arc(p.x, p.y - 22, 30 + Math.sin(g.t * 5) * 1.5, 0, 7); c.stroke(); } // 🪲 しるし
             // 🟢 スタミナ: へっているときは 足もとにも 大きめの バー（2026-12-06）
             if (p.hp > 0 && p.sta != null && p.sta < STA_MAX - 0.5) { const sk = clamp(p.sta / STA_MAX, 0, 1), low = p.sta < this.dodgeCost(), bw = 64, bx = p.x - bw / 2, byy = p.y + 8; c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(bx - 2, byy - 2, bw + 4, 10); c.fillStyle = p.staFlash > 0 && Math.sin(g.t * 40) > 0 ? '#ff6a5a' : low ? '#5f8f6a' : '#8fe3a0'; c.fillRect(bx, byy, bw * sk, 6); }

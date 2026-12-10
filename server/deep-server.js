@@ -8,6 +8,7 @@
 //     dp_ev   { e }            host 以外。さした・ひるませた・弾を消した・はね返した（host へ）
 //     dp_end  { clear }        host だけ。夜明け・みんな たおれた
 //     dp_leave {}
+//     dp_emo  { i }            💬 エモート（0〜7・みんなへ）2026-12-10
 //     dp_ready {}              じゅんびOK（みんなへ）2026-12-06
 //     dp_go {}                 host だけ。じゅんびの画面から 出発（ほかの人へ）2026-12-06
 //     dp_raise { to }          たおれた なかまを おこした（だれでも・その人へ。CPU の 席なら host へ）2026-12-06
@@ -25,7 +26,7 @@ const rooms = new Map();
 const send = (ws, o) => { if (ws && ws.readyState === WebSocket.OPEN) { try { ws.send(JSON.stringify(o)); } catch (e) {} } };
 const roomOf = ws => ws.dpRoom ? rooms.get(ws.dpRoom) : null;
 const DIFF_JP = ['やさしい', 'ふつう', '難しい', 'とても難しい', '地獄'];
-const TYPES = ['dp_me', 'dp_snap', 'dp_ev', 'dp_end', 'dp_leave', 'dp_raise', 'dp_ready', 'dp_go', 'dp_bot', 'dp_rejoin'];
+const TYPES = ['dp_emo', 'dp_me', 'dp_snap', 'dp_ev', 'dp_end', 'dp_leave', 'dp_raise', 'dp_ready', 'dp_go', 'dp_bot', 'dp_rejoin'];
 
 function validate(st) {
     const n = [2, 3, 4].includes(+st.n) ? +st.n : 2;
@@ -77,6 +78,7 @@ function handle(ws, data) {
     else if (data.type === 'dp_ev' && !host) { const e = pack(data.e, 400); if (e) raw(room.players[0], `{"type":"dp_ev","seat":${seat},"e":${e}}`); }
     else if (data.type === 'dp_end' && host) end(room, { clear: !!data.clear });
     else if (data.type === 'dp_ready') others({ type: 'dp_ready', seat });
+    else if (data.type === 'dp_emo') { const i = Math.floor(+data.i), now = Date.now(); if (i >= 0 && i < 8 && !(now - (ws.dpEmoAt || 0) < 500)) { ws.dpEmoAt = now; others({ type: 'dp_emo', seat, i }); } } // 💬 エモート（2026-12-10）
     else if (data.type === 'dp_go' && host) others({ type: 'dp_go' });
     else if (data.type === 'dp_raise') { const to = Math.floor(+data.to); const p = room.players[to]; if (p && to !== seat) send(p, { type: 'dp_raise', from: seat }); else if (!p && to > 0 && to < room.n && seat !== 0) send(room.players[0], { type: 'dp_raise', from: seat, to }); } // CPU の 席は host が おこす
     else if (data.type === 'dp_bot' && host) { const to = Math.floor(+data.seat); if (to > 0 && to < room.n && !room.players[to]) { const s = pack(data.s, 3000); if (s) cast(`{"type":"dp_me","seat":${to},"s":${s}}`); } }

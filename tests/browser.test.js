@@ -183,6 +183,17 @@ module.exports = async function browserTest() {
                 Hub.select('king'); return JSON.stringify(o); })()`);
             ok(!/false/.test(r), '🎓 はじめて遊ぶとき: チュートリアルか遊び方を先に出す・1回だけ ' + r);
         }
+        // 💬 灯の底のエモート: 上の 💬 から選ぶ・数字キー・続けては出せない
+        {
+            const r = await A(`(() => { const W = DeepWorld, o = {}, $ = id => document.getElementById(id); W.open(); W.start(); W.stop(); const g = W.g;
+                o.btn = !!$('dp-emo') && document.querySelectorAll('#dp-emos button').length === 8;
+                $('dp-emo').click(); o.open = !$('dp-emos').hidden;
+                document.querySelector('#dp-emos button[data-i="2"]').click(); o.pick = !!g.p.emo && g.p.emo.i === 2 && $('dp-emos').hidden;
+                o.fast = W.emote(1) === false;
+                g.t += 1; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit6' })); o.key = g.p.emo.i === 5;
+                W.draw(); g.t += 3; W.draw(); W.close(); return JSON.stringify(o); })()`);
+            ok(!/false/.test(r), '💬 灯の底のエモート: 💬 から選ぶ・数字キー・続けては出せない ' + r);
+        }
         // 🌍 非公開の世界: ふつうの人には出ない・管理者には「非公開」の印つきで出て遊べる・🛠 の「🌍 世界」で切りかえる
         {
             const r = await A(`(() => { const o = {}, has = id => !!document.querySelector('#hub-list .hub-item[data-id="' + id + '"], .hub-list-inner .hub-item[data-id="' + id + '"]');
@@ -308,6 +319,7 @@ module.exports = async function browserTest() {
             const hit = await C(`DeepWorld.g.p.hp === DeepWorld.g.p.maxHp - 1`);
             await C(`(() => { const p = DeepWorld.g.p; p.inv = 0; p.parryT = 0.4; p.parryCD = 0; return 1; })()`); await C(send); await sleep(600);
             const parry = await C(`DeepWorld.g.p.hp === DeepWorld.g.p.maxHp - 1 && DeepWorld.g.parries === 1`) && await H(`DeepWorld.g.foes.find(f => f.id === ${fid}).stun > 0 || DeepWorld.g.foes.find(f => f.id === ${fid}).hp < ${hp0 - 50}`);
+            await C(`DeepWorld.emote(3)`); await sleep(500); const emo = await H(`(() => { const m = DeepWorld.g.mates[1]; return !!m && !!m.emo && m.emo.i === 3; })()`); /* 💬 エモートは なかまの画面にも */
             await C(`(() => { const p = DeepWorld.g.p; p.hp = 0; return 1; })()`); await sleep(500);
             const down = await H(`DeepWorld.g.mates[1].hp === 0 && !DeepWorld.g.over`) && await C(`!DeepWorld.g.over && DeepWorld.g.p.downed`);
             await H(`(() => { const W = DeepWorld, e = W.g.foes.find(f => f.id === ${fid}); W.killFoe(e); return 1; })()`); await sleep(600);
@@ -341,7 +353,7 @@ module.exports = async function browserTest() {
             ok(counted, '灯の底 みんなで: おわりは みんな「オンライン」として 数える（ミッション・記録・点が ふえる） ' + JSON.stringify({ gs0H, gs0C, rH, rC }));
             const end = await C(`DeepWorld.g.over && document.getElementById('dp-dialog-body').textContent.includes('夜明け')`) && await H(`document.getElementById('dp-dialog-body').textContent.includes('👥')`);
             ok(started && mates && sync && dmg, '灯の底 みんなで: 部屋から はじまる・なかまが見える・むしは host から 配られる・体力は 人数で ふえる・ほかの人が さすと とどく ' + JSON.stringify({ started, mates, sync, dmg }));
-            ok(hit && parry && down && revive && end, '灯の底 みんなで: わざは その人の画面で 当たる・パリィできる・たおれても 強いむしを たおすと もどる・おわりは みんなへ ' + JSON.stringify({ hit, parry, down, revive, end }));
+            ok(hit && parry && emo && down && revive && end, '灯の底 みんなで: わざは その人の画面で 当たる・パリィできる・💬 エモートが とどく・たおれても 強いむしを たおすと もどる・おわりは みんなへ ' + JSON.stringify({ hit, parry, emo, down, revive, end }));
             ok(raise, '灯の底 みんなで: たおれた なかまの そばで 🫙 長おし 2秒で おこせる（とちゅうでは まだ） ' + JSON.stringify({ half, stillDown, raise }));
             // 👥 なかまの パリィなどが 見える・おこす 知らせが dp_me だけでも とどく（2026-12-06）
             const fx = await C(`(() => { const W = DeepWorld, g = W.g, m = g.mates[0], s = W.meState.call({ g: { p: m } }); const t0 = g.texts.length, f0 = g.fx.length;

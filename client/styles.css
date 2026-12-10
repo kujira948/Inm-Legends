@@ -3909,3 +3909,9 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
 /* 🎓 はじめて遊ぶとき（チュートリアルのない世界は遊び方を出す） */
 .hub-first p { margin: 0 0 14px; line-height: 1.7; }
 .hub-first .hub-main { width: 100%; }
+
+/* 💬 灯の底のエモート */
+.dp-top { display: flex; gap: 6px; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; max-width: 280px; }
+#dp-emos { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; justify-content: flex-end; background: rgba(12, 17, 30, 0.85); border: 1px solid #3d5478; border-radius: 10px; padding: 6px; }
+#dp-emos[hidden] { display: none; }
+#dp-emos button { padding: 4px 8px; font-size: 1.2rem; }
