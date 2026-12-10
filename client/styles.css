@@ -3905,3 +3905,7 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
 
 /* 📣 メンション（@自分の名前） */
 .lobby-chat-msg.mention, .dm-msg.mention { background: rgba(214, 170, 72, .16); box-shadow: inset 3px 0 0 #c9a24a; border-radius: 4px; }
+
+/* 🎓 はじめて遊ぶとき（チュートリアルのない世界は遊び方を出す） */
+.hub-first p { margin: 0 0 14px; line-height: 1.7; }
+.hub-first .hub-main { width: 100%; }

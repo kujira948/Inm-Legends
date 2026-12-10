@@ -95,7 +95,7 @@
         },
         king: {
             icon: '🏰', name: 'キングディフェンス', sub: '図形のユニットで、王様の城を守る', color: '#e1b12c',
-            tut: 'king', buttons: [['▶ ステージをえらぶ', 'btn-gold', () => openKing('stage')],
+            tut: 'king', tutGo: () => window.Coach && Coach.king(), buttons: [['▶ ステージをえらぶ', 'btn-gold', () => openKing('stage')],
                 ['🎰 ガチャ', 'btn-red', () => openKing('gacha')],
                 ['📖 図鑑・デッキ', 'btn-blue', () => openKing('book')],
                 ['⬆ 強化', 'btn-green', () => openKing('up')],
@@ -107,7 +107,7 @@
         },
         farm: {
             icon: '🌾', name: 'いなむー農園', sub: 'お米をためて農園を大きくする、放置・育成の世界', color: '#7bed9f',
-            tut: 'farm', buttons: [['▶ 農園へ行く', 'btn-gold', () => openFarm('workers')],
+            tut: 'farm', tutGo: () => window.Coach && Coach.farm(), buttons: [['▶ 農園へ行く', 'btn-gold', () => openFarm('workers')],
                 ['🍀 スキルツリー', 'btn-purple', () => openFarm('tree')],
                 ['🌱 種もみ・転生', 'btn-green', () => openFarm('seeds')],
                 ['🧪 研究所', 'btn-blue', () => openFarm('lab')],
@@ -118,7 +118,7 @@
         },
         colony: {
             icon: '🏕', name: 'いなむ～', sub: '人を雇って、集めて、運んで、建てて、夜のモンスターから人を守るサンドボックス', color: '#ffb347',
-            tut: 'colony', buttons: [['▶ 続きから遊ぶ', 'btn-gold', () => window.Colony && Colony.open()],
+            tut: 'colony', tutGo: () => window.Colony && Colony.tutorial(true), buttons: [['▶ 続きから遊ぶ', 'btn-gold', () => window.Colony && Colony.open()],
                 ['🆕 はじめから', 'btn-red', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('今のマップは消えます。はじめからにしますか？')) return; Colony.open(true); }],
                 ['🎓 チュートリアル', 'btn-teal', () => { if (!window.Colony) return; if (Colony.hasSave() && !confirm('チュートリアルは新しいマップで始めます（今のマップは消えます）。')) return; Colony.tutorial(true); }]],
             howto: '💎コアを守る世界。💰お金で人を雇い、木・繊維・石・石炭・鉄などを集めてもらう。アイテムはコア（100こ）と収納箱（50こ）にしまい、建てる・作る・研究するときは人が運んで使う。売ってお金にして、もっと人を雇おう。夜はモンスターが来る。人を押すと指示・装備・持ちものが見られる。',
@@ -126,6 +126,7 @@
         },
         deep: {
             icon: '🕯', name: '灯の底', sub: '暗い地下の国を細い剣で進む。パリィ・回避・不意打ちを使いこなして戦う', color: '#8fb4ff',
+            tutGo: () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.startTutorial(); } }, tutDone: () => !!(window.DeepWorld && DeepWorld.data().tut),
             buttons: [['▶ 出発する', 'btn-gold', () => { if (window.DeepWorld) DeepWorld.open(); }], // 2026-12-06 すぐ始めず、むずかしさと 灯もりを 選ぶ画面へ
                 ['📘 チュートリアル', 'btn-green', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.startTutorial(); } }],
                 ['📖 戦い方', 'btn-blue', () => { if (window.DeepWorld) { DeepWorld.open(); DeepWorld.openHowto(); } }],
@@ -195,6 +196,20 @@
             this.render();
         },
         openDrawer() { this.drawer.classList.add('open'); },
+        // 🎓 はじめて遊ぶとき（2026-12-10）: いちばん上のボタンで、まずチュートリアル。チュートリアルのない世界は遊び方を出してから始める。1回だけ
+        firstPlay(id, G, fn) {
+            let seen = false; try { seen = localStorage.getItem('inamu_first_' + id) === '1'; } catch (e) {}
+            const done = G.tutGo && (G.tutDone ? G.tutDone() : !!(window.Coach && G.tut && Coach.done(G.tut)));
+            if (seen || done || (window.Meta && Meta.playTime(id) > 0)) return fn();
+            try { localStorage.setItem('inamu_first_' + id, '1'); } catch (e) {}
+            if (G.tutGo) return G.tutGo();
+            const box = document.createElement('div'); box.className = 'hub-first';
+            const p = document.createElement('p'); p.textContent = G.howto || ''; p.style.whiteSpace = 'pre-line';
+            const go = document.createElement('button'); go.className = 'btn-big hub-btn hub-main'; go.textContent = '▶ 始める';
+            go.onclick = () => { const m = document.getElementById('hub-popup'); if (m) m.classList.add('hidden'); fn(); };
+            box.append(p, go);
+            this.popup(`📖 はじめての${G.name}`, '', box);
+        },
         // 🌍 公開・非公開（2026-12-10）: 非公開の世界は管理者にだけ出る
         hid: new Set(['inamu']),
         staff() { return !!(window.Debug && Debug.isAdmin && Debug.isAdmin()); },
@@ -287,7 +302,7 @@
             ni.onchange = () => { if (pn) pn.dispatchEvent(new Event('change')); };
             nr.append(lab, ni); H.appendChild(nr);
             const btns = document.createElement('div'); btns.className = 'hub-btns'; // 2026-12-07 目立つボタンは1つめだけ。ほかは同じ色で2列、ミッションなどは下に小さく
-            (G.buttons || []).forEach(([label, , fn], i, L) => { const b = document.createElement('button'); b.className = 'btn-big hub-btn' + (i ? '' : ' hub-main') + (i && i === L.length - 1 && L.length % 2 === 0 ? ' hub-full' : '') + (G.tut && label.startsWith('🎓') && window.Coach && !Coach.done(G.tut) ? ' hub-new' : ''); b.textContent = label; b.onclick = fn; btns.appendChild(b); });
+            (G.buttons || []).forEach(([label, , fn], i, L) => { const b = document.createElement('button'); b.className = 'btn-big hub-btn' + (i ? '' : ' hub-main') + (i && i === L.length - 1 && L.length % 2 === 0 ? ' hub-full' : '') + (G.tut && label.startsWith('🎓') && window.Coach && !Coach.done(G.tut) ? ' hub-new' : ''); b.textContent = label; const id = this.current; b.onclick = i ? fn : () => this.firstPlay(id, G, fn); btns.appendChild(b); });
             const dl = document.createElement('button'); dl.className = 'btn-sub hub-how hub-daily';
             const dc = window.Meta ? Meta.dailyCount() : { done: 0, n: 17, claimable: 0 };
             dl.textContent = `📅 ミッション ${dc.done}/${dc.n}`; dl.classList.toggle('has', dc.claimable > 0);

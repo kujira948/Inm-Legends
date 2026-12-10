@@ -167,6 +167,22 @@ module.exports = async function browserTest() {
         ok(await A(`!document.getElementById('game-home').classList.contains('hidden') && document.querySelector('#menu .home-main').classList.contains('hidden') && document.getElementById('hub-recbox').textContent.includes('麻雀の記録') && [...document.querySelectorAll('#game-home .hub-btn')].map(b => b.textContent).join('|') === '▶ 遊ぶ|🌐 部屋で対戦|👥 交代で遊ぶ'`), 'ゲームの一覧で選ぶと、そのゲームのホーム（ボタン・記録）に変わる・テーブルゲームは「▶ 遊ぶ」');
         await A(`Hub.select('inamu'); 1`); // 🥤 いなむーレジェンズは遊べなくした → キングのホームへ
         ok(await A(`Hub.current === 'king' && document.querySelector('#menu .home-main').classList.contains('hidden') && !document.querySelector('.hub-item[data-id="inamu"]') && !Meta.GAME_ORDER.includes('inamu') && !Meta.dailyState('daily').list.some(it => /inamu/.test(it.id)) && !Meta.dailyState('weekly').list.some(it => /inamu/.test(it.id))`), '🥤 いなむーレジェンズは遊べない（ゲームの一覧・実績・ミッションに出ない・選ぶとキングへ）');
+        // 🎓 はじめて遊ぶとき: チュートリアルのある世界はチュートリアル・ない世界は遊び方を出してから始める・1回だけ
+        {
+            const r = await A(`(async () => { const o = {}, w = ms => new Promise(r => setTimeout(r, ms)), pt = Meta.playTime, main = () => document.querySelector('#game-home .hub-main'), pop = () => document.getElementById('hub-popup');
+                Meta.playTime = () => 0; ['block', 'farm'].forEach(k => localStorage.removeItem('inamu_first_' + k)); const tf = localStorage.getItem('inamu_tut_farm'); localStorage.removeItem('inamu_tut_farm');
+                Hub.select('block'); main().click(); await w(200);
+                o.how = !pop().classList.contains('hidden') && /はじめての/.test(pop().textContent) && !BlockGame.isOpen();
+                pop().querySelector('.hub-first .hub-main').click(); await w(300); o.go = BlockGame.isOpen() && pop().classList.contains('hidden'); BlockGame.close(); await w(200);
+                main().click(); await w(300); o.once = BlockGame.isOpen() && pop().classList.contains('hidden'); BlockGame.close(); await w(200);
+                Hub.select('farm'); main().click(); await w(400); o.tut = Coach.isActive() && Coach.key === 'farm'; Coach.stop(false); if (IdleFarm.isOpen()) IdleFarm.close(); await w(200);
+                Meta.playTime = pt; if (tf) localStorage.setItem('inamu_tut_farm', tf);
+                const C = Colony, ci = localStorage.getItem('inamu_cl_intro'); localStorage.removeItem('inamu_cl_intro'); C.open(true); C.el.dialog.hidden = true;
+                C.intro(false); o.intro = !C.el.dialog.hidden && /ようこそ/.test(C.el.dialog.textContent) && C.el.dbody.textContent.length < 200; C.el.dialog.hidden = true;
+                C.intro(false); o.introOnce = C.el.dialog.hidden; C.close(); if (ci === null) localStorage.removeItem('inamu_cl_intro');
+                Hub.select('king'); return JSON.stringify(o); })()`);
+            ok(!/false/.test(r), '🎓 はじめて遊ぶとき: チュートリアルか遊び方を先に出す・1回だけ ' + r);
+        }
         // 🌍 非公開の世界: ふつうの人には出ない・管理者には「非公開」の印つきで出て遊べる・🛠 の「🌍 世界」で切りかえる
         {
             const r = await A(`(() => { const o = {}, has = id => !!document.querySelector('#hub-list .hub-item[data-id="' + id + '"], .hub-list-inner .hub-item[data-id="' + id + '"]');
@@ -1746,7 +1762,7 @@ module.exports = async function browserTest() {
                 out.unlockPick = !document.getElementById('dp-dialog').textContent.includes('ひらく');
                 W.close(); out.close = !W.isOpen() && !W.g;
                 Hub.select('deep'); out.hub = [...document.querySelectorAll('#game-home .hub-btn')].map(b => b.textContent).join('|') === '▶ 出発する|📘 チュートリアル|📖 戦い方|👥 みんなで' && document.getElementById('hub-recbox').textContent.includes('難しさ') && !document.getElementById('hub-recbox').textContent.includes('灯のかけら');
-                document.querySelector('#game-home .hub-btn').click(); out.hubGo = W.isOpen() && !W.g && document.getElementById('dp-game').hidden && !document.getElementById('dp-menu').hidden && document.querySelectorAll('#dp-menu .dp-depth').length === 5; W.close();
+                localStorage.setItem('inamu_first_deep', '1'); document.querySelector('#game-home .hub-btn').click(); out.hubGo = W.isOpen() && !W.g && document.getElementById('dp-game').hidden && !document.getElementById('dp-menu').hidden && document.querySelectorAll('#dp-menu .dp-depth').length === 5; W.close();
                 if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null; Hub.select(prevHub);
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             const o = /^\{/.test(r) ? JSON.parse(r) : {};

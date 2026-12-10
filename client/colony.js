@@ -3052,7 +3052,7 @@
             this.el.root.hidden = false;
             if (fresh || !this.load()) {
                 let old = false; try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); old = !!(o && o.v !== VER); } catch (e) {}
-                this.newGame(); if (!fresh) this.help(true, old);
+                this.newGame(); if (!fresh) this.intro(old);
             }
             this.speed = 1; this.tool = null; this.tab = null; this.sel = null; this.W = 0;
             this.layout(); this.renderAll();
@@ -3477,6 +3477,18 @@
             body.append(mk('h3', '', title)); if (text) { const p = mk('p', '', text); p.style.whiteSpace = 'pre-line'; p.style.textAlign = 'left'; body.appendChild(p); }
             const row = mk('div', 'bg-choice'); buttons.forEach(([t, fn]) => { const b = mk('button', '', t); b.onclick = () => { this.el.dialog.hidden = true; fn(); }; row.appendChild(b); }); body.appendChild(row);
             this.el.dialog.hidden = false;
+        },
+        // 🏕 始めの説明（2026-12-10）: 短く・1回だけ。くわしくは ❓（help）
+        intro(old) {
+            let seen = false; try { seen = localStorage.getItem('inamu_cl_intro') === '1'; localStorage.setItem('inamu_cl_intro', '1'); } catch (e) {}
+            if (seen && !old) return;
+            const warn = old ? '⚠ いなむ～が新しくなったので、新しいマップから始めます。' : '';
+            if (seen) { this.dialog('🏕 いなむ～', warn, [['はじめる！', () => {}]]); return; }
+            this.dialog('🏕 いなむ～へようこそ！', (warn ? warn + '\n\n' : '') + [
+                '👥 人を雇って、木や石を集めて、運んで、建てる。人は自動で働く。',
+                '🌙 夜はモンスターが来る。家を建てて、人を守ろう。',
+                '❓ くわしくは右上の ❓ から。'
+            ].join('\n'), [['はじめる！', () => {}], ['🎓 チュートリアル', () => this.tutorial(true)]]);
         },
         help(first, old) {
             this.dialog(first ? '🏕 いなむ～へようこそ！' : '❓ 遊び方', (old ? '⚠ いなむ～が新しくなったので、新しいマップから始めます。\n\n' : '') + [
