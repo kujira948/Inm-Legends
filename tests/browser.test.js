@@ -2643,7 +2643,7 @@ module.exports = async function browserTest() {
                 [...document.querySelectorAll('#st-board .bg-big')].find(b => b.textContent.includes('続けて解く')).click(); await sleep(400); const R = S.run; out.quiz = !!R && R.deck.length === 2 && S.el.title.textContent.includes('色のまとめ') && !S.el.quiz.hidden;
                 while (S.run && S.run.deck[S.run.i].opt == null) { S.answer(S.run.deck[S.run.i].ans.map(g => g[0])); S.next(); }
                 const q = S.run.deck[S.run.i], ob = [...S.el.inp.querySelectorAll('.st-opt')]; out.multi = !S.el.check.hidden && /2つ選びます/.test(S.el.inp.textContent); ob.find(b => b.dataset.v === '赤').click(); S.check(); out.need2 = !S.run.done && /いま1つ/.test(S.el.inp.textContent); ob.find(b => b.dataset.v === 'オレンジ').click(); S.check(); out.multiOk = S.run.done && S.run.ok >= 1 && ob.filter(b => b.classList.contains('ok')).length === 2;
-                S.next(); if (S.run) S.next(); out.end = !S.el.end.hidden && [...S.el.end.querySelectorAll('button')].some(b => b.textContent.includes('みんなの問題へ'));
+                S.next(); while (S.run && S.el.end.hidden && S.run.deck[S.run.i] && S.run.deck[S.run.i].opt == null) { S.answer(S.run.deck[S.run.i].ans.map(g => g[0])); S.next(); } /* 全部選ぶ問題が先に出たとき */ out.end = !S.el.end.hidden && [...S.el.end.querySelectorAll('button')].some(b => b.textContent.includes('みんなの問題へ'));
                 [...S.el.end.querySelectorAll('button')].find(b => b.textContent.includes('みんなの問題へ')).click(); await sleep(300); out.back = S.tab === 'board' && !S.el.board.hidden;
                 S.tell('del', { id: t.id }); await sleep(300); S.close(); return JSON.stringify(out); })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '💬 みんなの問題: 問題を足してまとめて投稿・全部選ぶ問題・編集・続けて解く ' + r);

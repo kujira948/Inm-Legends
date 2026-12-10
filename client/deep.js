@@ -1949,7 +1949,7 @@
             c.save(); c.globalAlpha = a; c.translate(x, y); c.scale(s, s);
             c.fillStyle = 'rgba(16, 22, 36, 0.82)'; c.strokeStyle = 'rgba(207, 224, 255, 0.35)'; c.lineWidth = 1.5;
             c.beginPath(); c.moveTo(-18, -17); c.lineTo(18, -17); c.quadraticCurveTo(24, -17, 24, -11); c.lineTo(24, 9); c.quadraticCurveTo(24, 15, 18, 15); c.lineTo(5, 15); c.lineTo(0, 22); c.lineTo(-5, 15); c.lineTo(-18, 15); c.quadraticCurveTo(-24, 15, -24, 9); c.lineTo(-24, -11); c.quadraticCurveTo(-24, -17, -18, -17); c.closePath(); c.fill(); c.stroke();
-            c.font = '22px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(EMOTES[e.i], 0, -1);
+            c.font = '22px "DotGothic16", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(EMOTES[e.i], 0, -1);
             c.restore();
         },
         netSend(o) { try { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(o)); } catch (e) {} },
