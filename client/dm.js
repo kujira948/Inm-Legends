@@ -211,7 +211,7 @@
                 const group = this.cur === 'global' || this.cur === 'room';
                 E.msgs.innerHTML = '';
                 for (const m of L) {
-                    const r = mk0('div', 'dm-msg' + (m.sys ? ' sys' : m.me ? ' me' : ''));
+                    const r = mk0('div', 'dm-msg' + (m.sys ? ' sys' : m.me ? ' me' : '') + (group && !m.sys && !m.me && window.chatMention && chatMention(m) ? ' mention' : ''));
                     if (group && !m.sys && !m.me && m.name) r.appendChild(mk0('b', 'dm-msg-name', m.name));
                     r.appendChild(document.createTextNode(m.text));
                     if (!m.sys && m.time) { r.title = hm(m.time); r.appendChild(mk0('span', 'dm-msg-time', when(m.time))); } // 🕘 送った時刻（2026-12-03）

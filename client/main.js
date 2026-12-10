@@ -2254,6 +2254,12 @@ function init() {
         });
     }
     applyChatVisibility();
+    // 🔔 全体チャットの通知・📣 メンション（ON のときは保存しない）
+    [['check-chat-toast', 'toast'], ['check-chat-mention', 'mention']].forEach(([id, k]) => {
+        const c = document.getElementById(id); if (!c) return;
+        c.checked = chatPref(k);
+        c.addEventListener('change', () => { try { if (c.checked) localStorage.removeItem('inamu_chat_' + k); else localStorage.setItem('inamu_chat_' + k, '0'); } catch (e) {} });
+    });
 
     connectToServer(); // 起動時に自動接続してホスト・他プレイヤー名を取得
     Reconnect.watch();
@@ -2750,11 +2756,25 @@ function notifyLobbyChat(m) {
     if (!m || !isChatEnabled()) return;
     const myName = ((document.getElementById('player-name') || {}).value || '').trim();
     if (m.name && m.name === myName) return; // 自分の発言
+    const call = chatMention(m);
+    if (call) { try { if (window.SoundManager) SoundManager.sfx('ui', 'achieve', { gap: 0 }); } catch (e) {} }
     if (lobbyChatVisible()) return;
     if (window.DM && DM.isOpen() && DM.cur === 'global') return;
+    if (!call && !chatPref('toast')) return; // 🔕 全体チャットの通知を切っている（メンションは出す）
     // 2026-12-02: 右上に小さく（押すと、💬 チャットの全体チャットが開く）
-    if (window.DM && DM.toast) DM.toast('🌐 ' + String(m.name ?? ''), String(m.text ?? ''), () => DM.open('global'));
+    if (window.DM && DM.toast) DM.toast((call ? '📣 ' : '🌐 ') + String(m.name ?? ''), String(m.text ?? ''), () => DM.open('global'));
 }
+
+// 📣 メンション（2026-12-10）: 文に「@自分の名前」があると、行を光らせて音と通知で知らせる。☰ の チャット設定で ON/OFF
+function chatPref(k) { try { return localStorage.getItem('inamu_chat_' + k) !== '0'; } catch (e) { return true; } }
+function chatMention(m) {
+    if (!m || m.announce || !chatPref('mention')) return false;
+    let me = ''; try { me = (localStorage.getItem('inamu_player_name') || '').trim(); } catch (e) {}
+    me = me.normalize('NFKC').toLowerCase();
+    if (!me || String(m.name || '').normalize('NFKC').toLowerCase() === me) return false;
+    return String(m.text || '').normalize('NFKC').toLowerCase().includes('@' + me);
+}
+window.chatMention = chatMention;
 
 // チャット設定（初期値はON。OFFのときだけ '0' を保存）
 function isChatEnabled() {
@@ -3282,7 +3302,7 @@ function appendLobbyChatMessage(m) {
     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
     const row = document.createElement('div');
     const myName = (document.getElementById('player-name') || {}).value || '';
-    row.className = 'lobby-chat-msg' + (m.name && m.name === myName.trim() ? ' me' : '') + (m.announce ? ' announce' : '');
+    row.className = 'lobby-chat-msg' + (m.name && m.name === myName.trim() ? ' me' : '') + (m.announce ? ' announce' : '') + (chatMention(m) ? ' mention' : '');
     if (m.id) row.dataset.id = m.id; // 🛠 開発者が消したとき、この行も消す
     const time = document.createElement('span');
     time.className = 'lobby-chat-time';

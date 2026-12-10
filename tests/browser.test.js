@@ -444,6 +444,13 @@ module.exports = async function browserTest() {
                 appendLobbyChatMessage({ id: 'zz1', name: 'X', text: 'けす', time: Date.now() });
                 handleServerMessage({ type: 'lobby_chat_delete', ids: ['zz1'] });
                 out.chatDel = !document.querySelector('#lobby-chat-messages [data-id="zz1"]');
+                { const me = localStorage.getItem('inamu_player_name'), mt = document.getElementById('check-chat-mention'), q = id => document.querySelector('#lobby-chat-messages [data-id="' + id + '"]');
+                  appendLobbyChatMessage({ id: 'zm1', name: 'X', text: 'ねえ @' + me + ' いる？', time: Date.now() }); appendLobbyChatMessage({ id: 'zm2', name: 'X', text: 'こんにちは', time: Date.now() });
+                  out.mention = !!mt && mt.checked && q('zm1').classList.contains('mention') && !q('zm2').classList.contains('mention') && !!document.getElementById('check-chat-toast');
+                  mt.checked = false; mt.dispatchEvent(new Event('change')); appendLobbyChatMessage({ id: 'zm3', name: 'X', text: '@' + me, time: Date.now() });
+                  out.mentionOff = localStorage.getItem('inamu_chat_mention') === '0' && !q('zm3').classList.contains('mention');
+                  mt.checked = true; mt.dispatchEvent(new Event('change')); out.mentionOff = out.mentionOff && localStorage.getItem('inamu_chat_mention') === null;
+                  handleServerMessage({ type: 'lobby_chat_delete', ids: ['zm1', 'zm2', 'zm3'] }); }
                 const inp = document.getElementById('lobby-chat-input'); inp.value = 'あ'.repeat(501); sendLobbyChat();
                 out.long = inp.value.length === 501 && /500文字まで/.test(document.getElementById('lobby-chat-note').textContent);
                 inp.value = '';
@@ -454,6 +461,7 @@ module.exports = async function browserTest() {
                 return out; })()`);
             ok(r.fab0 && r.fab1 && r.badge && r.tabs && r.svTab && r.denied, '開発者のツール: 権限があると ☰ の中に 🛠 が出る（📮 の 数・📊 アンケートの タブ）（モデレーターは「この端末」なし・サーバーが断ると知らせる） ' + JSON.stringify(r));
             ok(r.chatDel && r.long, '全体チャット: 開発者が消すと画面からも消える・500文字より長いと送らずに知らせる');
+            ok(r.mention && r.mentionOff, '📣 メンション: 「@自分の名前」の行が光る・☰ のチャット設定で切れる');
             ok(r.wipe, '開発者のデータ消去: この端末のゲームの記録が消える（端末の番号・名前は残る）');
         }
         // 📊 アンケート: サイトを 開いたとき 1回だけ 聞く・3つまで・送ると とじる・もう 聞かない

@@ -3902,3 +3902,6 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
 #btn-hamburger em.sb-dot { position: absolute; top: -6px; right: -6px; }
 #btn-hamburger em.sb-dot[hidden], #btn-sidebar-dbg .sb-count[hidden] { display: none; }
 #btn-sidebar-dbg .sb-count { display: inline-block; margin-left: 6px; vertical-align: 1px; }
+
+/* 📣 メンション（@自分の名前） */
+.lobby-chat-msg.mention, .dm-msg.mention { background: rgba(214, 170, 72, .16); box-shadow: inset 3px 0 0 #c9a24a; border-radius: 4px; }
