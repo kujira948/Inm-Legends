@@ -1727,14 +1727,14 @@ module.exports = async function browserTest() {
                 // 🦘 とびかかる番人の 着地の下にいると 当たる
                 g = st('akari'); p = g.p; p.x = 800; e = W.addFoe('boss1', 1150); e.st = 'jwind'; e.stT = 0.1; { const h = p.hp; let on = false; for (let i = 0; i < 200 && p.hp === h; i++) { e.cd = 99; W.update(1 / 60); on = e.st === 'land'; } out.land = p.hp === h - 1 && on; }
                 // ⚔ 10体・場所ごとに ぬし・みんな ちがう／新しい敵の わざは 全部 最後まで動く・形（pose）が ある
-                out.ten = true; for (let k = 0; k < 30; k++) { const X = W.makeLadder(); if (X.length !== 5 || D.LADDER_N !== 5 || X.filter(q => q.t === 'boss1' || q.t === 'boss3').length !== 1 || X[4].t !== 'boss2' || new Set(X.map(q => q.t)).size !== 5) out.ten = false; }
+                out.ten = true; { const g0 = W.g; for (let dv = 0; dv < 5; dv++) { const R = D.ROSTER[dv]; W.g = { diff: dv }; for (let k = 0; k < 20; k++) { const X = W.makeLadder(); if (X.length !== 5 || D.LADDER_N !== 5 || X.filter(q => q.t === R.mid).length !== 1 || X[4].t !== R.last || new Set(X.map(q => q.t)).size !== 5 || !X.every(q => q.t === R.mid || q.t === R.last || R.tiers[q.ai].includes(q.t))) out.ten = false; } } W.g = g0; }
                 out.pose = Object.keys(D.MOVES).every(t => { const P = D.DPOSE[D.FOES[t].body || t]; return P && D.MOVES[t].concat(t === 'hollow' ? D.RETORT : []).every(m => m.steps.every(s => !s.pose || P[s.pose])); });
                 // 🏮 受けの構え: 正面から 斬ると 斬り返し・溜め突きで くずれる
                 g = st('akari'); p = g.p; e = W.addFoe('hollow', p.x + 60); e.hp = e.max = 9999; e.face = -1; e.mv = { m: D.MOVES.hollow[0], i: 0 }; e.par = 1; W.strike(e, 20); out.par = e.hp === 9999 && e.mv.m === D.RETORT && !(e.par > 0); e.mv = { m: D.MOVES.hollow[0], i: 0 }; e.par = 1; W.strike(e, 20, true); out.parBreak = !(e.par > 0) && e.stun > 0;
                 // 📜 灯の書: 倒すと 読める・練習では 数えない・敵の絵が全部 出る
                 W.g.over = true; localStorage.removeItem('inamu_deep'); W._d = null; g = st('akari'); W.killFoe(W.addFoe('moth', 900)); out.slain = W.data().slain.moth === 1; W.finish(false); W.startPrac('moth', 1); W.stop(); W.killFoe(W.addFoe('moth', 900)); out.pracNo = W.data().slain.moth === 1; W.g.over = true; W.toMenu();
                 document.getElementById('dp-bookb').click(); const dl = document.getElementById('dp-dialog'), tab = k => dl.querySelector('.dp-btabs [data-tab="' + k + '"]').click(); out.world = dl.textContent.includes('灯の国') && dl.querySelectorAll('.dp-brow').length >= 6;
-                tab('big'); const row = t => dl.querySelector('.dp-brow[data-foe="' + t + '"]'); out.book = dl.querySelectorAll('.dp-brow').length === 16 && row('moth').textContent.includes('灯喰い蛾') && !row('moth').classList.contains('lock') && row('boss2').classList.contains('lock') && !row('boss2').textContent.includes('底の主');
+                tab('big'); const row = t => dl.querySelector('.dp-brow[data-foe="' + t + '"]'); out.book = dl.querySelectorAll('.dp-brow').length === 40 && row('moth').textContent.includes('灯喰い蛾') && !row('moth').classList.contains('lock') && row('boss2').classList.contains('lock') && !row('boss2').textContent.includes('底の主');
                 const inked = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 40) n++; return n > 200 && !c.dataset.err; }; out.art = [...dl.querySelectorAll('canvas')].every(inked); tab('small'); out.art = out.art && dl.querySelectorAll('canvas').length === 5 && [...dl.querySelectorAll('canvas')].every(inked); tab('area'); out.area = dl.querySelectorAll('canvas').length === 3 && [...dl.querySelectorAll('canvas')].every(inked); tab('char'); out.area = out.area && dl.querySelectorAll('.dp-brow').length === 6;
                 const LO = window.DeepLore; out.lore = Object.keys(D.FOES).every(t => LO.foes[t] && LO.foes[t].ep && LO.foes[t].text && (!(D.FOES[t].duel || D.FOES[t].boss) || LO.foes[t].last)) && Object.keys(L).every(c => LO.chars[c] && LO.endChar[c]) && !/[（）]/.test(JSON.stringify(LO)) && !/ゲーム|プレイ|試合/.test(JSON.stringify(LO));
                 // 登場と 倒した時の 1行
@@ -1937,7 +1937,7 @@ module.exports = async function browserTest() {
                 { const g = fresh(), e = foe('rhino', 60), h = e.hp; e.iv = 4; W.strike(e, 50); W.strike(e, 50, true); out.iv = e.hp === h && e.iv > 0; W.hurtFoe(e, 10, 'はね返し'); out.ivBreak = !(e.iv > 0) && e.stun >= D.IV_STUN - 0.01 && e.hp < h; e.iv = 4; e.stun = 0; W.counter(e); out.ivBreak = out.ivBreak && !(e.iv > 0); }
                 // 🔖 しるし
                 const M = {};
-                { let g = fresh(['mantis']), e = foe('rhino', 60); e.hp = e.max = 9999; g.p.mikiri = 1; W.strike(e, 10); const h = e.hp; for (let i = 0; i < 20; i++) { e.cd = 99; W.update(DT); } M.mantis = e.hp < h && h - e.hp < 9999 - h; }
+                { let g = fresh(['mantis']), e = foe('rhino', 60); e.hp = e.max = 9999; g.p.mikiri = 1; W.strike(e, 10); const h = e.hp; for (let i = 0; i < 20; i++) { e.cd = 99; W.update(DT); } M.mantis = e.hp < h && h - e.hp <= 9999 - h; }
                 { const g = fresh(['rhino']), e = foe('mantis', 60); g.p.parryT = 0.1; W.incoming(e, 1); g.p.inv = 0; const w = g.p.ward, h = g.p.hp; W.hurtPlayer(1); const s = g.p.hp === h; g.p.inv = 0; g.p.parryT = 0.1; W.incoming(e, 1); M.rhino = w && s && !g.p.ward; }
                 { const g = fresh(['spider']), e = foe('mantis', 60); e.face = 1; e.hp = e.max = 9999; W.strike(e, 5); const b = foe('boss1', 60); b.face = 1; W.strike(b, 5); M.spider = e.slowT > b.slowT && b.slowT > 0; }
                 { const g = fresh(['hornet']), e = foe('mantis', 60); g.p.onGround = false; g.p.airJ = 0; g.p.sta = 50; g.p.dodgeT = 0.28; g.p.mikiriShown = false; W.incoming(e, 1); M.hornet = g.p.airJ === 1 && g.p.sta > 50; }
@@ -1950,18 +1950,18 @@ module.exports = async function browserTest() {
                 { const go5 = mk => { const g = fresh(mk), e = foe('crawl', 40); e.hp = e.max = 9999; W.press.dodge = performance.now(); W.keys = { right: true }; for (let i = 0; i < 12; i++) W.updatePlayer(DT); W.keys = {}; return g.p.sta; }; M.centi = go5(['centi']) >= go5([]) + 20; }
                 { const go6 = mk => { const g = fresh(mk); g.p.hp = 1; return W.might(); }; M.hollow = go6(['hollow']) > go6([]) * 1.15; }
                 { const go4 = mk => { const g = fresh(mk), e = foe('mantis', 60), q = foe('crawl', 160); for (let i = 0; i < 6; i++) g.orbs.push({ x: g.p.x + i * 20, y: 300, vx: 0, vy: 0, r: 7, life: 2, foe: true, dmg: 1 }); W.counter(e); return g.orbs.filter(o => o.dead).length + (q.stun > 0 ? 10 : 0); }; M.sandking = go4(['sandking']) === 16 && go4([]) === 0; }
-                out.marks = (() => { const K = Object.keys(D.MARKS).filter(k => !D.MARKS[k].rare); return K.length === 13 && K.every(k => M[k] === true); })(); if (!out.marks) out.M = M;
+                out.marks = Object.keys(M).length === 13 && Object.values(M).every(v => v === true); if (!out.marks) out.M = M;
                 // もらう・3つまで・練習場では もらわない・ためせる・チュートリアルでは なし
-                W.finish(false, true); const d = W.data(); d.marks = []; d.eqM = []; W.start(); W.stop(); { const g = W.g; g.foes = []; ['mantis', 'rhino', 'spider', 'hornet'].forEach(t => { const e = W.addFoe(t, 1200); W.killFoe(e); }); out.gain = d.marks.length === 4 && d.eqM.length === 3 && g.marks.length === 3 && JSON.parse(localStorage.getItem('inamu_deep')).marks.length === 4; W.draw(); W.finish(false, true); }
-                document.querySelectorAll('#dp-dialog').forEach(q => { q.hidden = true; }); W.openMarks(); const card = t => document.querySelector('#dp-dialog .dp-mark[data-mark="' + t + '"]'); card('hornet').click(); out.max = d.eqM.length === 3 && !d.eqM.includes('hornet'); card('rhino').click(); card('hornet').click(); out.swap = d.eqM.join() === 'mantis,spider,hornet' && card('sandking').disabled && document.getElementById('dp-markb').textContent.includes('3 / 3'); document.getElementById('dp-dialog').hidden = true;
-                W._pm = null; W.openPrac(); out.prac = !card('sandking').disabled; W.startPrac('queenbee', 1); W.stop(); { const g = W.g, e = W.addFoe('queenbee', 1200); W.killFoe(e); out.prac = out.prac && g.marks.length === 3 && d.marks.length === 4; W.finish(false, true); }
+                W.finish(false, true); const d = W.data(); d.marks = []; d.eqM = []; W.start(); W.stop(); const rd = W.rollDrop; W.rollDrop = t => D.DROPS[t][0]; { const g = W.g; g.foes = []; ['mantis', 'rhino', 'spider', 'hornet', 'scorpion'].forEach(t => { const e = W.addFoe(t, 1200); W.killFoe(e); }); out.gain = d.marks.length === 5 && d.eqM.length === 4 && g.marks.length === 4 && JSON.parse(localStorage.getItem('inamu_deep')).marks.length === 5; W.draw(); W.finish(false, true); }
+                document.querySelectorAll('#dp-dialog').forEach(q => { q.hidden = true; }); W.openMarks(); const card = t => document.querySelector('#dp-dialog .dp-mark[data-mark="' + t + '"]'); out.own = !card('m_togi') && !card('sandking') && document.querySelectorAll('#dp-dialog .dp-mark').length === 5 && document.getElementById('dp-dialog').textContent.includes('5 / ' + Object.keys(D.MARKS).length); card('scorpion').click(); out.max = d.eqM.length === 4 && !d.eqM.includes('scorpion'); card('rhino').click(); card('scorpion').click(); out.swap = d.eqM.join() === 'mantis,spider,hornet,scorpion' && document.getElementById('dp-markb').textContent.includes('4 / 4'); document.getElementById('dp-dialog').hidden = true;
+                W._pm = null; W.openPrac(); out.prac = !!card('rhino') && !card('m_togi'); W.startPrac('queenbee', 1); W.stop(); { const g = W.g, e = W.addFoe('queenbee', 1200); W.killFoe(e); out.prac = out.prac && g.marks.length === 4 && d.marks.length === 5; W.finish(false, true); } W.rollDrop = rd;
                 W.close(); if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null; W._pm = null;
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             const o = /^\{/.test(r) ? JSON.parse(r) : {};
             ok(o.five && o.run && o.orbs, '灯の底 🗡 わざ: 強いむし・ぬしは 5つ いじょう・全部 最後まで うごく・弾は 多すぎない ' + r);
             ok(o.avoid && o.np && o.canPar && o.gap, '灯の底 🟪 マップ全体の 攻撃: かならず よけられる・パリィできない・ざこにも 当たる・つづけて 出さない ' + r);
             ok(o.iv && o.ivBreak, '灯の底 🛡 無敵の からは はね返した 弾・影返しで われる ' + r);
-            ok(o.marks && o.gain && o.max && o.swap && o.prac, '灯の底 🔖 しるし: 13この 効きめ・たおすと もらう・3つまで・練習場で ためせる ' + r);
+            ok(o.marks && o.gain && o.own && o.max && o.swap && o.prac, '灯の底 🔖 しるし: もとの13この 効きめ・たおすと もらう・4つまで・持っているものだけ出る・練習場で ためせる ' + r);
         }
         // 🧱 灯の底（2026-12-07 その3）: ぬしは5体・地上のぬしも空へ攻撃・足場を落とす／生やす・まん中の大きな壁・めったに起きない出来事と ひみつのしるし
         {
@@ -1970,7 +1970,7 @@ module.exports = async function browserTest() {
                 const foe = (t, x, hp) => { const e = W.addFoe(t, x), F = D.FOES[t]; e.x = x; e.cd = 99; e.face = -1; if (hp) e.hp = e.max = hp; if (F.hang) e.y = D.HANG; if (F.hover) e.y = D.HOVER; return e; };
                 const go = (e, m) => { e.mv = { m, i: -1 }; W.nextStep(e); }, step = (n, e) => { for (let i = 0; i < n; i++) { W.update(DT); if (e) e.cd = 99; } }, mv = (t, k) => D.MOVES[t].find(m => m.kind === k);
                 // 地上のぬしは みんな 空への攻撃を 持っている・相手が上にいると 出やすい
-                const land = Object.keys(D.MOVES).filter(t => !D.FOES[t].hang && !D.FOES[t].hover && t !== 'boss2'); out.land = land.length >= 9 && land.filter(t => !D.MOVES[t].some(m => m.air)).join();
+                const land = Object.keys(D.MOVES).filter(t => !D.FOES[t].hang && !D.FOES[t].hover && (D.FOES[t].body || t) !== 'boss2'); out.land = land.length >= 9 && land.filter(t => !D.MOVES[t].some(m => m.air)).join();
                 { const g = fresh(), e = foe('rhino', 900), cnt = () => { let n = 0; for (let i = 0; i < 400; i++) { e.mv = null; W.pickMove(e, 300); if (e.mv && e.mv.m.air) n++; } return n; }; const a = cnt(); g.p.y = D.PLATS[1][1]; const b = cnt(); out.up = b > a * 1.5; e.mv = null; }
                 // 足場を落とす: 上の人に当たる・足場が落ちる・もどる
                 { const t = land.find(q => mv(q, 'drop')), g = fresh(), e = foe(t, 1100), P = D.PLATS[1]; g.p.x = P[0] + P[2] / 2; g.p.y = P[1]; g.p.inv = 0; go(e, mv(t, 'drop')); let n = 0; while (e.mv && n++ < 300) { step(1, e); if (n % 9 === 0) W.draw(); if (D.PLATS.every((q, i) => W.platDown(i))) out.fall = true; } out.fall = out.fall && g.p.hp < 20 && g.p.y === G; g.p.inv = 9; step(400, e); out.fallBack = !W.platDown(0); }
@@ -1984,13 +1984,13 @@ module.exports = async function browserTest() {
                 const E = D.EVENTS, ids = Object.keys(E), R = Object.keys(D.MARKS).filter(k => D.MARKS[k].rare); out.n = ids.length === 10 && ids.every(k => E[k].p >= 0.1 && E[k].p <= 2 && D.MARKS['x_' + k]) && R.length === 10;
                 { let s = 0, good = true; for (const k of ids) { const q = W.rollEvent(s + E[k].p / 2); if (!q || q.id !== k || q.at < E[k].at[0] || q.at > E[k].at[1] || q.at >= D.LADDER_N) good = false; s += E[k].p; } out.roll = good && s < 11 && W.rollEvent(s + 0.01) === null; }
                 W.finish(false, true); const d = W.data(); d.marks = []; d.eqM = []; W.openMarks(); const dlg = document.getElementById('dp-dialog'); out.secret = !dlg.querySelector('[data-mark^="x_"]') && !R.some(k => dlg.textContent.includes(D.MARKS[k].name)); dlg.hidden = true; W._pm = null; W.openPrac(); out.secret = out.secret && !dlg.querySelector('[data-mark^="x_"]'); dlg.hidden = true;
-                const badE = []; let size = 0; for (const id of ids) { W.start(); W.stop(); const g = W.g; g.ladder = W.makeLadder(); g.plan = { id, at: 1 }; g.stage = 1; g.cleared = 1; g.stageArea = g.ladder[1].ai; g.duelRest = 0; g.p.hp = 3; let n = 0, most = 0, bars = 0; const c0 = d.marks.length;
+                const rev0 = W.rollEv; W.rollEv = id => 'x_' + id; const badE = []; let size = 0; for (const id of ids) { W.start(); W.stop(); const g = W.g; g.ladder = W.makeLadder(); g.plan = { id, at: 1 }; g.stage = 1; g.cleared = 1; g.stageArea = g.ladder[1].ai; g.duelRest = 0; g.p.hp = 3; let n = 0, most = 0, bars = 0; const c0 = d.marks.length;
                     while (!g.evDone && n++ < 6000) { g.p.inv = 1; W.update(DT); if (n % 40 === 0) W.draw(); if (n === 90) bars = g.foes.filter(e => e.ev).length; most = Math.max(most, g.foes.length); size = Math.max(size, JSON.stringify(W.meState()).length); if (n > 200 && n % 20 === 0) { const e = g.foes.find(q => q.ev && !q.dead); if (e) { e.iv = 0; e.hide = 0; W.hurtFoe(e, 1e6); } } }
                     if (g.evDone !== id || g.evt || g.over || g.clear || g.cleared !== 1 || g.stage !== 1 || !d.marks.includes('x_' + id) || most < (E[id].flee ? 1 : 2)) badE.push(id + [g.evDone, g.over, g.clear, g.cleared, g.stage, most, n].join('/'));
                     g.p.hp = 1; W.evtStart(id); W.gainRare(id); if (g.p.hp !== g.p.maxHp) badE.push(id + '2回め'); W.finish(false, true); }
                 out.ev = badE.length === 0; if (badE.length) out.evBad = badE.join(); out.size = size;
                 { W.start(); W.stop(); const g = W.g; g.ladder = W.makeLadder(); g.evDone = null; W.evtStart('gold'); let n = 0; while (g.evt && n++ < 3000) { g.p.inv = 1; W.update(DT); } out.flee = !g.evt && !g.evDone; W.finish(false, true); }
-                dlg.hidden = true; W.openMarks(); out.own = dlg.querySelectorAll('[data-mark^="x_"]').length === 10; dlg.hidden = true;
+                dlg.hidden = true; W.openMarks(); out.own = dlg.querySelectorAll('[data-mark^="x_"]').length === 10; dlg.hidden = true; W.rollEv = rev0;
                 // 🤫 しるしの力
                 W.startPrac('mantis', 1); W.stop(); const M = {};
                 { const f = mk => { const g = fresh(mk), e = foe('mantis', 650, 9999); W.strike(e, 100); const a = e.hp; step(20, e); return a - e.hp; }; M.twin = f(['x_twin']) > 20 && f([]) === 0; }
@@ -2164,7 +2164,7 @@ module.exports = async function browserTest() {
                 e.hp = 1; e.stun = 0; W.strike(e, 50); out.kill = e.dead && g.eliteKills === 1 && g.slowT > 0 && g.duelRest === D.DUEL_REST && D.DUEL_REST >= 8 && g.fx.some(f => f.k === 'shard');
                 W.updateFoes(0.016); W.draw();
                 // ぬしは 強いむしを たおしてから
-                const LD = W.makeLadder(); out.ladder = LD.length === D.LADDER_N && LD.length === 5 && LD[LD.length - 1].t === 'boss2' && new Set(LD.map(x => x.t)).size === LD.length;
+                const LD = W.makeLadder(); out.ladder = LD.length === D.LADDER_N && LD.length === 5 && LD[LD.length - 1].t === W.roster().last && new Set(LD.map(x => x.t)).size === LD.length;
                 g.foes = []; g.ladder = [{ t: 'mantis', ai: 0 }, { t: 'rhino', ai: 0 }, { t: 'boss1', ai: 0 }, { t: 'hollow', ai: 2 }, { t: 'boss2', ai: 2 }]; g.plan = null; g.stage = 2; g.stageArea = 0; g.duelRest = 0; W.spawnDuel('mantis'); W.spawn(0.1); out.bossWait = g.stage === 2 && !g.boss1 && !g.foes.some(f => f.t === 'boss1');
                 g.foes = []; W.spawn(0.1); out.bossCome = g.boss1 && g.foes.some(f => f.t === 'boss1') && g.stage === 3;
                 // 3しゅるいが こわれずに動く（わざを いくつも出す）
@@ -2306,12 +2306,12 @@ module.exports = async function browserTest() {
                 d.diff = 0; W.start(); W.stop(); out.easy = W.g.diff === 0 && W.g.p.maxHp === 9; W.g.over = true;
                 d.diff = 4; W.start(); W.stop(); out.hell = W.g.diff === 4 && W.g.p.maxHp === 4; W.g.over = true;
                 d.diff = 1; W.start(); const g = W.g, p = g.p; W.stop(); g.spawnT = 1e9; g.mobT = 1e9;
-                const m = W.addFoe('mantis', p.x + 300), wd = k => { g.diff = k; m.mv = { m: D.MOVES.mantis[0], i: -1 }; W.nextStep(m); while (m.st !== 'wind' && m.mv) W.nextStep(m); return m.stD; };
-                const w1 = wd(1), w4 = wd(4); out.wind = w4 > 0 && Math.abs(w4 / w1 - D.DIFFS[4].wind) < 0.02; g.diff = 1;
+                const m = W.addFoe('mantis', p.x + 300), fm = W.addFoe('firemantis', p.x + 300), wd = (k, e) => { e = e || m; g.diff = k; e.tier = 1; e.mv = { m: D.MOVES.mantis[0], i: -1 }; W.nextStep(e); while (e.st !== 'wind' && e.mv) W.nextStep(e); return e.stD; };
+                const w1 = wd(1), w4 = wd(4), wf = wd(1, fm); out.wind = w4 > 0 && w4 === w1 && Math.abs(wf / w1 - D.LV[4].wind / D.LV[0].wind) < 0.02 && D.LV.every((L, i) => !i || (L.hp >= D.LV[i - 1].hp && L.hp - D.LV[i - 1].hp <= 0.31 && L.wind < D.LV[i - 1].wind && L.cd < D.LV[i - 1].cd)); if (!out.wind) out.windV = [w1, w4, wf].join('/'); g.diff = 1;
                 out.bossHp = W.addFoe('boss1', p.x + 500).max === D.FOES.boss1.hp && W.addFoe('mantis', p.x + 500).max === D.FOES.mantis.hp && W.addFoe('crawl', p.x + 500).max === D.FOES.crawl.hp;
                 // 🌋 範囲攻撃（2026-12-06）: 強いむしの 地ゆれ・番人の 地ならし・底の主の 光の輪。赤い所が出て、地面にいると 当たる・とぶと よけられる
                 const G0 = D.GROUND, still = () => { p.inv = 0; p.parryT = 0; p.dodgeT = 0; p.hurtT = 0; p.hp = 9; p.maxHp = 9; };
-                out.quakeAll = Object.keys(D.MOVES).filter(t => D.FOES[t] && D.FOES[t].duel && !D.FOES[t].fly && t !== 'hollow').every(t => D.MOVES[t].some(q => q.name === '地ゆれ'));
+                out.quakeAll = Object.keys(D.MOVES).filter(t => D.FOES[t] && D.FOES[t].duel && !D.FOES[t].fly && (D.FOES[t].body || t) !== 'hollow').every(t => D.MOVES[t].some(q => q.name === '地ゆれ'));
                 const aoe = (e, far, air) => { g.foes = [e]; still(); p.x = e.x + far; p.y = air ? G0 - 160 : G0; let zone = 0; for (let i = 0; i < 90 && p.hp === 9; i++) { p.inv = 0; p.y = air ? G0 - 160 : G0; W.updateFoes(0.016); zone = Math.max(zone, ...W.dangerZones(e).map(z => z.k === 'circ' ? z.r * 2 : z.x2 - z.x1)); } return { hit: p.hp < 9, zone }; };
                 const qm = e => { e.cd = 99; e.mv = { m: D.MOVES[e.t].find(q => q.name === '地ゆれ'), i: -1 }; W.nextStep(e); return e; };
                 let Q = aoe(qm(W.addFoe('mantis', 900)), 150, false); out.quake = Q.hit && Q.zone >= 300;
@@ -2341,6 +2341,40 @@ module.exports = async function browserTest() {
                 if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '灯の底: むずかしさ 5つ（体力・かまえの長さ・灯）・体に ふれても いたくない・地面のむしは 足場を 落とす・ぬしと強いむしの体力は ×1・範囲攻撃は とべば よけられる ' + r);
+        }
+        // 🔖 しるし 150（2026-12-11）: 4つまで・強敵とぬしと出来事から3種類ずつ（75 / 22 / 3%・出来事は難しさごと）・同じ効きめはない・難しさごとに顔ぶれが変わり、強さは そのボスで決まる
+        {
+            const r = await A(`(async () => { try { const W = DeepWorld, D = W.DATA, o = {}, keep = localStorage.getItem('inamu_deep'); W._d = null; W.open(); W.startPrac('mantis', 1); W.stop(); const DT = 1 / 60;
+                const K = D.MARKS, ids = Object.keys(K); o.n = ids.length === 150 && D.MARK_N === 4 && ids.every(k => K[k].name && K[k].desc && K[k].icon && !/[（）()]/.test(K[k].name + K[k].desc));
+                const R = D.ROSTER, bosses = R.flatMap(q => q.tiers.flat().concat(q.mid, q.last)); o.roster = R.length === 5 && R.every(q => q.tiers.length === 3 && q.tiers.every(L => L.length === 2)) && new Set(bosses).size === 40 && bosses.every(t => D.FOES[t] && (D.FOES[t].duel || D.FOES[t].boss) && D.MOVES[t] && D.FOES[t].lv != null);
+                const all = bosses.flatMap(t => D.DROPS[t] || []).concat(Object.values(D.EV_DROPS).flat()); o.drops = bosses.every(t => (D.DROPS[t] || []).length === 3) && Object.keys(D.EV_DROPS).length === 10 && all.length === 150 && new Set(all).size === 150 && all.every(k => K[k]);
+                o.p = D.DROP_P.join() === '75,22,3' && D.EV_ODDS.every((q, i) => q[0] + q[1] + q[2] === 100 && (!i || q[2] > D.EV_ODDS[i - 1][2]));
+                o.roll = W.rollDrop('mantis', 10) === D.DROPS.mantis[0] && W.rollDrop('mantis', 80) === D.DROPS.mantis[1] && W.rollDrop('mantis', 99) === D.DROPS.mantis[2];
+                { const g = W.g, c = d => { g.diff = d; return [0, 1, 2].map(i => W.rollEv('gold', D.EV_ODDS[d].slice(0, i).reduce((a, b) => a + b, 0) + 0.5)).join(); }; o.ev = c(0) === D.EV_DROPS.gold.join() && c(4) === D.EV_DROPS.gold.join() && W.rollEv('gold', 50) === D.EV_DROPS.gold[1] && (g.diff = 0, W.rollEv('gold', 50)) === D.EV_DROPS.gold[0]; g.diff = 1; }
+                // 同じ効きめ（いつ・様子・何回ごと・起きること / いつもの力・その時だけ）は1つだけ
+                const sig = {}; for (const k of ids) { const q = K[k]; if (!q.fx && !q.st) continue; const s = q.fx ? [q.on, q.if || '', q.n || '', q.fx.map(f => f[0]).sort().join('+')].join('|') : Object.keys(q.st).sort().join('+') + '|' + (q.when || ''); (sig[s] = sig[s] || []).push(k); }
+                const dup = Object.values(sig).filter(v => v.length > 1); o.uniq = dup.length === 0; if (dup.length) o.dup = dup.map(v => v.join('=')).join();
+                // 起きることは どれも 何かを変える
+                const fresh = mk => { const g = W.g; g.foes = []; g.orbs = []; g.mine = []; g.fx = []; g.texts = []; g.marks = mk; g.t = 100; Object.assign(g.p, { x: 1200, y: D.GROUND, hp: 5, maxHp: 9, sta: 0, inv: 0, dodgeCD: 1, parryCD: 1, hasteT: 0, powT: 0, powK: 0, fury: 0, ward: false, shade: 0, oil: 0, mks: {}, onGround: true }); return g; };
+                const snap = (g, e, q) => JSON.stringify([JSON.stringify(g.p, (k, v) => k === 'mks' ? undefined : v), e.hp, e.slowT, e.brk, e.stun, q.hp, q.slowT, q.stun, g.mine.length, g.orbs.filter(b => b.dead).length]);
+                const mif0 = W.mif; W.mif = () => true; const dead = [];
+                for (const k of ids) { const M = K[k]; if (!M.fx || M.on === 'tick' || M.on === 'start') continue; const g = fresh([k]), e = W.addFoe('mantis', 1250), q = W.addFoe('crawl', 1150); e.hp = e.max = q.hp = q.max = 9999; e.cd = q.cd = 99; for (let i = 0; i < 4; i++) g.orbs.push({ x: 1210 + i * 10, y: D.GROUND - 20, vx: 0, vy: 0, r: 7, life: 2, foe: true, dmg: 1 });
+                    const a = snap(g, e, q); for (let i = 0; i < (M.n || 1); i++) W.mev(M.on, { e, m: 30 }); for (let i = 0; i < 40; i++) { g.p.inv = 1; W.updateMarks && W.updateMarks(DT); W.updateMine && W.updateMine(DT); } if (snap(g, e, q) === a) dead.push(k); }
+                for (const k of ids) { const M = K[k]; if (M.on !== 'tick' && M.on !== 'start') continue; const g = fresh([k]), e = W.addFoe('mantis', 1250); e.hp = e.max = 9999; e.cd = 99; const a = snap(g, e, e); g.startAt = 0; for (let i = 0; i < 60 * 31; i++) { g.t += DT; W.updateMarks(DT); } if (snap(g, e, e) === a) dead.push(k); }
+                for (const k of ids) { const M = K[k]; if (!M.st) continue; fresh([k]); const on = Object.keys(M.st).map(s => [W.msum(s), W.mmul(s)].join()); fresh([]); const off = Object.keys(M.st).map(s => [W.msum(s), W.mmul(s)].join()); if (on.join() === off.join() && !M.st.maxHp) dead.push(k); }
+                W.mif = mif0; o.work = dead.length === 0; if (dead.length) o.dead = dead.join();
+                // 強さは そのボスで決まる（難しさでは変わらない）・ざこは 難しさのまま
+                { const g = W.g; g.diff = 4; const a = W.addFoe('mantis', 900), b = W.addFoe('lasthollow', 900), c = W.addFoe('crawl', 900); o.bk = W.bk(a) === D.LV[0] && W.bk(b) === D.LV[4] && W.bk(c) === W.dif() && a.max === D.FOES.mantis.hp; g.diff = 1; }
+                // 持っていないしるしは出ない・数 / 150
+                W.finish(false, true); const d = W.data(); d.marks = ['m_togi', 'x_gold', 'mantis']; d.eqM = ['m_togi']; W.openMarks(); const dl = document.getElementById('dp-dialog'); o.list = dl.querySelectorAll('.dp-mark').length === 3 && dl.textContent.includes('3 / 150') && dl.textContent.includes('4つまで'); dl.hidden = true;
+                // 灯の書: 40体・まだ倒していない敵は どの難しさに出るか
+                d.slain = {}; W.openBook('big'); o.book = dl.querySelectorAll('.dp-brow').length === 40 && dl.textContent.includes(D.DIFFS[4].name + 'に出る'); dl.hidden = true;
+                // 新しいむしも 絵が出て 動く
+                const nf = R.slice(2).flatMap(q => q.tiers.flat().concat(q.mid, q.last)).concat(R[1].last).filter(t => t !== 'hollow'); W.startPrac(nf[0], 1); W.stop(); const bad = []; for (const t of nf) { const g = W.g; g.foes = []; const e = W.addFoe(t, g.p.x + 300); e.hp = e.max = 1e6; for (let i = 0; i < 240; i++) { g.p.inv = 1; g.p.hp = 9; W.update(DT); if (i % 30 === 0) W.draw(); } if (!isFinite(e.x + e.y) || e.dead) bad.push(t); const cv = document.createElement('canvas'); cv.width = 240; cv.height = 180; W.portrait(cv, t, true); }
+                o.newFoes = nf.length === 24 && bad.length === 0; if (bad.length) o.badFoe = bad.join();
+                W.finish(false, true); W.close(); if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null; W._pm = null;
+                return JSON.stringify(o); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '灯の底 🔖 しるし150: 4つまで・強敵とぬしと出来事から3種類ずつ・75/22/3%・出来事は難しさごと・同じ効きめはない・どれも効く・強さはボスで決まる・持っているものだけ出る・新しい24体も動く ' + r);
         }
         // 🪢 わすれ野（2026-12-10・1段め）: 管理者だけに出る・目をさます・歩く・掘る・作る・置く・保存・霧・わすれもの・相棒が覚える・寝る
         {

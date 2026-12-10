@@ -46,9 +46,34 @@
         hop: { b: '#465535', h: '#86a064', d: '#1f2818', l: '#1a2114', m: '#c8d0a0', e: '#d8ee9a', g: '#9bb57a' },
         lance: { b: '#5a4032', h: '#a27a5e', d: '#281b15', l: '#201612', m: '#e8d2b8', e: '#ffc99a', g: '#c99470' },
         wing: { b: '#463a57', h: '#8d7ba8', d: '#1e1828', l: '#191421', m: '#d8cce8', e: '#d6b8ff', g: '#a991c4' },
-        shell: { b: '#5e5132', h: '#b09860', d: '#2a2416', l: '#231d12', m: '#e0c98a', e: '#ffe09a', g: '#c8ad6a' }
+        shell: { b: '#5e5132', h: '#b09860', d: '#2a2416', l: '#231d12', m: '#e0c98a', e: '#ffe09a', g: '#c8ad6a' },
+        // 2026-12-11 しるしを150にしたときの 新しいむし（形は もとのむしと同じ・色だけ ちがう）
+        kirimantis: { b: '#555b58', h: '#919b96', d: '#262827', l: '#1b1d1c', m: '#d1d4ca', e: '#d9d6bd', g: '#bcc5c0' },
+        lavarhino: { b: '#5b3a2c', h: '#9b634b', d: '#281a13', l: '#1d130e', m: '#d6baa7', e: '#deb895', g: '#c59079' },
+        glassspider: { b: '#546369', h: '#8ea8b2', d: '#252c2e', l: '#1b2022', m: '#d0dad8', e: '#d7ddcc', g: '#b9d1db' },
+        thunderbee: { b: '#666039', h: '#aea461', d: '#2d2a19', l: '#211f12', m: '#dfd8b2', e: '#e8dba2', g: '#d7cd8f' },
+        ashmoth: { b: '#53504d', h: '#8d8883', d: '#252322', l: '#1b1a19', m: '#cfcbc2', e: '#d7ccb3', g: '#b8b3ae' },
+        frostmantis: { b: '#58676d', h: '#96afb9', d: '#272d30', l: '#1c2123', m: '#d3dedb', e: '#dbe1d0', g: '#c0d8e1' },
+        ironcenti: { b: '#46484b', h: '#777a80', d: '#1f2021', l: '#161718', m: '#c5c5c0', e: '#cbc4b2', g: '#a3a6ab' },
+        nightspider: { b: '#2f2f44', h: '#505073', d: '#15151e', l: '#0f0f16', m: '#b3b1ba', e: '#b7afab', g: '#7f7f9f' },
+        crystalscorp: { b: '#5d546c', h: '#9e8eb7', d: '#29252f', l: '#1e1b22', m: '#d7ceda', e: '#e0cfcf', g: '#c7b9df' },
+        ghostbee: { b: '#656271', h: '#aca7c0', d: '#2c2b32', l: '#201f24', m: '#dedade', e: '#e7dcd4', g: '#d5d0e8' },
+        shadowhollow: { b: '#373745', h: '#5d5d75', d: '#18181e', l: '#111116', m: '#b9b7bb', e: '#bdb5ac', g: '#8a8aa1' },
+        firemantis: { b: '#663f2d', h: '#ad6c4d', d: '#2d1c14', l: '#20140e', m: '#debea8', e: '#e8bd97', g: '#d5987b' },
+        goldrhino: { b: '#695d39', h: '#b39f61', d: '#2e2919', l: '#221e12', m: '#e1d6b2', e: '#ebd8a2', g: '#dcc88f' },
+        stormmoth: { b: '#495760', h: '#7c95a4', d: '#20262a', l: '#171c1f', m: '#c8d1d1', e: '#ced3c5', g: '#a8bfcd' },
+        bonecenti: { b: '#6e6b62', h: '#bcb6a7', d: '#312f2b', l: '#23221f', m: '#e5e1d3', e: '#f0e5c6', g: '#e4dfd0' },
+        blackscorp: { b: '#242124', h: '#3e383d', d: '#100e10', l: '#0c0a0b', m: '#aaa5a1', e: '#ada18e', g: '#6d676c' },
+        lasthollow: { b: '#66573f', h: '#ad946b', d: '#2d261c', l: '#211c14', m: '#dfd1b6', e: '#e8d2a7', g: '#d6be98' },
+        moonmaw: { b: '#626253', h: '#a7a78e', d: '#2b2b25', l: '#1f1f1b', m: '#dcdac7', e: '#e5dcb9', g: '#d0d0b8' },
+        rustjaw: { b: '#4e392a', h: '#846048', d: '#221913', l: '#19120e', m: '#cbb9a6', e: '#d2b794', g: '#af8e77' },
+        ashking: { b: '#4c4845', h: '#817b75', d: '#21201e', l: '#181716', m: '#cac5bb', e: '#d0c5ac', g: '#aca6a2' },
+        frostmother: { b: '#596874', h: '#97b0c5', d: '#272e33', l: '#1c2125', m: '#d4dee1', e: '#dce1d6', g: '#c1d9ec' },
+        nightweaver: { b: '#38384f', h: '#5e5e86', d: '#181823', l: '#121219', m: '#b9b8c3', e: '#beb6b5', g: '#8c8cb1' },
+        burninggate: { b: '#643426', h: '#aa5840', d: '#2c1710', l: '#20110c', m: '#ddb5a2', e: '#e6b390', g: '#d3866f' },
+        deepest: { b: '#21212b', h: '#383849', d: '#0f0f13', l: '#0b0b0e', m: '#a7a6a6', e: '#aaa295', g: '#686878' }
     };
-    const pal = (t, fl) => { const q = PAL[t] || PAL.mantis; return fl ? { b: '#dfe6f6', h: '#ffffff', d: '#b6c0d6', l: '#8f99ae', m: '#ffffff', e: '#ffffff', g: q.g } : q; };
+    const pal = (t, fl, b) => { const q = PAL[t] || PAL[b] || PAL.mantis; return fl ? { b: '#dfe6f6', h: '#ffffff', d: '#b6c0d6', l: '#8f99ae', m: '#ffffff', e: '#ffffff', g: q.g } : q; };
 
     // ---------------- 🦗 かまきり（騎士・やいば） ----------------
     const mantis = (c, e, P, fl, dead) => {
@@ -240,7 +265,7 @@
     // ---------------- 🦋 灯喰い蛾: 羽に大きな目のもよう・ふわふわのえり・灯の粉 ----------------
     //   w: 羽の開き（−1 下ろす … 0 … 1 高く上げる）・sp: 大きく広げる 0〜1・lean・gl: 光
     const moth = (c, e, P, fl, dead) => {
-        const r = e.r, C = pal('moth', fl), t = e.anim || 0, w = (P.w || 0) + (dead ? 0 : Math.sin(t * (e.st === 'act' ? 22 : 8)) * 0.22), sp = P.sp || 0, gl = P.gl || 0;
+        const r = e.r, C = pal(e.t, fl, 'moth'), t = e.anim || 0, w = (P.w || 0) + (dead ? 0 : Math.sin(t * (e.st === 'act' ? 22 : 8)) * 0.22), sp = P.sp || 0, gl = P.gl || 0;
         c.save(); c.translate(0, -r); c.rotate((P.lean || 0) + (dead ? 0 : Math.sin(t * 1.7) * 0.05));
         if (gl > 0.05 && !e.warn) glow(c, 0, 0, r * (2.2 + gl * 1.6), C.g, 0.14 + gl * 0.22);
         const wing = (back) => {
@@ -271,7 +296,7 @@
     // ---------------- ⛓ 鎖むかで: 通ったあとを体がついてくる（e.hist = deep.js が おぼえる頭の通り道） ----------------
     //   h: 頭の上げ方（− で上げる）・op: あごの開き・und: 地面の下 0〜1
     const centi = (c, e, P, fl, dead) => {
-        const r = e.r, C = pal('centi', fl), t = e.anim || 0, f = e.face || 1, N = 13, SP = r * 0.66, und = clamp(P.und || 0, 0, 1), H = e.hist && e.hist.length > 1 ? e.hist : null;
+        const r = e.r, C = pal(e.t, fl, 'centi'), t = e.anim || 0, f = e.face || 1, N = 13, SP = r * 0.66, und = clamp(P.und || 0, 0, 1), H = e.hist && e.hist.length > 1 ? e.hist : null;
         // 頭から i 番目の ふしの場所（通り道を たどる）
         const seg = []; let hx0 = e.x, hy0 = e.y - r * 0.62, k = 0, need = SP, px = hx0, py = hy0;
         if (H) { for (let i = 0; i < H.length && seg.length < N; i++) { let q = H[i], d = Math.hypot(q.x - px, q.y - py); while (d >= need && seg.length < N) { const u = need / d; px += (q.x - px) * u; py += (q.y - py) * u; seg.push([px, py]); d -= need; need = SP; } need -= d; px = q.x; py = q.y; } }
@@ -305,7 +330,7 @@
     // ---------------- 🏮 灯をなくした者: 前に底へ下りた灯もり。やぶれたマント・割れた灯・長い剣 ----------------
     //   a: 剣の腕の向き・s: 剣の向き（腕から）・lean・cr・st 足の開き・gd 受けるかまえ 0〜1
     const hollow = (c, e, P, fl, dead) => {
-        const r = e.r, C = pal('hollow', fl), t = e.anim || 0, wp = e.wp || 0, cr = P.cr || 0, S = r / 20, air = e.ya > 2, mv = dead || air ? 0 : Math.min(1, Math.abs(e.vx || 0) / 120), st = P.st || 0;
+        const r = e.r, C = pal(e.t, fl, 'hollow'), t = e.anim || 0, wp = e.wp || 0, cr = P.cr || 0, S = r / 20, air = e.ya > 2, mv = dead || air ? 0 : Math.min(1, Math.abs(e.vx || 0) / 120), st = P.st || 0;
         c.save(); c.scale(S, S); const hip = -27 + cr, br = dead ? 0 : Math.sin(t * 2.2) * 0.8;
         if (!dead) for (let i = 0; i < 5; i++) { const k = (t * 0.5 + i * 0.2) % 1; c.fillStyle = rgba('#14121c', 0.4 * (1 - k)); c.beginPath(); c.arc(-8 + Math.sin(i * 9 + t) * 12, -6 - k * 52, 5 * (1 - k) + 1, 0, TAU); c.fill(); } // 体からもれる影
         // 足
@@ -338,7 +363,7 @@
     // ---------------- 👑 大あごの番人: 門のような大あご・苔むした岩の甲羅・門の鍵 ----------------
     //   op: あごの開き・lean・cr・hd: 頭の向き（− で上）
     const boss1 = (c, e, P, fl, dead) => {
-        const r = e.r, C = pal('boss1', fl), t = e.anim || 0, wp = e.wp || 0, cr = P.cr || 0, air = e.ya > 2, op = P.op == null ? 0.25 : P.op;
+        const r = e.r, C = pal(e.t, fl, 'boss1'), t = e.anim || 0, wp = e.wp || 0, cr = P.cr || 0, air = e.ya > 2, op = P.op == null ? 0.25 : P.op;
         const legs = s => { for (let i = 0; i < 3; i++) { const h0 = -r * 0.75 + i * r * 0.58, ph = wp * 0.6 + i * 2 + s * Math.PI, k = dead || air ? 0 : Math.sin(ph) * 11, lift = dead || air ? 0 : Math.max(0, Math.cos(ph)) * 8, fx = h0 + (i - 1) * r * 0.45 + k; leg(c, [h0, -r * 0.6 + cr], [(h0 + fx) / 2 + (i - 0.8) * 12, -r * 1.05 - lift + cr * 0.6], [fx, air ? -4 : -lift * 0.6], s ? 8 : 10, s ? C.l : C.d, s ? null : rgba(C.h, 0.4)); } };
         legs(1);
         c.save(); c.translate(-r * 0.2, -r * 0.85 + cr); c.rotate(P.lean || 0);
@@ -365,7 +390,7 @@
     // ---------------- 👑 晶を背負うもの: 結晶と坑夫の小屋を背負った大きなやどかり ----------------
     //   cl: 大ばさみの上げ方（1 高く … 0 … −1 前へ打つ）・lean・cr・sh: からへ こもる 0〜1・gl: 結晶の光
     const boss3 = (c, e, P, fl, dead) => {
-        const r = e.r, C = pal('boss3', fl), t = e.anim || 0, wp = e.wp || 0, cr = P.cr || 0, sh = clamp(P.sh || 0, 0, 1), gl = (P.gl || 0) + (dead ? 0 : Math.sin(t * 2) * 0.06), cl = P.cl || 0, inX = -sh * r * 0.75;
+        const r = e.r, C = pal(e.t, fl, 'boss3'), t = e.anim || 0, wp = e.wp || 0, cr = P.cr || 0, sh = clamp(P.sh || 0, 0, 1), gl = (P.gl || 0) + (dead ? 0 : Math.sin(t * 2) * 0.06), cl = P.cl || 0, inX = -sh * r * 0.75;
         const legs = s => { for (let i = 0; i < 3; i++) { const h0 = -r * 0.35 + i * r * 0.42 + inX * 0.6, ph = wp * 0.6 + i * 2.1 + s * Math.PI, k = dead ? 0 : Math.sin(ph) * 11, lift = dead ? 0 : Math.max(0, Math.cos(ph)) * 8, fx = h0 + (i - 0.6) * r * 0.5 * (1 - sh * 0.7) + k; leg(c, [h0, -r * 0.45 + cr], [(h0 + fx) / 2 + (i - 0.6) * 10, -r * (0.95 - sh * 0.35) - lift + cr], [fx, -lift * 0.5], s ? 8 : 10, s ? C.l : C.b, s ? null : rgba(C.h, 0.6)); } };
         legs(1);
         c.save(); c.translate(0, -r * 0.5 + cr); c.rotate(P.lean || 0);
@@ -396,7 +421,7 @@
     // ---------------- 👑 底の主: 最初の灯もり。国じゅうの灯を ぼろぼろの衣に抱えこんでいる ----------------
     //   a, b: 前・うしろの腕・sp: 衣の広がり・hd: 面のかたむき・gl: 胸の火
     const boss2 = (c, e, P, fl, dead) => {
-        const r = e.r, C = pal('boss2', fl), t = e.anim || 0, sp = P.sp || 0, low = !dead && e.hp < e.max * 0.5, gl = (P.gl || 0) + (low ? 0.45 : 0), f = e.face || 1, drift = clamp((e.vx || 0) * f * 0.05, -14, 14), bob = dead ? 0 : Math.sin(t * 1.8) * 2;
+        const r = e.r, C = pal(e.t, fl, 'boss2'), t = e.anim || 0, sp = P.sp || 0, low = !dead && e.hp < e.max * 0.5, gl = (P.gl || 0) + (low ? 0.45 : 0), f = e.face || 1, drift = clamp((e.vx || 0) * f * 0.05, -14, 14), bob = dead ? 0 : Math.sin(t * 1.8) * 2;
         c.save(); c.translate(0, bob);
         if (!dead && !e.warn) { glow(c, 0, 0, r * 3.1, '#05060c', 0.55); if (gl > 0.1) glow(c, r * 0.1, -r * 0.1, r * (1.8 + gl), C.g, 0.12 + gl * 0.2); }
         const robe = (col, w, h, n, off, al) => { c.fillStyle = col; c.globalAlpha *= al; c.beginPath(); c.moveTo(-r * 0.45, -r * 1.05); c.bezierCurveTo(-r * (0.95 + sp * 0.5) * w, -r * 0.6, -r * (1.0 + sp * 0.8) * w - drift, r * 0.5, -r * (1.15 + sp) * w - drift * 1.6, r * h); for (let i = 0; i < n; i++) { const k = (i + 1) / n, x = lerp(-r * (1.15 + sp) * w - drift * 1.6, r * (1.0 + sp) * w - drift * 1.6, k), up = (i % 2 ? 1 : 0.62); c.lineTo(x - r * 0.1, r * h * up + Math.sin(t * 3 + i * 1.4 + off) * 6 + (k > 0.3 && k < 0.7 ? 10 : 0)); } c.bezierCurveTo(r * (1.0 + sp * 0.8) * w, r * 0.5, r * (0.9 + sp * 0.5) * w, -r * 0.6, r * 0.5, -r * 1.05); c.closePath(); c.fill(); c.globalAlpha /= al; };
