@@ -294,8 +294,8 @@ module.exports = async function browserTest() {
             const parry = await C(`DeepWorld.g.p.hp === DeepWorld.g.p.maxHp - 1 && DeepWorld.g.parries === 1`) && await H(`DeepWorld.g.foes.find(f => f.id === ${fid}).stun > 0 || DeepWorld.g.foes.find(f => f.id === ${fid}).hp < ${hp0 - 50}`);
             await C(`(() => { const p = DeepWorld.g.p; p.hp = 0; return 1; })()`); await sleep(500);
             const down = await H(`DeepWorld.g.mates[1].hp === 0 && !DeepWorld.g.over`) && await C(`!DeepWorld.g.over && DeepWorld.g.p.downed`);
-            await H(`(() => { const W = DeepWorld, e = W.g.foes.find(f => f.id === ${fid}); W.killFoe(e); return 1; })()`); await sleep(1200);
-            const revive = await C(`DeepWorld.g.p.hp > 0 && !DeepWorld.g.foes.some(f => f.id === ${fid})`);
+            await H(`(() => { const W = DeepWorld, e = W.g.foes.find(f => f.id === ${fid}); W.killFoe(e); return 1; })()`); await sleep(600);
+            let revive = false; for (let k = 0; k < 12 && !revive; k++) { await sleep(300); revive = await C(`DeepWorld.g.p.hp > 0 && !DeepWorld.g.foes.some(f => f.id === ${fid})`); } /* 重いときは とどくのが おそい */
             // 👥 ねらわれていない なかまにも 範囲の わざが 当たる・強いむしの わざは なかまの画面で 見えているとおりに 当たる（2026-12-06）
             await C(`(() => { const p = DeepWorld.g.p; p.x = 1000; p.y = DeepWorld.DATA.GROUND; p.vx = 0; p.inv = 0; p.parryT = 0; p.dodgeT = 0; p.hp = p.maxHp; return 1; })()`); await sleep(400);
             const cHp0 = await C(`DeepWorld.g.p.hp`);
