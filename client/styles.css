@@ -3671,7 +3671,24 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
 .st-opt { display: flex; align-items: center; gap: 12px; text-align: left; padding: 13px 14px; font-size: 1.05rem; background: var(--ui-btn); border: 1px solid var(--ui-line-2); border-radius: 10px; color: var(--ui-text); font-family: inherit; cursor: pointer; }
 .st-opt:hover:not(:disabled) { background: var(--ui-btn-hover); }
 .st-opt i { font-style: normal; color: var(--ui-sub); }
+.st-opt.on { border-color: #e1b12c; background: rgba(225, 177, 44, 0.16); }
 .st-opt.ok, .st-opt.ng { opacity: 1; }
+.st-bbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-mine { color: var(--ui-sub); }
+.st-pitems { display: flex; flex-direction: column; gap: 12px; max-height: 52vh; overflow-y: auto; padding-right: 4px; }
+.st-pcard { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--ui-line-2); border-radius: 12px; background: rgba(255, 255, 255, 0.02); }
+.st-pcard-top { display: flex; align-items: center; justify-content: space-between; min-height: 4px; }
+.st-pcard-top .st-x[hidden], .st-pin .st-x[hidden] { display: none; }
+.st-prow { display: flex; flex-direction: column; gap: 6px; }
+.st-prow > small { color: var(--ui-sub); }
+.st-plist { display: flex; flex-direction: column; gap: 6px; }
+.st-pin { display: flex; gap: 6px; align-items: center; }
+.bg-panel .st-add .st-pin input[type="text"] { flex: 1; width: auto; }
+.st-pbox #st-p-title[hidden], .st-pgroup[hidden], .st-file[hidden] { display: none; }
+.st-gq { margin: 8px 0 12px; padding-left: 1.6em; display: flex; flex-direction: column; gap: 8px; }
+.st-gq small { display: block; color: #8fd3a8; }
+.st-mlist { display: flex; flex-direction: column; max-height: 40vh; overflow-y: auto; }
+.st-mlist label { display: flex; gap: 10px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--ui-line); cursor: pointer; }
 .st-opt.ok { border-color: #5fb98a; background: rgba(95, 185, 138, 0.18); }
 .st-opt.ng { border-color: #c9737a; background: rgba(201, 115, 122, 0.18); }
 #st-res { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 14px; padding: 12px 14px; border-radius: 10px; }

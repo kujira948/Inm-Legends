@@ -3663,7 +3663,7 @@ function handleServerMessage(data) {
         case 'fb_new': case 'fb_res': case 'star_gift': // 📮 意見箱（dm.js）
             if (window.Feedback) Feedback.onServer(data);
             break;
-        case 'study_list': case 'study_thread': case 'study_error': case 'study_gone': // 💬 勉強「みんなの問題」（study.js）
+        case 'study_list': case 'study_thread': case 'study_error': case 'study_gone': case 'study_quiz': case 'study_deleted': // 💬 勉強「みんなの問題」（study.js）
             if (window.Study) Study.onServer(data);
             break;
         case 'town_list': case 'town_data': // 🏘 いなむ～ ほかの人の 町（colony.js）

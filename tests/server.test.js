@@ -521,6 +521,32 @@ module.exports = async function serverTest() {
                     '💬 勉強のみんなの問題: 答えは見るまで送らない・回答はかくす・自分の物だけ消せる・続けて投稿できない');
                 A1.close(); B1.close(); C1.close();
             }
+            // 💬 みんなの問題（2026-12-10）: 1回にいくつも・1問ずつ／まとめ・1人100問まで・編集・あとからまとめる・続けて解く・全部選ぶ問題
+            {
+                const tD = 'acc_sd_' + Date.now(), tE = 'acc_se_' + Date.now(), D1 = await client('Matome', tD), E1 = await client('Toku2', tE), st = async (w, o) => { w.send(JSON.stringify(Object.assign({ type: 'study' }, o))); await sleep(150); }; await sleep(200);
+                const it = (q, a, o) => ({ q, a, o: o || '', note: '' }), many = Array.from({ length: 101 }, (_, k) => it('多い' + k, 'a'));
+                await st(D1, { act: 'post', sj: 'art', items: many, title: 'たくさん', group: true }); const over = last(D1, 'study_error') || {};
+                await st(D1, { act: 'post', sj: 'art', items: [it('赤と青をまぜると？', '紫'), it('ちがう', '')], group: false }); const bad2 = last(D1, 'study_error') || {};
+                await st(D1, { act: 'post', sj: 'art', items: [it('赤と青をまぜると？', '紫'), it('白と黒をまぜると？', '灰色/グレー')], group: false }); const m1 = last(D1, 'study_thread') || {};
+                await st(D1, { act: 'list' }); const mine = (last(D1, 'study_list').list || []).filter(x => x.mine);
+                await st(D1, { act: 'edit', id: m1.th.id, sj: 'art', items: [it('三原色を2つ選ぶと？', 'シアン|マゼンタ', 'シアン|マゼンタ|緑|黒')] }); const ed = last(D1, 'study_thread') || {};
+                await st(E1, { act: 'edit', id: m1.th.id, sj: 'art', items: [it('x', 'y')] }); const edNo = last(E1, 'study_error') || {};
+                await st(D1, { act: 'merge', ids: mine.map(x => x.id), title: 'まぜる色' }); const mg = last(D1, 'study_thread') || {};
+                await st(E1, { act: 'open', id: mg.th.id }); const eo = last(E1, 'study_thread') || {};
+                await st(E1, { act: 'ans', id: mg.th.id, ins: ['紫'] }); const gAns = last(E1, 'study_error') || {};
+                await st(E1, { act: 'quiz', sj: 'art' }); const qz = last(E1, 'study_quiz') || {}; await st(D1, { act: 'quiz', sj: 'art' }); const qzOwn = last(D1, 'study_quiz') || {}; await st(E1, { act: 'quiz', id: mg.th.id }); const qzOne = last(E1, 'study_quiz') || {};
+                await st(E1, { act: 'delby', id: mg.th.id }); const dbNo = last(E1, 'study_error') || {};
+                await st(D1, { act: 'list' }); const after = (last(D1, 'study_list').list || []).filter(x => x.mine);
+                const o = { over: /100問/.test(over.text), bad2: /2問目/.test(bad2.text), split: m1.n === 2 && mine.length === 2 && !m1.th.group && Array.isArray(m1.th.raw),
+                    edit: ed.edited && ed.th.items.length === 1 && ed.th.n === 2 && ed.th.opt.length === 4 && /自分の投稿/.test(edNo.text),
+                    merge: mg.made && mg.th.group && mg.th.title === 'まぜる色' && mg.th.items.length === 2 && after.length === 1 && after[0].k === 2 && after[0].group,
+                    hide: !eo.th.raw && eo.th.items.every(x => !x.ans) && !/灰色|グレー/.test(JSON.stringify(eo)) && /まとめ/.test(gAns.text),
+                    quiz: qz.deck && qz.deck.length === 2 && qz.deck.some(x => x.a === 'シアン|マゼンタ') && qzOwn.deck && !qzOwn.deck.some(x => x.q === '白と黒をまぜると？') && qzOne.deck.length === 2 && qzOne.name === 'まぜる色',
+                    staff: /権限/.test(dbNo.text) };
+                await st(D1, { act: 'del', id: mg.th.id });
+                ok(Object.values(o).every(Boolean), '💬 みんなの問題: いくつも投稿・1人100問・編集・まとめる・続けて解く・全部選ぶ ' + JSON.stringify(o));
+                D1.close(); E1.close();
+            }
             // 📊 アンケート: つないだとき まだの ものを 知らせる・えらべるのは 3つまで・1人1回・🛠 で 数が 見える（権限の ある人だけ）
             {
                 const tokQ = 'acc_q_' + Date.now(), Q = await client('Anke', tokQ); await sleep(250);

@@ -19,7 +19,8 @@
         if (!q || !ans.length || ans.some(g => g.some(x => !norm(x)))) return null;
         if (!o) return { q, ans, ord, opt: null };
         const seen = new Set(), opt = String(o).split('|').map(x => x.trim()).filter(x => x && !seen.has(norm(x)) && seen.add(norm(x)));
-        return ans.length === 1 && opt.length >= 2 && opt.some(x => ans[0].some(y => norm(y) === norm(x))) ? { q, ans, ord: false, opt } : null;
+        const inOpt = g => opt.some(x => g.some(y => norm(y) === norm(x))); // 2026-12-10 正しい選択肢がいくつもある（全部選ぶ）
+        return (ans.length === 1 || !ord) && opt.length >= 2 && ans.length < opt.length && ans.every(inOpt) ? { q, ans, ord: false, opt } : null;
     }
     // 1行に1問。使えない行は bad に行番号
     function parse(text) {

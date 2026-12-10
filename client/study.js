@@ -208,10 +208,10 @@
         // ---------------- 出題 ----------------
         // 順番はいつもばらばら（2026-12-10）。d.n: 問題数・0 全部・-1 ♾ 無限（解ききったら混ぜ直して続ける）
         start(deck, o) {
-            const d = this.data(), P = this.pool(); o = o || {}; const s = o.set || P.set, review = !o.again && d.mode === 'weak', endless = !o.again && !o.deck && d.n === -1;
+            const d = this.data(), P = this.pool(); o = o || {}; const s = o.set || P.set, review = !o.again && !o.set && d.mode === 'weak', endless = !o.again && (o.endless != null ? !!o.endless : !deck && d.n === -1);
             if (!deck) { deck = shuffle((review ? P.weak : P.qs).slice()); if (d.n > 0) deck = deck.slice(0, d.n); }
             if (!deck.length || !s) return;
-            this.run = { set: s, deck: deck.slice(), src: endless ? deck.slice() : null, i: -1, ok: 0, miss: [], done: true, review, t: Date.now(), spent: 0, logs: {} };
+            this.run = { set: s, deck: deck.slice(), src: endless ? (o.set && o.set.qs || deck).slice() : null, i: -1, ok: 0, miss: [], done: true, review, t: Date.now(), spent: 0, logs: {} };
             snd('start'); this.page('quiz'); this.el.title.textContent = `${s.icon} ${s.name}${review ? '・苦手だけ' : ''}${endless ? '・♾' : ''}`; this.next();
         },
         // ⏱ 始めた時間と1問の平均（どのモードでも）
@@ -226,14 +226,16 @@
             if (!R.vs) E.count.textContent = R.src ? `${R.i + 1}問目` : `${R.i + 1} / ${R.deck.length}`; E.fill.style.width = R.src ? '0%' : `${R.i / R.deck.length * 100}%`;
             E.q.textContent = q.q; if (old.length !== q.ans.length) { old.length = 0; E.inp.innerHTML = ''; } else E.inp.querySelectorAll('small').forEach(x => x.remove()); // ⚔ 対戦は同じ入力らんを使う（スマホのキーボードが閉じない）
             E.inp.className = q.opt ? 'st-opts' : 'st-ins'; E.res.hidden = true; E.res.className = ''; E.card.classList.remove('ok', 'ng');
-            E.check.hidden = !!q.opt; E.check.textContent = '答え合わせ'; E.show.hidden = false;
-            if (q.opt) shuffle(q.opt.slice()).forEach((t, i) => { const b = mk('button', 'st-opt'); b.type = 'button'; b.dataset.v = t; b.append(mk('i', '', String(i + 1)), mk('span', '', t)); b.onclick = () => this.answer([t]); E.inp.appendChild(b); });
+            const multi = !!q.opt && q.ans.length > 1; E.check.hidden = !!q.opt && !multi; E.check.textContent = '答え合わせ'; E.show.hidden = false;
+            if (q.opt) shuffle(q.opt.slice()).forEach((t, i) => { const b = mk('button', 'st-opt'); b.type = 'button'; b.dataset.v = t; b.append(mk('i', '', String(i + 1)), mk('span', '', t)); b.onclick = () => { if (multi) { if (!R.done) { b.classList.toggle('on'); snd('click'); } } else this.answer([t]); }; E.inp.appendChild(b); });
+            if (multi) E.inp.appendChild(mk('small', 'st-hint', `正しいものを${q.ans.length}つ選びます`)); // ☑ 全部選ぶ問題（2026-12-10）
             else q.ans.forEach((g, i) => { const x = old[i] || mk('input'); x.value = ''; x.className = ''; x.readOnly = x.disabled = false; x.type = 'text'; x.maxLength = 60; x.spellcheck = false; x.setAttribute('autocapitalize', 'off'); x.placeholder = (q.ord && R.set.labels || [])[i] || (q.ans.length > 1 ? `${i + 1}つ目の答え` : '答えを入力'); x.setAttribute('aria-label', x.placeholder); if (!old[i]) E.inp.appendChild(x); });
             if (!q.opt && !q.ord && q.ans.length > 1) E.inp.appendChild(mk('small', 'st-hint', '順番はどれからでも大丈夫です'));
             const f = E.inp.querySelector('input'); if (f) f.focus(); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         },
         check() {
-            const R = this.run; if (!R || R.done) return; const q = R.deck[R.i]; if (q.opt) return;
+            const R = this.run; if (!R || R.done) return; const q = R.deck[R.i];
+            if (q.opt) { if (q.ans.length < 2) return; const S = [...this.el.inp.querySelectorAll('.st-opt.on')].map(b => b.dataset.v), h = this.el.inp.querySelector('.st-hint'); if (S.length !== q.ans.length) { if (h) h.textContent = `${q.ans.length}つ選んでください・いま${S.length}つ`; snd('error'); return; } this.answer(S); return; }
             const I = [...this.el.inp.querySelectorAll('input')], e = I.find(x => !x.value.trim()); if (e) { e.focus(); snd('error'); return; } // まだ入れていない所へ
             this.answer(I.map(x => x.value));
         },
@@ -253,7 +255,7 @@
         showRes(q, ins, ok, shown) {
             const E = this.el, vs = this.vsActive();
             E.card.classList.add(ok ? 'ok' : 'ng'); E.inp.querySelectorAll('input').forEach((x, i) => { if (vs) x.readOnly = true; else x.disabled = true; const v = norm(x.value); x.classList.add(v && (q.ord ? [q.ans[i]] : q.ans).some(g => g.some(a => norm(a) === v)) ? 'ok' : 'ng'); });
-            E.inp.querySelectorAll('.st-opt').forEach(b => { b.disabled = true; if (q.ans[0].some(a => norm(a) === norm(b.dataset.v))) b.classList.add('ok'); else if (ins && b.dataset.v === ins[0]) b.classList.add('ng'); });
+            E.inp.querySelectorAll('.st-opt').forEach(b => { b.disabled = true; b.classList.remove('on'); if (q.ans.some(g => g.some(a => norm(a) === norm(b.dataset.v)))) b.classList.add('ok'); else if (ins && ins.includes(b.dataset.v)) b.classList.add('ng'); });
             E.res.innerHTML = ''; E.res.hidden = false; E.res.className = ok ? 'ok' : 'ng'; E.res.appendChild(mk('b', '', ok ? '正解！' : shown ? '答え' : '不正解'));
             if (!ok) E.res.appendChild(mk('span', 'st-ans', ansText(q))); const alt = !vs && altText(q); if (alt) E.res.appendChild(mk('small', '', `ほかの書き方: ${alt}`));
         },
@@ -265,7 +267,9 @@
             if (!quit) snd(pct >= 60 ? 'win' : 'go', { gap: 0 });
             const B = mk('div', 'st-endbtns'), add = (t, c, fn) => { const b = mk('button', c, t); b.onclick = fn; B.appendChild(b); return b; };
             if (R.miss.length) add('🔄 間違えた問題をもう一度', 'bg-big', () => this.start(shuffle([...new Set(R.miss)]), { again: true, set: R.set }));
-            add('▶ 新しく始める', R.miss.length ? 'bg-back' : 'bg-big', () => { if (this.data().mode === 'weak' && !this.pool().weak.length) this.data().mode = 'all'; this.start(); }); add('📈 正答率の推移', 'bg-back', () => { const s = R.set; this.gf = { by: 'run', sj: s.sj || '', set: s.multi ? '' : s.id }; this.page('setup'); this.setTab('graph'); }); add('📚 単元を選ぶ', 'bg-back', () => { this.tab = 'solve'; this.toSetup(); }); E.appendChild(B);
+            const bd = R.set.board; // 💬 みんなの問題を続けて解いたとき
+            add('▶ 新しく始める', R.miss.length ? 'bg-back' : 'bg-big', () => { if (bd) { this.toSetup(); this.tell('quiz', bd.id ? { id: bd.id } : { sj: bd.sj }); return; } if (this.data().mode === 'weak' && !this.pool().weak.length) this.data().mode = 'all'; this.start(); });
+            if (bd) add('💬 みんなの問題へ', 'bg-back', () => { this.tab = 'board'; this.toSetup(); }); add('📈 正答率の推移', 'bg-back', () => { const s = R.set; this.gf = { by: 'run', sj: s.sj || '', set: s.multi ? '' : s.id }; this.page('setup'); this.setTab('graph'); }); add('📚 単元を選ぶ', 'bg-back', () => { this.tab = 'solve'; this.toSetup(); }); E.appendChild(B);
         },
 
         // ---------------- 自分の問題 ----------------
@@ -292,6 +296,7 @@
         },
 
         // ---------------- 💬 みんなの問題 ----------------
+        //   2026-12-10: ▶ 続けて解く（ふつうの問題と同じ画面）・いくつも投稿して1つの「まとめ」に・📦 あとからまとめる・✏ 編集・選ぶ問題は正しい選択肢も違う選択肢もいくつでも
         tell(act, o) { try { if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify(Object.assign({ type: 'study', act }, o))); return true; } } catch (e) {} this.bmsg('サーバーにつながっていません。少し待ってください', true); return false; },
         leave() { if (this.th || this.tab === 'board') { this.th = null; try { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'study', act: 'leave' })); } catch (e) {} } },
         bmsg(t, bad) { const m = this.el.root && (this.el.dialog.hidden ? this.el.board : this.el.body).querySelector('.st-msg'); if (m) { m.textContent = t; m.classList.toggle('bad', !!bad); } if (bad && t) snd('error'); },
@@ -300,38 +305,61 @@
             if (d.type === 'study_error') { this.bmsg(d.text, true); if (/消されました/.test(d.text)) { this.th = null; this.tell('list'); } return; }
             if (d.type === 'study_list') { if (!this.th) { this.list = d.list || []; this.renderBoard(); } return; }
             if (d.type === 'study_gone') { if (this.th && this.th.id === d.id) { this.th = null; this.list = null; this.renderBoard(); this.tell('list'); } return; }
-            const old = this.th, want = d.made || this._want === d.th.id || (old && old.id === d.th.id); if (!want) return;
-            this._want = null; this.th = d.th; if (d.made) { this.el.dialog.hidden = true; snd('achieve'); }
+            if (d.type === 'study_deleted') { this.th = null; this.list = null; this.renderBoard(); this.tell('list'); this.bmsg(`${d.n}つの投稿を消しました`); return; }
+            if (d.type === 'study_quiz') { this.boardQuiz(d); return; }
+            const old = this.th, want = d.made || d.edited || this._want === d.th.id || (old && old.id === d.th.id); if (!want) return;
+            this._want = null; this.th = d.th; if (d.made || d.edited) { this.el.dialog.hidden = true; snd('achieve'); }
             const S = this.data(); S.th = S.th || {}; if (d.th.mine) { S.th[d.th.id] = Date.now(); this.save(); }
-            if (old && old.id === d.th.id && old.open === d.th.open) this.renderPosts(); else this.renderBoard(); // 書いている途中の文は消さない
+            if (old && old.id === d.th.id && old.open === d.th.open && !d.edited) this.renderPosts(); else this.renderBoard(); // 書いている途中の文は消さない
+            if (d.made && d.n > 1) this.bmsg(`${d.n}問を1問ずつ投稿しました`);
             if (d.res != null) { snd(d.res ? 'achieve' : 'error', { gap: 0 }); this.bmsg(d.res ? '正解！' : '不正解。もう一度答えるか、答えを見ることができます', false); if (!d.res) this.el.board.querySelectorAll('.st-ins input').forEach(x => { x.value = ''; }); }
+        },
+        // ▶ 続けて解く: サーバーから答えごともらって、ふつうの問題と同じ画面で解く（問題数・♾ は「解く」の設定。まとめ1つのときは全部）
+        boardQuiz(d) {
+            const deck = shuffle((d.deck || []).map(x => make(x.q, x.a, x.o)).filter(Boolean)); if (!deck.length) { this.bmsg('解ける問題がまだありません', true); return; }
+            const n = this.data().n, X = SUBJECTS.find(s => s[0] === d.sj), one = !!d.id;
+            const set = { id: 'board', sj: X ? d.sj : '', icon: '💬', name: d.name || 'みんなの問題', qs: deck, multi: true, board: { id: d.id, sj: d.sj } };
+            this.start(!one && n > 0 ? deck.slice(0, n) : deck, { set, endless: !one && n === -1 });
         },
         renderBoard() {
             const B = this.el.board; B.innerHTML = ''; if (this.th) { this.renderThread(B); return; }
-            const bar = mk('div', 'st-bbar'), f = mk('div', 'bg-choice'); for (const [k, t] of [['all', 'すべて'], ...SUBJECTS.map(s => [s[0], `${s[1]} ${s[2]}`])]) { const b = mk('button', this.bsj === k ? 'on' : '', t); b.onclick = () => { this.bsj = k; this.renderBoard(); }; f.appendChild(b); }
-            const add = mk('button', 'st-post', '➕ 問題を投稿'); add.onclick = () => this.openPost(); bar.append(f, add); B.append(bar, mk('p', 'st-msg'));
+            const bar = mk('div', 'st-bbar'), f = mk('div', 'bg-choice'); for (const [k, t] of [['all', 'すべて'], ...SUBJECTS.map(s => [s[0], `${s[1]} ${s[2]}`])]) { const b = mk('button', this.bsj === k ? 'on' : '', t); b.dataset.sj = k; b.onclick = () => { this.bsj = k; this.renderBoard(); }; f.appendChild(b); }
+            const btns = mk('div', 'st-bbtns'), play = mk('button', 'st-play', '▶ 続けて解く'), add = mk('button', 'st-post', '➕ 問題を投稿'); play.onclick = () => { snd('click'); this.tell('quiz', { sj: this.bsj }); }; add.onclick = () => this.openPost(); btns.append(play, add);
+            const mine = (this.list || []).filter(t => t.mine); if (mine.length >= 2) { const m = mk('button', 'st-merge-btn', '📦 自分の問題をまとめる'); m.onclick = () => this.openMerge(); btns.appendChild(m); }
+            bar.append(f, btns); B.append(bar, mk('p', 'st-msg'));
             if (!this.list) { B.appendChild(mk('p', 'st-empty st-mid', '読み込んでいます…')); return; }
+            if (mine.length) B.appendChild(mk('small', 'st-mine', `自分の問題 ${mine.reduce((a, t) => a + (t.k || 1), 0)} / 100問`));
             const L = this.list.filter(t => this.bsj === 'all' || t.sj === this.bsj), seen = this.data().th || {}; if (!L.length) { B.appendChild(mk('p', 'st-empty st-mid', 'まだ投稿がありません。最初の問題を投稿してみましょう。')); return; }
             const box = mk('div', 'st-ths'); for (const t of L) {
                 const b = mk('button', 'st-th'); b.dataset.id = t.id; const top = mk('span', 'st-thtop'); top.append(mk('i', '', sjName(t.sj)), mk('small', '', `${t.name}・${ago(t.time)}`));
                 if (t.mine) { top.appendChild(mk('em', '', '自分の投稿')); if (!t.lastMine && t.last > (seen[t.id] || 0)) top.appendChild(mk('em', 'new', '新着')); } else if (t.open) top.appendChild(mk('em', '', '答えを見た'));
-                b.append(top, mk('b', '', t.q), mk('small', '', `回答 ${t.na}・質問 ${t.nq}`)); b.onclick = () => { this._want = t.id; snd('click'); this.tell('open', { id: t.id }); }; box.appendChild(b);
+                b.append(top, mk('b', '', t.group ? `📦 ${t.q}` : t.q), mk('small', '', `${t.group ? `${t.k}問・` : ''}回答 ${t.na}・質問 ${t.nq}`)); b.onclick = () => { this._want = t.id; snd('click'); this.tell('open', { id: t.id }); }; box.appendChild(b);
             } B.appendChild(box);
         },
         renderThread(B) {
             const t = this.th, back = mk('button', 'st-back', '← 一覧へ'); back.onclick = () => { this.th = null; this.list = null; this.renderBoard(); this.tell('list'); };
-            const card = mk('div', 'bg-mode st-tcard'), top = mk('div', 'st-thtop'); top.append(mk('i', '', sjName(t.sj)), mk('small', '', `${t.name}・${ago(t.time)}`)); card.append(top, mk('p', 'st-tq', t.q));
-            if (t.open) {
-                const q = { ans: t.ans, ord: t.ord }, a = mk('div', 'st-tans'); a.append(mk('small', '', '答え'), mk('b', '', ansText(q))); const alt = altText(q); if (alt) a.appendChild(mk('small', '', `ほかの書き方: ${alt}`)); if (t.note) a.appendChild(mk('p', '', t.note)); card.appendChild(a);
+            const card = mk('div', 'bg-mode st-tcard'), top = mk('div', 'st-thtop'); top.append(mk('i', '', sjName(t.sj)), mk('small', '', `${t.name}・${ago(t.time)}`)); card.appendChild(top);
+            const showBtn = () => { const sh = mk('button', 'bg-back', '👁 答えを見る'); sh.type = 'button'; sh.onclick = () => this.ask(t.group ? '答えを見ると、全部の答えが見えます' : '答えを見ると、この問題には回答できなくなります', '👁 答えを見る', () => this.tell('show', { id: t.id })); return sh; };
+            if (t.group) { // 📦 まとめ: 問題の一覧と「続けて解く」
+                card.appendChild(mk('p', 'st-tq', `📦 ${t.title}・${t.items.length}問`)); const ol = mk('ol', 'st-gq');
+                t.items.forEach(it => { const li = mk('li'); li.appendChild(mk('span', '', it.q)); if (it.ans) li.appendChild(mk('small', '', ansText({ ans: it.ans, ord: it.ord }))); ol.appendChild(li); }); card.appendChild(ol);
+                const r = mk('div', 'st-btns'), go = mk('button', 'bg-big', '▶ 続けて解く'); go.type = 'button'; go.onclick = () => { snd('click'); this.tell('quiz', { id: t.id }); }; r.appendChild(go); if (!t.open) r.appendChild(showBtn()); card.appendChild(r);
+            } else if (t.open) {
+                card.appendChild(mk('p', 'st-tq', t.q)); const q = { ans: t.ans, ord: t.ord }, a = mk('div', 'st-tans'); a.append(mk('small', '', '答え'), mk('b', '', ansText(q))); const alt = altText(q); if (alt) a.appendChild(mk('small', '', `ほかの書き方: ${alt}`)); if (t.note) a.appendChild(mk('p', '', t.note)); card.appendChild(a);
             } else {
-                const f = mk('form', 'st-tform'), I = mk('div', t.opt ? 'st-opts' : 'st-ins'); f.autocomplete = 'off'; const go = ins => this.tell('ans', { id: t.id, ins });
-                if (t.opt) t.opt.forEach(o => { const b = mk('button', 'st-opt'); b.type = 'button'; b.dataset.v = o; b.appendChild(mk('span', '', o)); b.onclick = () => go([o]); I.appendChild(b); });
-                else for (let i = 0; i < t.n; i++) { const x = mk('input'); x.type = 'text'; x.maxLength = 60; x.placeholder = t.n > 1 ? `${i + 1}つ目の答え` : '答えを入力'; x.setAttribute('aria-label', x.placeholder); I.appendChild(x); }
-                const r = mk('div', 'st-btns'); if (!t.opt) { const s = mk('button', 'bg-big', '回答する'); s.type = 'submit'; r.appendChild(s); } const sh = mk('button', 'bg-back', '👁 答えを見る'); sh.type = 'button'; sh.onclick = () => this.ask('答えを見ると、この問題には回答できなくなります', '👁 答えを見る', () => this.tell('show', { id: t.id })); r.appendChild(sh);
-                f.append(I, r); f.onsubmit = e => { e.preventDefault(); const L = [...I.querySelectorAll('input')], z = L.find(x => !x.value.trim()); if (z) z.focus(); else if (L.length) go(L.map(x => x.value)); }; card.appendChild(f);
+                card.appendChild(mk('p', 'st-tq', t.q));
+                const f = mk('form', 'st-tform'), I = mk('div', t.opt ? 'st-opts' : 'st-ins'), multi = !!t.opt && t.n > 1; f.autocomplete = 'off'; const go = ins => this.tell('ans', { id: t.id, ins });
+                if (t.opt) t.opt.forEach(o => { const b = mk('button', 'st-opt'); b.type = 'button'; b.dataset.v = o; b.appendChild(mk('span', '', o)); b.onclick = () => { if (multi) { b.classList.toggle('on'); snd('click'); } else go([o]); }; I.appendChild(b); });
+                else for (let i = 0; i < t.n; i++) { const x = mk('input'); x.type = 'text'; x.maxLength = 200; x.placeholder = t.n > 1 ? `${i + 1}つ目の答え` : '答えを入力'; x.setAttribute('aria-label', x.placeholder); I.appendChild(x); }
+                if (multi) I.appendChild(mk('small', 'st-hint', `正しいものを${t.n}つ選びます`));
+                const r = mk('div', 'st-btns'); if (!t.opt || multi) { const s = mk('button', 'bg-big', '回答する'); s.type = 'submit'; r.appendChild(s); } r.appendChild(showBtn());
+                f.append(I, r); f.onsubmit = e => { e.preventDefault(); if (t.opt) { const S = [...I.querySelectorAll('.st-opt.on')].map(b => b.dataset.v); if (S.length !== t.n) this.bmsg(`${t.n}つ選んでください`, true); else go(S); return; } const L = [...I.querySelectorAll('input')], z = L.find(x => !x.value.trim()); if (z) z.focus(); else if (L.length) go(L.map(x => x.value)); }; card.appendChild(f);
             }
-            card.appendChild(mk('p', 'st-msg')); const head = mk('div', 'st-thead'); head.appendChild(back); if (t.del) { const d = mk('button', 'st-back', '🗑 投稿を消す'); d.onclick = () => this.ask('この問題と書きこみを全部消しますか？', '🗑 消す', () => this.tell('del', { id: t.id })); head.appendChild(d); }
-            const talk = mk('div', 'bg-mode st-talk'), P = mk('div', 'st-posts'), f2 = mk('form', 'st-say'), x = mk('textarea'); x.rows = 2; x.maxLength = 200; x.placeholder = t.mine ? '返事を書く' : 'この問題に質問する'; x.setAttribute('aria-label', x.placeholder); const s2 = mk('button', '', t.mine ? '返事する' : '質問する'); s2.type = 'submit';
+            card.appendChild(mk('p', 'st-msg')); const head = mk('div', 'st-thead'); head.appendChild(back);
+            if (t.raw) { const e = mk('button', 'st-back', '✏ 編集'); e.onclick = () => this.openPost(t); head.appendChild(e); }
+            if (t.del) { const d = mk('button', 'st-back', '🗑 投稿を消す'); d.onclick = () => this.ask('この問題と書きこみを全部消しますか？', '🗑 消す', () => this.tell('del', { id: t.id })); head.appendChild(d); }
+            if (t.staff && !t.mine) { const d = mk('button', 'st-back', `🛠 ${t.name}の投稿を全部消す`); d.onclick = () => this.ask(`${t.name}の投稿を全部消しますか？`, '🗑 全部消す', () => this.tell('delby', { id: t.id })); head.appendChild(d); }
+            const talk = mk('div', 'bg-mode st-talk'), P = mk('div', 'st-posts'), f2 = mk('form', 'st-say'), x = mk('textarea'); x.rows = 2; x.maxLength = 1000; x.placeholder = t.mine ? '返事を書く' : 'この問題に質問する'; x.setAttribute('aria-label', x.placeholder); const s2 = mk('button', '', t.mine ? '返事する' : '質問する'); s2.type = 'submit';
             f2.append(x, s2); f2.onsubmit = e => { e.preventDefault(); if (!x.value.trim()) { x.focus(); return; } if (this.tell('say', { id: t.id, text: x.value })) this._said = x; }; talk.append(mk('b', 'st-lh', '質問と回答'), P, f2);
             const G = mk('div', 'st-tgrid'); G.append(card, talk); B.append(head, G); this.renderPosts();
         },
@@ -346,21 +374,60 @@
             }
             if (bottom) P.scrollTop = P.scrollHeight;
         },
-        openPost() {
-            const box = mk('div', 'st-add'), close = () => { this.el.dialog.hidden = true; }; let sj = this.bsj !== 'all' ? this.bsj : this.data().sj, kind = 'in';
-            const q = mk('textarea'); q.id = 'st-p-q'; q.rows = 3; q.maxLength = 300; q.placeholder = '問題文'; const note = mk('textarea'); note.id = 'st-p-note'; note.rows = 2; note.maxLength = 300; note.placeholder = '解説・書かなくても投稿できます';
-            const kb = mk('div', 'bg-choice'), A = mk('div', 'st-pa'), hint = mk('p', 'st-hint'), inp = ph => { const x = mk('input'); x.type = 'text'; x.maxLength = 60; x.placeholder = ph; x.setAttribute('aria-label', ph); return x; };
-            const draw = () => { A.innerHTML = ''; kb.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
-                if (kind === 'in') { A.appendChild(inp('答え')); const m = mk('button', 'st-file', '➕ 答えを増やす'); m.type = 'button'; m.onclick = () => { const n = A.querySelectorAll('input').length; if (n < 5) A.insertBefore(inp(`${n + 1}つ目の答え`), m); if (n >= 4) m.hidden = true; }; A.appendChild(m); hint.textContent = '別の書き方も正解にするときは「、」で区切ります。例: ゴッホ、ファン・ゴッホ'; }
-                else { A.append(inp('正しい答え'), inp('違う選択肢'), inp('違う選択肢'), inp('違う選択肢')); hint.textContent = '選択肢の順番は自動で混ざります'; } };
-            for (const [k, t] of [['in', '⌨ 入力する問題'], ['opt', '☑ 選ぶ問題']]) { const b = mk('button', '', t); b.type = 'button'; b.dataset.k = k; b.onclick = () => { kind = k; draw(); }; kb.appendChild(b); } draw();
-            box.append(this.sjPick(() => sj, v => { sj = v; }), q, kb, A, hint, note, mk('p', 'st-msg'));
-            const esc = x => x.trim().replace(/[|>/／]/g, c => ({ '|': '｜', '>': '＞' }[c] || '\u2044')); // 区切りの文字は、ふつうの文字として送る
-            this.dialog('➕ 問題を投稿', box, [['投稿する', () => {
-                const V = [...A.querySelectorAll('input')].map(x => x.value.trim()).filter(Boolean); if (!q.value.trim()) { this.bmsg('問題文を入れてください', true); return; } if (!A.querySelector('input').value.trim()) { this.bmsg('答えを入れてください', true); return; } if (kind === 'opt' && V.length < 2) { this.bmsg('違う選択肢を1つ以上入れてください', true); return; }
-                const a = kind === 'opt' ? esc(V[0]) : V.map(v => v.split('、').map(esc).filter(Boolean).join(' / ')).filter(Boolean).join('|'), o = kind === 'opt' ? shuffle(V.map(esc)).join('|') : '';
-                if (!make(q.value, a, o)) { this.bmsg('答えと選択肢を確かめてください', true); return; } this.tell('post', { sj, q: q.value, a, o, note: note.value });
+        // ➕ 投稿・✏ 編集（t があるとき）。問題を足すと、いくつも1回で投稿できる（📦 1つにまとめる か 1問ずつ）
+        openPost(t) {
+            const edit = !!(t && t.raw), box = mk('div', 'st-add st-pbox'), close = () => { this.el.dialog.hidden = true; }; let sj = edit ? t.sj : this.bsj !== 'all' ? this.bsj : this.data().sj, group = true;
+            const title = mk('input'); title.type = 'text'; title.id = 'st-p-title'; title.maxLength = 40; title.placeholder = 'まとめの名前'; title.setAttribute('aria-label', 'まとめの名前'); title.value = edit ? t.title || '' : '';
+            const gb = mk('div', 'bg-choice st-pgroup'); for (const [v, s] of [[true, '📦 1つにまとめる'], [false, '1問ずつ投稿']]) { const b = mk('button', v === group ? 'on' : '', s); b.type = 'button'; b.dataset.g = v ? '1' : '0'; b.onclick = () => { group = v; gb.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); sync(); }; gb.appendChild(b); }
+            const list = mk('div', 'st-pitems'), cards = [], more = mk('button', 'st-file', '➕ 問題を足す'); more.type = 'button';
+            const sync = () => { const many = cards.length > 1; title.hidden = !many || (!edit && !group); gb.hidden = !many || edit; cards.forEach((c, i) => { c.no.textContent = many ? `${i + 1}問目` : ''; c.x.hidden = !many; }); more.hidden = cards.length >= 100; };
+            const addCard = src => { const c = this.postCard(src, cards.length === 0, () => { if (cards.length > 1) { cards.splice(cards.indexOf(c), 1); c.el.remove(); sync(); } }); cards.push(c); list.appendChild(c.el); sync(); return c; };
+            more.onclick = () => { const c = addCard(); c.q.focus(); }; (edit ? t.raw : [null]).forEach(addCard);
+            box.append(this.sjPick(() => sj, v => { sj = v; }), title, list, more, gb, mk('p', 'st-msg'));
+            this.dialog(edit ? '✏ 問題を編集' : '➕ 問題を投稿', box, [[edit ? '保存する' : '投稿する', () => {
+                const items = []; for (let i = 0; i < cards.length; i++) { const r = cards[i].get(); if (typeof r === 'string') { this.bmsg(cards.length > 1 ? `${i + 1}問目: ${r}` : r, true); return; } items.push(r); }
+                if (items.length > 1 && (edit || group) && !title.value.trim()) { this.bmsg('まとめの名前を入れてください', true); title.focus(); return; }
+                if (edit) this.tell('edit', { id: t.id, sj, title: title.value, items }); else this.tell('post', { sj, items, title: title.value, group });
             }], ['戻る', close]]);
+        },
+        // 1問のらん: ⌨ 入力する問題（答えはいくつでも）か ☑ 選ぶ問題（正しい選択肢・違う選択肢をいくつでも）
+        postCard(src, first, remove) {
+            const esc = x => x.trim().replace(/[|>/／]/g, c => ({ '|': '｜', '>': '＞' }[c] || '⁄')); // 区切りの文字は、ふつうの文字として送る
+            let kind = src && src.o ? 'opt' : 'in'; const el = mk('div', 'st-pcard'), hd = mk('div', 'st-pcard-top'), no = mk('b', 'st-pno'), x = mk('button', 'st-x', '🗑'); x.type = 'button'; x.title = 'この問題を消す'; x.onclick = remove; hd.append(no, x);
+            const q = mk('textarea'); q.rows = 2; q.maxLength = 1000; q.placeholder = '問題文'; q.setAttribute('aria-label', '問題文'); q.value = src ? src.q : ''; if (first) q.id = 'st-p-q';
+            const note = mk('textarea'); note.rows = 2; note.maxLength = 1000; note.placeholder = '解説・書かなくても投稿できます'; note.setAttribute('aria-label', '解説'); note.value = src ? src.note || '' : ''; if (first) note.id = 'st-p-note';
+            const kb = mk('div', 'bg-choice'), A = mk('div', 'st-pa'), hint = mk('p', 'st-hint');
+            const row = (label, cls, vals, min, max) => { // 入力らんの列: ➕ で足す・✕ で減らす
+                const R = mk('div', 'st-prow ' + cls), L = mk('div', 'st-plist'), plus = mk('button', 'st-file', `➕ ${label}を足す`); plus.type = 'button'; R.append(mk('small', '', label), L, plus);
+                const upd = () => { plus.hidden = L.children.length >= max; L.querySelectorAll('.st-x').forEach(b => { b.hidden = L.children.length <= min; }); };
+                const addI = v => { const w = mk('div', 'st-pin'), i = mk('input'); i.type = 'text'; i.maxLength = 200; i.placeholder = label; i.setAttribute('aria-label', label); i.value = v || ''; const d = mk('button', 'st-x', '✕'); d.type = 'button'; d.title = '減らす'; d.onclick = () => { if (L.children.length > min) { w.remove(); upd(); } }; w.append(i, d); L.appendChild(w); upd(); return i; };
+                plus.onclick = () => { if (L.children.length < max) addI('').focus(); }; (vals.length ? vals : Array(min).fill('')).forEach(addI); return R;
+            };
+            const vals = cls => [...A.querySelectorAll(`.st-prow.${cls} input`)].map(i => i.value.trim()).filter(Boolean);
+            let ins0 = [], good0 = [], bad0 = [];
+            if (src && !src.o) ins0 = String(src.a || '').split('|').map(g => g.split(/\s*[/／]\s*/).join('、'));
+            if (src && src.o) { good0 = String(src.a || '').split('|').map(s => s.trim()).filter(Boolean); bad0 = String(src.o).split('|').map(s => s.trim()).filter(s => s && !good0.some(g => norm(g) === norm(s))); }
+            const draw = () => { A.innerHTML = ''; kb.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
+                if (kind === 'in') { A.appendChild(row('答え', 'ans', ins0, 1, 10)); hint.textContent = '別の書き方も正解にするときは「、」で区切ります。例: ゴッホ、ファン・ゴッホ。答えを2つ以上にすると、全部答える問題になります'; }
+                else { A.append(row('正しい選択肢', 'good', good0, 1, 9), row('違う選択肢', 'bad', bad0.length ? bad0 : ['', '', ''], 1, 9)); hint.textContent = '正しい選択肢を2つ以上にすると、全部選ぶ問題になります。選択肢の順番は自動で混ざります'; } };
+            for (const [k, s] of [['in', '⌨ 入力する問題'], ['opt', '☑ 選ぶ問題']]) { const b = mk('button', '', s); b.type = 'button'; b.dataset.k = k; b.onclick = () => { if (kind === k) return; if (kind === 'in') { good0 = vals('ans').map(v => v.split('、')[0]); } else { ins0 = vals('good'); bad0 = vals('bad'); } kind = k; draw(); }; kb.appendChild(b); } draw();
+            el.append(hd, q, kb, A, hint, note);
+            const get = () => {
+                if (!q.value.trim()) return '問題文を入れてください'; let a, o = '';
+                if (kind === 'in') { const G = vals('ans'); if (!G.length) return '答えを入れてください'; a = G.map(v => v.split('、').map(esc).filter(Boolean).join(' / ')).filter(Boolean).join('|'); }
+                else { const g = vals('good'), b = vals('bad'); if (!g.length) return '正しい選択肢を入れてください'; if (!b.length) return '違う選択肢を1つ以上入れてください'; a = g.map(esc).join('|'); o = shuffle(g.concat(b).map(esc)).join('|'); }
+                if (!make(q.value, a, o)) return '答えと選択肢を確かめてください';
+                return { q: q.value, a, o, note: note.value };
+            };
+            return { el, no, x, q, get };
+        },
+        // 📦 自分の投稿をえらんで、1つのまとめにする
+        openMerge() {
+            const mine = (this.list || []).filter(t => t.mine), box = mk('div', 'st-add st-merge'), close = () => { this.el.dialog.hidden = true; };
+            const title = mk('input'); title.type = 'text'; title.id = 'st-m-title'; title.maxLength = 40; title.placeholder = 'まとめの名前'; title.setAttribute('aria-label', 'まとめの名前');
+            const L = mk('div', 'st-mlist'); mine.forEach(t => { const l = mk('label'), c = mk('input'); c.type = 'checkbox'; c.value = t.id; l.append(c, mk('span', '', `${t.group ? '📦 ' : ''}${t.q}${t.group ? `・${t.k}問` : ''}`)); L.appendChild(l); });
+            box.append(mk('p', 'st-hint', 'まとめたい問題を2つ以上選びます。質問と回答もいっしょになります'), L, title, mk('p', 'st-msg'));
+            this.dialog('📦 自分の問題をまとめる', box, [['まとめる', () => { const ids = [...L.querySelectorAll('input:checked')].map(c => c.value); if (ids.length < 2) { this.bmsg('2つ以上選んでください', true); return; } if (!title.value.trim()) { this.bmsg('まとめの名前を入れてください', true); title.focus(); return; } this.tell('merge', { ids, title: title.value }); }], ['戻る', close]]);
         }
     };
     window.Study = ST;

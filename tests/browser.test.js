@@ -2578,6 +2578,26 @@ module.exports = async function browserTest() {
             const r5 = await B(`(() => { const o = { gone: !Study.th && !document.querySelector('.st-th[data-id="${id}"]') }; Study.close(); return o; })()`); await A(`Study.close(); 1`);
             const r = JSON.stringify([r1, r2, r3, r4, r5]); ok(!/false|ERR/.test(r), '💬 みんなの問題: 投稿・質問・返事・回答・正解すると答えが見える・すぐ届く・消す ' + r);
         }
+        // 💬 みんなの問題（2026-12-10）: 問題を足して まとめて投稿・全部選ぶ問題・✏ 編集・▶ 続けて解く
+        {
+            const r = await A(`(async () => { const out = {}, S = Study, sleep = ms => new Promise(r => setTimeout(r, ms)), D = () => S.el.body, $ = q => D().querySelector(q), btn = t => [...D().querySelectorAll('.bg-choice button')].find(x => x.textContent === t);
+                S.open(); S.setTab('board'); await sleep(300); document.querySelector('.st-post').click(); $('[data-sj="art"]').click();
+                out.one = D().querySelectorAll('.st-pcard').length === 1 && $('#st-p-title').hidden && $('.st-pgroup').hidden;
+                [...D().querySelectorAll('.st-file')].find(x => x.textContent.includes('問題を足す')).click(); const C = D().querySelectorAll('.st-pcard'); out.two = C.length === 2 && !$('#st-p-title').hidden && !$('.st-pgroup').hidden && C[1].querySelector('.st-pno').textContent === '2問目';
+                C[0].querySelector('textarea').value = '赤と黄をまぜると？'; C[0].querySelector('.st-prow.ans input').value = '橙、オレンジ';
+                C[1].querySelector('textarea').value = '暖色を2つ選ぶと？'; C[1].querySelector('[data-k="opt"]').click(); const good = C[1].querySelector('.st-prow.good'); good.querySelector('.st-file').click(); const gi = good.querySelectorAll('input'); gi[0].value = '赤'; gi[1].value = 'オレンジ'; const bi = C[1].querySelectorAll('.st-prow.bad input'); bi[0].value = '青'; bi[1].value = '水色';
+                btn('投稿する').click(); await sleep(100); out.needTitle = /まとめの名前/.test($('.st-msg').textContent); $('#st-p-title').value = '色のまとめ'; btn('投稿する').click(); await sleep(500);
+                const t = S.th; out.made = !!t && t.group && t.items.length === 2 && t.items[1].n === 2 && t.raw[1].o.split('|').length === 4 && document.querySelector('.st-gq').children.length === 2;
+                [...document.querySelectorAll('#st-board .st-back')].find(b => b.textContent.includes('編集')).click(); const E = D().querySelectorAll('.st-pcard'); out.editOpen = E.length === 2 && E[0].querySelector('.st-prow.ans input').value === '橙、オレンジ' && [...E[1].querySelectorAll('.st-prow.good input')].map(x => x.value).join() === '赤,オレンジ' && E[1].querySelectorAll('.st-prow.bad input').length === 2 && $('#st-p-title').value === '色のまとめ';
+                E[0].querySelector('textarea').value = '赤と黄をまぜると何色？'; btn('保存する').click(); await sleep(500); out.edited = S.th.items[0].q === '赤と黄をまぜると何色？' && S.el.dialog.hidden;
+                [...document.querySelectorAll('#st-board .bg-big')].find(b => b.textContent.includes('続けて解く')).click(); await sleep(400); const R = S.run; out.quiz = !!R && R.deck.length === 2 && S.el.title.textContent.includes('色のまとめ') && !S.el.quiz.hidden;
+                while (S.run && S.run.deck[S.run.i].opt == null) { S.answer(S.run.deck[S.run.i].ans.map(g => g[0])); S.next(); }
+                const q = S.run.deck[S.run.i], ob = [...S.el.inp.querySelectorAll('.st-opt')]; out.multi = !S.el.check.hidden && /2つ選びます/.test(S.el.inp.textContent); ob.find(b => b.dataset.v === '赤').click(); S.check(); out.need2 = !S.run.done && /いま1つ/.test(S.el.inp.textContent); ob.find(b => b.dataset.v === 'オレンジ').click(); S.check(); out.multiOk = S.run.done && S.run.ok >= 1 && ob.filter(b => b.classList.contains('ok')).length === 2;
+                S.next(); if (S.run) S.next(); out.end = !S.el.end.hidden && [...S.el.end.querySelectorAll('button')].some(b => b.textContent.includes('みんなの問題へ'));
+                [...S.el.end.querySelectorAll('button')].find(b => b.textContent.includes('みんなの問題へ')).click(); await sleep(300); out.back = S.tab === 'board' && !S.el.board.hidden;
+                S.tell('del', { id: t.id }); await sleep(300); S.close(); return JSON.stringify(out); })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '💬 みんなの問題: 問題を足してまとめて投稿・全部選ぶ問題・編集・続けて解く ' + r);
+        }
         // 🎓 チュートリアル（農園）: できたら次へ進み、終わると記録される
         await A(`localStorage.removeItem('inamu_idle'); Coach.farm(); 1`); await sleep(300);
         await A(`(() => { const r = IdleFarm.el.scene.getBoundingClientRect(); for (let i = 0; i < 15; i++) IdleFarm.tap(r.left + 60, r.top + 60); })(); 1`); await sleep(400);
