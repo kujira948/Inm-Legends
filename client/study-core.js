@@ -40,14 +40,19 @@
     const ansText = q => q.ans.map(g => g[0]).join(q.ord ? ' → ' : '、');
     const altText = q => q.ans.filter(g => g.length > 1).map(g => g.slice(1).join('・')).join('、');
     // ---------------- ⚔ 対戦の決まり（サーバー server/study-battle.js と、CPU との対戦 study-battle.js で同じ） ----------------
-    //   正解すると自分の体力が HEAL 回復して、相手に HIT の攻撃。CRIT の確率でクリティカル（×MUL）。答えがいくつもある問題は必ずクリティカル
-    //   制限時間（SECS から選ぶ・はじめは SEC 秒）がきたら体力の低いほうが負け。READY 始まるまで・OK_MS NG_MS 次の問題までのミリ秒
-    const BATTLE = { HP: 10, SEC: 60, SECS: [60, 120, 180, 300, 600], HEAL: 1, HIT: 2, CRIT: 0.2, MUL: 2, READY: 3000, OK_MS: 500, NG_MS: 1800, DECK: 130 };
+    //   正解すると自分の体力が HEAL 回復して、相手に HIT の攻撃。答えがいくつもある問題は、答えの数だけ（2026-12-10 クリティカルをやめた）
+    //   体力は部屋を作る人が決める（HP_MIN〜HP_MAX・はじめは HP）。制限時間（SECS から選ぶ・はじめは SEC 秒）がきたら体力の低いほうが負け
+    //   🏁 タイムアタック（rule 'race'）: 同じ N 問（RACE_MIN〜RACE_MAX・はじめは RACE）を先に全部正解した人の勝ち。間違えた問題は、うしろにもう一度出る
+    //   READY 始まるまで・OK_MS NG_MS 次の問題までのミリ秒
+    const BATTLE = { HP: 20, HP_MIN: 1, HP_MAX: 99, SEC: 60, SECS: [60, 120, 180, 300, 600], HEAL: 1, HIT: 1, RACE: 10, RACE_MIN: 3, RACE_MAX: 100, READY: 3000, OK_MS: 500, NG_MS: 1800, DECK: 130 };
+    const clampN = (v, lo, hi, d) => { v = Math.round(Number(v)); return Number.isFinite(v) && v >= lo ? Math.min(hi, v) : d; };
+    const hpOf = v => clampN(v, BATTLE.HP_MIN, BATTLE.HP_MAX, BATTLE.HP), raceOf = v => clampN(v, BATTLE.RACE_MIN, BATTLE.RACE_MAX, BATTLE.RACE);
     // 問題が足りないときは、ひとまわりしてから混ぜ直して続ける。長い対戦で DECK 問を解ききったら、同じ順番で最初から
-    function deck(qs) { const o = []; while (qs.length && o.length < BATTLE.DECK) { const a = qs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } o.push(...a); } return o.slice(0, BATTLE.DECK); }
+    function deck(qs, n) { if (n) { const a = qs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } const o = a.slice(0, n); while (o.length < n && qs.length) o.push(qs[o.length % qs.length]); return o; } // 🏁 N 問
+        const o = []; while (qs.length && o.length < BATTLE.DECK) { const a = qs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } o.push(...a); } return o.slice(0, BATTLE.DECK); }
     // seat の人が q に正解した。hp = [席0, 席1] を変えて、起きたことを返す
-    function strike(hp, seat, q) { const crit = q.ans.length > 1 || Math.random() < BATTLE.CRIT, dmg = BATTLE.HIT * (crit ? BATTLE.MUL : 1), heal = Math.min(BATTLE.HEAL, BATTLE.HP - hp[seat]); hp[seat] += heal; hp[1 - seat] = Math.max(0, hp[1 - seat] - dmg); return { dmg, heal, crit }; }
+    function strike(hp, seat, q, max) { const k = Math.max(1, q.ans.length), dmg = BATTLE.HIT * k, heal = Math.max(0, Math.min(BATTLE.HEAL * k, (max || BATTLE.HP) - hp[seat])); hp[seat] += heal; hp[1 - seat] = Math.max(0, hp[1 - seat] - dmg); return { dmg, heal }; }
     const winner = hp => hp[0] === hp[1] ? -1 : hp[0] > hp[1] ? 0 : 1;
-    const api = { SUBJECTS, norm, make, parse, judge, ansText, altText, BATTLE, deck, strike, winner };
+    const api = { SUBJECTS, norm, make, parse, judge, ansText, altText, BATTLE, hpOf, raceOf, deck, strike, winner };
     if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StudyCore = api;
 })(typeof window !== 'undefined' ? window : this);

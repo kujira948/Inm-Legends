@@ -188,7 +188,7 @@
             snd('start'); this.page('quiz'); this.el.title.textContent = `${s.icon} ${s.name}${review ? '・苦手だけ' : ''}`; this.next();
         },
         next() {
-            const R = this.run; if (!R || !R.done) return; if (R.vs && R.i + 1 >= R.deck.length) R.deck.push(...R.deck.slice(0, R.vs.size)); // ⚔ 長い対戦で解ききったら最初から
+            const R = this.run; if (!R || !R.done) return; if (R.vs && R.i + 1 >= R.deck.length) { if (R.vs.rule === 'race') return; R.deck.push(...R.deck.slice(0, R.vs.size)); } // 🏁 解ききったら、相手を待つ // ⚔ 長い対戦で解ききったら最初から
             if (++R.i >= R.deck.length) { this.finish(); return; }
             const q = R.deck[R.i], E = this.el, old = R.vs && !q.opt && E.inp.className === 'st-ins' ? [...E.inp.querySelectorAll('input')] : []; R.done = false;
             if (!R.vs) E.count.textContent = `${R.i + 1} / ${R.deck.length}`; E.fill.style.width = `${R.i / R.deck.length * 100}%`;

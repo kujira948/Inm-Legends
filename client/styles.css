@@ -3711,6 +3711,11 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
 .sv-hp { grid-column: 1 / -1; display: flex; gap: 3px; }
 .sv-hp i { flex: 1; height: 12px; border-radius: 3px; background: #222b47; transition: background 0.2s; }
 .sv-hp i.on { background: #5fb98a; }
+.sv-hp.many { gap: 1px; }
+.sv-side.race .sv-hp i.on { background: #8fb4ff; }
+.sv-num { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.sv-num input { width: 6em; padding: 6px 8px; font-size: 1rem; }
+.sv-num[hidden] { display: none; }
 .sv-side.low .sv-hp i.on { background: #d08a5a; }
 .sv-side.op { direction: rtl; }
 .sv-side.op .sv-name, .sv-side.op .sv-n { direction: ltr; }
