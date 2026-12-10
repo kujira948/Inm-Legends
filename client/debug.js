@@ -27,7 +27,18 @@
         init() { // 権限が 変わったら ホームの 左の ボタンを 出す・けす
             setInterval(() => { const c = this.canUse(); if (c !== this._can) { this._can = c; this.homeBtns(); } if (!c && this.isShown()) this.close(); }, 1000);
         },
-        homeBtns() { try { if (window.Home && Home.renderBtns) Home.renderBtns(); } catch (e) {} },
+        homeBtns() { try { if (window.Home && Home.renderBtns) Home.renderBtns(); } catch (e) {} this.sideBtn(); },
+        // 🛠 は 左上の ☰（SYSTEM MENU）の中（2026-12-10）。まだ見ていない意見の数は ☰ とボタンに出す
+        sideBtn() {
+            const b = document.getElementById('btn-sidebar-dbg'); if (!b) return;
+            const can = this.canUse(), n = can ? (this.fbUnread || 0) : 0, txt = n > 99 ? '99+' : String(n);
+            if (!b._on) { b._on = 1; b.onclick = () => { const x = document.getElementById('btn-close-sidebar'); if (x) x.click(); this.open(); }; }
+            b.classList.toggle('hidden', !can);
+            const c = b.querySelector('.sb-count'); if (c) { c.textContent = txt; c.hidden = !n; }
+            const h = document.getElementById('btn-hamburger'); let dot = h && h.querySelector('em.sb-dot');
+            if (h && !dot) { dot = document.createElement('em'); dot.className = 'sb-dot'; dot.hidden = true; h.appendChild(dot); }
+            if (dot) { dot.textContent = txt; dot.hidden = !n; }
+        },
         say(t, bad) { this.note = t; const n = this.box && this.box.querySelector('.dbg-note'); if (n) { n.textContent = t; n.classList.toggle('bad', !!bad); } },
         req(action, o) { if (!send(Object.assign({ type: 'adm', action }, o || {}))) this.say('⚠ サーバーにつながっていません', true); },
         refresh() { this.req('list', { q: this.q }); },
@@ -201,7 +212,7 @@
             if (this.fb && !this.fb.some(x => x.id === it.id)) this.fb.unshift(it);
             if (this.isShown() && this.tab === 'fb') this.render(); else { this.fbUnread = (this.fbUnread || 0) + 1; this.renderBadge(); }
         },
-        renderBadge() { this.homeBtns(); }, // 📮 まだ 見ていない 意見の 数は ホームの 左の ボタンに
+        renderBadge() { this.homeBtns(); }, // 📮 まだ見ていない意見の数は ☰ と 🛠 のボタンに
         // 📊 アンケート: えらばれた 数（多い順・棒）と さいきんの 答え
         renderSurvey(P) {
             const all = this.survey;

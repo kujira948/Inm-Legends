@@ -3895,3 +3895,10 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
 /* 🌍 非公開の世界（管理者にだけ出る） */
 .hub-item .hub-hid { margin-left: auto; font-size: 11px; padding: 1px 6px; border-radius: 8px; background: rgba(255,255,255,.12); color: #c9c2b0; }
 .dbg-worlds .dbg-alabel { width: 12em; min-width: 12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 🛠 開発者のツールは ☰ の中（まだ見ていない意見の数） */
+
+#btn-hamburger em.sb-dot, #btn-sidebar-dbg .sb-count { font-style: normal; font-size: 11px; font-weight: bold; line-height: 16px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #c0473d; color: #fff; text-align: center; box-sizing: border-box; }
+#btn-hamburger em.sb-dot { position: absolute; top: -6px; right: -6px; }
+#btn-hamburger em.sb-dot[hidden], #btn-sidebar-dbg .sb-count[hidden] { display: none; }
+#btn-sidebar-dbg .sb-count { display: inline-block; margin-left: 6px; vertical-align: 1px; }

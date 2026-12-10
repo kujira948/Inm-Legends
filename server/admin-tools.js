@@ -190,7 +190,7 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
                 const r = data.role === 'sub' || data.role === 'mod' ? data.role : null;
                 if (r) d.role = r; else delete d.role;
                 Store.setUser(t, d); tellRole(t);
-                socketsOf(t).forEach(w => send(w, { type: 'adm_notice', text: r ? `🛠 「${ROLE_JP[r]}」になりました。ホームの 左の「🛠 開発者のツール」から使えます。` : '🛠 開発者のツールの権限がなくなりました。' }));
+                socketsOf(t).forEach(w => send(w, { type: 'adm_notice', text: r ? `🛠 「${ROLE_JP[r]}」になりました。左上の☰にある「🛠 開発者のツール」から使えます。` : '🛠 開発者のツールの権限がなくなりました。' }));
                 record(ws, `「${who}」を${r ? ROLE_JP[r] : '権限なし'}に`); reply(ws, true, `「${who}」を${r ? '「' + ROLE_JP[r] + '」' : '権限なし'}にしました。`); break;
             }
         }

@@ -426,10 +426,11 @@ module.exports = async function browserTest() {
         // 🛠 開発者のツール（画面）: 権限があると🛠が出る・モデレーターには「この端末」のタブがない・サーバーが断ると知らせる
         {
             const r = await A(`(async () => {
-                const out = { fab0: !document.querySelector('#home-btns .hb-dbg') && !document.getElementById('dbg-fab') };
+                const SB = () => document.getElementById('btn-sidebar-dbg'), dot = () => document.querySelector('#btn-hamburger .sb-dot');
+                const out = { fab0: !document.querySelector('#home-btns .hb-dbg') && !document.getElementById('dbg-fab') && SB().classList.contains('hidden') };
                 Debug.onServer({ type: 'adm_role', role: 'mod' }); await new Promise(r => setTimeout(r, 1100));
-                out.fab1 = !!document.querySelector('#home-btns .hb-dbg');
-                Debug.fbUnread = 3; Debug.renderBadge(); out.badge = (document.querySelector('#home-btns .hb-dbg .hb-badge') || {}).textContent === '3'; Debug.fbUnread = 0; Debug.renderBadge();
+                out.fab1 = !SB().classList.contains('hidden') && !document.querySelector('#home-btns .hb-dbg');
+                Debug.fbUnread = 3; Debug.renderBadge(); out.badge = SB().querySelector('.sb-count').textContent === '3' && !!dot() && !dot().hidden && dot().textContent === '3'; Debug.fbUnread = 0; Debug.renderBadge(); out.badge = out.badge && dot().hidden && SB().querySelector('.sb-count').hidden;
                 Debug.open(); await new Promise(r => setTimeout(r, 500));
                 const tabs = [...document.querySelectorAll('#dbg-popup .dbg-tabs button')].map(b => b.textContent);
                 out.tabs = tabs.length === 5 && tabs.some(t => t.includes('意見箱')) && tabs.some(t => t.includes('アンケート')) && !tabs.some(t => t.includes('この端末'));
@@ -451,7 +452,7 @@ module.exports = async function browserTest() {
                 Debug.onServer({ type: 'adm_wipe' });
                 out.wipe = !localStorage.getItem('inamu_zz_test') && localStorage.getItem('inamu_user_token') === tok && !!localStorage.getItem('inamu_player_name');
                 return out; })()`);
-            ok(r.fab0 && r.fab1 && r.badge && r.tabs && r.svTab && r.denied, '開発者のツール: 権限があると ホームの 左に 🛠 が出る（📮 の 数・📊 アンケートの タブ）（モデレーターは「この端末」なし・サーバーが断ると知らせる） ' + JSON.stringify(r));
+            ok(r.fab0 && r.fab1 && r.badge && r.tabs && r.svTab && r.denied, '開発者のツール: 権限があると ☰ の中に 🛠 が出る（📮 の 数・📊 アンケートの タブ）（モデレーターは「この端末」なし・サーバーが断ると知らせる） ' + JSON.stringify(r));
             ok(r.chatDel && r.long, '全体チャット: 開発者が消すと画面からも消える・500文字より長いと送らずに知らせる');
             ok(r.wipe, '開発者のデータ消去: この端末のゲームの記録が消える（端末の番号・名前は残る）');
         }
