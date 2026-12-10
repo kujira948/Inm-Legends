@@ -3227,6 +3227,13 @@ body.sk-home #menu .home-panel { background: rgba(18, 24, 40, calc(0.95 * (1 - v
 /* 🏕 いなむ～: 💾 自動で保存したしるし（2026-12-05） */
 #cl-saved { position: absolute; left: 8px; top: 46px; z-index: 3; font-size: 0.72rem; color: #c8f7c5; background: rgba(10, 20, 40, 0.75); border: 1px solid #3f7a4a; border-radius: 999px; padding: 2px 9px; opacity: 0; white-space: nowrap; pointer-events: none; }
 #cl-saved.on { animation: cl-saved 2.2s ease-out; }
+.cl-loop { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
+.cl-loop > b { font-size: 0.78rem; color: #e8d6a8; margin-right: 4px; }
+.cl-loop .cl-chip.on { background: #6a5430; border-color: #c8a46a; color: #fff3d8; }
+.cl-belts { display: flex; flex-direction: column; gap: 5px; margin: 4px 0 8px; }
+.cl-belt { background: rgba(40, 32, 22, 0.55); border: 1px solid #5a4a34; border-radius: 6px; padding: 5px 8px; display: flex; flex-direction: column; gap: 2px; }
+.cl-belt > b { font-size: 0.82rem; color: #f0e2c0; }
+.cl-belt > small { font-size: 0.74rem; color: #c8bca0; }
 #cl-perf { position: absolute; right: 8px; top: 46px; z-index: 4; margin: 0; font: 0.72rem/1.45 "DotGothic16", monospace; color: #d8e4f0; background: rgba(8, 14, 28, 0.82); border: 1px solid #3a4a66; border-radius: 6px; padding: 6px 9px; pointer-events: none; white-space: pre; }
 @keyframes cl-saved { 0% { opacity: 0; } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 /* 💤 おやすみ中（afk.js・2026-12-05）: 動きのない、軽い画面 */

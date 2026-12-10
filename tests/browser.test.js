@@ -1704,6 +1704,31 @@ module.exports = async function browserTest() {
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🏕 いなむ～: 木の上にも おける（人が どける）・研究まちの 予定地・🌱 苗を 植えると 木・ドラッグで 一気に・やとう／休む／かたづける 前に 聞く ' + r);
         }
+        // 🏭 いなむ～ 運び道（2026-12-11「工場ゲーっぽく・人をベルトコンベヤーの代わりに」）: ずっと作る・決めた1人が A → B へ運びつづける・つまると止まる・夜は休む
+        {
+            const r = await A(`(async () => { try { const C = Colony, o = {}, keep = localStorage.getItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; C.ASK = false; C.REPORT = false; const st = C.st, c = C.core();
+                st.research.done.saw = true; c.inv = { wood: 80 }; st.t = 20;
+                const put = (t, dx0) => { for (let r = 3; r < 14; r++) for (let a = 0; a < 16; a++) { const x = Math.round(c.x + dx0 * r * 0.5 + Math.cos(a / 16 * 6.28) * r), y = Math.round(c.y + Math.sin(a / 16 * 6.28) * r); if (!C.place(t, x, y)) { const b = st.blds[st.blds.length - 1]; b.done = true; b.hp = b.maxHp; C.rebuildOcc(); return b; } } return null; };
+                const S = put('saw', 1), X = put('box', -1); o.placed = !!S && !!X;
+                o.noLoop = /作る物を/.test(C.makeBelt(c, S)); S.loop = 'plank';
+                o.same = C.makeBelt(S, S) !== ''; const m1 = C.makeBelt(c, S), m2 = C.makeBelt(S, X), m3 = C.makeBelt(S, X); o.mk = m1 === '' && m2 === '' && m3 !== ''; if (!o.mk) return JSON.stringify([m1, m2, m3, S.type, X.type]);
+                const [L1, L2] = st.belts; o.items = L1.item === 'wood' && L2.item === 'plank'; o.men = L1.p && L2.p && L1.p !== L2.p && st.ppl.filter(p => p.belt).length === 2;
+                C.step(90); o.flow = (X.inv.plank || 0) > 0 && L1.n > 0 && L2.n > 0 && C.beltRate(L2) > 0 && !(c.inv.plank > 0); o.st = L1.st + '/' + L2.st; if (!o.flow) o.dbg = JSON.stringify([S.batch, S.out, c.inv.wood, L1.n, L2.n, st.ppl.map(p => (p.role || '') + ':' + (p.job ? p.job.k : '-') + (p.belt ? 'B' : ''))]);
+                const w2 = st.ppl.find(p => p.id === L2.p); o.status = /運び道/.test(C.statusOf(w2));
+                C.tab = 'prod'; C._pk = ''; C.renderPanel(); const P = C.el.panel; o.panel = P.querySelectorAll('.cl-belt').length === 2 && /1分に/.test(P.textContent) && !!P.querySelector('[data-loop="plank"].on');
+                C.draw(); o.draw = true;
+                // 押してつなぐ: 箱 → 製材所 は 材料にならないので つながらない・建物の欄から
+                C.sel = { b: S.id }; C.tab = 'sel'; C._pk = ''; C.renderPanel(); o.btn = !!P.querySelector('[data-cmd="belt"]'); P.querySelector('[data-cmd="belt"]').click(); o.tool = C.tool === 'belt';
+                const [sx, sy] = C.toScreen(S.x + 0.5, S.y + 0.5); C.tap(sx, sy); o.tapNo = st.belts.length === 2 && C.tool === 'belt'; C.setTool(null);
+                // 夜は休む
+                st.t = 164; C.step(3); o.night = st.belts.every(L => L.st === 'night') && !st.ppl.some(p => p.job && p.job.belt); st.t = 20;
+                // 保存して読みなおしても 残る
+                C.save(); C.load(); o.save = C.st.belts.length === 2 && C.st.ppl.filter(p => p.belt).length === 2;
+                // こわすと 消える
+                const S2 = C.st.blds.find(b => b.type === 'saw'); C.destroy(S2); C.step(1.2); o.gone = C.st.belts.length === 0 && !C.st.ppl.some(p => p.belt);
+                C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep); return JSON.stringify(o); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false/.test(r), '🏭 いなむ～ 運び道: ずっと作る・決めた1人が運びつづける・作る所のできたものは ほかの人がとらない・欄と地図に出る・夜は休む・保存できる・こわすと消える ' + r);
+        }
         // 📊 いなむ～ 重さの表示（2026-12-11・管理者だけ）
         {
             const r = await A(`(async () => { try { const C = Colony, o = {}, keep = localStorage.getItem('inamu_colony'), ia = Debug.isAdmin; C.open(true); C.el.dialog.hidden = true;

@@ -20,6 +20,7 @@
     const DAY = 165, NIGHT = 105; // 2026-12-03: 昼と夜を1.5倍に（前は 110・70）
     const SAVE_KEY = 'inamu_colony', BEST_KEY = 'inamu_colony_best';
     const MIND_KEY = 'inamu_colony_mind'; // 🧠 みんなの 頭の良さと しつけ（2026-12-06）: コアが こわされても 次の 回へ ひきつぐ { iq, brain }
+    const BELT_MAX = 30; // 🏭 運び道の数
     const AUTOSAVE = 15; // 💾 何秒ごとに自動で保存するか
     // 💾 マス（Uint8Array）を短い文字にする（保存が小さくなり、アカウントにも入る）
     const b64 = a => { a = a instanceof Uint8Array ? a : Uint8Array.from(a); let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); return btoa(s); };
@@ -1098,7 +1099,8 @@
             if (st.t >= DAY + NIGHT) { st.t -= DAY + NIGHT; this.dawn(); }
             if (st.spawnQ.length && this.isNight()) { while (st.spawnQ.length && st.spawnQ[0].at <= st.t) this.spawn(st.spawnQ.shift()); }
             // 製造: 次に作るものを決める（できたものが8こたまったら止まる）
-            for (const b of st.blds) if (B[b.type].prod && b.done && !b.up && !b.batch && b.q && b.q.length && sum(b.out) < 8) { const q = b.q[0], r = RC.find(x => x.id === q.r); if (r && (!r.need || this.done(r.need))) b.batch = { r: q.r, got: {}, prog: 0 }; else b.q.shift(); }
+            for (const b of st.blds) if (B[b.type].prod && b.done && !b.up && !b.batch && ((b.q && b.q.length) || b.loop) && sum(b.out) < 8) { const q = b.q && b.q[0], r = RC.find(x => x.id === (q ? q.r : b.loop)); if (r && (!r.need || this.done(r.need))) b.batch = { r: r.id, got: {}, prog: 0 }; else if (q) b.q.shift(); else b.loop = null; } // 🔁 順番がなければ「ずっと作る」
+            this._btT = (this._btT || 0) - dt; if (this._btT <= 0) { this._btT = 1; this.beltTick(); } // 🏭 運び道
             this._lfT = (this._lfT || 0) + dt; if (this._lfT >= 1) { this.lifeTick(this._lfT); this._lfT = 0; } if (st.fest) this.festStep(dt); // 🍲🎪
             this._acT = (this._acT || 0) - dt; if (this._acT <= 0) { this._acT = 1; this.autoCraft(); }
             this._agT = (this._agT || 0) - dt; if (this._agT <= 0) { this._agT = 5; this.autoGear(); } // 🗡 武器・防具・道具を 自分で
@@ -1406,6 +1408,7 @@
             // 🌙 守る人（寝ている人・旗の まわりの 人）の 近く（8マス）に 敵が 来たら、仕事より先に 守る（「戦わない」の人はのぞく）
             if (this.isNight() && st.mons.length && p.eq.weapon && (p.fight || 'near') !== 'none') { const m = this.coreThreat(p); if (m) return { k: 'fight', m: m.id, def: true }; }
             if (this.isNight()) return this.shelterJob(p); // 🏠 夜は 家へ 帰る（2026-12-07）
+            if (p.belt) { if (Object.keys(p.inv).some(k => p.inv[k] > 0 && !this.belts().some(L => L.id === p.belt && L.item === k)) && this.nearStore(p, s => this.free(s) > 0)) return { k: 'store' }; const j = this.beltJob(p); if (j) return j; } // 🏭 運び道の人は 運び道だけ
             if (this.carried(p) > 0 && this.nearStore(p, s => this.free(s) > 0)) return { k: 'store' }; // 持っているものは、まずしまう（しまう場所がいっぱいなら、持ったままほかの仕事）
             { // 🧢 班の 人は 班長と 同じ 仕事を 近くで（できる 役わりの とき・2026-12-07）。班長が 遠くへ 行くなら 後ろに ならんで 歩く
                 const L = this.leaderOf(p);
@@ -1567,7 +1570,7 @@
                 return null;
             }
             if (k === 'take') { // 作ったものを取り出してしまう
-                for (const b of st.blds) { if (!b.out || !sum(b.out)) continue; const key = 'o' + b.id; if (this.reserved(key, p) || !this.reach(p, b)) continue; if (!this.nearStore(p, s => this.free(s) > 0)) continue; return { k: 'take', b: b.id, key }; }
+                for (const b of st.blds) { if (!b.out || !Object.keys(b.out).some(k => b.out[k] > 0 && !this.beltOut(b, k))) continue; const key = 'o' + b.id; if (this.reserved(key, p) || !this.reach(p, b)) continue; if (!this.nearStore(p, s => this.free(s) > 0)) continue; return { k: 'take', b: b.id, key }; }
                 return null;
             }
             if (k === 'pickup') {
@@ -1784,7 +1787,7 @@
                     const n = Math.min(j.n, box[j.item] || 0, this.room(p));
                     if (n <= 0) return done();
                     addTo(box, j.item, -n); if (j.out && box[j.item] <= 0) delete box[j.item]; addTo(p.inv, j.item, n);
-                    p.job = { k: 'deliver', item: j.item, n, to: j.to, store: j.store, sell: j.sell };
+                    p.job = { k: 'deliver', item: j.item, n, to: j.to, store: j.store, sell: j.sell, belt: j.belt };
                     return;
                 }
                 case 'deliver': {
@@ -1796,10 +1799,10 @@
                             const q = (st.sellQ || []).find(q => q.item === j.item); if (q) { q.n -= have; if (q.n <= 0) st.sellQ = st.sellQ.filter(x => x !== q); } }
                         return done();
                     }
-                    if (j.store) { const n = Math.min(have, this.free(to)); if (n > 0) { addTo(to.inv, j.item, n); addTo(p.inv, j.item, -n); if (p.cmd && p.cmd.k === 'haul') p.cmd.n -= n; } return done(); }
+                    if (j.store) { const n = Math.min(have, this.free(to)); if (n > 0) { addTo(to.inv, j.item, n); addTo(p.inv, j.item, -n); if (p.cmd && p.cmd.k === 'haul') p.cmd.n -= n; if (j.belt) this.beltGot(j.belt, n); } return done(); }
                     const s = this.sites().find(q => q.b === to); if (!s) return done();
                     const want = Math.min(have, (s.need[j.item] || 0) - (s.got[j.item] || 0));
-                    if (want > 0) { addTo(s.got, j.item, want); addTo(p.inv, j.item, -want); }
+                    if (want > 0) { addTo(s.got, j.item, want); addTo(p.inv, j.item, -want); if (j.belt) this.beltGot(j.belt, want); }
                     return done();
                 }
                 case 'build': case 'repair': {
@@ -1843,10 +1846,15 @@
                     }
                     return;
                 }
+                case 'bwait': { // 🏭 運び道: 材料ができるのを・先があくのを 待つ（1秒ごとに また 見る）
+                    const b = this.bmap.get(j.b); if (!b || this.isNight()) return done();
+                    const set = this.access(b); if (!this.at(p, set)) { if (!this.goTo(p, set, b.x, b.y)) return; }
+                    j.t = (j.t || 0) + dt; if (j.t > 1) done(); return;
+                }
                 case 'take': {
                     const b = this.bmap.get(j.b); if (!b || !b.out || !sum(b.out)) return done();
                     const set = this.access(b); if (!this.at(p, set)) { if (!this.goTo(p, set, b.x, b.y)) return; }
-                    for (const k of Object.keys(b.out)) { const n = Math.min(b.out[k], this.room(p)); if (n <= 0) break; addTo(b.out, k, -n); addTo(p.inv, k, n); }
+                    for (const k of Object.keys(b.out)) { if (this.beltOut(b, k)) continue; const n = Math.min(b.out[k], this.room(p)); if (n <= 0) break; addTo(b.out, k, -n); addTo(p.inv, k, n); }
                     p.job = { k: 'store' }; return;
                 }
                 case 'pickup': {
@@ -2498,6 +2506,7 @@
             for (const p of st.ppl) if (p.job && p.job.k === 'node' && p.working) { const i = p.job.i, D = NODE[st.obj[i]]; if (D) { const tx = i % N, ty = (i - tx) / N, [sx, sy] = this.toScreen(tx, ty); this.bar(x, sx + 1, sy - 4, S - 2, st.amt[i] / D.hp, '#ffd94a'); } }
             for (const q of st.piles) { if (!vis(q.x, q.y, 1)) continue; const [sx, sy] = this.toScreen(q.x, q.y); x.fillStyle = '#c8a46a'; x.beginPath(); x.ellipse(sx, sy + S * 0.1, S * 0.3, S * 0.22, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1; x.stroke(); x.fillStyle = '#8a6a3a'; x.fillRect(sx - S * 0.06, sy - S * 0.2, S * 0.12, S * 0.14); }
             for (const b of st.blds) { if (!vis(b.x, b.y, 3)) continue; this.drawB(x, b, S, now); }
+            if (st.belts && st.belts.length || st.blds.some(b => b.loop)) this.drawBelts(x, S, now); // 🏭
             { let nv = 0; for (const p of st.ppl) if (vis(p.x, p.y, 2)) nv++; this._lite = nv > 30 || (window.Gfx && Gfx.lv === 'low' && nv > 12); } // ⚡ 人が 多く 見えるときは かんたんな 絵
             for (const p of st.ppl) { if (!vis(p.x, p.y, 2)) continue; this.drawP(x, p, S, now); }
             { const c = this.core(); if (c && vis(c.x, c.y, 4)) this.drawCmdr(x, S, now); if (st.trader) this.drawTrader(x, S, now); }
@@ -2909,6 +2918,7 @@
                 else if (T === 'cmd-haul') { const b = this.bAt(tx, ty); if (!b || !b.inv || !b.done) { this.flash('しまう場所（旗・収納箱）を押してね'); return; } this.order(p, { k: 'haul', item: this.toolArg.item, n: this.toolArg.n, to: b.id }); this.flash(`📦 ${p.name}: ${I[this.toolArg.item].n}を${B[b.type].name}へ運ぶ`); }
                 this.setTool(null); this._pk = ''; this.renderPanel(); return;
             }
+            if (T === 'belt') { const a = this.bmap.get(this.toolArg.from), b = this.bAt(tx, ty); if (!b) { this.flash('運ぶ先の建物を押してね'); return; } const why = this.makeBelt(a, b); if (why) { this.flash(why); snd('error'); return; } const L = this.belts()[this.belts().length - 1]; this.flash(`🏭 ${this.beltName(L)}　${I[L.item].ic}${I[L.item].n}を運ぶ`); snd('click', { gap: 0 }); this.setTool(null); this.sel = { b: b.id }; this.tab = 'sel'; this._pk = ''; this.renderPanel(); return; }
             if (T) { this.tryPlace(tx, ty); this.renderPanel(); return; }
             { const Q = this.traderXY(); if (Q && !Q.mv && Math.hypot(Q.x - wx, Q.y - wy) < 0.9) { this.openTrader(); return; } } // 🛒
             const hitR = Math.max(0.6, 22 / (this.cam.z * TS)), mh = this.monAt(wx, wy);
@@ -3089,7 +3099,7 @@
             this.tool = t; this.toolArg = arg || null; const tb = this.el.tb; if (!tb) return;
             if (!t) { this._hk = null; this.renderHint(); return; } // null: かならず作り直す（'' だと「だれも選んでいない」と同じで、帯が消えなかった）
             this._hk = 'tool'; tb.hidden = false; tb.classList.remove('cl-hint'); tb.innerHTML = '';
-            const txt = arg && arg.pids ? (t === 'cmd-move' ? `📍 ${arg.pids.length}人で行く場所を押してね` : `⛏ ${arg.pids.length}人でとるものを押してね（近くの同じものを分ける）`) : t === 'del' ? '🗑 こわす（押す・ドラッグで囲むと まとめて。材料の半分がその場に出る）' : t === 'up' ? '⬆ グレードアップ（押す・ドラッグで囲むと まとめて）' : t === 'cmd-move' ? (arg && arg.stay ? '📍 待つ場所を押してね（「🔁 自動」までそこにいる）' : '📍 行く場所を押してね（着いたら仕事にもどる）') : t === 'cmd-gather' ? '⛏ とる木・しげみ・岩を押してね' : t === 'cmd-haul' ? `📦 ${I[arg.item].ic}${I[arg.item].n}を運ぶ先（旗・収納箱）を押してね` : t === 'bp' ? '📐 設計図に する 建物を ドラッグで 囲む' : `${B[t].ic} ${B[t].name}（${fmtCost(B[t].cost)}）${B[t].paint ? '・なぞると続けて置ける' : ''}`;
+            const txt = arg && arg.pids ? (t === 'cmd-move' ? `📍 ${arg.pids.length}人で行く場所を押してね` : `⛏ ${arg.pids.length}人でとるものを押してね（近くの同じものを分ける）`) : t === 'del' ? '🗑 こわす（押す・ドラッグで囲むと まとめて。材料の半分がその場に出る）' : t === 'up' ? '⬆ グレードアップ（押す・ドラッグで囲むと まとめて）' : t === 'cmd-move' ? (arg && arg.stay ? '📍 待つ場所を押してね（「🔁 自動」までそこにいる）' : '📍 行く場所を押してね（着いたら仕事にもどる）') : t === 'cmd-gather' ? '⛏ とる木・しげみ・岩を押してね' : t === 'cmd-haul' ? `📦 ${I[arg.item].ic}${I[arg.item].n}を運ぶ先（旗・収納箱）を押してね` : t === 'belt' ? '➡ 運ぶ先の建物を押してね' : t === 'bp' ? '📐 設計図に する 建物を ドラッグで 囲む' : `${B[t].ic} ${B[t].name}（${fmtCost(B[t].cost)}）${B[t].paint ? '・なぞると続けて置ける' : ''}`;
             tb.append(mk('b', '', txt));
             const x = mk('button', '', '✋ やめる'); x.onclick = () => { this.setTool(null); this._pk = ''; this.renderPanel(); }; tb.appendChild(x);
         },
@@ -3146,6 +3156,89 @@
             const sp = this.speed ? `⏩ ×${this.speed}` : '⏸ 止まっている'; if (this.el.spd._t !== sp) { this.el.spd._t = sp; this.el.spd.textContent = sp; }
             this.el.bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === this.tab));
             { const ad = !!(window.Debug && Debug.isAdmin && Debug.isAdmin()); if (this.el.perfb.hidden === ad) this.el.perfb.hidden = !ad; if (!ad && this.perfOn) this.perfTog(false); }
+        },
+        // ---------------- 🏭 運び道（2026-12-11「工場ゲーっぽく・人をベルトコンベヤーの代わりに」） ----------------
+        //   建物 A → 建物 B に、決めた1人が 1つの物を 運びつづける。A は作る場所（できたもの）か しまう場所、B は作る場所（材料）か しまう場所
+        //   B がいっぱい・材料がいらない間は 待つ → A のできたものが 8こ たまって A も止まる（流れが つまるのが 見える）。夜は休む
+        belts() { return this.st.belts || (this.st.belts = []); },
+        simNow() { const st = this.st; return st.day * (DAY + NIGHT) + st.t; },
+        recOf(b) { return [b.loop, b.batch && b.batch.r].concat((b.q || []).map(q => q.r)).map(id => id && RC.find(x => x.id === id)).filter(Boolean); },
+        gives(b) { const D = B[b.type], s = new Set(); if (D.prod) { this.recOf(b).forEach(r => Object.keys(r.out).forEach(k => s.add(k))); Object.keys(b.out || {}).forEach(k => { if (b.out[k] > 0) s.add(k); }); } else if (D.cap) Object.keys(b.inv || {}).forEach(k => { if (b.inv[k] > 0) s.add(k); }); return [...s]; },
+        takes(b) { const D = B[b.type]; if (D.cap) return null; if (!D.prod) return []; const s = new Set(); this.recOf(b).forEach(r => Object.keys(r.in).forEach(k => s.add(k))); return [...s]; },
+        beltItems(a, b) { const g = this.gives(a), t = this.takes(b); return t === null ? g : g.filter(k => t.includes(k)); },
+        beltOut(b, k) { return (this.st.belts || []).some(L => L.a === b.id && L.item === k && L.p); },
+        pickBeltMan(L, not) { const st = this.st, A = this.bmap.get(L.a); if (!A) return null; const c = st.ppl.filter(p => !p.down && !p.belt && p !== not && this.reach(p, A)); c.sort((p, q) => (this.hasRole(q, 'haul') - this.hasRole(p, 'haul')) || (Math.hypot(p.x - A.x, p.y - A.y) - Math.hypot(q.x - A.x, q.y - A.y))); return c[0] || null; },
+        setBeltMan(L, p) { const st = this.st, old = st.ppl.find(q => q.id === L.p); if (old) { old.belt = 0; if (old.job && old.job.belt) { old.job = null; old.path = null; old.working = false; } } L.p = p ? p.id : 0; if (p) { p.belt = L.id; if (!p.cmd) { p.job = null; p.path = null; p.working = false; } } },
+        makeBelt(a, b, item) {
+            const st = this.st; if (!a || !b) return '建物を押してね'; if (a === b) return '同じ建物には つなげない';
+            if (!a.done || !b.done) return 'できあがった建物どうしを つなげてね';
+            if (!B[a.type].prod && !B[a.type].cap) return `${B[a.type].name}からは 運べない`;
+            if (!B[b.type].prod && !B[b.type].cap) return `${B[b.type].name}には 運べない`;
+            const it = item || this.beltItems(a, b)[0];
+            if (!it) return B[b.type].prod && !this.takes(b).length ? `${B[b.type].name}で作る物を 先に決めてね` : B[a.type].prod && !this.gives(a).length ? `${B[a.type].name}で作る物を 先に決めてね` : `${B[a.type].name}から${B[b.type].name}へ 運べる物が ない`;
+            if (this.belts().some(q => q.a === a.id && q.b === b.id && q.item === it)) return 'もう つながっている';
+            if (this.belts().length >= BELT_MAX) return `運び道は ${BELT_MAX}本まで`;
+            const L = { id: st.nextId++, a: a.id, b: b.id, item: it, p: 0, n: 0, h: [], st: 'none' }; this.belts().push(L); this.setBeltMan(L, this.pickBeltMan(L));
+            this.ev(`🏭 ${B[a.type].name}から${B[b.type].name}へ 運び道`); return '';
+        },
+        delBelt(L) { this.setBeltMan(L, null); this.st.belts = this.belts().filter(q => q !== L); },
+        beltGot(id, n) { const L = this.belts().find(q => q.id === id); if (!L) return; L.n += n; L.h.push([Math.round(this.simNow()), n]); this.st.stats.belt = (this.st.stats.belt || 0) + n; },
+        beltRate(L) { const t = this.simNow() - 60; if (L.h.length && L.h[0][0] < t) L.h = L.h.filter(q => q[0] >= t); let n = 0; for (const q of L.h) n += q[1]; return n; },
+        beltTick() { // 1秒ごと: こわれた建物の運び道を消す・運ぶ人がいなければ さがす
+            const st = this.st; if (!st.belts || !st.belts.length) return;
+            for (const L of st.belts.slice()) { if (!this.bmap.get(L.a) || !this.bmap.get(L.b)) { this.delBelt(L); continue; } const p = st.ppl.find(q => q.id === L.p); if (!p || p.belt !== L.id) { L.p = 0; this.setBeltMan(L, this.pickBeltMan(L)); } if (!L.p) L.st = 'none'; else if (this.isNight()) L.st = 'night'; }
+            for (const p of st.ppl) if (p.belt && !st.belts.some(L => L.id === p.belt && L.p === p.id)) p.belt = 0;
+        },
+        beltJob(p) {
+            const L = this.belts().find(q => q.id === p.belt); if (!L || L.p !== p.id) { p.belt = 0; return null; }
+            const A = this.bmap.get(L.a), Bb = this.bmap.get(L.b); if (!A || !Bb || !A.done || !Bb.done) return null;
+            const toStore = !!B[Bb.type].cap, fromOut = !!B[A.type].prod;
+            let want; if (toStore) want = this.free(Bb); else { const s = this.sites().find(q => q.b === Bb && q.craft); want = s ? this.missing(s, L.item) : 0; }
+            const have = p.inv[L.item] || 0;
+            if (have > 0) { L.st = want > 0 ? 'run' : 'full'; return want > 0 ? { k: 'deliver', item: L.item, n: toStore ? have : Math.min(have, want), to: Bb.id, store: toStore, belt: L.id } : { k: 'bwait', b: Bb.id, belt: L.id }; }
+            const av = fromOut ? this.availOut(A, L.item) : this.avail(A, L.item), n = Math.min(want, av, this.room(p));
+            if (n > 0) { L.st = 'run'; return Object.assign({ k: 'fetch', item: L.item, n, from: A.id, to: Bb.id, belt: L.id }, fromOut ? { out: true } : {}, toStore ? { store: true } : {}); }
+            L.st = want > 0 ? 'wait' : 'full';
+            for (const b of [A, Bb]) if (B[b.type].prod && b.batch && this.ready({ need: RC.find(r => r.id === b.batch.r).in, got: b.batch.got }) && !this.reserved('c' + b.id, p) && this.reach(p, b)) return { k: 'craft', b: b.id, key: 'c' + b.id, belt: L.id }; // 🔨 待つ間に、そろった材料で作る
+            return { k: 'bwait', b: want > 0 ? A.id : Bb.id, belt: L.id };
+        },
+        beltName(L) { const A = this.bmap.get(L.a), Bb = this.bmap.get(L.b); return `${A ? B[A.type].ic + B[A.type].name : '？'} → ${Bb ? B[Bb.type].ic + B[Bb.type].name : '？'}`; },
+        BELT_ST: { run: '', wait: '⏳ 材料待ち', full: '📦 先がいっぱい', none: '👤 運ぶ人がいない', night: '🌙 夜は休み' },
+        // 🔁 ずっと作る: 作る場所ごとに1つ。押すと つける・もう一度押すと やめる
+        loopRow(bs) {
+            const t = bs[0].type, lr = mk('div', 'cl-loop'); lr.appendChild(mk('b', '', '🔁 ずっと作る'));
+            RC.filter(r => r.at === t && !(r.need && !this.done(r.need))).forEach(r => { const k = Object.keys(r.out)[0], on = bs.every(x => x.loop === r.id), c = mk('button', 'cl-chip' + (on ? ' on' : ''), `${I[k].ic}${I[k].n}`); c.dataset.loop = r.id; c.onclick = () => { bs.forEach(x => { x.loop = on ? null : r.id; }); this._pk = ''; this.renderPanel(); snd('click', { gap: 0 }); }; lr.appendChild(c); });
+            return lr;
+        },
+        beltList(P, only) {
+            const L0 = this.belts().filter(L => !only || L.a === only.id || L.b === only.id); if (!L0.length) return;
+            const box = mk('div', 'cl-belts');
+            L0.forEach(L => { const p = this.st.ppl.find(q => q.id === L.p), r = mk('div', 'cl-belt'); r.dataset.belt = L.id;
+                r.appendChild(mk('b', '', `${this.beltName(L)}　${I[L.item].ic}${I[L.item].n}`)); r.appendChild(mk('small', '', `1分に ${this.beltRate(L)}こ・👤${p ? p.name : 'いない'}${this.BELT_ST[L.st] ? '・' + this.BELT_ST[L.st] : ''}`));
+                const btns = mk('div', 'cl-qbtns'), A = this.bmap.get(L.a), Bb = this.bmap.get(L.b);
+                const sw = mk('button', '', '👤 人をかえる'); sw.onclick = () => { const old = this.st.ppl.find(q => q.id === L.p), n = this.pickBeltMan(L, old); if (!n) { this.flash('ほかに 運べる人が いない'); return; } this.setBeltMan(L, n); this._pk = ''; this.renderPanel(); }; btns.appendChild(sw);
+                const its = A && Bb ? this.beltItems(A, Bb).filter(k => k !== L.item && !this.belts().some(q => q !== L && q.a === L.a && q.b === L.b && q.item === k)) : [];
+                if (its.length) { const ib = mk('button', '', `${I[its[0]].ic}${I[its[0]].n}にかえる`); ib.onclick = () => { L.item = its[0]; L.h = []; const w = this.st.ppl.find(q => q.id === L.p); if (w && w.job && w.job.belt) { w.job = null; w.path = null; } this._pk = ''; this.renderPanel(); }; btns.appendChild(ib); }
+                const del = mk('button', 'bad', '✕ やめる'); del.dataset.del = '1'; del.onclick = () => { this.delBelt(L); this._pk = ''; this.renderPanel(); }; btns.appendChild(del);
+                r.appendChild(btns); box.appendChild(r); });
+            P.appendChild(box);
+        },
+        drawBelts(x, S, now) {
+            const st = this.st, L0 = st.belts || [], pair = {}, pk = q => Math.min(q.a, q.b) + '-' + Math.max(q.a, q.b); L0.forEach(q => { (pair[pk(q)] = pair[pk(q)] || []).push(q); }); x.save();
+            for (const q of L0) { const A = this.bmap.get(q.a), Bb = this.bmap.get(q.b); if (!A || !Bb) continue;
+                const [aw, ah] = this.dims(A), [bw, bh] = this.dims(Bb); let [x0, y0] = this.toScreen(A.x + aw / 2, A.y + ah / 2), [x1, y1] = this.toScreen(Bb.x + bw / 2, Bb.y + bh / 2); const d0 = Math.hypot(x1 - x0, y1 - y0); if (d0 < 4) continue;
+                { const G = pair[pk(q)], i = G.indexOf(q), o = (i - (G.length - 1) / 2) * S * 0.34 * (q.a < q.b ? 1 : -1), nx = -(y1 - y0) / d0, ny = (x1 - x0) / d0, ux0 = (x1 - x0) / d0, uy0 = (y1 - y0) / d0, ra = S * Math.min(aw, ah) * 0.42, rb = S * Math.min(bw, bh) * 0.42; x0 += nx * o + ux0 * ra; y0 += ny * o + uy0 * ra; x1 += nx * o - ux0 * rb; y1 += ny * o - uy0 * rb; }
+                const d = Math.hypot(x1 - x0, y1 - y0); if (d < 4) continue;
+                if (Math.max(x0, x1) < -40 || Math.min(x0, x1) > this.W + 40 || Math.max(y0, y1) < -40 || Math.min(y0, y1) > this.H + 40) continue;
+                const ux = (x1 - x0) / d, uy = (y1 - y0) / d, run = q.st === 'run', col = run ? '#c8a46a' : '#7d7466';
+                x.globalAlpha = 0.8; x.setLineDash([]); x.strokeStyle = '#2a2018'; x.lineWidth = Math.max(4, S * 0.26); x.lineCap = 'round'; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke();
+                x.strokeStyle = col; x.lineWidth = Math.max(1.5, S * 0.1); x.setLineDash([S * 0.32, S * 0.3]); x.lineDashOffset = run ? -((now * S * 1.4) % (S * 0.62)) : 0; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke();
+                x.setLineDash([]); const hx = x1 - ux * S * 0.2, hy = y1 - uy * S * 0.2, k = Math.max(5, S * 0.3); x.fillStyle = col; x.beginPath(); x.moveTo(hx + ux * k, hy + uy * k); x.lineTo(hx - ux * k * 0.4 - uy * k * 0.7, hy - uy * k * 0.4 + ux * k * 0.7); x.lineTo(hx - ux * k * 0.4 + uy * k * 0.7, hy - uy * k * 0.4 - ux * k * 0.7); x.closePath(); x.fill();
+                if (S >= 14) { const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, fs = Math.max(10, Math.min(15, S * 0.42)) | 0, t = `${I[q.item].ic}${this.beltRate(q)}`; x.globalAlpha = 0.92; x.font = `${fs}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; const w = x.measureText(t).width + 8; x.fillStyle = 'rgba(20, 16, 12, 0.85)'; x.fillRect(mx - w / 2, my - fs * 0.7, w, fs * 1.4); x.fillStyle = q.st === 'run' ? '#f0e2c0' : '#a8a090'; x.fillText(t, mx, my + 1); }
+            }
+            // 🔁 ずっと作る場所の 止まっているわけ: ⏳ 材料待ち・📦 できたものが いっぱい
+            if (S >= 12) for (const b of st.blds) { if (!b.loop || !b.done || !B[b.type].prod) continue; const r = b.batch && RC.find(z => z.id === b.batch.r), m = sum(b.out) >= 8 ? '📦' : r && !this.ready({ need: r.in, got: b.batch.got }) ? '⏳' : ''; if (!m) continue; const [w] = this.dims(b), [sx, sy] = this.toScreen(b.x + w - 0.1, b.y + 0.15); x.globalAlpha = 0.95; x.font = `${Math.max(10, S * 0.42) | 0}px "DotGothic16", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(m, sx, sy); }
+            x.restore();
         },
         // 📊 重さの表示（2026-12-11・管理者だけ）: 1秒ごとに、計算・絵・道さがし・敵の道・下の欄・保存に かかった時間
         perfTog(on) {
@@ -3218,6 +3311,7 @@
                 head('🔧 製造（作る場所ごと。材料は人が運び、製造・おまかせの人が作る）');
                 if (!st.ppl.some(p => this.hasRole(p, 'craft') || this.hasRole(p, 'auto'))) P.appendChild(mk('div', 'cl-note', '⚠ 「🔧 製造」か「おまかせ」の人がいないと進まない（👥 人 で変える）'));
                 { const cf = this.craftFirst(); if (cf) { const n = mk('div', 'cl-note cl-cf', `🧠 ${I[cf.item].ic}${I[cf.item].n}が たりない → ${cf.first === 'gather' ? '採取を 先に' : cf.first === 'half' ? '半分ずつ' : '製造を 先に'}・${cf.why}`); n.dataset.first = cf.first; P.appendChild(n); } }
+                { const bh = mk('div', 'cl-sub', `🏭 運び道 ${this.belts().length}本`); P.appendChild(bh); if (!this.belts().length) P.appendChild(mk('div', 'cl-note', '作る場所を押して「➡ 運び道をつなぐ」で、決めた1人が 次の作る場所へ 運びつづける。「🔁 ずっと作る」と組み合わせると、材料から道具まで 人の流れで できあがる')); else this.beltList(P); }
                 // 🎒 みんなの装備（2026-12-04）: 部位ごとに、つけている人の数・しまってある数
                 { const wear = this.eqCount(), box = mk('div', 'cl-eqsum'); box.appendChild(mk('div', 'cl-sub', `🎒 みんなの装備（👥${st.ppl.length}人・👤つけている／📦しまってある）`));
                   SLOTS.forEach(([slot, nm]) => { const ks = Object.keys(I).filter(k => I[k].slot === slot && ((wear[k] || 0) + (T[k] || 0)) > 0); const row = mk('div', 'cl-eqrow'); row.dataset.slot = slot; row.appendChild(mk('b', '', nm)); const none = st.ppl.filter(p => !p.eq[slot]).length;
@@ -3231,6 +3325,7 @@
                     const q = b.q.map(x => `${I[Object.keys(RC.find(r => r.id === x.r).out)[0]].ic}×${x.n}`).join(' ');
                     box.appendChild(mk('div', 'cl-sub', `${B[t].ic} ${B[t].name}${q ? `　つくる順番: ${q}` : ''}${sum(b.out) ? `　できたもの 📦${sum(b.out)}` : ''}`));
                     if (b.batch) { const r = RC.find(x => x.id === b.batch.r), ok = this.ready({ need: r.in, got: b.batch.got }); box.appendChild(mk('div', 'cl-note', ok ? `🔨 つくっている（${Math.floor(b.batch.prog / r.work * 100)}%）` : `📦 材料を運んでいる: ${Object.keys(r.in).map(k => `${I[k].ic}${b.batch.got[k] || 0}/${r.in[k]}`).join(' ')}`)); }
+                    box.appendChild(this.loopRow(bs));
                     if (b.q.length) { const cl = mk('button', 'cl-chip bad', '✕ 順番を全部消す'); cl.onclick = () => { b.q = []; if (b.batch) { const drop = Object.assign({}, b.batch.got); b.batch = null; if (sum(drop)) this.pile(b.x + 0.5, b.y + 0.5, drop); } this.renderPanel(); }; box.appendChild(cl); }
                     const g = mk('div', 'cl-grid');
                     RC.filter(r => r.at === t).forEach(r => {
@@ -3304,7 +3399,7 @@
         itemDesc(k) { const D = I[k]; if (!D.slot) return `売ると💰${D.p}`; return D.atk ? `攻撃 ${D.atk}${D.rng ? '・とおくから' : ''}` : D.pow ? `力 ${D.pow}${D.tier ? `・かたさ${D.tier}まで` : ''}` : D.bag ? `持てる数 +${D.bag}` : D.hp ? `HP +${D.hp}` : D.spd ? `速さ +${Math.round(D.spd * 100)}%` : ''; },
         statusOf(p) {
             const jobJP = { node: '⛏ とっている', store: '📦 しまいに行く', fetch: '📦 材料を取りに行く', deliver: '🚚 運んでいる', build: '🔨 建てている', repair: '🔧 なおしている', craft: '🔧 作っている', research: '🧪 研究している', take: '📦 作ったものを取り出す', pickup: '👜 ひろっている', equip: '🎒 装備を取りに行く', sleep: '🛏 休憩しに行く', clear: '🧹 かたづけている', farm: '🥕 畑で収穫', fish: '🎣 釣りをしている', dance: '🎪 お祭り', fight: '⚔ 戦っている', patrol: '👀 見回り', move: '📍 移動' };
-            return p.down ? '💫 たおれている' : p.sleeping ? '💤 休憩中' : p.cmd && p.cmd.k === 'hold' ? '📍 待っている' : p.job ? (p.job.sell ? '💰 売りに 行く' : jobJP[p.job.k] || '') : 'ひま';
+            return p.down ? '💫 たおれている' : p.sleeping ? '💤 休憩中' : p.cmd && p.cmd.k === 'hold' ? '📍 待っている' : p.job ? (p.job.sell ? '💰 売りに 行く' : p.job.belt ? (p.job.k === 'bwait' ? '🏭 運び道で待っている' : p.job.k === 'craft' ? '🏭 運び道で待つ間に作っている' : '🏭 運び道で運んでいる') : jobJP[p.job.k] || '') : 'ひま';
         },
         personRow(p) {
             const r = mk('div', 'cl-person');
@@ -3424,11 +3519,14 @@
             const site = !b.done ? { need: D.cost, got: b.got } : b.up ? { need: B[b.up.to].cost, got: b.up.got } : null;
             if (site) { const ok = this.ready(site); P.appendChild(mk('div', 'cl-note', `${b.up ? `⬆ ${B[b.up.to].name}へ` : '🔨 建てている'}: ${ok ? `建築中 ${Math.floor((b.up ? b.up.prog / B[b.up.to].work : b.prog / D.work) * 100)}%` : '材料を運んでいる ' + Object.keys(site.need).map(k => `${I[k].ic}${site.got[k] || 0}/${site.need[k]}`).join(' ')}`)); }
             if (b.inv && this.used(b)) { const inv = mk('div', 'cl-stores'); Object.keys(b.inv).forEach(k => inv.appendChild(mk('span', 'cl-chip', `${I[k].ic}${I[k].n} ×${b.inv[k]}`))); P.appendChild(inv); }
+            if (b.done && D.prod) P.appendChild(this.loopRow([b]));
+            this.beltList(P, b);
             const row = mk('div', 'cl-cmds');
             if (b.done && b.hp < b.maxHp) { const fix = st.ppl.filter(q => q.job && q.job.k === 'repair' && q.job.b === b.id), r = mk('button', '', fix.length ? `🔧 なおしている（${fix.map(q => q.name).join('・')}）・もう1人呼ぶ` : '🔧 なおす（近くの人を呼ぶ）'); r.dataset.cmd = 'repair'; r.onclick = () => { const busy = new Set(fix.map(q => q.id)); this.callRepair(b, st.ppl.filter(q => !busy.has(q.id) && !(q.cmd && q.cmd.k === 'repair' && q.cmd.b === b.id))); this._pk = ''; this.renderPanel(); }; row.appendChild(r); }
             if (b.done && D.up && !b.up) { const T = B[D.up], lock = T.need && !this.done(T.need); const u = mk('button', '', `⬆ ${T.name}へ（${fmtCost(T.cost)}）${lock ? '🔒' : ''}`); u.dataset.cmd = 'up'; u.onclick = () => { const why = this.startUpgrade(b); if (why) this.flash(why); this._pk = ''; this.renderPanel(); }; row.appendChild(u); }
             if (b.up) { const u = mk('button', '', '✕ グレードアップをやめる'); u.onclick = () => { const drop = Object.assign({}, b.up.got); delete b.up; if (sum(drop)) this.pile(b.x + 0.5, b.y + 0.5, drop); this._pk = ''; this.renderPanel(); }; row.appendChild(u); }
             if (b.type !== 'core') { const del = mk('button', 'bad', b.done ? '🗑 こわす' : '✕ やめる'); del.onclick = () => { this.remove(b); this.sel = null; this.tab = null; this.renderAll(); }; row.appendChild(del); }
+            if (b.done && (D.prod || D.cap)) { const x = mk('button', '', '➡ 運び道をつなぐ'); x.dataset.cmd = 'belt'; x.onclick = () => { this.setTool('belt', { from: b.id }); this._pk = ''; this.renderPanel(); }; row.appendChild(x); }
             if (D.prod) { const x = mk('button', '', '🔧 製造を見る'); x.onclick = () => { this.tab = 'prod'; this.sel = null; this.renderAll(); }; row.appendChild(x); }
             if (b.type === 'lab') { const x = mk('button', '', '🧪 研究を見る'); x.onclick = () => { this.tab = 'lab'; this.sel = null; this.renderAll(); }; row.appendChild(x); }
             P.appendChild(row);
