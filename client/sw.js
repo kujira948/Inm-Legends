@@ -28,8 +28,17 @@ self.addEventListener('fetch', e => {
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;              // フォントなど、ほかのサイトのものはさわらない
     if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return; // レートなどは毎回サーバーへ
+    if (url.searchParams.get('v') === VERSION) { e.respondWith(cacheFirst(req)); return; } // 📦 版の番号つきは中身が変わらない: 覚えていればサーバーへ行かない（2026-12-11 通信量を減らす）
     e.respondWith(networkFirst(req));
 });
+
+async function cacheFirst(req) {
+    const cache = await caches.open(CACHE), hit = await cache.match(req);
+    if (hit) return hit;
+    const res = await fetch(req);
+    if (res && res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => {});
+    return res;
+}
 
 async function networkFirst(req) {
     const cache = await caches.open(CACHE);

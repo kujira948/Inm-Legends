@@ -663,6 +663,8 @@ module.exports = async function serverTest() {
         const ver = (html.match(/name="app-version" content="([0-9a-f]+)"/) || [])[1];
         const sw = await (await fetch(base + '/sw.js')).text();
         ok(!!ver && html.includes('main.js?v=' + ver) && sw.includes(`'${ver}'`), '画面とサービスワーカーに同じ版の番号');
+        { const a = (await fetch(base + '/main.js?v=' + ver)).headers.get('cache-control') || '', b = (await fetch(base + '/main.js?v=old')).headers.get('cache-control') || '', c = (await fetch(base + '/')).headers.get('cache-control') || '';
+          ok(/immutable/.test(a) && /31536000/.test(a) && !/immutable/.test(b) && /no-cache/.test(c) && sw.includes('cacheFirst'), '📦 通信量: 今の版のファイルは1年覚える・古い版と画面は毎回たしかめる・サービスワーカーは覚えたものを先に使う ' + [a, b, c].join(' | ')); }
         [A, B2, C].forEach(w => w.close());
         // 引っこし用サーバー（MOVED_TO）: 古いURLから新しいURLへ送る
         const old = await startServer(3873, { MOVED_TO: base + '/' });

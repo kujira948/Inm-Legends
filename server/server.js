@@ -18,6 +18,10 @@ const app = express();
 const server = http.createServer(app);
 // 受け取るメッセージは1MBまで（ふつうは大きくても約30KB。大きすぎるデータでメモリを使い切られないように）
 const wss = new WebSocket.Server({ server, maxPayload: 1024 * 1024 });
+// 📊 どの知らせが通信量を使っているか（2026-12-11）: 送った量を type ごとに数えて、1時間ごとにログへ（Render の Logs で見られる）
+const NET_OUT = {}; let NET_FROM = Date.now();
+{ const send0 = WebSocket.prototype.send; WebSocket.prototype.send = function (data, ...a) { try { const s = typeof data === 'string' ? data : ''; const k = (/"type":"([^"]+)"/.exec(s.slice(0, 80)) || [])[1] || (s ? 'other' : 'binary'); const n = s ? Buffer.byteLength(s) : (data && data.length) || 0; const o = NET_OUT[k] || (NET_OUT[k] = [0, 0]); o[0]++; o[1] += n; } catch (e) {} return send0.call(this, data, ...a); }; }
+setInterval(() => { const L = Object.entries(NET_OUT).sort((a, b) => b[1][1] - a[1][1]).slice(0, 10); if (L.length) console.log(`[通信量] ${Math.round((Date.now() - NET_FROM) / 60000)}分: ` + L.map(([k, [c, n]]) => `${k} ${(n / 1048576).toFixed(1)}MB/${c}回`).join('・')); for (const k in NET_OUT) delete NET_OUT[k]; NET_FROM = Date.now(); }, 60 * 60 * 1000).unref();
 
 const port = process.env.PORT || 3000;
 
@@ -245,6 +249,8 @@ app.get('/sw.js', (req, res) => {
     res.set('Cache-Control', 'no-cache');
     res.type('application/javascript').send(SW_JS);
 });
+// 📦 通信量を減らす（2026-12-11 Render の通信量が上限をこえた）: ?v=今の版 のファイルは中身が変わらないので1年覚えてもらう（毎回の確かめもしない）
+app.use((req, res, next) => { if (req.query && req.query.v === CLIENT_VERSION) res.set('Cache-Control', 'public, max-age=31536000, immutable'); next(); });
 app.use(express.static(CLIENT_DIR));
 
 // ===============================================================
