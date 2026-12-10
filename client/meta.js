@@ -27,9 +27,10 @@
     const starOf = a => (/^farm:/.test(a.key) ? FARM_STARS : TIER_STARS)[a.tier];
     const TIER_SCORE = [0, 10, 30, 80, 200];
     const SCORE_VER = 2; // 点の計算を変えたら上げる（サーバーは前の版の点を0にもどす）
-    const GENRE_GAMES = { inamu: ['king', 'farm', 'colony', 'deep'], table: ['shogi', 'chess', 'mahjong', 'reversi'], other: ['block', 'rhythm'] }; // 🕯 灯の底は いなむー系（2026-12-05） // 🥤 いなむーレジェンズは遊べなくした（2026-12-02・記録は残す）
+    const GENRE_GAMES = { inamu: ['king', 'farm', 'colony', 'deep'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'], study: ['study'] }; // サーバーの SCORE_GENRES と同じ。📚 勉強も点になる（2026-12-10） // 🕯 灯の底は いなむー系（2026-12-05） // 🥤 いなむーレジェンズは遊べなくした（2026-12-02・記録は残す）
     const GAME_NAMES = { inamu: '🥤 いなむーレジェンズ', king: '🏰 キングディフェンス', farm: '🌾 いなむー農園', colony: '🏕 いなむ～', shogi: '☗ 将棋', chess: '♟ チェス', mahjong: '🀄 麻雀', reversi: '⚫ リバーシ', block: '🟦 ブロック', rhythm: '🎵 リズム' , deep: '🕯 灯の底' };
     const GAME_ORDER = ['king', 'farm', 'colony', 'deep', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'];
+    const SCORE_ORDER = GAME_ORDER.concat('study'); // 🏆 点のある世界（📚 勉強は実績がないので GAME_ORDER には入れない）
     const jstDate = (t) => new Date((t || Date.now()) + 9 * 3600 * 1000);
     const today = () => jstDate().toISOString().slice(0, 10);
     // 週（月曜はじまり・日本時間）
@@ -672,7 +673,7 @@
         score() {
             const raw = {};
             const add = (g, v) => { raw[g] = (raw[g] || 0) + (isFinite(v) ? Math.max(0, v) : 0); };
-            for (const g of GAME_ORDER) {
+            for (const g of SCORE_ORDER) {
                 add(g, this.playTime(g) / 60);
                 let got = 0, all = 0;
                 for (const a of this.list(g)) { all += TIER_SCORE[a.tier]; if (a.got) got += TIER_SCORE[a.tier]; }
@@ -683,12 +684,13 @@
             add('mahjong', n(G('mahjong').tops) * 10 + n(G('mahjong').agari));
             add('block', n(G('block').lines) / 10 + n(G('block').l40done) * 5 + (n(G('block').cpuWins) + n(G('block').onlineWins)) * 3 + Math.min(200, n(G('block').endlessBest) / 1000) + Math.min(100, n(G('block').ultraBest) / 2000));
             add('rhythm', n(G('rhythm').clears) * 3);
+            try { const sd = JSON.parse(localStorage.getItem('inamu_study') || '{}'); let ok = 0; for (const k in sd.rec || {}) ok += +sd.rec[k].c || 0; add('study', ok / 5 + n(sd.vs && sd.vs.w) * 3); } catch (e) {} // 📚 勉強（2026-12-10）: 時間・正解5問で1・対戦の勝ちで3（前に解いた分も入る）
             add('deep', n(G('deep').totalSec) / 60 + n(G('deep').clears) * 10 + n(G('deep').bosses) * 3 + n(G('deep').online) * 3); // 🕯 たえた時間（1分で1）・夜明け・ぬし・みんなで 遊んだ 回数（2026-12-06）
             try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; add('king', st * 5 + n(G('king').waves) / 10); } catch (e) {}
             add('colony', n(G('colony').bestDays) * 6 + n(G('colony').nights) + n(G('colony').maxPpl) * 2 + n(G('colony').kills) / 50);
             add('farm', 30 * log2(G('farm').rebirths) + 60 * log2(G('farm').tenchi) + 100 * log2(G('farm').sousei) + 150 * log2(G('farm').cosmos));
             const parts = {}; let total = 0;
-            for (const g of GAME_ORDER) { const v = Math.round(30 * Math.sqrt(raw[g] || 0)); parts[g] = v; total += v; }
+            for (const g of SCORE_ORDER) { const v = Math.round(30 * Math.sqrt(raw[g] || 0)); parts[g] = v; total += v; }
             return { total, parts, raw };
         },
         // ジャンルの点（inamu / table / other）
@@ -697,7 +699,7 @@
         profile() {
             let got = 0, all = 0; const play = {};
             for (const g of GAME_ORDER) { for (const a of this.list(g)) { all++; if (a.got) got++; } play[g] = Math.floor(this.playTime(g) / 60); }
-            play.study = Math.floor(this.playTime('study') / 60); // 📚 勉強（実績・ランキングの点はない）
+            play.study = Math.floor(this.playTime('study') / 60); // 📚 勉強（実績はない）
             play.home = Math.floor(this.playTime('home') / 60); // 🏠 ホームにいた分
             let title = ''; try { title = window.Progress ? Progress.title() : ''; } catch (e) {}
             return { ach: [got, all], stars: this.wallet().earned || 0, play, title };

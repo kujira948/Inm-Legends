@@ -5,8 +5,7 @@
 //   ブラウザ → サーバー
 //     dp_me   { s }            自分の灯もりの ようす（みんなへ）
 //     dp_snap { s }            host だけ。むし・弾・場所の ようす（ほかの人へ）
-//     dp_hit  { to, foe, dmg, k } host だけ。むしの わざが その人に 当たった（その人の画面で パリィ・回避を 見る）
-//     dp_ev   { e }            host 以外。さした・ひるませた・弾を消した（host へ）
+//     dp_ev   { e }            host 以外。さした・ひるませた・弾を消した・はね返した（host へ）
 //     dp_end  { clear }        host だけ。夜明け・みんな たおれた
 //     dp_leave {}
 //     dp_ready {}              じゅんびOK（みんなへ）2026-12-06
@@ -15,7 +14,7 @@
 //     dp_bot  { seat, s }      host だけ。CPU（空いた席・ぬけた人の かわり）の ようす（みんなへ dp_me として）2026-12-06
 //     dp_rejoin { room, seat, key } 切れた人が もどる（dp_start の key が いる）2026-12-06
 //   サーバー → ブラウザ
-//     dp_start { seat, names, host, n, diff, seed, bots, room, key, mid } / dp_me { seat, s } / dp_snap { s } / dp_hit { foe, dmg, k } / dp_ev { seat, e } / dp_end { clear, hostLeft } / dp_left { seat } / dp_raise { from, to } / dp_ready { seat } / dp_go / dp_join { seat } / dp_nojoin
+//     dp_start { seat, names, host, n, diff, seed, bots, room, key, mid } / dp_me { seat, s } / dp_snap { s } / dp_ev { seat, e } / dp_end { clear, hostLeft } / dp_left { seat } / dp_raise { from, to } / dp_ready { seat } / dp_go / dp_join { seat } / dp_nojoin
 //   2026-12-06「灯にCPUがいない」: 1人から 始められる。空いた 席は CPU（host の 画面が 動かす）
 //   2026-12-06「切断された場合、戻ってきたら途中参加・その間は代わりのCPU」: host いがいが ぬけても 席は のこる（key で もどれる）
 // =====================================================================
@@ -26,7 +25,7 @@ const rooms = new Map();
 const send = (ws, o) => { if (ws && ws.readyState === WebSocket.OPEN) { try { ws.send(JSON.stringify(o)); } catch (e) {} } };
 const roomOf = ws => ws.dpRoom ? rooms.get(ws.dpRoom) : null;
 const DIFF_JP = ['やさしい', 'ふつう', '難しい', 'とても難しい', '地獄'];
-const TYPES = ['dp_me', 'dp_snap', 'dp_hit', 'dp_ev', 'dp_end', 'dp_leave', 'dp_raise', 'dp_ready', 'dp_go', 'dp_bot', 'dp_rejoin'];
+const TYPES = ['dp_me', 'dp_snap', 'dp_ev', 'dp_end', 'dp_leave', 'dp_raise', 'dp_ready', 'dp_go', 'dp_bot', 'dp_rejoin'];
 
 function validate(st) {
     const n = [2, 3, 4].includes(+st.n) ? +st.n : 2;
@@ -62,8 +61,9 @@ function end(room, extra) {
     room.players.forEach(p => send(p, Object.assign({ type: 'dp_end' }, extra)));
 }
 
-// 中身の大きさを しらべて、オブジェクトか 文字を そのまま わたす
-const small = (v, max) => { try { const s = typeof v === 'string' ? v : JSON.stringify(v); return s && s.length <= max ? (typeof v === 'string' ? v : JSON.parse(s)) : null; } catch (e) { return null; } };
+// 中身を 1回だけ 文字にする（大きすぎるものは null）。みんなへ 同じ文字を送る（人数ぶん作り直さない）
+const pack = (v, max) => { try { const s = v && typeof v === 'object' ? JSON.stringify(v) : ''; return s && s.length <= max ? s : null; } catch (e) { return null; } };
+const raw = (ws, t) => { if (ws && ws.readyState === WebSocket.OPEN) { try { ws.send(t); } catch (e) {} } };
 
 function handle(ws, data) {
     if (!TYPES.includes(data.type)) return false;
@@ -71,19 +71,15 @@ function handle(ws, data) {
     if (data.type === 'dp_rejoin') { rejoin(ws, data); return true; }
     const room = roomOf(ws);
     if (!room || room.over) return true;
-    const seat = ws.dpSeat, host = seat === 0, others = o => room.players.forEach(p => { if (p && p !== ws) send(p, o); });
-    if (data.type === 'dp_me') { const s = small(data.s, 1500); if (s) others({ type: 'dp_me', seat, s }); }
-    else if (data.type === 'dp_snap' && host) { const s = small(data.s, 200000); if (s) others({ type: 'dp_snap', s }); }
-    else if (data.type === 'dp_hit' && host) {
-        const to = Math.floor(+data.to); const p = room.players[to];
-        if (p && to !== 0) send(p, { type: 'dp_hit', foe: Math.floor(+data.foe) || 0, dmg: Math.max(0, Math.min(5, Math.floor(+data.dmg) || 0)), k: String(data.k || '').slice(0, 8) });
-    }
-    else if (data.type === 'dp_ev' && !host) { const e = small(data.e, 400); if (e) send(room.players[0], { type: 'dp_ev', seat, e }); }
+    const seat = ws.dpSeat, host = seat === 0, cast = t => room.players.forEach(p => { if (p && p !== ws) raw(p, t); }), others = o => cast(JSON.stringify(o));
+    if (data.type === 'dp_me') { const s = pack(data.s, 3000); if (s) cast(`{"type":"dp_me","seat":${seat},"s":${s}}`); }
+    else if (data.type === 'dp_snap' && host) { const s = pack(data.s, 200000); if (s) cast(`{"type":"dp_snap","s":${s}}`); }
+    else if (data.type === 'dp_ev' && !host) { const e = pack(data.e, 400); if (e) raw(room.players[0], `{"type":"dp_ev","seat":${seat},"e":${e}}`); }
     else if (data.type === 'dp_end' && host) end(room, { clear: !!data.clear });
     else if (data.type === 'dp_ready') others({ type: 'dp_ready', seat });
     else if (data.type === 'dp_go' && host) others({ type: 'dp_go' });
     else if (data.type === 'dp_raise') { const to = Math.floor(+data.to); const p = room.players[to]; if (p && to !== seat) send(p, { type: 'dp_raise', from: seat }); else if (!p && to > 0 && to < room.n && seat !== 0) send(room.players[0], { type: 'dp_raise', from: seat, to }); } // CPU の 席は host が おこす
-    else if (data.type === 'dp_bot' && host) { const to = Math.floor(+data.seat); if (to > 0 && to < room.n && !room.players[to]) { const s = small(data.s, 1500); if (s) others({ type: 'dp_me', seat: to, s }); } }
+    else if (data.type === 'dp_bot' && host) { const to = Math.floor(+data.seat); if (to > 0 && to < room.n && !room.players[to]) { const s = pack(data.s, 3000); if (s) cast(`{"type":"dp_me","seat":${to},"s":${s}}`); } }
     return true;
 }
 

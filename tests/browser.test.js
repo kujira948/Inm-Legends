@@ -172,7 +172,7 @@ module.exports = async function browserTest() {
             const btns = [...document.querySelectorAll('#home-btns .home-big-btn')]; if (btns.length !== 4 || !document.querySelector('#home-btns .hb-guide') || !document.querySelector('#top-right .tr-fb') || document.querySelector('#top-right .tr-ach').textContent.includes('実績')) return false;
             const wait = () => new Promise(r => setTimeout(r, 400));
             btns[2].click(); await wait(); const pop = document.getElementById('hub-popup');
-            const rank = !pop.classList.contains('hidden') && pop.querySelectorAll('.rank-tabs button').length === 5 && !!pop.querySelector('.rank-list');
+            const rank = !pop.classList.contains('hidden') && pop.querySelectorAll('.rank-tabs button').length === 6 && !!pop.querySelector('.rank-list');
             pop.querySelector('.rank-tabs button:nth-child(3)').click(); await wait(); const genre = Home.rankKind === 'g:table' && !!Home.rankData['g:table'];
             Home.rankKind = 'all'; pop.classList.add('hidden');
             document.querySelector('#home-btns .hb-news').click(); await wait(); const news = !!pop.querySelector('.news-list') && !pop.querySelector('.news-guide') && !document.querySelector('#home-btns .hb-badge'); pop.classList.add('hidden');
@@ -274,10 +274,10 @@ module.exports = async function browserTest() {
             const hp0 = await H(`DeepWorld.g.foes.find(f => f.id === ${fid}).hp`);
             await C(`(() => { const W = DeepWorld, e = W.g.foes.find(f => f.id === ${fid}); W.hurtFoe(e, 50); return 1; })()`); await sleep(500);
             const dmg = await H(`DeepWorld.g.foes.find(f => f.id === ${fid}).hp`) === hp0 - 50;
-            const send = `(() => { const W = DeepWorld, g = W.g, me = g.p, e = g.foes.find(f => f.id === ${fid}); g.p = g.mates[1]; try { W.incoming(e, 1); } finally { g.p = me; } return 1; })()`;
-            await C(`(() => { const p = DeepWorld.g.p; p.inv = 0; p.parryT = 0; p.dodgeT = 0; p.hp = p.maxHp; return 1; })()`); await H(send); await sleep(500);
+            const send = `(() => { const W = DeepWorld, e = W.g.foes.find(f => f.id === ${fid}); W.incoming(e, 1); return 1; })()`; // 2026-12-10 当たりは その人の画面で決める
+            await C(`(() => { const p = DeepWorld.g.p; p.inv = 0; p.parryT = 0; p.dodgeT = 0; p.hp = p.maxHp; return 1; })()`); await C(send); await sleep(500);
             const hit = await C(`DeepWorld.g.p.hp === DeepWorld.g.p.maxHp - 1`);
-            await C(`(() => { const p = DeepWorld.g.p; p.inv = 0; p.parryT = 0.4; p.parryCD = 0; return 1; })()`); await H(send); await sleep(600);
+            await C(`(() => { const p = DeepWorld.g.p; p.inv = 0; p.parryT = 0.4; p.parryCD = 0; return 1; })()`); await C(send); await sleep(600);
             const parry = await C(`DeepWorld.g.p.hp === DeepWorld.g.p.maxHp - 1 && DeepWorld.g.parries === 1`) && await H(`DeepWorld.g.foes.find(f => f.id === ${fid}).stun > 0 || DeepWorld.g.foes.find(f => f.id === ${fid}).hp < ${hp0 - 50}`);
             await C(`(() => { const p = DeepWorld.g.p; p.hp = 0; return 1; })()`); await sleep(500);
             const down = await H(`DeepWorld.g.mates[1].hp === 0 && !DeepWorld.g.over`) && await C(`!DeepWorld.g.over && DeepWorld.g.p.downed`);
@@ -1969,6 +1969,51 @@ module.exports = async function browserTest() {
             ok(o.map && o.near && o.far && o.orb && o.wave && o.slow && o.once && o.body && o.farCtr && o.early && o.idle && o.parry && o.atk, '灯の底 💨 攻撃が届く場所だけ見切り → 影返し（どちらも同じスロー）・倒れた体は薄い・パリィでとてもゆっくり・攻撃力・マップの幅 ' + r);
             ok(o.lava && o.safe && o.back && o.isle && o.ret && o.cancel && o.sync, '灯の底 🌋 地形変化: 溶岩の床・浮き島・ひるませると止まる・みんなにも送る ' + r);
         }
+        // 👥 灯の底 みんなで（2026-12-10「部屋を作った人以外の操作感が変わる」）: ほかの人の画面は host の時間どおりに再生・当たりは自分の画面で・はね返し・体力・とどめの演出・軽い送り方
+        {
+            const r = await A(`(() => { try { const W = DeepWorld, D = W.DATA, out = {}, sent = []; const keep = localStorage.getItem('inamu_deep'); W._d = null; W.open(); W.startPrac('mantis', 1); W.stop(); const DT = 1 / 60, G = D.GROUND, ns = W.netSend, nn = W.netNow; let clock = 100;
+                W.netSend = o => sent.push(JSON.parse(JSON.stringify(o))); W.netNow = () => clock;
+                const fresh = host => { const g = W.g; g.prac = null; g.tut = null; g.foes = []; g.orbs = []; g.waves = []; g.dead = []; g.fx = []; g.texts = []; g.slowT = 0; g.stop = 0; g.ter = null; g.wall = null; g.evt = null; g.spawnT = 1e9; g.mobT = 1e9; g.platSt = null; g.marks = []; g.pb = null; g.ua = []; g.ak = null; g.cut = {}; g.pkd = {}; g.mates = {}; g.over = false; g.kills = 0; W.bounds();
+                    Object.assign(g.p, { x: 300, y: G, vx: 0, vy: 0, hp: 20, maxHp: 20, inv: 0, dodgeT: 0, dodgeCD: 0, parryT: 0, parryCD: 0, sta: 100, face: 1, onGround: true, mikiri: 0, lungeT: 0, atkT: 0 });
+                    W.net = { seat: host ? 0 : 1, host, names: ['A', 'B'], n: 2, diff: 1, ready: {}, left: {}, bots: [] }; W._last = new WeakMap(); W.keys = {}; W.press = {}; sent.length = 0; clock = 100; return g; };
+                // 送るのは 変わったところだけ・何も変わらない敵と弾は番号だけ・動きが変わったら すぐ送る
+                { const g = fresh(true), e = W.addFoe('crawl', 800); e.cd = 99; g.orbs.push({ x: 500, y: G - 100, vx: -100, vy: 0, r: 8, foe: true, life: 4, src: e }); const s1 = W.snap(), s2 = W.snap();
+                  out.delta = typeof s1.f[0] === 'object' && s2.f[0] === e.id && Array.isArray(s1.o[0]) && s2.o[0] === s1.o[0][0] && !!s1.g && !s2.g && s1.R === 100 && JSON.stringify(s2).length < 120; out.now = !W.snapNow(); e.st = 'wind'; out.now = out.now && W.snapNow(); }
+                // ほかの人の画面: とどいた ようすの間を線でつなぐ・host が ゆっくりなら 敵も ゆっくり
+                { const g = fresh(false), mk = (R, T, x) => ({ R, T, f: [{ id: 7, t: 'crawl', x, y: G, hp: 500, max: 500, r: 14, face: -1, st: 'walk' }], o: [], w: [], d: [] });
+                  W.pushSnap(mk(100, 10, 800)); clock = 100.05; W.pushSnap(mk(100.05, 10.05, 810)); clock = 100.11; W.update(DT); const e = g.foes.find(q => q.id === 7); out.lerp = !!e && e.x > 800.5 && e.x < 809.5;
+                  clock = 100.3; W.update(DT); out.lerp = out.lerp && Math.abs(e.x - 810) < 0.5;
+                  W.pushSnap(mk(100.1, 10.075, 810)); W.pushSnap(mk(100.15, 10.1, 810)); const wd = W.playSnaps(DT); out.slow = wd > 0.004 && wd < 0.6 * DT * 1.2; }
+                // 敵の攻撃は 自分の画面で当たる（1回だけ）・パリィ → host に伝わるまで ひるんだまま・体力は 届いていない分を引いて見せる
+                { const g = fresh(false); W.applySnap({ f: [{ id: 3, t: 'lance', x: 340, y: G, hp: 900, max: 900, r: D.FOES.lance.r, face: -1, st: 'act' }], o: [], w: [], d: [] }); const e = g.foes[0];
+                  W.guestFoes(DT, DT); out.ghit = g.p.hp === 19; g.p.inv = 0; W.guestFoes(DT, DT); out.ghit = out.ghit && g.p.hp === 19;
+                  e.st = 'rec'; W.guestFoes(DT, DT); g.t += 0.5; e.st = 'act'; g.p.parryT = 0.2; g.p.inv = 0; sent.length = 0; W.guestFoes(DT, DT); const ev = sent.filter(m => m.type === 'dp_ev').map(m => m.e), dm = ev.find(v => v.k === 'dmg');
+                  out.gpar = g.p.hp === 19 && e.stun > 0 && e.lkN > 0 && ev.some(v => v.k === 'stun') && !!dm && e.hp === 900 - dm.d && ev.every(v => v.n > 0);
+                  W.applySnap({ f: [{ id: 3, st: 'act', x: 360 }], o: [], w: [], d: [] }); g.p.inv = 0; W.guestFoes(DT, DT); out.lock = e.st === 'stun' && g.p.hp === 19;
+                  W.applySnap({ ak: { 1: Math.max(...ev.map(v => v.n)) }, f: [{ id: 3, st: 'stun', stun: 0.8, hp: 900 - dm.d }], o: [], w: [], d: [] }); out.lock = out.lock && !e.lkN && e.st === 'stun' && e.hp === 900 - dm.d && !g.ua.length;
+                  W.applySnap({ f: [{ id: 3, hp: 900 - dm.d - 40 }], o: [], w: [], d: [] }); out.other = g.texts.some(q => q.text === '40'); }
+                // 弾: 自分の画面で当たる → 消したことを送る・パリィ → はね返して送る（host の返事まで はね返したまま）
+                { const g = fresh(false), sn = (o, ak) => W.applySnap({ ak, f: [], o, w: [], d: [] }), orb = (id, x, vx, f) => [id, x, G - 20, vx, 0, 8, f, 0, 0, 0, 0, 0];
+                  sn([orb(5, 310, -150, 1)]); W.updateOrbs(DT); out.orbHit = g.p.hp === 19 && !g.orbs.length && sent.some(m => m.e && m.e.k === 'cut' && m.e.id === 5); sn([5]); out.orbHit = out.orbHit && !g.orbs.length;
+                  g.p.inv = 0; g.p.parryT = 0.2; sn([orb(6, 310, -150, 1)]); W.updateOrbs(DT); const o = g.orbs.find(q => q.id === 6), rf = sent.find(m => m.e && m.e.k === 'ref');
+                  out.ref = !!o && !o.foe && o.vx > 0 && !!rf && o.lkN === rf.e.n && g.p.hp === 19; sn([orb(6, 290, -150, 1)]); out.ref = out.ref && g.orbs.length === 1 && !g.orbs[0].foe;
+                  sn([orb(6, 330, 240, 0)], { 1: rf.e.n }); out.ref = out.ref && g.orbs.length === 1 && !g.orbs[0].foe && !g.orbs[0].lkN && g.orbs[0].x === 330; }
+                // host: はね返しを受ける・どこまで入れたかを返す・ほかの人には当てない（CPU には当てる）
+                { const g = fresh(true); g.orbs.push({ x: 600, y: G - 30, vx: -100, vy: 0, r: 8, foe: true, life: 4 }); W.snap(); const id = g.orbs[0].id; W.onEv(1, { k: 'ref', id, x: 640, y: G - 30, vx: 200, vy: 0, d: 50, sp: 10, n: 4 });
+                  out.href = !g.orbs[0].foe && g.orbs[0].x === 640 && g.orbs.length === 3 && W.snap().ak[1] === 4;
+                  const m = W.newPlayer('akari'); Object.assign(m, { mate: true, seat: 1, x: 800, tx: 800, y: G, ty: G, hp: 5, maxHp: 5 }); g.mates[1] = m; const e = W.addFoe('lance', 830); e.face = -1; e.st = 'act'; e.stAt = 1; g.p.x = 100; sent.length = 0; W.hitNow(e);
+                  out.hmate = !sent.some(q => q.type === 'dp_hit') && m.hp === 5; Object.assign(m, { bot: true, keys: {}, press: {}, ai: { t: 0, atk: 0 } }); e.stAt = 2; W.hitNow(e); out.hbot = m.hp === 4; }
+                // とどめの演出は ほかの人の画面にも・ざこは 返事を待たずに倒れる（host で生きていたら もどる）
+                { const g = fresh(false); W.applySnap({ f: [], o: [], w: [], d: [{ id: 9, t: 'mantis', x: 500, y: G, r: 20, life: 0.6, max: 0.6, vx: 0, vy: 0, spin: 1 }] }); out.kfx = g.slowT === 0.8 && g.fx.some(f => f.k === 'shard') && g.kills === 1; }
+                { const g = fresh(false); W.applySnap({ f: [{ id: 11, t: 'crawl', x: 340, y: G, hp: 10, max: 10, r: 14, face: -1, st: 'walk' }], o: [], w: [], d: [] }); const e = g.foes[0]; W.hurtFoe(e, 30, ''); out.pk = e.dead && e.pk > 0 && g.dead.length === 1;
+                  W.applySnap({ ak: { 1: e.pk }, f: [11], o: [], w: [], d: [] }); out.pk = out.pk && !e.dead && e.hp === 10;
+                  W.hurtFoe(e, 30, ''); W.applySnap({ ak: { 1: e.pk }, f: [], o: [], w: [], d: [{ id: 11, t: 'crawl', x: 340, y: G, r: 14, life: 0.6, max: 0.6, vx: 0, vy: 0, spin: 1 }] }); out.pk = out.pk && !g.foes.length && g.dead.length === 2 && g.kills === 1; }
+                // dp_me も 変わったところだけ（マントなどは送らない）
+                { const g = fresh(false); W._meL = null; const a = W.meDelta(g.p), b = W.meDelta(g.p); g.p.x += 5; const c = W.meDelta(g.p); out.me = 'char' in a && !('anim' in a) && !Object.keys(b).length && Object.keys(c).join() === 'x'; }
+                W.netSend = ns; W.netNow = nn; W.net = null; W.g.over = true; W.close(); if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(!/false|ERR/.test(r) && /"pk":true/.test(r), '灯の底 みんなで: ほかの人の画面も host の時間どおりに動く・攻撃と弾は自分の画面で当たる・パリィとはね返しが host に届く・体力とどめの演出も同じ・送るのは変わったところだけ ' + r);
+        }
         // 🕯 灯の底（2026-12-05 その9）: さすは はなしたときに出る（溜めのとき先に出ない）・スペース / クリックで さす・二段ジャンプ・小さく速く
         {
             const r = await A(`(() => { try { const W = DeepWorld, out = {}; const keep = localStorage.getItem('inamu_deep'); W._d = null;
@@ -2426,7 +2471,8 @@ module.exports = async function browserTest() {
                 const k = [...S.el.inp.querySelectorAll('.st-opt')].findIndex(b => b.dataset.v === '赤'); window.dispatchEvent(new KeyboardEvent('keydown', { key: String(k + 1) })); out.key = S.run.ok === 1 && S.el.inp.querySelectorAll('.st-opt')[k].classList.contains('ok'); submit();
                 out.sjis = S.decode(new Uint8Array([0x93, 0xfa, 0x96, 0x7b]).buffer) === '日本' && S.decode(new TextEncoder().encode('日本').buffer) === '日本';
                 S.toSetup(); $('#st-del').click(); S.el.body.querySelector('.bg-choice button').click(); out.del = !S.data().own.length && !S.cur().own; sj('soc'); $('#st-reset').click(); S.el.body.querySelector('.bg-choice button').click(); out.reset = !S.rec('history').c;
-                out.time = Meta.activeGame() === 'study' && !('study' in Meta.score().parts) && 'study' in Meta.profile().play; S.close(); out.close = !S.isOpen(); Hub.select('king'); return JSON.stringify(out); })()`);
+                out.time = Meta.activeGame() === 'study' && 'study' in Meta.score().parts && 'study' in Meta.profile().play;
+                { const k0 = Meta.score().raw.study || 0, d = S.data(); S.rec('zz_t').c += 50; d.vs = d.vs || { n: 0, w: 0 }; d.vs.w += 2; S.save(); out.score = (Meta.score().raw.study || 0) - k0 >= 16 && Meta.score().parts.study > 0 && Meta.genreScore('study') === Meta.score().parts.study; delete d.rec.zz_t; d.vs.w -= 2; S.save(); } // 📚 勉強でも点がふえる（2026-12-10） S.close(); out.close = !S.isOpen(); Hub.select('king'); return JSON.stringify(out); })()`);
             ok(!/false/.test(r), '勉強: 全部の問題が読める・採点・苦手だけ・選ぶ問題・自分の問題・記録 ' + r);
         }
         // 🌟 意見箱のスター: ホームで1つずつ出る・意見の文・1回だけ増える・ほかのことをしている間は出ない

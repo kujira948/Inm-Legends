@@ -126,7 +126,7 @@ function weekId(t = Date.now()) { const d = new Date(t + 9 * 3600 * 1000); const
 //   2026-12-01: 「ほかのゲーム」をブロック・リズムに分けた（点はゲームごとに持っているので、計算は変わらない）
 //   🙈 ランキングに出さない人: 権限のある人（管理者・副管理者・モデレーター）・テストアカウント。管理者が人ごとに「出す・出さない」を決められる（d.rankShow）
 const SCORE_VER = 2;
-const SCORE_GENRES = { inamu: ['king', 'farm', 'colony', 'deep'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'] }; // 🕯 灯の底は いなむー系（2026-12-05） // 🥤 いなむーレジェンズは遊べなくした（2026-12-02）。前の点は dropInamu で引く
+const SCORE_GENRES = { inamu: ['king', 'farm', 'colony', 'deep'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'], study: ['study'] }; // 🕯 灯の底は いなむー系（2026-12-05） // 🥤 いなむーレジェンズは遊べなくした（2026-12-02）。前の点は dropInamu で引く
 const RANK_KINDS = ['all'].concat(Object.keys(SCORE_GENRES).map(g => 'g:' + g));
 function rankHidden(t, d) {
     if (!d) return true;
@@ -737,7 +737,7 @@ wss.on('connection', (ws) => {
                     // 👤 プロフィールに出す記録（実績の数・もらったスター・ゲームごとの遊んだ分・称号）
                     if (data.prof && typeof data.prof === 'object') {
                         const p = data.prof, int = v => Math.max(0, Math.min(1e9, Math.floor(Number(v) || 0))), play = {};
-                        for (const g of SCORE_GAMES.concat('home', 'study')) play[g] = int((p.play || {})[g]); // 🏠 ホームにいた分も
+                        for (const g of SCORE_GAMES.concat('home')) play[g] = int((p.play || {})[g]); // 🏠 ホームにいた分も
                         const prof = { ach: [int((p.ach || [])[0]), int((p.ach || [])[1])], stars: int(p.stars), play, title: String(p.title || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 12) };
                         if (JSON.stringify(prof) !== JSON.stringify(d.prof || null)) { d.prof = prof; changed = true; }
                     }

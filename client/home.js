@@ -2,13 +2,15 @@
 // 🏠 ホーム画面の欄（2026-11-29 改）: 左に「🏠 部屋の一覧・📢 お知らせ・🏆 ランキング」のボタンとオンライン・オフライン、
 //   真ん中にゲームのホーム、右に全体チャット、右の壁に世界の一覧（開け閉めできる）。ボタンを押すと画面にリストが出る
 //   スマホ（せまい画面）は縦に並ぶ。世界の一覧は上の「🌍 世界を選ぶ」
-//   🏆 ランキング: サーバーの /api/score_ranking（全体・ジャンル別 g:inamu / g:table / g:block / g:rhythm）。権限のある人・テストアカウントは出ない。点は meta.js が計算して送る
+//   🏆 ランキング: サーバーの /api/score_ranking（全体・ジャンル別 g:inamu / g:table / g:block / g:rhythm / g:study）。権限のある人・テストアカウントは出ない。点は meta.js が計算して送る
 //   📢 お知らせ: 開発者のお知らせ（news_list）・アカウントの案内・更新情報
 // =====================================================================
 (function () {
     'use strict';
     // 更新情報（新しい順）
     const NOTES = [
+        ['12/10', '📚 勉強でもスコアが増える。勉強した時間・正解した数・対戦の勝ちで増え、ランキングに「勉強」の欄ができた'],
+        ['12/10', '🕯 灯の底: みんなで遊ぶとき、部屋を作った人以外も同じ操作感になった。敵の攻撃や弾が当たるか、パリィ・見切りは自分の画面で見えたとおりに決まる。強敵を倒したときの演出も全員に出る。通信を軽くした'],
         ['12/8', '👑 いなむ～: 人が30人になると「都づくり」が開く。お金で町を強くしたり、花壇・石像・噴水・鐘の塔・黄金の城を建てたりできる'],
         ['12/8', '🏕 いなむ～: 雇えるのは30人まで。畑・鶏小屋・釣り場・台所・夕ごはん・行商人・お祭り・人ごとの腕前が加わった'],
         ['12/8', '📜 いなむ～: 朝の報告で6つの項目に★1〜5をつけられる。低い項目には次の日から力を入れる'],
@@ -280,7 +282,7 @@
 
         // ---------------- 🏆 ランキング（全体・ジャンル別） ----------------
         //   点は meta.js（Meta.score）。世界ごとの点（parts）をサーバーが合わせて、ジャンルの順位を出す
-        RANK_KINDS: [['all', '👑 全体'], ['g:inamu', '🏰 いなむー系'], ['g:table', '🎲 テーブルの世界'], ['g:block', '🟦 ブロック'], ['g:rhythm', '🎵 リズム']],
+        RANK_KINDS: [['all', '👑 全体'], ['g:inamu', '🏰 いなむー系'], ['g:table', '🎲 テーブルの世界'], ['g:block', '🟦 ブロック'], ['g:rhythm', '🎵 リズム'], ['g:study', '📚 勉強']],
         async loadRank(kind) {
             kind = kind || this.rankKind;
             try {
@@ -364,7 +366,7 @@
             box.appendChild(head);
             // ランキング（全体・ジャンル別）
             const rk = mk('div', '', 'prof-ranks'), R = p.ranks || {};
-            [['all', '👑 全体'], ['g:inamu', '🏰 いなむー系'], ['g:table', '🎲 テーブル'], ['g:block', '🟦 ブロック'], ['g:rhythm', '🎵 リズム']].forEach(([k, l]) => {
+            [['all', '👑 全体'], ['g:inamu', '🏰 いなむー系'], ['g:table', '🎲 テーブル'], ['g:block', '🟦 ブロック'], ['g:rhythm', '🎵 リズム'], ['g:study', '📚 勉強']].forEach(([k, l]) => {
                 const r = R[k] || {}, c = mk('div', '', 'prof-rank');
                 c.append(mk('span', '', 'prof-rank-l', l), mk('b', '', '', r.rank ? `${r.rank}位` : '－'), mk('span', '', 'prof-rank-s', r.of ? `${r.of}人中` : ''));
                 rk.appendChild(c);
@@ -380,8 +382,8 @@
             const parts = p.parts || {}, play = pr.play || {}, max = Math.max(1, ...G.map(([g]) => parts[g] || 0));
             G.forEach(([g, ic, nm]) => {
                 const row = mk('div', '', 'prof-game');
-                const bar = mk('i', '', 'prof-bar' + (g === 'study' ? ' prof-bar-none' : '')); const f = mk('i'); f.style.width = Math.round((parts[g] || 0) / max * 100) + '%'; bar.appendChild(f);
-                row.append(mk('span', '', 'prof-g', `${ic} ${nm}`), bar, mk('span', '', 'prof-gv', g === 'study' ? '' : `${(parts[g] || 0).toLocaleString()}点`), mk('span', '', 'prof-gt', play[g] ? hm(play[g]) : '－'));
+                const bar = mk('i', '', 'prof-bar'); const f = mk('i'); f.style.width = Math.round((parts[g] || 0) / max * 100) + '%'; bar.appendChild(f);
+                row.append(mk('span', '', 'prof-g', `${ic} ${nm}`), bar, mk('span', '', 'prof-gv', `${(parts[g] || 0).toLocaleString()}点`), mk('span', '', 'prof-gt', play[g] ? hm(play[g]) : '－'));
                 box.appendChild(row);
             });
             { const row = mk('div', '', 'prof-game prof-home'); row.append(mk('span', '', 'prof-g', '🏠 ホーム'), mk('i', '', 'prof-bar prof-bar-none'), mk('span', '', 'prof-gv', ''), mk('span', '', 'prof-gt', play.home ? hm(play.home) : '－')); box.appendChild(row); } // 🏠 ホームにいた時間（2026-12-03）

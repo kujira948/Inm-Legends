@@ -3,7 +3,7 @@
 //   もと: https://github.com/y37108279-dot/history-study（作った人の許可をもらって、このサイトの形に作り直した）
 //   科目（英語・数学など）→ 単元（江戸時代など）の順に選ぶ。💬 みんなの問題: 投稿・質問・回答（server/study-board.js）
 //   問題は study-data.js（STUDY_SETS）、採点は study-core.js。自分で作った問題も足せる（同じ書き方）
-//   記録: localStorage 'inamu_study'（アカウントにも送る）。ランキングの点には入れない（遊んだ時間には入る）
+//   記録: localStorage 'inamu_study'（アカウントにも送る）。ランキングの点にも入る（時間・正解の数・対戦の勝ち。meta.js の score）
 // =====================================================================
 (function () {
     'use strict';
