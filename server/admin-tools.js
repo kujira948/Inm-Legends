@@ -32,7 +32,7 @@ const FB_CAT = { bug: '🐞 不具合', idea: '💡 要望', review: '⭐ レビ
 const STAR_MAX = 100000; // 🌟 1回に送れるスター
 const FB_MAX = 300, FB_GAP_MS = 30000, FB_PER_DAY = 10;
 // 📊 アンケート（id → 何こまで えらべるか・えらべるもの）。画面（client/survey.js）と そろえる
-const WORLDS_HIDDEN = ['inamu']; // 🌍 はじめから非公開の世界
+const WORLDS_HIDDEN = ['inamu', 'wasure']; // 🌍 はじめから非公開の世界。2026-12-10 🪢 わすれ野も（管理者だけ）。公開にしたものは shown に入る
 const SURVEYS = { fun1: { q: 'どの世界が おもしろい？', max: 3, opts: ['king', 'farm', 'colony', 'deep', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'] } };
 
 module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, startElo, chat, onlineChanged }) {
@@ -48,7 +48,9 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
     const muteLeft = t => { const d = t && Store.getUser(t); return d && d.muteUntil > Date.now() ? d.muteUntil - Date.now() : 0; };
     const fmtLeft = ms => ms >= 86400000 ? `${Math.ceil(ms / 86400000)}日` : ms >= 3600000 ? `${Math.ceil(ms / 3600000)}時間` : `${Math.ceil(ms / 60000)}分`;
 
-    const hiddenWorlds = () => { const w = Store.getWorlds(); return w ? w.hidden.slice() : WORLDS_HIDDEN.slice(); };
+    // 非公開 = 保存した hidden ＋ はじめから非公開で、まだ公開にしていないもの（あとから足した世界も、保存した一覧に入っていなくても非公開になる）
+    const shownWorlds = () => { const w = Store.getWorlds(); if (!w) return []; if (Array.isArray(w.shown)) return w.shown.slice(); return w.hidden.includes('inamu') ? [] : ['inamu']; }; // shown のない古い保存: いなむーを公開にしていたなら、それは公開のまま
+    const hiddenWorlds = () => { const w = Store.getWorlds(), sh = shownWorlds(); return [...new Set((w ? w.hidden : []).concat(WORLDS_HIDDEN.filter(x => !sh.includes(x))))]; };
     const tellWorlds = ws => { const o = { type: 'world_vis', hidden: hiddenWorlds() }; if (ws) send(ws, o); else for (const w of sockets()) send(w, o); };
     // 一覧（オンラインの人が先・あとは来た順）。q は名前・アカウント名で探す
     function listPlayers(q) {
@@ -123,7 +125,8 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
             const id = String(data.id || '');
             if (!/^[a-z]{2,12}$/.test(id)) { reply(ws, false, 'その世界は見つかりません。'); return true; }
             let L = hiddenWorlds().filter(x => x !== id); if (data.hide) L.push(id); L = L.slice(-40);
-            Store.setWorlds({ hidden: L }); tellWorlds();
+            let sh = shownWorlds().filter(x => x !== id); if (!data.hide && WORLDS_HIDDEN.includes(id)) sh.push(id);
+            Store.setWorlds({ hidden: L, shown: sh }); tellWorlds();
             const nm = String(data.name || id).slice(0, 20);
             record(ws, `「${nm}」を${data.hide ? '非公開' : '公開'}に`); reply(ws, true, `「${nm}」を${data.hide ? '非公開' : '公開'}にしました。`, { worlds: L }); return true;
         }

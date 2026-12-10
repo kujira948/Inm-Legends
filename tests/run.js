@@ -7,6 +7,7 @@ const { failCount } = require('./lib');
     const started = Date.now();
     try {
         require('./mahjong.test')();
+        require('./wasure.test')(); // 🪢 わすれ野の土地・霧・忘れる夜・保存・相棒（2026-12-10）
         await require('./server.test')();
         if (!process.env.SKIP_BROWSER) await require('./browser.test')();
     } catch (e) {

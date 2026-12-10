@@ -1,0 +1,86 @@
+// 🪢 わすれ野のテスト（ブラウザなし）: 土地・霧・忘れる夜・保存・相棒の覚える仕組み
+const G = require('../client/wasure-gen.js');
+const P = require('../client/wasure-pal.js');
+const D = require('../client/wasure-data.js');
+const { ok } = require('./lib');
+const { T } = D;
+
+module.exports = function wasureTest() {
+    console.log('\n■ わすれ野');
+    // 🗺 番号100こ: 銅と石炭がある・始めの所からほら穴の部屋まで歩いて行ける・部屋に霧が入らない・同じ番号なら同じ土地
+    {
+        let copper = 0, coal = 0, walk = 0, safe = 0, same = true, bad = [];
+        for (let s = 1; s <= 100; s++) {
+            const w = G.gen(s * 7919);
+            let cu = 0, co = 0; for (const v of w.t) { if (v === T.COPPER) cu++; if (v === T.COAL) co++; }
+            if (cu > 30) copper++; if (co > 30) coal++;
+            const r = w.room, goal = { x: r.x0 + 2, y: r.y1 };
+            if (G.reach(w, w.spawn, goal)) walk++; else bad.push(s);
+            const m = G.fogMask(w); let wet = 0; for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) wet += m[G.idx(x, y)];
+            if (!wet) safe++;
+            if (s <= 5 && G.gen(s * 7919).t.some((v, i) => v !== w.t[i])) same = false;
+        }
+        ok(copper === 100 && coal === 100 && walk === 100 && safe === 100 && same, '🪢 わすれ野の土地: 番号100こ全部に銅と石炭・ほら穴の部屋まで歩ける・部屋に霧が入らない・同じ番号は同じ土地 ' + JSON.stringify({ copper, coal, walk, safe, same, bad: bad.slice(0, 5) }));
+    }
+    // 🌫 霧: 閉じた部屋には入らない・空いた穴にはちょうど6マスまで
+    {
+        const w = G.gen(42), x = 30, s = w.surf[x];
+        for (let y = s; y < s + 12; y++) G.setTile(w, x, y, T.AIR, false);
+        const m = G.fogMask(w), depth = []; for (let y = s; y < s + 12; y++) depth.push(m[G.idx(x, y)]);
+        /* 縦の穴は上に何もないので、全部「外」。横へ掘った横穴で6マスを見る */
+        const y0 = s + 10; for (let k = 1; k <= 10; k++) G.setTile(w, x + k, y0, T.AIR, false), G.setTile(w, x + k, y0 - 1, T.AIR, false);
+        const m2 = G.fogMask(w), side = []; for (let k = 1; k <= 10; k++) side.push(m2[G.idx(x + k, y0)]);
+        const six = side.slice(0, 6).every(v => v === 1) && side.slice(6).every(v => v === 0);
+        G.setTile(w, x, s, T.LID, true); const m3 = G.fogMask(w); let wet = 0; for (let y = s + 1; y < s + 12; y++) wet += m3[G.idx(x, y)]; for (let k = 1; k <= 10; k++) wet += m3[G.idx(x + k, y0)];
+        ok(depth.every(v => v === 1) && six && wet === 0, '🌫 霧: 空いた穴には6マスまで入る・ふたで閉じると入らない ' + JSON.stringify({ side, wet }));
+    }
+    // 🌙 忘れる夜: 古い跡から20%もどる・置いた物から6マスの中は1つも変わらない・置いた物は消えない
+    {
+        const w = G.gen(7), y = w.surf[40] + 3, before = [];
+        G.setTile(w, 60, y - 1, T.TORCH, true);
+        for (let x = 20; x < 80; x++) G.setTile(w, x, y, T.AIR, false);
+        const keep = []; for (let x = 54; x <= 66; x++) keep.push(w.t[G.idx(x, y)]);
+        const n0 = w.dug.length, back = G.forget(w, null);
+        const keep2 = []; for (let x = 54; x <= 66; x++) keep2.push(w.t[G.idx(x, y)]);
+        const torch = w.t[G.idx(60, y - 1)] === T.TORCH;
+        let all = 0; for (let k = 0; k < 10; k++) all += G.forget(w, null).length;
+        const keep3 = []; for (let x = 54; x <= 66; x++) keep3.push(w.t[G.idx(x, y)]);
+        ok(back.length === Math.ceil(n0 * 0.2) && keep.join() === keep2.join() && keep.join() === keep3.join() && torch && all > 0, '🌙 忘れる夜: 古い跡から20%もどる・置いた物から6マスの中は変わらない ' + JSON.stringify({ n0, back: back.length }));
+    }
+    // 💾 保存して開くと1マスもちがわない・小さい
+    {
+        const w = G.gen(99), R = G.rng(5);
+        for (let k = 0; k < 2500; k++) { const x = Math.floor(R() * G.W), y = 60 + Math.floor(R() * 50); G.setTile(w, x, y, R() < 0.8 ? T.AIR : T.PLANK, R() >= 0.8); }
+        const e = G.encode(w), s = JSON.stringify(e), w2 = G.decode(JSON.parse(s));
+        const same = w.t.every((v, i) => v === w2.t[i]) && w.placed.size === w2.placed.size && [...w.placed].every(i => w2.placed.has(i));
+        ok(same && s.length < 30000, '💾 わすれ野の保存: 開くと1マスもちがわない・30KBより小さい ' + s.length);
+    }
+    // 🧠 相棒: 決めた数でちょうど覚える・やり方を変えると変わる・同時に3つ・10分で1つめ
+    {
+        const s = P.create();
+        for (let i = 0; i < 11; i++) P.note(s, 'ore', { ore: 'coal' }, i);
+        const n11 = P.check(s);
+        P.note(s, 'ore', { ore: 'coal' }, 12); const n12 = P.check(s);
+        const ore = !n11 && n12 && n12.key === 'ore:coal' && n12.lv === 1;
+        for (let i = 0; i < 20; i++) P.note(s, 'torch', { gap: i % 2 ? 7 : 7 }, 20 + i);
+        const tk = P.check(s), torch = tk && tk.key === 'torch' && tk.gap === 7;
+        for (let i = 0; i < 3; i++) P.note(s, 'foe', { type: 'lint' }, 50);
+        const fo = P.check(s), foe = fo && fo.key === 'foe:lint' && fo.on === true;
+        for (let i = 0; i < 30; i++) P.note(s, 'fight', { dist: 1.5 }, 60);
+        const fi = P.check(s), fight = fi && fi.key === 'fight' && fi.near === true && fi.on === false; /* 4つめは「休む」から */
+        for (let i = 0; i < 8; i++) P.note(s, 'heal', { f: 0.3 }, 70);
+        const he = P.check(s), heal = he && he.key === 'heal' && Math.abs(he.at - 0.35) < 1e-9;
+        const slots = s.knots.filter(k => k.on).length === 3 && P.setOn(s, 'heal', true) === false && P.setOn(s, 'ore:coal', false) && P.setOn(s, 'heal', true);
+        const lines = s.knots.map(P.line);
+        /* 仕事: 掘るが40%をこえて10分 */
+        const j = P.create(); let got = null; for (let m = 0; m < 12 && !got; m++) { P.note(j, 'job', { k: 'dig', sec: 50 }); P.note(j, 'job', { k: 'walk', sec: 10 }); got = P.tick(j, 60); }
+        const job = got && got.key === 'job:dig' && Math.round(j.play / 60) === 10;
+        /* 10分で1つめ */
+        const f = P.create(); for (let i = 0; i < 3; i++) P.note(f, 'torch', { gap: 6 }, i); let first = null; for (let m = 0; m < 10 && !first; m++) first = P.tick(f, 60);
+        const ten = first && first.key === 'torch' && Math.round(f.play / 60) === 10;
+        /* うすめる: しなくなると数がへる・ほめると増える */
+        const d = P.create(); for (let i = 0; i < 10; i++) P.note(d, 'ore', { ore: 'cuore' }, 0); P.decay(d, 60); const thin = d.c.ore.cuore < 4.2;
+        const pr = P.create(); for (let i = 0; i < 10; i++) P.note(pr, 'ore', { ore: 'coal' }, 100); P.praise(pr, 105, true); const up = pr.c.ore.coal > 11; P.praise(pr, 200, false); const late = pr.c.ore.coal > 11;
+        ok(ore && torch && foe && fight && heal && slots && job && ten && thin && up && late && lines.every(l => l && !/[（）()]/.test(l)), '🧠 相棒: ちょうどの数で覚える・同時に3つ・仕事は10分・10分で1つめ・うすめる・ほめる ' + JSON.stringify({ ore, torch, foe, fight, heal, slots, job, ten, thin, up, late, lines }));
+    }
+};

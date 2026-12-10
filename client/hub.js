@@ -44,7 +44,7 @@
 
     const GENRES = [
         // 🥤 いなむーレジェンズは重いので非公開（2026-12-02）。🌍 非公開の世界は管理者にだけ出る（2026-12-10・Hub.hid は サーバーの world_vis）
-        { name: '🏰 いなむー系', items: ['king', 'farm', 'colony', 'deep', 'inamu'] }, // 🕯 灯の底も いなむー系（2026-12-05）
+        { name: '🏰 いなむー系', items: ['king', 'farm', 'colony', 'deep', 'wasure', 'inamu'] }, // 🕯 灯の底も いなむー系（2026-12-05）
         { name: '🎲 テーブルの世界', items: ['shogi', 'chess', 'mahjong', 'reversi'] },
         { name: '🌍 ほかの世界', items: ['block', 'rhythm', 'study'] }
     ];
@@ -134,6 +134,14 @@
             howto: '← → で移動、スペースでジャンプ、Kかクリックで攻撃、Eか右クリックでパリィ、Shiftで回避。強敵とぬしが1体ずつ順番に現れ、だんだん強くなる。敵が攻撃を出した瞬間に回避して、すぐ攻撃すると影返し。難しさは5段階。最後の底の主を倒すと夜明け。スマホは横向きがおすすめ。',
             records: () => window.DeepWorld ? DeepWorld.homeRecords() : []
         },
+        // 🪢 わすれ野（2026-12-10・1段め）: はじめは非公開で、管理者にだけ出る（server/admin-tools.js の WORLDS_HIDDEN）
+        wasure: {
+            icon: '🪢', name: 'わすれ野', sub: 'なんでも忘れてしまう土地を、ぜんぶ覚えてくれる相棒と掘り進む', color: '#b7c4a3',
+            buttons: [['▶ 続きから', 'btn-gold', () => window.Wasure && Wasure.open()],
+                ['🆕 はじめから', 'btn-red', () => { if (!window.Wasure) return; if (Wasure.hasSave() && !confirm('今の土地と相棒は消えます。はじめからにしますか？')) return; Wasure.open(true); }]],
+            howto: window.WasureData ? WasureData.TEXT.how : '',
+            records: () => window.Wasure ? Wasure.homeRecords() : []
+        },
         block: {
             icon: '🟦', name: 'ブロック', sub: 'ブロックを並べて消す、落ちものパズル', color: '#5fd8ff',
             buttons: [['⏱ 40ライン', 'btn-gold', () => { if (window.BlockGame) { BlockGame.open(); BlockGame.start('40l'); } }],
@@ -211,7 +219,7 @@
             this.popup(`📖 はじめての${G.name}`, '', box);
         },
         // 🌍 公開・非公開（2026-12-10）: 非公開の世界は管理者にだけ出る
-        hid: new Set(['inamu']),
+        hid: new Set(['inamu', 'wasure']),
         staff() { return !!(window.Debug && Debug.isAdmin && Debug.isAdmin()); },
         canSee(id) { return !!GAMES[id] && (!this.hid.has(id) || this.staff()); },
         firstSeen() { const L = [].concat(...GENRES.map(g => g.items)); return L.find(id => this.canSee(id)) || 'king'; },

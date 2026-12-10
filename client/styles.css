@@ -3920,3 +3920,54 @@ body.gfx-low *:not(.zero-spin), body.gfx-low *::before, body.gfx-low *::after { 
 #timeout-cover { position: fixed; inset: 0; z-index: 99999; background: rgba(10, 12, 18, 0.97); color: #e8e4da; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 24px; }
 #timeout-cover b { font-size: 1.6rem; }
 #timeout-cover p { margin: 0; color: #b9b3a6; }
+
+/* 🪢 わすれ野（2026-12-10）: 紙の色の、しずかな画面。字はドットの字 */
+#ws-root { overflow: hidden; background: #c3ccd3; color: #27251f; font-family: "DotGothic16", sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+#ws-cv { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; cursor: crosshair; }
+#ws-root button { font-family: inherit; cursor: pointer; }
+#ws-root .ws-top { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; align-items: center; z-index: 3; }
+#ws-goal { background: rgba(241, 234, 219, 0.92); border: 2px solid #3d3a36; padding: 4px 10px; font-size: 14px; max-width: 42vw; cursor: pointer; }
+#ws-root .ws-top button, #ws-root .ws-btns button, #ws-root .ws-phead button, #ws-root .ws-sig button, #ws-root .ws-recipe button, #ws-root .ws-line button { background: #f1eadb; color: #27251f; border: 2px solid #3d3a36; padding: 4px 10px; font-size: 14px; box-shadow: 2px 2px 0 #3d3a36; }
+#ws-root button:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+#ws-root button.on { background: #c8b27a; }
+#ws-toast { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); background: rgba(241, 234, 219, 0.95); border: 2px solid #3d3a36; padding: 6px 14px; font-size: 15px; opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 3; white-space: nowrap; }
+#ws-toast.on { opacity: 1; }
+#ws-bar { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; z-index: 3; }
+.ws-slot { position: relative; width: 46px; height: 46px; background: rgba(241, 234, 219, 0.88); border: 2px solid #5a5650; padding: 0; display: flex; align-items: center; justify-content: center; }
+.ws-slot.on { border-color: #27251f; background: #e2d3a4; box-shadow: 0 0 0 2px #27251f; }
+.ws-slot canvas, .ws-item canvas, .ws-recipe canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+.ws-slot span { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
+.ws-paper { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #f1eadb; border: 3px solid #3d3a36; box-shadow: 4px 4px 0 #3d3a36; padding: 14px 16px; z-index: 5; max-width: min(720px, 94vw); max-height: 86vh; overflow: auto; }
+#ws-dlg h3 { margin: 0 0 8px; font-size: 18px; font-weight: normal; }
+#ws-dlg p { margin: 0 0 10px; line-height: 1.6; }
+.ws-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+#ws-root .ws-name { font-family: inherit; font-size: 16px; padding: 4px 8px; border: 2px solid #3d3a36; background: #fffaf0; color: #27251f; width: 10em; border-radius: 0; }
+.ws-cols { display: flex; gap: 8px; margin: 10px 0 4px; }
+.ws-col { width: 34px; height: 34px; border: 2px solid #5a5650 !important; }
+.ws-col.on { box-shadow: 0 0 0 3px #27251f; }
+.ws-phead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.ws-phead b { font-weight: normal; font-size: 17px; }
+.ws-cols2 { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; min-width: min(640px, 88vw); }
+.ws-inv { display: flex; flex-direction: column; gap: 4px; }
+.ws-item { display: flex; align-items: center; gap: 8px; background: #fffaf0; border: 1px solid #bfb39a; padding: 2px 8px; text-align: left; font-size: 14px; color: #27251f; }
+.ws-make { display: flex; flex-direction: column; gap: 4px; }
+.ws-recipe { display: flex; align-items: center; gap: 8px; padding: 2px 4px; border-bottom: 1px dashed #bfb39a; }
+.ws-recipe.ok { background: rgba(200, 178, 122, 0.25); }
+.ws-recipe.unknown { opacity: 0.6; }
+.ws-rn { flex: 1; display: flex; flex-direction: column; font-size: 14px; }
+.ws-rn small { color: #5a5650; font-size: 12px; }
+.ws-sig { display: flex; gap: 8px; flex-wrap: wrap; }
+.ws-note { margin: 10px 0 0; font-size: 13px; color: #5a5650; }
+.ws-book { display: flex; flex-direction: column; gap: 6px; min-width: min(560px, 88vw); }
+.ws-line { display: flex; gap: 6px; align-items: center; padding: 4px 6px; border-bottom: 1px dashed #bfb39a; }
+.ws-line span { flex: 1; }
+.ws-line.off span { color: #9a8f78; }
+.ws-line.old { color: #9a8f78; letter-spacing: 0.1em; }
+#ws-pad { position: absolute; inset: auto 0 0 0; height: 0; z-index: 4; }
+#ws-pad .ws-stick { position: absolute; left: 22px; bottom: 22px; width: 110px; height: 110px; border-radius: 50%; background: rgba(241, 234, 219, 0.35); border: 2px solid rgba(61, 58, 54, 0.6); touch-action: none; }
+#ws-pad .ws-stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(241, 234, 219, 0.85); border: 2px solid #3d3a36; }
+#ws-pad .ws-pbtn { position: absolute; right: 16px; bottom: 18px; display: grid; grid-template-columns: repeat(2, 64px); gap: 8px; }
+#ws-pad .ws-pbtn button { height: 52px; background: rgba(241, 234, 219, 0.8); border: 2px solid #3d3a36; font-size: 14px; color: #27251f; touch-action: none; }
+#ws-turn { display: none; position: absolute; inset: 0; z-index: 9; background: #f1eadb; align-items: center; justify-content: center; font-size: 20px; }
+@media (pointer: coarse) and (orientation: portrait) { #ws-turn { display: flex; } }
+@media (pointer: coarse) { #ws-bar { bottom: 6px; gap: 3px; } .ws-slot { width: 38px; height: 38px; } .ws-slot canvas { width: 26px; height: 26px; } }

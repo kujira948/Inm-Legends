@@ -640,6 +640,7 @@ R8-main/
 💬 灯の底のエモート（deep.js の emote・drawEmo・EMOTES 8こ）: 頭の上に2.5秒。数字キー1〜8か 上の 💬。みんなでは dp_emo（deep-server が 0.5秒あけて みんなへ）
 **🏆 点の版4（2026-12-10）**: 農園の点は遊んだ時間と実績だけ（転生・天地・創世・宇宙の回数をやめた。400万点などになっていた）。版が変わったときは 0 から数え直さず、ブラウザが送る今週の世界ごとの遊んだ秒（score_report の week）× SCORE_K(3) / 60 を今週ふえた点として、月曜の前の日の記録を作る（server/rank7.js の rebuild）。版3にしたときに消えた前の記録は取りもどせない（サーバーに控えがない）ので、勝ちや実績の分は入らない
 **⏳ タイムアウト（2026-12-10）**: チャットを止めるだけでなく、接続を切る（adm_timeout { until } を送って close 4003）。つなぎ直しても onRegister で切る。画面は debug.js の timeoutCover で全体をおおい、あける時刻まで kickedUntil でつなぎ直さない
+- **🪢 わすれ野 1段め（2026-12-10・管理者だけ）**: 設計は docs/WASURENO.md。ファイルは client/wasure-data.js（マス・品・作り方・わすれもの・札・時間・目当て・文）・wasure-gen.js（土地 240×120・霧の届く所 fogMask・忘れる夜 forget・保存の差分 encode/decode）・wasure-pal.js（相棒の覚える仕組み。画面なし）・wasure-art.js（絵。16ドットの絵を S/16 倍）・wasure.js（window.Wasure: 動き・掘る・置く・作る・箱・寝床・昼と夜・毒の霧・わすれもの4つ・相棒・手帳・保存 inamu_wasure）。暗さと霧は1マス1点の小さな絵をなめらかに広げてかく（overlay）。画面はゆらさない・寄せない。テストは tests/wasure.test.js（土地100通り・霧・忘れる夜・保存・相棒）と browser.test.js の 🪢。非公開: server/admin-tools.js の WORLDS_HIDDEN に 'wasure'。保存した世界の一覧は { hidden, shown } で、はじめから非公開の世界は shown に入れたときだけ公開（あとから足した世界も、前の保存で公開にならない）。NOTES にはまだ書かない（公開するときに書く）
 - **🕯 灯の底 みんなでの操作感を同じに・通信を軽く（2026-12-10）**
   - ほかの人の画面: `dp_snap` は `R`（送った時計）・`T`（host の時間）つき。`pushSnap` でためて、`playSnaps` が少しおくれて host の時間どおりに再生する（間は線でつなぐ）。返すのは敵の世界が進んだ時間で、`guestFoes`・`updateOrbs`・地形・壁はこの時間で進む。自分だけゆっくり（見切り）のあとは、攻撃していない間に少しずつ追いつく。
   - 当たり: 敵の攻撃は `atkOf(e)`（host とほかの人で同じ）。ほかの人に当たるかは、その人の画面で見る（`dp_hit` はなくした）。弾・波も id で残して自分の画面で当てる。はね返しは `dp_ev {k:'ref'}`、host は届いた場所から弾を返す。

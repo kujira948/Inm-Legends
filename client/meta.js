@@ -636,7 +636,7 @@
                 const a = Presence.current();
                 if (a === 'cpu' || a === 'boss' || a === 'practice' || (a === 'home' && typeof gameState !== 'undefined' && gameState.isPlaying)) return 'inamu';
                 // 2026-12-03: ブロック（block-solo など）・リバーシ（reversi-cpu など）も数える。ホームにいる時間は 'home'
-                const m = /^(chess|shogi|mahjong|reversi|block|rhythm|colony|deep|study)/.exec(a); if (m) return m[1];
+                const m = /^(chess|shogi|mahjong|reversi|block|rhythm|colony|deep|wasure|study)/.exec(a); if (m) return m[1];
                 if (/^td/.test(a)) return 'king'; if (/^idle/.test(a)) return 'farm';
                 return a === 'home' ? 'home' : null;
             } catch (e) { return null; }

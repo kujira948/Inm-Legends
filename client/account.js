@@ -15,7 +15,7 @@
 // =====================================================================
 (function () {
     'use strict';
-    const SYNC = ['inamu_deep', 'inamu_study', 'inamu_td_', 'inamu_idle', 'inamu_rhythm_', 'inamu_block_', 'inamu_records', 'inamu_stats', 'inamu_achievements', 'inamu_missions', 'inamu_tut', 'inamu_deck', 'inamu_discovered_chimeras', 'inamu_home_game', 'inamu_board_theme', 'inamu_player_name', 'inamu_sandbox', 'inamu_stars', 'inamu_gstats', 'inamu_daily', 'inamu_weekly', 'inamu_playtime', 'inamu_skins', 'inamu_colony'];  // inamu_colony: いなむ～の保存と、いちばんの記録（inamu_colony_best）  // inamu_daily_bonus・inamu_daily_reward は inamu_daily で始まるので、いっしょに保存される
+    const SYNC = ['inamu_deep', 'inamu_wasure', 'inamu_study', 'inamu_td_', 'inamu_idle', 'inamu_rhythm_', 'inamu_block_', 'inamu_records', 'inamu_stats', 'inamu_achievements', 'inamu_missions', 'inamu_tut', 'inamu_deck', 'inamu_discovered_chimeras', 'inamu_home_game', 'inamu_board_theme', 'inamu_player_name', 'inamu_sandbox', 'inamu_stars', 'inamu_gstats', 'inamu_daily', 'inamu_weekly', 'inamu_playtime', 'inamu_skins', 'inamu_colony'];  // inamu_colony: いなむ～の保存と、いちばんの記録（inamu_colony_best）  // inamu_daily_bonus・inamu_daily_reward は inamu_daily で始まるので、いっしょに保存される
     const isSync = k => SYNC.some(p => k.startsWith(p));
     const UPLOAD_MS = 30 * 1000;               // ☁ 記録をサーバーに送る間かく
     const RESEND_MS = 10 * 1000;               // ☁ 返事が来ないときに送り直すまで

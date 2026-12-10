@@ -203,7 +203,7 @@ module.exports = async function browserTest() {
                 Hub.select('chess'); o.adminPick = Hub.current === 'chess';
                 Debug.tab = 'worlds'; Debug.open(); const rows = [...document.querySelectorAll('#dbg-popup .dbg-worlds .dbg-arow')]; const ch = rows.find(x => x.dataset.id === 'chess');
                 o.tab = rows.length >= 12 && !!ch && ch.querySelector('.dbg-btn.on').textContent === '非公開' && rows.find(x => x.dataset.id === 'king').querySelector('.dbg-btn.on').textContent === '公開';
-                Debug.close(); Debug.tab = 'players'; Debug.role = r0; Hub.setVis(['inamu']); o.back = Hub.current === 'chess' && has('chess') && !has('inamu');
+                Debug.close(); Debug.tab = 'players'; Debug.role = r0; Hub.setVis(['inamu', 'wasure']); o.back = Hub.current === 'chess' && has('chess') && !has('inamu');
                 Hub.select('king'); return JSON.stringify(o); })()`);
             ok(!/false/.test(r), '🌍 非公開の世界: ふつうの人には出ない・管理者には印つきで出て遊べる・🛠 の「🌍 世界」 ' + r);
         }
@@ -2335,6 +2335,61 @@ module.exports = async function browserTest() {
                 if (keep === null) localStorage.removeItem('inamu_deep'); else localStorage.setItem('inamu_deep', keep); W._d = null;
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '灯の底: むずかしさ 5つ（体力・かまえの長さ・灯）・体に ふれても いたくない・地面のむしは 足場を 落とす・ぬしと強いむしの体力は ×1・範囲攻撃は とべば よけられる ' + r);
+        }
+        // 🪢 わすれ野（2026-12-10・1段め）: 管理者だけに出る・目をさます・歩く・掘る・作る・置く・保存・霧・わすれもの・相棒が覚える・寝る
+        {
+            const r = await A(`(async () => {
+                const o = {}, W = Wasure, D = WasureData, G = WasureGen, T = D.T, wait = ms => new Promise(r => setTimeout(r, ms));
+                const has = id => !!document.querySelector('.hub-item[data-id="' + id + '"]');
+                Hub.setVis(['inamu', 'wasure']); Hub.render(); o.hidden = !has('wasure');
+                const r0 = Debug.role; Debug.role = 'owner'; Hub.render(); o.admin = has('wasure') && /非公開/.test(document.querySelector('.hub-item[data-id="wasure"]').textContent); Debug.role = r0; Hub.render();
+                localStorage.removeItem('inamu_wasure'); W.open(true); await wait(200);
+                o.wake = !W.el.dlg.hidden && !W.st.awake && !!W.el.dlg.querySelector('.ws-name');
+                W.el.dlg.querySelector('.ws-name').value = 'ムギ'; W.el.dlg.querySelectorAll('.ws-col')[2].click(); W.el.dlg.querySelector('.ws-btns button').click();
+                o.awake = W.st.awake && W.st.pal.s.name === 'ムギ' && W.st.pal.s.color === 2 && W.hasSave();
+                cancelAnimationFrame(W.raf); W.raf = 0; const st = W.st, p = st.p, run = (sec, f) => { for (let i = 0; i < sec / 0.05; i++) { if (f) f(); W.update(0.05); } };
+                st.foes = []; st.spawnT = 1e9;
+                // 歩く
+                const x0 = p.x; W.keys.right = true; run(0.5); W.keys.right = false; run(0.3); o.walk = p.x > x0 + 1.5 && p.onG;
+                // 掘る（足もとの右の土）
+                const aim = (x, y) => { W.mouse.x = (x + 0.5 - W.cam.x) * W.S; W.mouse.y = (y + 0.5 - W.cam.y) * W.S; };
+                const fx = Math.floor(p.x) + 1, fy = Math.floor(p.y); const v0 = st.w.t[G.idx(fx, fy)];
+                aim(fx, fy); W.mouse.l = true; run(1.4, () => aim(fx, fy)); W.mouse.l = false;
+                o.dig = (v0 === T.DIRT || v0 === T.GRASS) && st.w.t[G.idx(fx, fy)] === T.AIR && p.inv.dirt >= 1 && st.w.dug.length >= 1;
+                // 石は素手では掘れない
+                let sx = -1, sy = -1; for (let y = fy; y < fy + 30 && sx < 0; y++) for (let x = fx - 3; x <= fx + 3; x++) if (st.w.t[G.idx(x, y)] === T.STONE) { sx = x; sy = y; break; }
+                if (sx >= 0) { const px = p.x, py = p.y; p.x = sx + 0.5; p.y = sy - 1.5; st.w.t[G.idx(sx, sy - 1)] = T.AIR; st.w.t[G.idx(sx, sy - 2)] = T.AIR; aim(sx, sy); W.mouse.l = true; run(1, () => { p.x = sx + 0.5; aim(sx, sy); }); W.mouse.l = false; o.stoneHand = st.w.t[G.idx(sx, sy)] === T.STONE && /つるはしがいる/.test(W.el.toast.textContent); p.x = px; p.y = py; p.vy = 0; run(0.5); } else o.stoneHand = 'nostone';
+                // 作る → 置く
+                W.give('wood', 30); W.openInv(); const row = [...W.el.panel.querySelectorAll('.ws-recipe')].find(e => /作業台/.test(e.textContent)); row.querySelector('button').click();
+                o.make = p.inv.bench === 1 && p.inv.wood === 20 && st.made.bench; W.closePanel();
+                p.sel = p.bar.indexOf('bench'); const bx = Math.floor(p.x) - 2, by = Math.floor(p.y) - 1; st.w.t[G.idx(bx, by)] = T.AIR; st.w.t[G.idx(bx, by + 1)] = T.DIRT; aim(bx, by); W.use();
+                o.place = st.w.t[G.idx(bx, by)] === T.BENCH && !p.inv.bench && st.w.placed.has(G.idx(bx, by)) && /木のつるはし/.test(W.el.goal.textContent);
+                W.openInv(); o.near = [...W.el.panel.querySelectorAll('.ws-recipe')].find(e => /木のつるはし/.test(e.textContent)).querySelector('button').disabled === false; W.closePanel();
+                // 保存して、開き直す
+                W.close(); o.closed = !W.isOpen() && /ムギ/.test(JSON.stringify(Hub.current === 'wasure' ? W.homeRecords() : W.homeRecords()));
+                W.open(); await wait(150); cancelAnimationFrame(W.raf); W.raf = 0;
+                const st2 = W.st; o.load = st2 !== st && st2.w.t[G.idx(bx, by)] === T.BENCH && st2.w.t[G.idx(fx, fy)] === T.AIR && st2.p.inv.wood === 20 && st2.pal.s.name === 'ムギ' && st2.made.bench;
+                // 霧: 夕方、外にいると 3秒たえてから 体力がへる。口おおいで長くたえる
+                const q = st2.p; q.x = 3.5; q.y = st2.w.surf[3]; q.vy = 0; st2.t = W.dayLen() + 30; st2.fogm = G.fogMask(st2.w); const h0 = q.hp;
+                const run2 = (sec) => { for (let i = 0; i < sec / 0.05; i++) { st2.foes = []; W.update(0.05); } };
+                run2(2); o.endure = q.hp === h0 && q.fogT > 1.5; run2(2); o.fogHurt = q.hp < h0;
+                q.hp = q.max; q.fogT = 0; W.give('mask', 1); run2(4); o.mask = q.hp === q.max; W.take('mask', 1);
+                // わすれもの: たおすと思い出して、品を落とす
+                q.x = st2.w.room.x0 + 2.5; q.y = st2.w.room.y1 + 1; q.fogT = 0; q.hp = q.max; st2.t = 100; st2.spawnT = 1e9; run(0.2);
+                const F = D.FOES.glove; st2.foes = [{ type: 'glove', x: q.x + 1.2, y: q.y, vx: 0, vy: 0, w: F.w, h: F.h, hp: 1, max: F.hp, dir: -1, tel: 0, cd: 9, stun: 9, flash: 0, die: 0 }];
+                q.face = 1; W.mouse.x = (q.x + 1.2 - W.cam.x) * W.S; W.mouse.y = (q.y - 0.4 - W.cam.y) * W.S; W.mouse.l = true;
+                for (let i = 0; i < 30; i++) { W.update(0.05); W.mouse.x = (q.x + 1.2 - W.cam.x) * W.S; W.mouse.y = (q.y - 0.4 - W.cam.y) * W.S; } W.mouse.l = false;
+                o.foe = st2.foes.length === 0 && st2.stats.rem === 1 && q.inv.cloth >= 1;
+                // 相棒が覚える: 石炭を12回 → しっぽの結び目・手帳
+                for (let i = 0; i < 12; i++) WasurePal.note(st2.pal.s, 'ore', { ore: 'coal' }, st2.play);
+                st2.secT = 0.99; W.update(0.05); o.learn = st2.pal.s.knots.length === 1 && st2.pal.s.knots[0].key === 'ore:coal' && /しっぽを結んだ/.test(W.el.toast.textContent);
+                W.openSig(); W.openBook(); o.book = /石炭をよく掘る/.test(W.el.panel.textContent) && W.el.panel.querySelectorAll('.ws-line button').length === 3; W.closePanel();
+                // 寝る: 夜に寝床で寝ると朝・2日目・土地が少し忘れる
+                const bi = G.idx(st2.w.room.x0 + 4, st2.w.room.y1); st2.w.t[bi] = T.BED; st2.t = W.dayLen() + 100; st2.foes = []; W.sleep(bi);
+                o.sleep = st2.day === 2 && st2.t === 0 && st2.bed === bi && W.phase() === 'morn';
+                W.draw(); o.draw = true; W.close();
+                return JSON.stringify(o); })()`);
+            ok(!/false/.test(r), '🪢 わすれ野: 管理者だけに出る・目をさます・歩く・掘る・素手で石は掘れない・作る・置く・保存・霧・口おおい・わすれもの・相棒が覚える・手帳・寝る ' + r);
         }
         // 🔤 字体（2026-12-05）: キャンバスの字も ホームの タイトルと同じ ドットの DotGothic16・字の ふちどりは つけない
         {

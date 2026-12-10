@@ -2800,7 +2800,7 @@ function savePlayerName() {
 
 // チェス・将棋・麻雀・ほかの世界の画面が開いているか
 function anyGameOpen() {
-    return ['BoardGames', 'Mahjong', 'Reversi', 'BlockGame', 'TowerDefense', 'IdleFarm', 'RhythmGame', 'Colony', 'DeepWorld'].some(n => window[n] && window[n].isOpen && window[n].isOpen());
+    return ['BoardGames', 'Mahjong', 'Reversi', 'BlockGame', 'TowerDefense', 'IdleFarm', 'RhythmGame', 'Colony', 'DeepWorld', 'Wasure'].some(n => window[n] && window[n].isOpen && window[n].isOpen());
 }
 
 // ✏ この端末の名前を、サーバーが決めた名前にそろえる（force: 入力中でも書きかえる）
@@ -2849,7 +2849,7 @@ const Presence = {
             if (gameState.isPlaying) return gameState.isPractice ? 'practice' : gameState.bossStage ? 'boss' : gameState.isBotMatch ? 'cpu' : 'home';
             if (window.BoardGames && BoardGames.isOpen()) return `${BoardGames.game}-${BoardGames.mode || 'menu'}`.replace('-online', '-menu');
             if (window.Mahjong && Mahjong.isOpen()) return `mahjong-${Mahjong.mode || 'menu'}`.replace('-online', '-menu');
-            for (const [name, key] of [['Reversi', 'reversi'], ['BlockGame', 'block'], ['TowerDefense', 'td'], ['IdleFarm', 'idle'], ['RhythmGame', 'rhythm'], ['Colony', 'colony'], ['DeepWorld', 'deep'], ['Study', 'study']]) {
+            for (const [name, key] of [['Reversi', 'reversi'], ['BlockGame', 'block'], ['TowerDefense', 'td'], ['IdleFarm', 'idle'], ['RhythmGame', 'rhythm'], ['Colony', 'colony'], ['DeepWorld', 'deep'], ['Wasure', 'wasure'], ['Study', 'study']]) {
                 const g = window[name];
                 if (g && g.isOpen && g.isOpen()) return g.activityKey ? g.activityKey() : key;
             }

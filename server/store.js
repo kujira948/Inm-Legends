@@ -32,7 +32,7 @@ let dms = [];           // 💌 個人チャット（1日だけ残す・server.j
 let dmDirty = false;
 let study = [];         // 💬 勉強「みんなの問題」（study-board.js）
 let studyDirty = false;
-let worlds = null;       // 🌍 世界の公開・非公開（admin-tools.js の worldvis）: { hidden: [id...] }。null なら決まったもの
+let worlds = null;       // 🌍 世界の公開・非公開（admin-tools.js の worldvis）: { hidden: [id...], shown: [はじめ非公開で、公開にしたもの] }。null なら決まったもの
 let worldsDirty = false;
 const deletedUsers = new Set();
 let mode = 'file';
@@ -61,7 +61,7 @@ async function init() {
             const st = await db.collection('meta').findOne({ _id: 'study' });
             if (st && Array.isArray(st.list)) study = st.list;
             const wv = await db.collection('meta').findOne({ _id: 'worlds' });
-            if (wv && Array.isArray(wv.hidden)) worlds = { hidden: wv.hidden };
+            if (wv && Array.isArray(wv.hidden)) worlds = { hidden: wv.hidden, shown: Array.isArray(wv.shown) ? wv.shown : null };
             mode = 'mongo';
             console.log(`[データ] MongoDB から ${users.size} 人分のデータを読み込みました`);
             return;
@@ -83,7 +83,7 @@ async function init() {
         if (fs.existsSync(FB_FILE)) { const f = JSON.parse(fs.readFileSync(FB_FILE, 'utf8')); if (Array.isArray(f)) feedback = f; }
         if (fs.existsSync(DM_FILE)) { const m = JSON.parse(fs.readFileSync(DM_FILE, 'utf8')); if (Array.isArray(m)) dms = m; }
         if (fs.existsSync(STUDY_FILE)) { const s = JSON.parse(fs.readFileSync(STUDY_FILE, 'utf8')); if (Array.isArray(s)) study = s; }
-        if (fs.existsSync(WORLDS_FILE)) { const w = JSON.parse(fs.readFileSync(WORLDS_FILE, 'utf8')); if (w && Array.isArray(w.hidden)) worlds = { hidden: w.hidden }; }
+        if (fs.existsSync(WORLDS_FILE)) { const w = JSON.parse(fs.readFileSync(WORLDS_FILE, 'utf8')); if (w && Array.isArray(w.hidden)) worlds = { hidden: w.hidden, shown: Array.isArray(w.shown) ? w.shown : null }; }
         console.log(`[データ] ファイルから ${users.size} 人分のデータを読み込みました`);
     } catch (err) {
         console.error('[データ] ファイルの読み込みに失敗しました:', err.message);
@@ -131,7 +131,7 @@ async function flush() {
             }
             if (worldsDirty) {
                 worldsDirty = false;
-                await db.collection('meta').replaceOne({ _id: 'worlds' }, { hidden: worlds ? worlds.hidden : [] }, { upsert: true });
+                await db.collection('meta').replaceOne({ _id: 'worlds' }, { hidden: worlds ? worlds.hidden : [], shown: worlds ? worlds.shown || [] : [] }, { upsert: true });
             }
         } else {
             if (tokens.length || removed.length) {

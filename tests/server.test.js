@@ -483,8 +483,13 @@ module.exports = async function serverTest() {
                 const join = ((last(W2, 'world_vis') || {}).hidden || []).join();
                 await adm(M, 'worldvis', { id: 'chess', hide: false }); await sleep(150);
                 const back = !((last(W2, 'world_vis') || {}).hidden || ['chess']).includes('chess');
+                await adm(M, 'worldvis', { id: 'wasure', hide: false }); await sleep(150);
+                const wsOpen = !((last(W2, 'world_vis') || {}).hidden || ['wasure']).includes('wasure') && ((last(W2, 'world_vis') || {}).hidden || []).includes('inamu');
+                await adm(M, 'worldvis', { id: 'wasure', hide: true }); await sleep(150);
+                const wsBack = ((last(W2, 'world_vis') || {}).hidden || []).includes('wasure');
                 W2.close();
-                ok(v0.join() === 'inamu' && noN && ok1 && toN && join === 'inamu,chess' && back, '🌍 管理者は世界を公開・非公開にできる・みんなに届く・新しくつないだ人にも届く ' + JSON.stringify({ v0, noN, ok1, toN, join, back }));
+                ok(wsOpen && wsBack, '🌍 はじめから非公開の世界（わすれ野）も公開にでき、もどせる ' + JSON.stringify({ wsOpen, wsBack }));
+                ok(v0.join() === 'inamu,wasure' && noN && ok1 && toN && join === 'inamu,wasure,chess' && back, '🌍 管理者は世界を公開・非公開にできる・みんなに届く・新しくつないだ人にも届く ' + JSON.stringify({ v0, noN, ok1, toN, join, back }));
             }
             await adm(M, 'role', { pid: pN.pid, role: '' });
             // 📮 意見箱: 権限のある人（オンライン）にすぐ届く・続けては送れない・一覧に出る・オフラインだった人には次につないだときに届く
