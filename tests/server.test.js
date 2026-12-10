@@ -341,13 +341,21 @@ module.exports = async function serverTest() {
             const late = { total: 900, parts: {}, wk: '2026-11-30', base: 100, h: { '2026-12-10': { t: 800, p: {} } } }; R7.week(late, 'all', G, at('2026-12-11'));
             ok(!late.h['2026-11-29'] && late.hb === 1, 'ランキングの点: 取りもどす記録が7日間より前なら足さない（7日間の外の点まで数えない）');
             const done1 = JSON.stringify(old.h); R7.week(old, 'all', G, at('2026-12-06')); ok(JSON.stringify(old.h) === done1, 'ランキングの点: 取りもどすのは1回だけ');
+            // 🔙 点の版が変わったとき: 0 から数え直さず、今週遊んだ時間から作り直す（2026-12-10）
+            const nv = { total: 1, parts: {}, h: { '2026-12-09': { t: 5, p: {} } } }, nowR = at('2026-12-10', 20);
+            nv.total = 9000; nv.parts = { king: 3000, farm: 6000, block: 0 };
+            const gain = R7.rebuild(nv, 9000, nv.parts, { king: 600, farm: 7200, block: 999999 }, ['king', 'farm', 'block'], 3, '2026-12-07', nowR);
+            ok(gain === 30 + 360 && nv.h['2026-12-06'].t === 9000 - 390 && !nv.h['2026-12-09'] && nv.base === 9000 - 390, 'ランキングの点: 版が変わっても、今週遊んだ時間の分は7日間の点に残る');
+            ok(R7.week(nv, 'all', G, nowR).v === 390 && R7.week(nv, 'g:inamu', G, nowR).v === 390, 'ランキングの点: 作り直した記録で、全体とジャンル別が出る');
+            const big = { total: 100, parts: { king: 100 } }; R7.rebuild(big, 100, big.parts, { king: 1e9 }, ['king'], 3, '2026-12-07', nowR);
+            ok(big.base === 0, 'ランキングの点: 遊んだ秒が多すぎても、その世界の点より多くは数えない');
         }
         // 🏆 ランキング（全部のゲームの点）
         {
             A.send(JSON.stringify({ type: 'score_report', total: 400 })); await sleep(250); // 前の版の計算（ver なし）は受け取らない
             ok(!(await (await fetch(base + '/api/score_ranking?kind=all')).json()).list.some(x => x.name === 'A'), 'ランキング: 前の版の計算の点は数えない');
             ok(!last(A, 'score_ok'), 'ランキング: 受け取らなかった点には「受け取った」を返さない（ブラウザが送り直す）');
-            A.send(JSON.stringify({ type: 'score_report', total: 500, ver: 3, parts: { inamu: 100, king: 50, shogi: 300, block: 50 } })); B2.send(JSON.stringify({ type: 'score_report', total: 300, ver: 3, parts: { block: 300 } })); await sleep(250);
+            A.send(JSON.stringify({ type: 'score_report', total: 500, ver: 4, parts: { inamu: 100, king: 50, shogi: 300, block: 50 } })); B2.send(JSON.stringify({ type: 'score_report', total: 300, ver: 4, parts: { block: 300 } })); await sleep(250);
             const rk = await (await fetch(base + '/api/score_ranking?kind=all', { headers: { 'x-user-token': tB } })).json();
             ok(rk.list.length >= 2 && rk.list[0].name === 'A' && rk.list[0].score === 500 && rk.me.rank === 2, 'ランキング: 点の高い順・自分の順位');
             ok(rk.days === 7 && rk.list[0].diff === 500 && rk.me.diff === 300, 'ランキング: 7日間にふえた点・昨日からの差（▲▼）');
@@ -356,7 +364,7 @@ module.exports = async function serverTest() {
             const gi = await (await fetch(base + '/api/score_ranking?kind=g:inamu')).json(), gt = await (await fetch(base + '/api/score_ranking?kind=g:table')).json(), go = await (await fetch(base + '/api/score_ranking?kind=g:block')).json(), gr = await (await fetch(base + '/api/score_ranking?kind=g:rhythm')).json();
             ok(gi.list[0].name === 'A' && gi.list[0].score === 50 && gt.list[0].score === 300 && go.list[0].name === 'B' && go.list[0].score === 300 && go.list[1].score === 50 && gr.kind === 'g:rhythm' && !gr.list.length, 'ランキング: ジャンル別（いなむー系・テーブルゲーム・ブロック・リズム。いなむーレジェンズの点は入らない）');
             await sleep(2100);
-            A.send(JSON.stringify({ type: 'score_report', total: 999999, ver: 3, parts: {}, seq: 42 })); await sleep(250);
+            A.send(JSON.stringify({ type: 'score_report', total: 999999, ver: 4, parts: {}, seq: 42 })); await sleep(250);
             ok((last(A, 'score_ok') || {}).seq === 42, 'ランキング: 受け取った点には、送った番号（seq）を返す');
             const rk2 = await (await fetch(base + '/api/score_ranking?kind=all')).json();
             ok(rk2.list[0].score === 5500, 'ランキング: 1回に増える点には上限がある（ずる対策）');
@@ -424,11 +432,19 @@ module.exports = async function serverTest() {
             ok(!!pN && pN.online > 0 && !/acc_n_/.test(JSON.stringify(L)), '開発者のツール: プレイヤーをさがせる（token は外に出さない）');
             const pM = ((await adm(M, 'list', { q: 'Kanri' })).players.list || []).find(p => p.acct === '管理者');
             ok(!!pM && pM.role === 'owner', '開発者のツール: 管理者は「管理者」と出る');
-            // タイムアウト: チャットだけ書けない
-            ok((await adm(M, 'timeout', { pid: pN.pid, min: 5 })).ok, '開発者のツール: タイムアウトにできる');
-            N.send(JSON.stringify({ type: 'lobby_chat', text: 'こんにちは' })); await sleep(250);
-            ok(/タイムアウト中/.test((last(N, 'lobby_chat_error') || {}).reason || ''), 'タイムアウト中は全体チャットに書けない');
-            ok((await adm(M, 'untimeout', { pid: pN.pid })).ok, '開発者のツール: タイムアウトを解除できる');
+            // ⏳ タイムアウト: サイトにつながらない（つないでいる画面は切れる・つなぎ直しても切れる）2026-12-10
+            {
+                const tT = 'acc_to_' + Date.now(), Tm = await client('Timeo', tT); await sleep(200);
+                const pT = ((await adm(M, 'list', { q: 'Timeo' })).players.list || [])[0];
+                let cut = false; Tm.on('close', () => { cut = true; });
+                ok((await adm(M, 'timeout', { pid: pT.pid, min: 5 })).ok, '開発者のツール: タイムアウトにできる');
+                await sleep(500); ok(cut && ((last(Tm, 'adm_timeout') || {}).until || 0) > Date.now() + 60000, 'タイムアウトにされた人は接続が切れる・あける時刻が届く');
+                const Tm2 = await client('Timeo', tT); let cut2 = false; Tm2.on('close', () => { cut2 = true; }); await sleep(500);
+                ok(cut2 && !!last(Tm2, 'adm_timeout'), 'タイムアウト中は、つなぎ直しても切れる');
+                ok((await adm(M, 'untimeout', { pid: pT.pid })).ok, '開発者のツール: タイムアウトを解除できる');
+                const Tm3 = await client('Timeo', tT); await sleep(400);
+                ok(Tm3.readyState === 1 && !last(Tm3, 'adm_timeout'), 'タイムアウトを解除すると、またつながる'); Tm3.close();
+            }
             // 権限: モデレーターは一覧・タイムアウトはできるが、データ消去と管理者には何もできない
             ok((await adm(M, 'role', { pid: pN.pid, role: 'mod' })).ok && (last(N, 'adm_role') || {}).role === 'mod', '開発者のツール: モデレーターにできる（本人に知らせる）');
             ok((await adm(N, 'list')).ok === true, 'モデレーターは一覧を見られる');
@@ -436,7 +452,7 @@ module.exports = async function serverTest() {
             ok((await adm(N, 'role', { pid: pM.pid, role: '' })).ok === false, 'モデレーターは権限を渡せない');
             // 🙈 権限のある人はランキングに出ない・管理者が「出す」にできる・名前の色のための role が一覧にのる
             {
-                N.send(JSON.stringify({ type: 'score_report', total: 777, ver: 3, parts: { shogi: 777 } })); await sleep(2300);
+                N.send(JSON.stringify({ type: 'score_report', total: 777, ver: 4, parts: { shogi: 777 } })); await sleep(2300);
                 const inRank = async () => (await (await fetch(base + '/api/score_ranking?kind=all')).json()).list.some(x => x.score === 777);
                 const r1 = await inRank();
                 const onl = (last(N, 'online_players_update') || { players: [] }).players.find(p => p.name === 'Other') || {};
@@ -593,19 +609,16 @@ module.exports = async function serverTest() {
             ok((await adm(M, 'acctdel', { pid: pN.pid })).ok && !!last(N, 'adm_acct_removed'), '開発者のツール: アカウントを消せる');
             const Z = await client('Z', 'acc_z_' + Date.now()); await sleep(150);
             Z.send(JSON.stringify({ type: 'acct_login', name: 'けされる人', pass: 'pass1234' })); await sleep(250);
-            // 👤 ログインしたら、それまでのゲストの記録は消える（接続が切れても作り直さない）・タイムアウトはアカウントへ引きつぐ
+            // 👤 ログインしたら、それまでのゲストの記録は消える（接続が切れても作り直さない）
             {
                 const host = await client('Hostacc', 'acc_h_' + Date.now()); await sleep(150);
                 host.send(JSON.stringify({ type: 'acct_create', name: 'ひきつぎ', pass: 'pass1234' })); await sleep(250);
                 const G = await client('Guesty', 'acc_g_' + Date.now()); await sleep(150);
-                const pG = ((await adm(M, 'list', { q: 'Guesty' })).players.list || [])[0];
-                await adm(M, 'timeout', { pid: pG.pid, min: 30 });
                 G.send(JSON.stringify({ type: 'acct_login', name: 'ひきつぎ', pass: 'pass1234' })); await sleep(250);
                 ok(!!last(G, 'acct_ok'), 'ゲストの端末がアカウントにログインできる');
                 G.close(); await sleep(300);
                 const L2 = await adm(M, 'list', { q: '' });
                 ok(!L2.players.list.some(p => p.name === 'Guesty'), 'ログインしたら、それまでのゲストの記録は消える（接続が切れても作り直さない）');
-                ok(L2.players.list.some(p => p.acct === 'ひきつぎ' && p.mute > Date.now()), 'ゲストのときのタイムアウトは、アカウントへ引きつぐ');
                 host.close();
             }
             ok(/ちがいます/.test((last(Z, 'acct_error') || {}).reason || ''), '消したアカウントにはログインできない');
@@ -632,7 +645,7 @@ module.exports = async function serverTest() {
             ok(!last(Y, 'name_taken'), '名前: 空のときは何も言わない（「プレイヤー」を代わりに使わない）');
             Y.send(JSON.stringify({ type: 'register_player', name: 'プレイヤー', token: 'nm_y2_' + Date.now() })); await sleep(200);
             ok(/使えません/.test((last(Y, 'name_taken') || {}).reason || ''), '名前: 「プレイヤー」は使えない');
-            X.send(JSON.stringify({ type: 'score_report', total: 120, ver: 3, parts: { block: 120 }, prof: { ach: [3, 40], stars: 77, play: { block: 30 }, title: '見習い' } })); await sleep(250);
+            X.send(JSON.stringify({ type: 'score_report', total: 120, ver: 4, parts: { block: 120 }, prof: { ach: [3, 40], stars: 77, play: { block: 30 }, title: '見習い' } })); await sleep(250);
             Y.send(JSON.stringify({ type: 'profile_get', name: 'Uniq' })); await sleep(250);
             const pr = (last(Y, 'profile') || {}).p || {};
             ok(pr.name === 'Uniq' && pr.online && pr.score === 120 && pr.parts.block === 120 && pr.prof && pr.prof.ach[0] === 3 && pr.prof.play.block === 30 && pr.ranks.all.rank >= 1 && pr.me === false, '👤 プロフィール: 名前・オンライン・点・順位・実績・遊んだ分が見られる');

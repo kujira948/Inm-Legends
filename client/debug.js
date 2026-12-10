@@ -58,6 +58,7 @@
                     else { if (d.text) this.say((d.ok ? '✅ ' : '⚠ ') + d.text, !d.ok); if (d.ok) this.refresh(); }
                     break;
                 case 'adm_notice': this.notice(d.text || ''); break;
+                case 'adm_timeout': this.timeoutCover(+d.until || Date.now() + 60000); break;
                 case 'adm_kicked':
                     if (typeof connectToServer !== 'undefined') connectToServer.kickedUntil = Date.now() + 60000; // 1分はつなぎ直さない
                     this.notice(d.text || ''); break;
@@ -76,6 +77,19 @@
                     try { if (window.Account) { Account.setInfo(null); Account.state = null; if (Account.renderPanel) Account.renderPanel(); } } catch (e) {}
                     this.notice('👤 開発者が、あなたのアカウントを消しました。この端末の記録はそのまま残っています。'); break;
             }
+        },
+        // ⏳ タイムアウト（2026-12-10）: あけるまで画面をおおって、つなぎ直さない
+        timeoutCover(until) {
+            if (typeof connectToServer !== 'undefined') connectToServer.kickedUntil = until;
+            let el = document.getElementById('timeout-cover');
+            if (!el) { el = document.createElement('div'); el.id = 'timeout-cover'; el.innerHTML = '<b>⏳ タイムアウト中です</b><p></p>'; document.body.appendChild(el); }
+            const tick = () => {
+                const ms = until - Date.now();
+                if (ms <= 0) { clearInterval(this._toT); el.remove(); if (typeof connectToServer !== 'undefined') { clearTimeout(connectToServer.retryTimer); connectToServer(); } return; }
+                const m = Math.ceil(ms / 60000);
+                el.querySelector('p').textContent = `開発者に接続を切られました。あと${m >= 1440 ? Math.ceil(m / 1440) + '日' : m >= 60 ? Math.ceil(m / 60) + '時間' : m + '分'}で、またつながります`;
+            };
+            clearInterval(this._toT); this._toT = setInterval(tick, 15000); tick();
         },
         notice(t) { try { if (typeof bigNotice === 'function') bigNotice(t, 'announce', 8000); } catch (e) {} },
 

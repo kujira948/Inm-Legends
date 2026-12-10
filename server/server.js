@@ -125,7 +125,10 @@ function weekId(t = Date.now()) { const d = new Date(t + 9 * 3600 * 1000); const
 //   kind=g:inamu / g:table / g:block / g:rhythm: ジャンル別（そのジャンルのゲームの点の合計）。点の計算を変えたら SCORE_VER を上げる（前の版の点は数えない）
 //   2026-12-01: 「ほかのゲーム」をブロック・リズムに分けた（点はゲームごとに持っているので、計算は変わらない）
 //   🙈 ランキングに出さない人: 権限のある人（管理者・副管理者・モデレーター）・テストアカウント。管理者が人ごとに「出す・出さない」を決められる（d.rankShow）
-const SCORE_VER = 3; // 2026-12-10 3: √ をやめた（切りかえた日から増えた分だけランキングに入る）
+const SCORE_VER = 4; // 2026-12-10 3: √ をやめた / 4: 農園は遊んだ時間と実績だけ（転生の回数で点がのびすぎた）
+//   版が変わったとき（2026-12-10）: 前は 0 から数え直していて、ランキングがリセットされた。
+//   いまは、ブラウザが送る「今週（月曜から）世界ごとに遊んだ秒」（week）× SCORE_K / 60 を、今週ふえた点として 7日間の記録を作り直す（rebuildWeek）
+const SCORE_K = 3; // meta.js の SCORE_K と同じ（もとの点1で3点・1分遊ぶと3点）
 const SCORE_GENRES = { inamu: ['king', 'farm', 'colony', 'deep'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'], study: ['study'] }; // 🕯 灯の底は いなむー系（2026-12-05） // 🥤 いなむーレジェンズは遊べなくした（2026-12-02）。前の点は dropInamu で引く
 const RANK_KINDS = ['all'].concat(Object.keys(SCORE_GENRES).map(g => 'g:' + g));
 function rankHidden(t, d) {
@@ -146,6 +149,8 @@ function score7(d, kind) {
 }
 // 今日の点を記録する（はじめての人・長く来ていなかった人は、前の点を「昨日」として入れる＝これからふえた点だけを数える）
 function snapToday(sc, prevT, prevP) { return Rank7.snapToday(sc, prevT, prevP); }
+// 🔙 点の版が変わったとき: 今週遊んだ時間から「先週の終わり」の記録を作る（それより前の記録は版がちがうので使わない）
+function rebuildWeek(sc, total, parts, week) { return Rank7.rebuild(sc, total, parts, week, SCORE_GAMES, SCORE_K, weekId()); }
 function scoreOf(d, kind) {
     const sc = d && d.score; if (!sc || sc.ver !== SCORE_VER) return 0;
     dropInamu(sc);
@@ -688,7 +693,7 @@ wss.on('connection', (ws) => {
                     connectedPlayers.set(ws, { id: ws.playerId, name: ws.playerName });
                     touchUser(ws);
                     Accounts.onRegister(ws);
-                    AdminTools.onRegister(ws);
+                    if (AdminTools.onRegister(ws) === false) break; // ⏳ タイムアウト中は切る
                     sendDmHistory(ws); // 💌 1日分の個人チャット
                     broadcastOnlinePlayers();
                     break;
@@ -734,7 +739,7 @@ wss.on('connection', (ws) => {
                     if (sum > sc.total && sum > 0) { const k = sc.total / sum; for (const g of SCORE_GAMES) parts[g] = Math.floor(parts[g] * k); }
                     if (JSON.stringify(parts) !== JSON.stringify(sc.parts || {})) { sc.parts = parts; changed = true; }
                     const prevP = fresh ? Object.assign({}, parts) : prevP0;
-                    if (fresh) { sc.base = v; changed = true; }
+                    if (fresh) { rebuildWeek(sc, v, parts, data.week); changed = true; }
                     if (snapToday(sc, prevT, prevP)) changed = true; // 📅 7日間の点のための記録（前の週の base も使うので、週を切りかえる前に）
                     if (sc.wk !== weekId()) { sc.wk = weekId(); sc.base = prevT; changed = true; }
                     // 👤 プロフィールに出す記録（実績の数・もらったスター・ゲームごとの遊んだ分・称号）

@@ -468,6 +468,7 @@ module.exports = async function browserTest() {
                 Debug.tab = 'players';
                 out.denied = /権限がありません/.test(document.querySelector('#dbg-popup .dbg-note').textContent);
                 Debug.close(); Debug.onServer({ type: 'adm_role', role: null });
+                { Debug.onServer({ type: 'adm_timeout', until: Date.now() + 125000 }); const el = document.getElementById('timeout-cover'); out.cover = !!el && /タイムアウト中/.test(el.textContent) && /あと3分/.test(el.textContent) && getComputedStyle(el).position === 'fixed' && connectToServer.kickedUntil > Date.now() + 60000; clearInterval(Debug._toT); if (el) el.remove(); connectToServer.kickedUntil = 0; } // ⏳ 2026-12-10
                 // チャットを消す知らせ・長すぎるチャット
                 appendLobbyChatMessage({ id: 'zz1', name: 'X', text: 'けす', time: Date.now() });
                 handleServerMessage({ type: 'lobby_chat_delete', ids: ['zz1'] });
@@ -491,6 +492,7 @@ module.exports = async function browserTest() {
             ok(r.chatDel && r.long, '全体チャット: 開発者が消すと画面からも消える・500文字より長いと送らずに知らせる');
             ok(r.mention && r.mentionOff, '📣 メンション: 「@自分の名前」の行が光る・☰ のチャット設定で切れる');
             ok(r.wipe, '開発者のデータ消去: この端末のゲームの記録が消える（端末の番号・名前は残る）');
+            ok(r.cover, '⏳ タイムアウト: 画面ぜんぶをおおって、あける時間を出す・それまでつなぎ直さない');
         }
         // 📊 アンケート: サイトを 開いたとき 1回だけ 聞く・3つまで・送ると とじる・もう 聞かない
         {

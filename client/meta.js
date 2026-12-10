@@ -26,7 +26,7 @@
     const FARM_STARS = [0, 1, 3, 8, 20];
     const starOf = a => (/^farm:/.test(a.key) ? FARM_STARS : TIER_STARS)[a.tier];
     const TIER_SCORE = [0, 10, 30, 80, 200];
-    const SCORE_VER = 3; // 2026-12-10 3: √ をやめて、いつも同じだけ増える // 点の計算を変えたら上げる（サーバーは前の版の点を0にもどす）
+    const SCORE_VER = 4; // 2026-12-10 3: √ をやめて、いつも同じだけ増える / 4: 農園は遊んだ時間と実績だけ // 点の計算を変えたら上げる（サーバーは前の版の点を0にもどす）
     const GENRE_GAMES = { inamu: ['king', 'farm', 'colony', 'deep'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'], study: ['study'] }; // サーバーの SCORE_GENRES と同じ。📚 勉強も点になる（2026-12-10） // 🕯 灯の底は いなむー系（2026-12-05） // 🥤 いなむーレジェンズは遊べなくした（2026-12-02・記録は残す）
     const GAME_NAMES = { inamu: '🥤 いなむーレジェンズ', king: '🏰 キングディフェンス', farm: '🌾 いなむー農園', colony: '🏕 いなむ～', shogi: '☗ 将棋', chess: '♟ チェス', mahjong: '🀄 麻雀', reversi: '⚫ リバーシ', block: '🟦 ブロック', rhythm: '🎵 リズム' , deep: '🕯 灯の底' };
     const SCORE_K = 3; // 🏆 もとの点1で3点（1分遊ぶと3点）
@@ -680,7 +680,7 @@
                 for (const a of this.list(g)) { all += TIER_SCORE[a.tier]; if (a.got) got += TIER_SCORE[a.tier]; }
                 if (all) add(g, 2000 * got / all);
             }
-            const GS = this.gstats(), G = g => GS[g] || {}, n = v => v || 0, log2 = v => Math.log2(1 + n(v));
+            const GS = this.gstats(), G = g => GS[g] || {}, n = v => v || 0;
             ['shogi', 'chess', 'reversi'].forEach(g => add(g, n(G(g).wins) * 3));
             add('mahjong', n(G('mahjong').tops) * 10 + n(G('mahjong').agari));
             add('block', n(G('block').lines) / 10 + n(G('block').l40done) * 5 + (n(G('block').cpuWins) + n(G('block').onlineWins)) * 3 + Math.min(200, n(G('block').endlessBest) / 1000) + Math.min(100, n(G('block').ultraBest) / 2000));
@@ -689,7 +689,7 @@
             add('deep', n(G('deep').totalSec) / 60 + n(G('deep').clears) * 10 + n(G('deep').bosses) * 3 + n(G('deep').online) * 3); // 🕯 たえた時間（1分で1）・夜明け・ぬし・みんなで 遊んだ 回数（2026-12-06）
             try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; add('king', st * 5 + n(G('king').waves) / 10); } catch (e) {}
             add('colony', n(G('colony').bestDays) * 6 + n(G('colony').nights) + n(G('colony').maxPpl) * 2 + n(G('colony').kills) / 50);
-            add('farm', 5 * n(G('farm').rebirths) + 15 * n(G('farm').tenchi) + 30 * n(G('farm').sousei) + 60 * n(G('farm').cosmos));
+            // 🌾 農園は遊んだ時間と実績だけ（2026-12-10: 転生などの回数を足していて、400万点などになっていた）
             const parts = {}; let total = 0;
             for (const g of SCORE_ORDER) { const v = Math.round(SCORE_K * (raw[g] || 0)); parts[g] = v; total += v; } // 2026-12-10「後になるほど増えにくい」→ √ をやめて、もとの点の3倍
             return { total, parts, raw };
@@ -713,7 +713,8 @@
             const w = this._scoreWait; if (w && w.key === key && Date.now() - w.t < 10000) return; // 返事を待っている
             if (typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN) {
                 const seq = this._seq = (this._seq || 0) + 1;
-                socket.send(JSON.stringify({ type: 'score_report', total: sc.total, parts: sc.parts, ver: SCORE_VER, prof, seq }));
+                const P = this._playBuf || load(K.play, { total: {}, week: {} }), week = P.wk === weekId() ? P.week || {} : {}; // 🔙 版が変わったとき、サーバーが今週の点を作り直すのに使う
+                socket.send(JSON.stringify({ type: 'score_report', total: sc.total, parts: sc.parts, ver: SCORE_VER, prof, seq, week }));
                 this._scoreWait = { seq, key, t: Date.now() };
             }
         },

@@ -7,7 +7,7 @@
 //     mod   … モデレーター。一覧を見る・タイムアウト・キック・名前の変更・チャットを1つ消す
 //   権限はプレイヤーの記録（Store のユーザー）に role として残す。自分と同じかえらい人には何もできない
 //   プレイヤーはサーバーの中の token ではなく、token から作った番号（pid）で指す（token はパスワードと同じなので外に出さない）
-//   タイムアウト: 決めた時間、全体チャットと個人チャットに書けない（muteUntil）。ゲームは遊べる
+//   タイムアウト: 決めた時間、サイトにつながらない（muteUntil）。2026-12-10: 前はチャットだけ止めていた。つないでいる画面は切り、つなぎ直しも断る（onRegister）
 //   📮 意見箱（2026-11-30）: だれでも { type: 'feedback', cat, text } を送れる。サーバーは Store の feedback に残し、
 //     権限のある人（管理者・副管理者・モデレーター）がオンラインなら、すぐ { type: 'fb_new' } で届ける（個人チャットに出る）。
 //     オフラインだった人には、次につないだとき（onRegister）に、まだ見ていない分を届ける（seen: 見た人の pid）。
@@ -139,8 +139,8 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
             case 'timeout': {
                 const min = Math.max(1, Math.min(60 * 24 * 30, Math.floor(Number(data.min) || 0)));
                 d.muteUntil = Date.now() + min * 60000; Store.setUser(t, d);
-                socketsOf(t).forEach(w => send(w, { type: 'adm_notice', text: `⏳ 開発者に、${fmtLeft(min * 60000)}チャットを止められました。` }));
-                record(ws, `「${who}」を${fmtLeft(min * 60000)}タイムアウト`); reply(ws, true, `「${who}」を${fmtLeft(min * 60000)}タイムアウトにしました（チャットが書けません）。`); break;
+                socketsOf(t).forEach(w => cutOff(w, d.muteUntil));
+                record(ws, `「${who}」を${fmtLeft(min * 60000)}タイムアウト`); reply(ws, true, `「${who}」を${fmtLeft(min * 60000)}タイムアウトにしました。その間はサイトにつながりません。`); break;
             }
             case 'untimeout': d.muteUntil = 0; Store.setUser(t, d); socketsOf(t).forEach(w => send(w, { type: 'adm_notice', text: '✅ チャットがまた書けるようになりました。' })); record(ws, `「${who}」のタイムアウトを解除`); reply(ws, true, `「${who}」のタイムアウトを解除しました。`); break;
             case 'kick': {
@@ -258,9 +258,13 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         return out;
     }
     // つないだとき: 権限を知らせる・オフラインの間に消されたものを片づける・まだ見ていない意見を届ける
+    // ⏳ タイムアウト中の人の接続を切る（画面は、あけるまでつなぎ直さない）
+    function cutOff(w, until) { send(w, { type: 'adm_timeout', until }); setTimeout(() => { try { w.close(4003, 'timeout'); } catch (e) {} }, 200); }
     function onRegister(ws) {
+        const t = ws.userToken;
+        const left = t ? muteLeft(t) : 0; if (left) { cutOff(ws, Date.now() + left); return false; }
         tellWorlds(ws);
-        const t = ws.userToken; if (!t) return;
+        if (!t) return;
         const r = roleOf(ws); if (r) send(ws, { type: 'adm_role', role: r });
         if (r) {
             const me = pidOf(t), list = Store.getFeedback(), unseen = list.filter(i => !i.seen.includes(me) && i.pid !== me).slice(-30);
@@ -288,6 +292,6 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
     }
     setInterval(sweepTests, TEST_SWEEP_MS).unref();
     // チャット・個人チャットが書けないとき、その理由
-    function muted(ws) { const ms = muteLeft(ws.userToken); return ms ? `タイムアウト中なので、チャットは書けません（あと${fmtLeft(ms)}）。` : null; }
+    function muted(ws) { const ms = muteLeft(ws.userToken); return ms ? `タイムアウト中なので、チャットは書けません。あと${fmtLeft(ms)}` : null; }
     return { handle, feedback, survey, onRegister, muted, roleOf, sweepTests, _pidOf: pidOf };
 };

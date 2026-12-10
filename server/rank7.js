@@ -58,4 +58,14 @@ function snapToday(sc, prevT, prevP, now) {
     olds.slice(0, -1).forEach(k => { delete sc.h[k]; ch = true; }); // いちばん新しい古い記録は残す
     return ch;
 }
-module.exports = { DAYS, KEEP, dayId, dayAdd, snapAt, snapVal, week, snapToday, backfill };
+// 🔙 点の版が変わったとき（2026-12-10）: 前の記録は単位がちがうので捨て、今週（月曜から）世界ごとに遊んだ秒 × k / 60 を「今週ふえた点」として、
+//   月曜の前の日の終わりの記録を作る（前は 0 から数え直していて、ランキングがリセットされた）。遊んだ秒は月曜からの秒より多くは数えない
+function rebuild(sc, total, parts, week, games, k, wk, now) {
+    const t = now === undefined ? Date.now() : now, maxSec = Math.max(0, (t - Date.parse(wk + 'T00:00:00+09:00')) / 1000), w = week && typeof week === 'object' ? week : {};
+    const p0 = {}; let gain = 0;
+    for (const g of games) { const sec = Math.min(maxSec, Math.max(0, Number(w[g]) || 0)), add = Math.min(parts[g] || 0, Math.round(k * sec / 60)); p0[g] = (parts[g] || 0) - add; gain += add; }
+    const t0 = Math.max(0, total - gain);
+    sc.h = { [dayAdd(wk, -1)]: { t: t0, p: p0 } }; sc.hb = 1; sc.wk = wk; sc.base = t0;
+    return gain;
+}
+module.exports = { DAYS, KEEP, dayId, dayAdd, snapAt, snapVal, week, snapToday, backfill, rebuild };
