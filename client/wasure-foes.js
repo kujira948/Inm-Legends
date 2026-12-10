@@ -1,5 +1,5 @@
 // =====================================================================
-// 🪢 わすれ野 2段め（2026-12-10）: わすれもの13種・飛んでくる物・大わすれ（4体と食べ残しの食卓）
+// 🪢 わすれ野 2段め（2026-12-10・3段めで呼ぶ品の形を足した）: わすれもの13種・飛んでくる物・大わすれ（4体と食べ残しの食卓）
 //   wasure.js の Wasure に足す。どの攻撃にも0.5秒より長い合図（f.tel）がある
 //   大わすれ: 呼び出す品を台に置くと現れる。戦っている間は出口が閉じ、夜は進まない。倒れると品はもどる
 // =====================================================================
@@ -280,7 +280,7 @@
             }
         },
         // 待ち傘を持って、相手の方を向いていれば止まる
-        blockShot(s) { const p = this.st.p; return this.held() === 'spearU' && Math.sign(s.x - p.x || 1) === p.face && p.swingT <= 0; },
+        blockShot(s) { const p = this.st.p, h = this.held(); return Math.sign(s.x - p.x || 1) === p.face && ((h === 'spearU' && p.swingT <= 0) || (h === 'bar' && p.atkCD > 0)); }, // かんぬき: 振ったあとの間は前からの物を全部受ける
 
         // ---------------- 糸（大わすれのわな） ----------------
         updateHaz(dt) {
@@ -298,13 +298,17 @@
         bossAt(i) { const s = this.st.w.sites; for (const k in s) if (s[k].altar === i) return k; return null; },
         startBoss(k) {
             const st = this.st, S = st.w.sites[k], B = BOSSES[k], a = S.a; if (!S || st.boss) return false;
-            if (!this.take(B.summon, 1)) { this.toast(`${ITEMS[B.summon].name}を置くと、何かが来る`); this.mark('question'); return false; }
+            // 呼ぶ品: ふつうは1つ使う。古い歌はなくならない。最後の台は5つの思い出を全部置く
+            const has = B.summons ? B.summons.every(id => this.st.p.inv[id] > 0) : (this.st.p.inv[B.summon] || 0) > 0;
+            if (!has) { this.toast(B.summons ? '5つの思い出を置く台' : `${ITEMS[B.summon].name}を置くと、何かが来る`); this.mark('question'); return false; }
+            if (B.summons) B.summons.forEach(id => this.take(id, 1)); else if (!B.keepSummon) this.take(B.summon, 1);
             // 出口を閉じる
             const shut = []; for (const i of S.shut) if (st.w.t[i] === T.AIR || st.w.t[i] === T.WATER || TILES[st.w.t[i]].toggle != null) { shut.push([i, st.w.t[i]]); st.w.t[i] = T.BARRIER; }
             const p = st.p, side = p.x < (a.x0 + a.x1) / 2 ? 1 : -1;
             const f = this.addFoe('boss', side > 0 ? a.x1 - B.w / 2 - 1 : a.x0 + B.w / 2 + 1, a.y1 + 1, { boss: 1, bk: k, w: B.w, h: B.h, hp: B.hp, max: B.hp, cd: 2, dir: -side, name: B.name });
             if (k === 'ship') { f.y = a.y0 + 8.5; f.fly = true; }
             if (k === 'train') { f.y = S.rails[S.rails.length - 1]; f.x = a.x0 + B.w / 2 + 0.5; }
+            if (this.bossPlace3) this.bossPlace3(k, f, S);
             st.boss = { k, f, a, shut }; st.haz = []; st.shots = [];
             st.foes = st.foes.filter(x => x === f || (Math.abs(x.x - p.x) > 40));
             ws('boss', { gap: 0, important: true }); this.mark('surprise'); this.toast(B.name);
@@ -313,11 +317,12 @@
         endBoss(win) {
             const st = this.st, b = st.boss; if (!b) return;
             for (const [i, v] of b.shut) if (st.w.t[i] === T.BARRIER) st.w.t[i] = v;
-            st.boss = null; st.haz = []; st.shots = []; st.foes = st.foes.filter(f => f !== b.f && f.type !== 'shade');
+            st.boss = null; st.haz = []; st.shots = []; st.foes = st.foes.filter(f => f !== b.f && f.type !== 'shade' && !f.minion);
             st.fogDirty = true; st.fogT = 0;
             const B = BOSSES[b.k];
-            if (!win) { this.give(B.summon, 1); this.toast('大わすれは、また待っている'); return; }
+            if (!win) { if (B.summons) B.summons.forEach(id => this.give(id, 1)); else if (!B.keepSummon) this.give(B.summon, 1); this.toast('大わすれは、また待っている'); return; }
             const first = !st.beaten[b.k]; st.beaten[b.k] = (st.beaten[b.k] || 0) + 1;
+            if (b.k === 'nameless') { this.renderGoal(); this.ending(); return; }
             if (first) { for (const id in B.reward) this.give(id, B.reward[id]); if (B.main) st.pal.s.ch = Math.min(5, (st.pal.s.ch || 0) + 1); }
             else this.give('ticket', 20);
             st.pal.s.bond = Math.min(10, (st.pal.s.bond || 0) + (B.bond || 0.5));

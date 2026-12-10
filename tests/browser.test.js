@@ -2462,6 +2462,65 @@ module.exports = async function browserTest() {
                 return JSON.stringify(o); })()`);
             ok(!/false/.test(r), '🪢 わすれ野 2段め: 古い保存を引っ越す・息・泳ぐ・水が流れる・台・糸のかべ・夜が止まる・保存にかべを入れない・逃げる・勝つ・2度め・扉・太い根・部屋と住人・思い出す・買う・お守り3つ・空中でもう1回・帰り糸・地図 ' + r);
         }
+        // 🪢 わすれ野 3段め（2026-12-11）: 2段めの保存を開く・湯気・浮かぶ庭・沈んだ町・白い所・大わすれ7つ・名前を呼ぶ・終わりのあと・釣り・畑・料理・住人3人
+        {
+            const r = await A(`(async () => {
+                const o = {}, W = Wasure, D = WasureData, G = WasureGen, T = D.T, L = G.LAYER, wait = ms => new Promise(r => setTimeout(r, ms));
+                localStorage.setItem('inamu_wasure', JSON.stringify({ v: 2, w: { seed: 4242, d: '' }, day: 4, t: 30, play: 2000, p: { x: 300.5, y: 66, hp: 100, inv: { wood: 9, pick6: 1 }, bar: ['pick6'], sel: 0 }, pal: { s: WasurePal.create('ムギ', 1), x: 299, y: 66, hp: 60 }, chests: {}, got: {}, made: {}, stats: { rem: 1, deaths: 0 }, beaten: { umbrella: 1, wheel: 1 }, res: {}, areas: { grass: 1 } }));
+                W.open(); await wait(150); cancelAnimationFrame(W.raf); W.raf = 0;
+                const st = W.st, p = st.p, run = (sec, f) => { for (let i = 0; i < sec / 0.05; i++) { if (f) f(); W.update(0.05); } };
+                const dt = W.el.dlg.textContent;
+                o.migrate = /土地がまた広がった/.test(dt) && /2つ/.test(dt) && p.inv.redumb === 1 && p.inv.kidcloth === 1 && !p.inv.oneway && Object.keys(st.chests).length > 10 && G.H === 240;
+                W.el.dlg.querySelectorAll('.ws-btns button')[0].click(); st.spawnT = 1e9; st.t = 30;
+                const go = (x, y) => { p.x = x; p.y = y; p.vx = p.vy = 0; p.peak = y; st.pal.x = x - 1; st.pal.y = y; st.foes = []; st.shots = []; };
+                const fl = (x, y0) => { for (let y = y0; y < G.H; y++) if (G.solid(st.w.t[G.idx(x, y)]) && !G.solid(st.w.t[G.idx(x, y - 1)])) return y; return y0; };
+                // 湯気: 蒸気の心がないと乗れない・あると上がる
+                const sx = L.STEAM_X[0]; go(sx + 1, st.w.surf[sx]); const y0 = p.y; run(1.5); o.noSteam = p.y > y0 - 1;
+                W.give('steamheart', 1); go(sx + 1, st.w.surf[sx]); run(3); o.steam = p.y < y0 - 10;
+                // 浮かぶ庭に着くと、場所の名前
+                go(L.ISL[1].x0 + 6.5, L.ISL[1].top); run(1.2); o.garden = !!st.areas.garden;
+                // 大わすれ: 手紙（ふつうの台）・町の門（負けても呼ぶ品がのこる）
+                const fight = (k, sec) => { const S = st.w.sites[k], B = D.BOSSES[k]; go((S.a.x0 + S.a.x1) / 2 - 3, S.a.y1 + 1); if (B.summons) B.summons.forEach(id => W.give(id, 1)); else W.give(B.summon, 1); W.startBoss(k); run(sec); return st.boss && st.boss.k === k; };
+                o.letter = fight('letter', 2) && st.shots.length + st.foes.length > 0; st.boss.f.hp = 1; W.hitFoe(st.boss.f, 999, p.x); run(3); o.letterWin = !!st.beaten.letter && !st.boss;
+                p.hp = p.max; o.gate = fight('gate', 1); const g0 = st.boss.f.hp; W.hitFoe(st.boss.f, 100, p.x); o.gateHard = g0 - st.boss.f.hp <= 10; W.endBoss(false); o.keep = p.inv.oldsong > 0;
+                for (const k of ['windmill', 'snowman', 'bookshelf', 'organ']) { p.hp = p.max; o[k] = fight(k, 1.5); W.endBoss(false); }
+                // 町: 屋根の下に入ると場所の名前
+                go(L.SHAFTS[1] + 0.5, L.STREETS[0]); run(1.2); o.town = !!st.areas.town;
+                // 名前のないもの: 倒れない。名前を呼ぶまちがい→首をふる。コト→終わり
+                p.hp = p.max; o.nameless = fight('nameless', 2); const f = st.boss.f; f.hp = 5; W.hitFoe(f, 999, p.x); o.notDie = f.hp >= 1 && !f.die && st.naming;
+                const btn = n => [...W.el.dlg.querySelectorAll('.ws-btns button')].find(b => b.textContent === n);
+                const wrong = [...W.el.dlg.querySelectorAll('.ws-btns button')].find(b => b.textContent !== 'コト'); o.choices = W.el.dlg.querySelectorAll('.ws-btns button').length === 5 && !!btn('ムギ'); wrong.click(); o.wrong = !st.naming && !f.die;
+                W.hitFoe(f, 999, p.x); btn('コト').click(); run(3);
+                for (let i = 0; i < 4; i++) { const b = W.el.dlg.querySelector('.ws-btns button'); if (b) b.click(); }
+                o.ended = st.ended === true && W.phase() === 'night' && W.fogFront() === -1 && !st.boss && Math.abs(p.x - st.w.spawn.x) < 1;
+                run(61); o.results = /おわり/.test(W.el.dlg.textContent) && /結び目/.test(W.el.dlg.textContent); W.el.dlg.querySelector('.ws-btns button').click();
+                // 釣り: 水に投げる→しずむ→引く
+                st.t = 30; let x = 89; const wy = G.WATER_Y; while (st.w.t[G.idx(x, wy)] !== T.WATER && x > 5) x--;
+                W.give('fishrod', 1); p.bar[0] = 'fishrod'; p.sel = 0; go(x + 2.5, fl(x + 2, 10)); W.cast3({ x: x - 3, y: wy + 1 }); o.cast = !!st.fish;
+                st.fish.wait = 0.01; run(0.1); o.bite = st.fish && st.fish.bite > 0; const rnd = Math.random; Math.random = () => 0.5; W.reel(); Math.random = rnd; o.fish = st.fishN === 1 && p.inv.fish === 1 && Object.keys(st.fishBook).length === 1;
+                W.cast3({ x: x - 3, y: wy + 1 }); W.reel(); o.early = !st.fish && st.fishN === 1;
+                // 畑: 鍬で畑・種をまく・朝ごとに育つ・とる
+                const fx = 300, fy = st.w.surf[fx]; go(fx - 2.5, fy); st.w.t[G.idx(fx, fy - 1)] = T.AIR; st.w.t[G.idx(fx, fy)] = T.GRASS; W.give('hoe', 1); W.give('seed_turnip', 2);
+                p.bar[0] = 'hoe'; W.use3({ x: fx, y: fy }, T.GRASS, G.idx(fx, fy)); o.till = st.w.t[G.idx(fx, fy)] === T.SOIL;
+                p.bar[0] = 'seed_turnip'; W.use3({ x: fx, y: fy }, T.SOIL, G.idx(fx, fy)); const ci = G.idx(fx, fy - 1); o.plant = st.w.t[ci] === T.CROP && st.crops[ci].k === 'turnip' && p.inv.seed_turnip === 1;
+                W.use3({ x: fx, y: fy - 1 }, T.CROP, ci); o.notYet = st.w.t[ci] === T.CROP; st.wx = 'sun'; W.onNewDay(); W.use3({ x: fx, y: fy - 1 }, T.CROP, ci);
+                o.harvest = st.w.t[ci] === T.AIR && p.inv.turnip === 2 && p.inv.seed_turnip >= 2 && st.stats.harv === 1;
+                // 料理の力: もちで高く跳べる
+                const j0 = W.jumpV(); W.give('mochi', 1); W.eat('mochi'); o.buff = W.jumpV() > j0 && W.foodBuffs().length === 1;
+                // 住人3人: 庭師は3回とったあと・先生は町を見たあと・先生は思い出を読む
+                st.stats.harv = 3; o.res = W.resWhen('gardener') && W.resWhen('teacher') && !W.resWhen('fisher');
+                st.res.teacher = { bed: null, mem: true }; W.openShop('teacher'); const rd = [...W.el.panel.querySelectorAll('button')].find(b => b.textContent === '読む'); o.teach = !!rd; rd.click(); o.read = /コ/.test(W.el.dlg.textContent); W.el.dlg.querySelector('.ws-btns button').click(); W.closePanel();
+                st.res.gardener = { bed: null, mem: true }; W.give('ticket', 20); W.openShop('gardener'); o.seeds = W.el.panel.querySelectorAll('.ws-recipe').length >= 8; W.closePanel();
+                // 本棚: 1回だけ本が出る
+                const sh = st.w.t.indexOf(T.SHELF); W.use3({ x: sh % G.W, y: Math.floor(sh / G.W) }, T.SHELF, sh); W.use3({ x: sh % G.W, y: Math.floor(sh / G.W) }, T.SHELF, sh); o.book = p.inv.book === 1;
+                // 保存して開き直す: 終わり・畑・魚がのこる
+                W.save(); W.close(); W.open(); await wait(150); cancelAnimationFrame(W.raf); W.raf = 0; const s2 = W.st;
+                o.reload = s2.ended === true && s2.fishN === 1 && !!s2.read[sh] && !!s2.beaten.letter && !/また広がった/.test(W.el.dlg.textContent);
+                W.draw(); o.draw = true; W.close();
+                o.text = !/[（）]/.test(JSON.stringify(D.ITEMS) + JSON.stringify(D.BOSSES) + JSON.stringify(D.RESIDENTS));
+                return JSON.stringify(o); })()`);
+            ok(!/false/.test(r), '🪢 わすれ野 3段め: 2段めの保存を開く・思い出をわたす・湯気・浮かぶ庭・手紙・町の門は固い・呼ぶ品がのこる・風車・雪だるま・本棚・オルガン・町・名前のないものは倒れない・名前を呼ぶ・終わり・星・釣り・畑・料理の力・住人・本棚・保存 ' + r);
+        }
         // 🔤 字体（2026-12-05）: キャンバスの字も ホームの タイトルと同じ ドットの DotGothic16・字の ふちどりは つけない
         {
             const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', 'client'), bad = [];

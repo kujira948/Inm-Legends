@@ -1,5 +1,5 @@
 // =====================================================================
-// 🪢 わすれ野 絵（2026-12-10・2段め）: 全部コードでかく。1マス16ドット。色は docs/WASURENO-DESIGN.md の6色
+// 🪢 わすれ野 絵（2026-12-11・3段め。3段めの絵は wasure-art3.js が EXT に足す）: 全部コードでかく。1マス16ドット。色は docs/WASURENO-DESIGN.md の6色
 //   マス・持ち物の絵は 16×16 の小さな画面にかいてとっておき、大きくして写す
 // =====================================================================
 (function () {
@@ -11,6 +11,7 @@
         amber: '#e0a33a', amber2: '#9c6a1f', shu: '#c8553d', ai: '#3f5f8a', fog: '#cfe0c4', fog2: '#9fb89a', scarf: '#c9a3a0', copper: '#7f9c82'
     };
     const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const EXT = {}; // 3段めの絵（wasure-art3.js が足す）: tile・icon・foe・boss・shot・res
     const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
     // 文字の絵（1文字 = 1ドット。'.' はぬらない）
     function sprite(rows, pal) {
@@ -72,17 +73,20 @@
             case T.GLASSW: p(C.straw[3], 0, 0, 16, 2); p(C.straw[3], 0, 14, 16, 2); p(C.straw[3], 0, 0, 2, 16); p(C.straw[3], 14, 0, 2, 16); x.fillStyle = 'rgba(195,204,211,0.55)'; x.fillRect(2, 2, 12, 12); p(C.paper[0], 4, 4, 2, 1); break;
             case T.PINE: p(C.rust[3], 6, 0, 4, 16); p(C.rust[2], 7, 0, 1, 16); break;
             case T.SNOWLEAF: x.fillStyle = C.green[3]; x.beginPath(); x.moveTo(8, 1); x.lineTo(15, 15); x.lineTo(1, 15); x.closePath(); x.fill(); p(C.paper[0], 6, 3, 4, 2); p(C.paper[0], 3, 10, 3, 1); p(C.paper[0], 10, 11, 3, 1); break;
-            default: break;
+            default: if (EXT.tile) EXT.tile(v, x, p, fill, dots, n); break;
         }
         tileCache.set(key, c); return c;
     }
     // 地下の うしろ（掘った所・ほら穴）
     const backCache = new Map();
-    function back(n, deep) {
-        const key = (n & 3) + (deep ? 4 : 0); if (backCache.has(key)) return backCache.get(key);
+    // lv: 0 浅い・1 深い・2 沈んだ町（古れんがの目地）・3 白い底（うすい線）
+    function back(n, lv) {
+        lv = lv === true ? 1 : lv || 0; const key = (n & 3) + lv * 4; if (backCache.has(key)) return backCache.get(key);
         const c = mk(16, 16), x = c.getContext('2d');
-        x.fillStyle = deep ? '#5e5747' : '#6f6650'; x.fillRect(0, 0, 16, 16);
-        x.fillStyle = deep ? '#544d3f' : '#635a46'; for (let i = 0; i < 4; i++) x.fillRect(Math.floor(hash(i, n) * 14), Math.floor(hash(n, i + 9) * 14), 2, 2);
+        x.fillStyle = ['#6f6650', '#5e5747', '#4d4842', '#d9d4c8'][lv]; x.fillRect(0, 0, 16, 16);
+        x.fillStyle = ['#635a46', '#544d3f', '#433f3a', '#cbc5b8'][lv]; for (let i = 0; i < 4; i++) x.fillRect(Math.floor(hash(i, n) * 14), Math.floor(hash(n, i + 9) * 14), 2, 2);
+        if (lv === 2) { x.fillStyle = '#3e3a35'; x.fillRect(0, 7, 16, 1); x.fillRect((n & 1) * 8 + 3, 0, 1, 7); x.fillRect((n & 1) * 8 + 11 - 8 * (n & 1), 8, 1, 8); }
+        if (lv === 3) { x.fillStyle = '#bdb6a8'; if (n & 1) x.fillRect(0, 11, 16, 1); else x.fillRect(5, 0, 1, 16); }
         backCache.set(key, c); return c;
     }
 
@@ -99,7 +103,7 @@
         const bow = (col) => { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); x.arc(4, 8, 8, -1.1, 1.1); x.stroke(); x.strokeStyle = C.paper[1]; x.lineWidth = 1; x.beginPath(); x.moveTo(7.5, 1); x.lineTo(7.5, 15); x.stroke(); };
         const armor = (col, slot) => { x.fillStyle = C.ink[1]; if (slot === 'head') { x.beginPath(); x.arc(8, 10, 6, Math.PI, 0); x.fill(); x.fillStyle = col; x.beginPath(); x.arc(8, 10, 5, Math.PI, 0); x.fill(); p(C.ink[1], 2, 10, 12, 2); } else if (slot === 'body') { p(C.ink[1], 3, 3, 10, 11); p(col, 4, 4, 8, 9); p(C.ink[1], 7, 4, 2, 4); } else { p(C.ink[1], 3, 3, 4, 11); p(C.ink[1], 9, 3, 4, 11); p(col, 4, 4, 2, 9); p(col, 10, 4, 2, 9); } };
         const charm = (col) => { x.strokeStyle = C.paper[2]; x.lineWidth = 1; x.beginPath(); x.moveTo(8, 1); x.lineTo(8, 5); x.stroke(); x.fillStyle = C.ink[1]; x.beginPath(); x.arc(8, 10, 5, 0, 7); x.fill(); x.fillStyle = col; x.beginPath(); x.arc(8, 10, 4, 0, 7); x.fill(); p(C.paper[0], 6, 8, 2, 1); };
-        const MATC = { cu: '#b37b52', fe: C.blue[1], am: C.amber };
+        const MATC = { cu: '#b37b52', fe: C.blue[1], am: C.amber, bl: C.ai, sv: '#b9bec2', wh: C.paper[0] };
         if (I.place != null && ['torch', 'bench', 'furnace', 'chest', 'bed', 'door', 'lid', 'plat', 'anvil', 'loom', 'desk', 'brick', 'glass'].includes(id)) x.drawImage(tile(I.place, 0), 0, 0);
         else if (I.charm) charm([C.shu, C.ai, C.amber, C.green[2], C.rust[1], C.copper][id.length % 6]);
         else if (I.armor) armor(id === 'suit' ? C.paper[1] : MATC[id.slice(0, 2)] || C.paper[1], I.slot);
@@ -139,6 +143,10 @@
             case 'sapcandy': p(C.straw[3], 7, 9, 2, 6); x.fillStyle = C.amber; x.beginPath(); x.arc(8, 6, 4, 0, 7); x.fill(); p(C.paper[0], 6, 4, 1, 1); break;
             case 'reedbake': x.fillStyle = C.green[2]; x.beginPath(); x.ellipse(8, 9, 7, 4, 0, 0, 7); x.fill(); p(C.straw[2], 3, 8, 10, 1); p(C.green[3], 7, 5, 2, 8); break;
             case 'pick4': tool(C.blue[1], 'pick'); break; case 'pick5': tool(C.amber, 'pick'); break;
+            case 'pick6': tool(C.ai, 'pick'); break; case 'pick7': tool('#b9bec2', 'pick'); break; case 'pick8': tool(C.paper[0], 'pick'); break;
+            case 'sword6': tool(C.ai, 'sword'); break; case 'sword7': tool('#b9bec2', 'sword'); break; case 'sword8': tool(C.paper[0], 'sword'); break;
+            case 'spear6': spear(C.ai); break; case 'spear7': spear('#b9bec2'); break; case 'spear8': spear(C.paper[0]); break;
+            case 'bow6': bow(C.ai); break; case 'bow7': bow('#b9bec2'); break; case 'bow8': bow(C.paper[0]); break; case 'bowL': bow(C.shu); break;
             case 'sword4': tool(C.blue[0], 'sword'); break; case 'sword5': tool(C.amber, 'sword'); break;
             case 'spear1': spear(C.straw[2]); break; case 'spear2': spear(C.blue[2]); break; case 'spear3': spear('#b37b52'); break; case 'spear4': spear(C.blue[0]); break; case 'spear5': spear(C.amber); break;
             case 'bow1': bow(C.straw[2]); break; case 'bow3': bow('#b37b52'); break; case 'bow4': bow(C.blue[1]); break; case 'bow5': bow(C.amber); break;
@@ -158,7 +166,7 @@
             case 'bubblemask': p(C.ink[1], 3, 4, 10, 8); p(C.blue[1], 4, 5, 8, 6); x.strokeStyle = C.paper[0]; x.lineWidth = 1; x.beginPath(); x.arc(13, 3, 2, 0, 7); x.stroke(); break;
             case 'steamheart': x.fillStyle = C.shu; x.beginPath(); x.arc(6, 7, 3.5, 0, 7); x.arc(10, 7, 3.5, 0, 7); x.fill(); x.beginPath(); x.moveTo(3, 8); x.lineTo(8, 14); x.lineTo(13, 8); x.fill(); p(C.paper[1], 7, 1, 1, 3); break;
             case 'tablecloth': for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) p((i + j) % 2 ? C.paper[0] : C.shu, 2 + i * 3, 3 + j * 3, 3, 3); break;
-            default: p(C.paper[1], 3, 3, 10, 10); p(C.ink[0], 3, 3, 10, 1); p(C.ink[0], 7, 1, 2, 3); break; // わすれものの品: 小さな札
+            default: if (EXT.icon && EXT.icon(id, x, p, { ball, bar, tool, tile })) break; p(C.paper[1], 3, 3, 10, 10); p(C.ink[0], 3, 3, 10, 1); p(C.ink[0], 7, 1, 2, 3); break; // わすれものの品: 小さな札
         }
         iconCache.set(id, c); return c;
     }
@@ -302,6 +310,7 @@
             case 'well': L(C.paper[2], 0.8, [0, -16, 0, -76]); r(C.straw[3], -7, -16, 14, 16); r(C.straw[2], -6, -15, 12, 14); r(C.ink[1], -7, -12, 14, 1); r(C.ink[1], -7, -4, 14, 1); break;
             case 'cart': r(C.blue[3], -14, -18, 28, 12); r(C.blue[2], -12, -16, 24, 3); r(C.ink[2], -12, -6, 6, 6); r(C.ink[2], 6, -6, 6, 6); r(C.paper[2], -10, -4, 2, 2); r(C.paper[2], 8, -4, 2, 2); if (f.run) { L(C.paper[1], 1, [-18, -10, -24, -10]); L(C.paper[1], 1, [-18, -14, -22, -14]); } break;
             case 'shade': c.globalAlpha *= 0.75; c.fillStyle = C.ink[2]; c.beginPath(); c.arc(0, -23 * s, 4 * s, 0, 7); c.fill(); c.fillRect(-5 * s, -19 * s, 10 * s, 13 * s); c.fillRect(-4 * s, -6 * s, 3 * s, 6 * s); c.fillRect(1 * s, -6 * s, 3 * s, 6 * s); if (f.grab > 0) r(C.ink[2], 5, -17, 7, 2); break;
+            default: if (EXT.foe) EXT.foe(c, s, f, t, r, L);
         }
     }
     // 👑 大わすれ（足もとが 0,0）
@@ -362,6 +371,7 @@
                 r(C.green[2], -0.2, -2.6, 0.4, 0.25);
                 break;
             }
+            default: if (EXT.boss) EXT.boss(c, s, f, t, S, r, L);
         }
         c.restore();
     }
@@ -383,12 +393,12 @@
             case 'coal': c.fillStyle = C.ink[2]; c.beginPath(); c.arc(0, 0, 3 * s, 0, 7); c.fill(); r(C.shu, -1, -1, 2, 2); break;
             case 'plate': c.rotate(t * 12); c.fillStyle = C.paper[0]; c.beginPath(); c.ellipse(0, 0, 4 * s, 1.5 * s, 0, 0, 7); c.fill(); break;
             case 'wave': c.strokeStyle = C.paper[1]; c.lineWidth = 2 * s; c.beginPath(); c.arc(0, 4 * s, 6 * s, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); break;
-            default: c.fillStyle = C.paper[0]; c.fillRect(-s, -s, 2 * s, 2 * s);
+            default: if (!(EXT.shot && EXT.shot(c, s, o, t, a, r))) { c.fillStyle = C.paper[0]; c.fillRect(-s, -s, 2 * s, 2 * s); }
         }
         c.restore();
     }
     // 🏠 住人（忘れていると、うすくて顔がない）
-    const RES_COL = { seller: C.rust[1], smith: C.ink[1], sewer: C.scarf, mapper: C.blue[2], conductor: C.ink[2] };
+    const RES_COL = { seller: C.rust[1], smith: C.ink[1], sewer: C.scarf, mapper: C.blue[2], conductor: C.ink[2], gardener: C.green[2], fisher: C.blue[1], teacher: C.straw[3] };
     function drawResident(c, sx, sy, s, k, mem, t) {
         c.save(); c.translate(Math.round(sx), Math.round(sy)); c.globalAlpha = mem ? 1 : 0.55;
         const r = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x * s, y * s, w * s, h * s); };
@@ -400,6 +410,7 @@
         if (k === 'conductor') { r(C.ink[2], -4, -28 + bob, 8, 2); r('#c8a24a', -1, -28 + bob, 2, 1); }
         if (k === 'smith') r(C.blue[1], 4, -16 + bob, 3, 2);
         if (k === 'seller') r(C.paper[0], -3, -15 + bob, 6, 6);
+        if (EXT.res) EXT.res(c, s, k, bob, r);
         c.restore();
         if (!mem) drawMark(c, sx, sy - 28 * s, s * 0.7, 'question', 0.9);
     }
@@ -417,5 +428,5 @@
         hillCache.set(key, c); return c;
     }
 
-    window.WasureArt = { C, tile, back, icon, drawPlayer, drawPal, drawMark, drawFoe, drawBoss, drawShot, drawResident, hills, hash };
+    window.WasureArt = { C, EXT, mk, sprite, tile, back, icon, drawPlayer, drawPal, drawMark, drawFoe, drawBoss, drawShot, drawResident, hills, hash };
 })();

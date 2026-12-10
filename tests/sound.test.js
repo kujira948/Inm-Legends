@@ -17,6 +17,8 @@ module.exports = function soundTest() {
         ['wasure.js', 'ws', /\bws\('(\w+)'(?!\s*\+)/g],
         ['wasure-foes.js', 'ws', /\bws\('(\w+)'(?!\s*\+)/g],
         ['wasure-town.js', 'ws', /\bws\('(\w+)'(?!\s*\+)/g],
+        ['wasure-deep.js', 'ws', /\bws\('(\w+)'(?!\s*\+)/g],
+        ['wasure-life.js', 'ws', /\bws\('(\w+)'(?!\s*\+)/g],
         ['colony.js', 'cl', /\b(?:sfxAt|clSnd)\('(\w+)'/g],
         ['study.js', 'st', /\bsts\('(\w+)'/g],
         ['study-battle.js', 'st', /\bsts\('(\w+)'/g]

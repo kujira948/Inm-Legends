@@ -72,6 +72,33 @@ module.exports = function wasureTest() {
         }
         ok(!bad.length, '🪢 2段めの土地: 鉄・琥珀・水晶・湖がある・太い根の帯は欠けない・台と宝箱・閉じた部屋から出られない・停留所のまわりはなだらか ' + JSON.stringify(bad.slice(0, 3)));
     }
+    // 🪢 3段めの土地（番号20こ）: 高さ240・台が7つ・瓦の屋根と白い線は1マスも欠けない・銀と紅玉と蒼鉄と白石がある
+    //   湯気から手紙の台へ歩ける・街路から町の3つの台へ歩ける・掘れば風車と雪だるまへ行ける・名前のないものは町の鍵と白い道がないと行けない
+    {
+        const bad = [];
+        for (let s = 1; s <= 20; s++) {
+            const w = G.gen(s * 7919), L = G.LAYER, c = {}; for (const v of w.t) c[v] = (c[v] || 0) + 1;
+            const altars = ['letter', 'windmill', 'snowman', 'bookshelf', 'organ', 'gate', 'nameless'].every(k => w.sites[k] && w.t[w.sites[k].altar] === T.ALTAR);
+            const at = k => { const i = w.sites[k].altar; return { x: i % G.W - 1, y: Math.floor(i / G.W) }; };
+            let roof = 0, line = 0; for (let x = 0; x < G.W; x++) { if (w.t[G.idx(x, L.ROOF)] === T.SHINGLE && w.t[G.idx(x, L.ROOF + 1)] === T.SHINGLE) roof++; if (w.t[G.idx(x, L.LINE_Y)] === T.WHITELINE) line++; }
+            const sx = L.STEAM_X[0], town = { x: L.SHAFTS[1] + 0.5, y: L.STREETS[0] };
+            const walk = { letter: G.reach(w, { x: sx + 0.5, y: w.surf[sx] }, at('letter')), windmill: G.reachDig(w, w.spawn, at('windmill'), {}), snowman: G.reachDig(w, w.spawn, at('snowman'), {}) };
+            for (const k of ['bookshelf', 'organ', 'gate']) walk[k] = G.reach(w, town, at(k));
+            const dig = { all: G.reachDig(w, w.spawn, at('nameless'), { citykey: 1, whiteway: 1, scissors: 1 }), noWhite: !G.reachDig(w, w.spawn, at('nameless'), { citykey: 1, scissors: 1 }), noCity: !G.reachDig(w, w.spawn, at('organ'), { scissors: 1 }) };
+            if (!(G.H === 240 && altars && roof === G.W && line === G.W && c[T.SILVERORE] > 100 && c[T.RUBY] > 8 && c[T.BLUEORE] > 20 && c[T.WHITESTONE] > 50 && Object.values(walk).every(Boolean) && Object.values(dig).every(Boolean))) bad.push({ s, altars, roof, line, silver: c[T.SILVERORE], ruby: c[T.RUBY], walk, dig });
+        }
+        ok(!bad.length, '🪢 3段めの土地: 高さ240・台7つ・瓦の屋根と白い線は欠けない・銀と紅玉・湯気から手紙へ・街路から町の台へ・掘れば風車と雪だるま・鍵と白い道がないと名前のないものへ行けない ' + JSON.stringify(bad.slice(0, 3)));
+    }
+    // 🌾 3段めの品: 種は全部ある作物から・料理は力がつく・思い出は5つで、名前のないものの台に置く
+    {
+        const { ITEMS, CROPS, MEMS, BOSSES } = D, bad = [];
+        for (const id in ITEMS) { const it = ITEMS[id]; if (it.seed && !CROPS[it.seed]) bad.push('seed ' + id); if (it.buff && !(it.buff.k && it.buff.sec > 0)) bad.push('buff ' + id); }
+        for (const k in CROPS) { if (!ITEMS['seed_' + k]) bad.push('noseed ' + k); if (!ITEMS[CROPS[k].out]) bad.push('out ' + k); }
+        if (!(MEMS.length === 5 && MEMS.every(id => ITEMS[id] && ITEMS[id].mem) && BOSSES.nameless.summons.join() === MEMS.join())) bad.push('mems');
+        for (const k in BOSSES) { const B = BOSSES[k]; for (const id of Object.keys(B.reward || {})) if (!ITEMS[id]) bad.push('reward ' + k + ' ' + id); if (B.summon && !ITEMS[B.summon]) bad.push('summon ' + k); }
+        const txt = Object.values(ITEMS).map(it => it.name + (it.mem || '') + (it.text || '')).join('');
+        ok(!bad.length && !/[（）()]/.test(txt), '🌾 3段めの品: 種と作物・料理の力・思い出5つ・ごほうびと呼ぶ品がある・（）を使わない ' + JSON.stringify(bad.slice(0, 5)));
+    }
     // 🧠 相棒: 決めた数でちょうど覚える・やり方を変えると変わる・同時に3つ・10分で1つめ
     {
         const s = P.create();

@@ -1,5 +1,5 @@
 // =====================================================================
-// 🪢 わすれ野 表（2026-12-10・2段め）: マス・持ち物・作り方・わすれもの・大わすれ・住人・お守り・相棒の札と画面の文
+// 🪢 わすれ野 表（2026-12-11・3段め）: マス・持ち物・作り方・わすれもの・大わすれ・住人・お守り・相棒の札と画面の文
 //   設計は docs/WASURENO.md・WASURENO-DATA.md・WASURENO-DESIGN.md。画面を使わない（node のテストでも読む）
 // =====================================================================
 (function (root) {
@@ -267,14 +267,201 @@
     ];
     // 📖 画面の文（12行まで）
     const TEXT = {
-        how: '霧の夜は地上に出られない。昼に掘って集め、夕方にはほら穴か家へ入る。\nA D で歩く・スペースで跳ぶ・左クリックで掘る・右クリックで置く・Eで持ち物と作る・Qで相棒・Mで地図。\n相棒はあなたのくせを覚えて、手伝い方が変わる。覚えたことは手帳に書いてある。\n水の中ではスペースで泳ぐ。息がなくなる前に上がる。',
+        how: '霧の夜は地上に出られない。昼に掘って集め、夕方にはほら穴か家へ入る。\nA D で歩く・スペースで跳ぶ・左クリックで掘る・右クリックで置く・Eで持ち物と作る・Qで相棒・Mで地図。\n相棒はあなたのくせを覚えて、手伝い方が変わる。覚えたことは手帳に書いてある。\n水の中ではスペースで泳ぐ。\n釣り竿は水に向けて右クリック。浮きがしずんだら、もう一度押す。鍬で畑を作り、種をまく。料理は鍋で作る。息がなくなる前に上がる。',
         wake: 'もやの先に、丸まった生き物がいる。\n名前と色を選ぶと、目をさます。',
         fogSoon: '霧が来る',
         fogIn: '霧の中',
         learned: 'しっぽを結んだ',
         forgot: '土地が少し忘れた'
     };
-    const api = { T, TILES, ITEMS, HAND, RECIPES, FOES, BOSSES, RESIDENTS, CHARMS, STATION_JP, MARKS, PAL_COLORS, TIME, GOALS, TEXT };
+    // =================== 3段め（2026-12-11）: 浮かぶ庭・沈んだ町・白い底・大わすれ5〜8と寄り道3体・釣り・畑・料理・家具 ===================
+    Object.assign(T, { STEAM: 46, SKYSTONE: 47, BLUEORE: 48, PFLOWER: 49, FEATHERG: 50, SHINGLE: 51, MUD: 52, COBBLE: 53, TOWNWALL: 54, SHELF: 55, LAMP: 56, SILVERORE: 57, RUBY: 58, WHITELINE: 59, WHITE: 60, WHITESTONE: 61, LINE: 62, WHITEWALL: 63, SOIL: 64, CROP: 65, POT: 66, STEAMF: 67, OLDF: 68,
+        CHAIRF: 69, TABLEF: 70, SHELFF: 71, LAMPF: 72, CLOCKF: 73, POTF: 74, RUGF: 75, FRAMEF: 76 });
+    Object.assign(TILES, {
+        [T.STEAM]: { name: '湯気', steam: 1, hard: 1e9, tier: 99 },
+        [T.SKYSTONE]: { name: '浮き石', solid: 1, hard: 3, tier: 1, drop: 'stone' },
+        [T.BLUEORE]: { name: '蒼鉄鉱', solid: 1, hard: 11, tier: 5, drop: 'blueore', ore: 1 },
+        [T.PFLOWER]: { name: '紙の花', hard: 0.1, tier: 0, drop: 'pflower' },
+        [T.FEATHERG]: { name: '羽の草', hard: 0.1, tier: 0, drop: 'feather' },
+        [T.SHINGLE]: { name: '瓦の屋根', solid: 1, hard: 1e9, tier: 99, gate: 'citykey' },
+        [T.MUD]: { name: '泥', solid: 1, hard: 1.2, tier: 0, drop: 'dirt' },
+        [T.COBBLE]: { name: '石だたみ', solid: 1, hard: 3, tier: 1, drop: 'stone' },
+        [T.TOWNWALL]: { name: '古れんが', solid: 1, hard: 6, tier: 2, drop: 'brick' },
+        [T.SHELF]: { name: '本棚', hard: 1.5, tier: 0, drop: 'book' },
+        [T.LAMP]: { name: '街灯', hard: 2, tier: 1, drop: 'glassbit', light: 10 },
+        [T.SILVERORE]: { name: '古銀鉱', solid: 1, hard: 13, tier: 6, drop: 'silverore', ore: 1 },
+        [T.RUBY]: { name: '紅玉', solid: 1, hard: 12, tier: 5, drop: 'ruby', ore: 1 },
+        [T.WHITELINE]: { name: '白い線', solid: 1, hard: 1e9, tier: 99, gate: 'whiteway' },
+        [T.WHITE]: { name: '白い地面', solid: 1, hard: 10, tier: 6, drop: null },
+        [T.WHITESTONE]: { name: '白石', solid: 1, hard: 18, tier: 7, drop: 'whitestone', ore: 1 },
+        [T.LINE]: { name: '線', plat: 1, hard: 1e9, tier: 99 },
+        [T.WHITEWALL]: { name: '白いかべ', solid: 1, hard: 1e9, tier: 99 },
+        [T.SOIL]: { name: '畑', solid: 1, hard: 0.8, tier: 0, drop: 'dirt' },
+        [T.CROP]: { name: '作物', hard: 0.1, tier: 0, drop: null, crop: 1 },
+        [T.POT]: { name: '鍋', hard: 1, tier: 0, drop: 'pot', station: 'pot', light: 3 },
+        [T.STEAMF]: { name: '蒸気の炉', hard: 2, tier: 0, drop: 'steamf', station: 'steamf', light: 5 },
+        [T.OLDF]: { name: '古い炉', hard: 2, tier: 0, drop: 'oldf', station: 'oldf', light: 5 },
+        [T.CHAIRF]: { name: 'いす', hard: 0.6, tier: 0, drop: 'chairF', furn: 1 },
+        [T.TABLEF]: { name: '机', plat: 1, hard: 0.6, tier: 0, drop: 'tableF', furn: 1 },
+        [T.SHELFF]: { name: '棚', hard: 0.6, tier: 0, drop: 'shelfF', furn: 1 },
+        [T.LAMPF]: { name: 'つり灯', hard: 0.4, tier: 0, drop: 'lampF', light: 9, furn: 1 },
+        [T.CLOCKF]: { name: '時計', hard: 0.6, tier: 0, drop: 'clockF', furn: 1 },
+        [T.POTF]: { name: '花台', hard: 0.6, tier: 0, drop: 'potF', furn: 1 },
+        [T.RUGF]: { name: '敷物', hard: 0.3, tier: 0, drop: 'rugF', furn: 1 },
+        [T.FRAMEF]: { name: 'かべ掛け', hard: 0.3, tier: 0, drop: 'frameF', furn: 1 }
+    });
+    Object.assign(STATION_JP, { pot: '鍋', steamf: '蒸気の炉', oldf: '古い炉' });
+    Object.assign(ITEMS, {
+        // 材料
+        blueore: { name: '蒼鉄鉱' }, blueiron: { name: '蒼鉄' }, silverore: { name: '古銀鉱' }, silver: { name: '古銀' }, ruby: { name: '紅玉' }, whitestone: { name: '白石' }, whiteplate: { name: '白石の板' }, whitepow: { name: '白粉' },
+        feather: { name: '羽' }, pflower: { name: '紙の花' }, oldpaper: { name: '古紙' }, book: { name: '本' }, ink: { name: '墨' },
+        // 釣りと畑
+        fish: { name: '魚', heal: 10 }, bait: { name: 'えさ' },
+        wheat: { name: '麦' }, turnip: { name: 'かぶ', heal: 8 }, bean: { name: '豆' }, redpot: { name: '赤芋', heal: 8 }, wgreen: { name: '冬菜' }, gentian: { name: '霧りんどう' }, nagori: { name: '名残草' },
+        seed_wheat: { name: '麦の種', seed: 'wheat' }, seed_turnip: { name: 'かぶの種', seed: 'turnip' }, seed_bean: { name: '豆の種', seed: 'bean' }, seed_redpot: { name: '赤芋の種', seed: 'redpot' }, seed_wgreen: { name: '冬菜の種', seed: 'wgreen' },
+        seed_cotton: { name: '綿草の種', seed: 'cotton' }, seed_gentian: { name: '霧りんどうの種', seed: 'gentian' }, seed_nagori: { name: '名残草の種', seed: 'nagori' },
+        fishrod: { name: '釣り竿', fish: 1, keep: 1 }, hoe: { name: '鍬', hoe: 1, keep: 1 },
+        // 道具・武器・防具（蒼鉄・古銀・白石）
+        pick6: { name: '蒼鉄のつるはし', tool: { tier: 6, power: 6.5 } }, pick7: { name: '古銀のつるはし', tool: { tier: 7, power: 8 } }, pick8: { name: '白石のつるはし', tool: { tier: 8, power: 10 } },
+        sword6: { name: '蒼鉄の剣', weapon: 36 }, sword7: { name: '古銀の剣', weapon: 45 }, sword8: { name: '白石の剣', weapon: 56 },
+        spear6: { name: '蒼鉄の槍', weapon: 40, wk: 'spear' }, spear7: { name: '古銀の槍', weapon: 50, wk: 'spear' }, spear8: { name: '白石の槍', weapon: 62, wk: 'spear' },
+        bow6: { name: '蒼鉄の弓', weapon: 29, wk: 'bow' }, bow7: { name: '古銀の弓', weapon: 36, wk: 'bow' }, bow8: { name: '白石の弓', weapon: 45, wk: 'bow' },
+        arrowW: { name: '白い矢', arrow: 16 },
+        blH: { name: '蒼鉄の頭', armor: 8, slot: 'head' }, blB: { name: '蒼鉄の胴', armor: 16, slot: 'body' }, blL: { name: '蒼鉄の足', armor: 8, slot: 'legs' },
+        svH: { name: '古銀の頭', armor: 10, slot: 'head' }, svB: { name: '古銀の胴', armor: 22, slot: 'body' }, svL: { name: '古銀の足', armor: 10, slot: 'legs' },
+        whH: { name: '白石の頭', armor: 14, slot: 'head' }, whB: { name: '白石の胴', armor: 26, slot: 'body' }, whL: { name: '白石の足', armor: 14, slot: 'legs' },
+        ambermask: { name: '琥珀の面', mask: 15 }, bluemask: { name: '蒼い面', mask: 25 },
+        // 置く物
+        pot: { name: '鍋', place: T.POT }, steamf: { name: '蒸気の炉', place: T.STEAMF }, oldf: { name: '古い炉', place: T.OLDF },
+        chairF: { name: 'いす', place: T.CHAIRF }, tableF: { name: '机', place: T.TABLEF }, shelfF: { name: '棚', place: T.SHELFF }, lampF: { name: 'つり灯', place: T.LAMPF },
+        clockF: { name: '時計', place: T.CLOCKF }, potF: { name: '花台', place: T.POTF }, rugF: { name: '敷物', place: T.RUGF }, frameF: { name: 'かべ掛け', place: T.FRAMEF },
+        // 料理（buff: 1つだけきく。k: 力・v: 強さ・sec: 長さ）
+        grillfish: { name: '焼き魚', heal: 35 },
+        turnipsoup: { name: 'かぶの汁', heal: 40, buff: { k: 'regen', v: 1, sec: 240 } },
+        pickles: { name: 'かぶの浅づけ', heal: 25, buff: { k: 'spd', v: 0.1, sec: 240 } },
+        beanrice: { name: '豆ごはん', heal: 45, buff: { k: 'dig', v: 0.15, sec: 300 } },
+        mochi: { name: '草もち', heal: 40, buff: { k: 'jump', v: 0.8, sec: 240 } },
+        redstew: { name: '赤芋の煮物', heal: 50, buff: { k: 'armor', v: 4, sec: 300 } },
+        fishwrap: { name: '魚の包み焼き', heal: 60, buff: { k: 'air', v: 20, sec: 360 } },
+        sweetpot: { name: '蜜芋', heal: 60, buff: { k: 'atk', v: 0.1, sec: 300 } },
+        wpot: { name: '冬菜なべ', heal: 80, buff: { k: 'armor', v: 8, sec: 360 } },
+        bread: { name: '硬いパン', heal: 50, buff: { k: 'paldig', v: 0.2, sec: 480 } },
+        gentea: { name: '霧花の茶', heal: 30, buff: { k: 'fog', v: 5, sec: 480 } },
+        lunch: { name: '学び舎の給食', heal: 120, buff: { k: 'all', v: 0.05, sec: 480 } },
+        // 大わすれを呼ぶ品
+        whiteenv: { name: '白い封筒' }, songbook: { name: '歌の本' }, dryvane: { name: '乾いた羽根' }, oldscarf: { name: '古いえり巻き' }, overdue: { name: '返し忘れの本' },
+        // 大わすれがくれる物
+        bowL: { name: '宛名の弓', weapon: 34, wk: 'bow', keep: 1, home: 1 }, fork: { name: '音叉', weapon: 46, keep: 1 }, bar: { name: 'かんぬき', weapon: 104, wk: 'hammer', keep: 1 },
+        citykey: { name: '町の鍵', key: 1, keep: 1 }, oldsong: { name: '古い歌', key: 1, keep: 1 }, whiteway: { name: '白い底への道', key: 1, keep: 1 },
+        windshoes: { name: '風の靴', key: 1, keep: 1 }, snowball: { name: '雪の玉', key: 1, keep: 1 }, pagebind: { name: '綴じ糸', key: 1, keep: 1 },
+        // 5つの思い出（最後の台に置く）
+        redumb: { name: '小さな赤い傘', keep: 1, mem: '雨の日、だれかを待つ子ども' },
+        kidcloth: { name: '子どもの服', keep: 1, mem: 'そでに、丸い生き物のししゅう' },
+        oneway: { name: '片道の切符', keep: 1, mem: '子どもだけが汽車に乗る' },
+        letterU: { name: '読めない手紙', keep: 1, mem: '毎年1通ずつ書かれていた' },
+        slate: { name: '落書きの石板', keep: 1, mem: '2つの名前がならんでいる' },
+        // 住人の品
+        seedbag: { name: '半分の種袋', keep: 1 }, float: { name: '折れた浮き', keep: 1 }, brokenslate: { name: '割れた石板', keep: 1 },
+        // わすれものの品（3段め）
+        origami: { name: '折り紙', keep: 1 }, pwcore: { name: '風車の芯', keep: 1 }, cagedoor: { name: '鳥かごの戸', keep: 1 }, lampshade: { name: '街灯の笠', keep: 1 }, chalkbit: { name: '短い白墨', keep: 1 },
+        nametag: { name: '名札', keep: 1 }, signchar: { name: '看板の字', keep: 1 }, whitegrain: { name: '白い粒', keep: 1 }, linecollar: { name: '線の首輪', keep: 1 }, dot: { name: '点', keep: 1 }, namechar: { name: '名前の一字', keep: 1 }
+    });
+    const MEMS = ['redumb', 'kidcloth', 'oneway', 'letterU', 'slate'];
+    Object.assign(CHARMS, {
+        lampc: { name: '消えない街灯', from: 'lampshade', need: { glassbit: 10 }, text: 'まわりが明るい・沈んだ町で防具+8' },
+        rollc: { name: '出席簿', from: 'nametag', need: { ink: 6, ruby: 1 }, text: '覚えたことを同時に1つ多く使える' },
+        cagec: { name: '開いた鳥かご', from: 'cagedoor', need: { spring: 6 }, text: 'つかまらない' }
+    });
+    for (const k of ['lampc', 'rollc', 'cagec']) { ITEMS[k] = { name: CHARMS[k].name, charm: k, keep: 1 }; RECIPES.push({ out: k, at: 'desk', need: Object.assign({ [CHARMS[k].from]: 1 }, CHARMS[k].need) }); }
+    const tierR = (m, pl, at) => { const o = { pick: [12, 4], sword: [14, 2], spear: [10, 8] }; for (const k in o) RECIPES.push({ out: k + pl, at, need: { [m]: o[k][0], wood: o[k][1] } }); RECIPES.push({ out: 'bow' + pl, at, need: { [m]: 8, bamboo: 4, thread: 6 } }); };
+    RECIPES.push(
+        { out: 'fishrod', at: 'bench', need: { wood: 4, thread: 6 } },
+        { out: 'bait', at: 'bench', n: 4, need: { mush: 1, grass: 1 } },
+        { out: 'hoe', at: 'anvil', need: { iron: 3, wood: 4 } },
+        { out: 'pot', at: 'anvil', need: { iron: 4, stone: 6 } },
+        { out: 'steamf', at: 'anvil', need: { iron: 10, amberplate: 4, steamheart: 1 } },
+        { out: 'blueiron', at: 'steamf', need: { blueore: 2, coal: 2 } },
+        { out: 'silver', at: 'steamf', need: { silverore: 2, quartz: 1 } },
+        { out: 'oldf', at: 'anvil', need: { silver: 8, stone: 20 } },
+        { out: 'whiteplate', at: 'oldf', need: { whitestone: 2, fogball: 1 } }
+    );
+    tierR('blueiron', 6, 'anvil'); tierR('silver', 7, 'anvil'); tierR('whiteplate', 8, 'oldf');
+    for (const [m, p, at] of [['blueiron', 'bl', 'anvil'], ['silver', 'sv', 'anvil'], ['whiteplate', 'wh', 'oldf']]) RECIPES.push({ out: p + 'H', at, need: { [m]: 10, fabric: 2 } }, { out: p + 'B', at, need: { [m]: 16, fabric: 4 } }, { out: p + 'L', at, need: { [m]: 10, fabric: 2 } });
+    RECIPES.push(
+        { out: 'arrowW', at: 'oldf', n: 20, need: { whitestone: 1, feather: 2 } },
+        { out: 'ambermask', at: 'desk', need: { amberplate: 4, glass: 2, fogball: 3 } },
+        { out: 'bluemask', at: 'desk', need: { blueiron: 6, fogball: 8, feather: 4 } },
+        { out: 'whiteenv', at: 'desk', need: { oldpaper: 20, feather: 10, steamheart: 1 } },
+        { out: 'songbook', at: 'desk', need: { book: 5, ink: 10, blueiron: 6 } },
+        { out: 'dryvane', at: 'bench', need: { bamboo: 15, iron: 6 } },
+        { out: 'oldscarf', at: 'loom', need: { fabric: 6, snow: 10 } },
+        { out: 'overdue', at: 'desk', need: { book: 8, ruby: 3 } },
+        // 料理（鍋）
+        { out: 'grillfish', at: 'pot', need: { fish: 1 } },
+        { out: 'turnipsoup', at: 'pot', need: { turnip: 2 } },
+        { out: 'pickles', at: 'pot', need: { turnip: 1, grass: 1 } },
+        { out: 'beanrice', at: 'pot', need: { wheat: 2, bean: 2 } },
+        { out: 'mochi', at: 'pot', need: { wheat: 2, grass: 2, sap: 1 } },
+        { out: 'redstew', at: 'pot', need: { redpot: 3 } },
+        { out: 'fishwrap', at: 'pot', need: { fish: 2, reed: 2 } },
+        { out: 'sweetpot', at: 'pot', need: { redpot: 2, sap: 2 } },
+        { out: 'wpot', at: 'pot', need: { wgreen: 3, fish: 1, bean: 1 } },
+        { out: 'bread', at: 'pot', need: { wheat: 4 } },
+        { out: 'gentea', at: 'pot', need: { gentian: 1, sap: 1 } },
+        { out: 'lunch', at: 'pot', need: { wheat: 2, fish: 1, wgreen: 1, bean: 1 } },
+        // 家具
+        { out: 'chairF', at: 'bench', need: { wood: 4 } }, { out: 'tableF', at: 'bench', need: { wood: 6 } }, { out: 'shelfF', at: 'bench', need: { wood: 8 } },
+        { out: 'lampF', at: 'anvil', need: { iron: 1, glass: 1, coal: 1 } }, { out: 'clockF', at: 'bench', need: { gear: 2, wood: 4 } }, { out: 'potF', at: 'furnace', need: { clay: 3 } },
+        { out: 'rugF', at: 'loom', need: { fabric: 3 } }, { out: 'frameF', at: 'bench', need: { wood: 2, fabric: 1 } }
+    );
+    // 🌱 作物: 育つ日数・取れる物と数
+    const CROPS = { wheat: { name: '麦', days: 2, out: 'wheat', n: 3 }, turnip: { name: 'かぶ', days: 1, out: 'turnip', n: 2 }, bean: { name: '豆', days: 2, out: 'bean', n: 4 }, redpot: { name: '赤芋', days: 2, out: 'redpot', n: 3 },
+        wgreen: { name: '冬菜', days: 2, out: 'wgreen', n: 3 }, cotton: { name: '綿草', days: 2, out: 'thread', n: 4 }, gentian: { name: '霧りんどう', days: 3, out: 'gentian', n: 2 }, nagori: { name: '名残草', days: 3, out: 'nagori', n: 1 } };
+    // 🐟 魚の図鑑（場所ごと）。night: 終わったあとの夜だけ
+    const FISH = {
+        lake: ['うすば', '葉はぜ', '白ひげ', '長ぶな', '鏡うろこ'], lakeRain: ['雨ます', '夕やけうお', '大ひげ'], deep: ['盲どじょう', '石がれい', '灯なまず', '硝子えび', '古代はぜ'],
+        town: ['墨うなぎ', '銭うお', '文字うお', '鉄ふぐ'], garden: ['雲めだか', '羽ごい', '空なまず'], white: ['線うお', '名なし'], night: ['星うお', '夜ひかり']
+    };
+    Object.assign(FOES, {
+        paperbird: { name: '紙の鳥', hp: 90, atk: 28, w: 1.2, h: 0.9, speed: 4, fly: 1, drop: { oldpaper: 3 }, item: 'origami' },
+        pinwheel: { name: '風ぐるま', hp: 100, atk: 30, w: 1, h: 2, speed: 1.2, drop: { bamboo: 3 }, item: 'pwcore' },
+        birdcage: { name: 'からの鳥かご', hp: 130, atk: 32, w: 1.2, h: 1.5, speed: 2, drop: { spring: 2 }, item: 'cagedoor' },
+        lampman: { name: '街灯の人', hp: 140, atk: 32, w: 0.9, h: 2.2, speed: 1.8, drop: { glassbit: 3 }, item: 'lampshade' },
+        chalk: { name: '白墨', hp: 120, atk: 30, w: 0.5, h: 1.3, speed: 2.2, drop: { whitepow: 1, ink: 1 }, item: 'chalkbit' },
+        chair: { name: '学び舎のいす', hp: 170, atk: 36, w: 1, h: 1.4, speed: 2.4, drop: { spring: 2, book: 1 }, item: 'nametag' },
+        sign: { name: '消し忘れの看板', hp: 190, atk: 38, w: 1.2, h: 2.2, speed: 0, drop: { ink: 2 }, item: 'signchar' },
+        shapeless: { name: 'かたちなし', hp: 200, atk: 44, w: 1.2, h: 1.2, speed: 3, drop: { whitepow: 2 }, item: 'whitegrain' },
+        linedog: { name: '線だけの犬', hp: 180, atk: 48, w: 1.3, h: 0.9, speed: 5, drop: { whitepow: 2 }, item: 'linecollar' },
+        blank: { name: '空白', hp: 260, atk: 52, w: 1.4, h: 1.4, speed: 1.2, fly: 1, drop: { whitepow: 3 }, item: 'dot' },
+        nameshell: { name: '名前の殻', hp: 320, atk: 50, w: 1.4, h: 1.8, speed: 1, drop: { whitepow: 4 }, item: 'namechar' },
+        mote: { name: '白い粒', hp: 30, atk: 30, w: 0.8, h: 0.8, speed: 3, drop: {}, item: null }
+    });
+    Object.assign(BOSSES, {
+        letter: { name: 'とどかなかった手紙', hp: 6000, atk: [46, 56], w: 3, h: 3, summon: 'whiteenv', main: 1, reward: { bowL: 1, citykey: 1, letterU: 1 }, place: '浮かぶ庭の郵便受け', end: '紙が1枚ずつ落ちてきた。手紙の初めの1行だけ読めた。\n「元気にしていますか。こちらの相棒は」' },
+        organ: { name: 'ひき手のいないオルガン', hp: 8500, atk: [56, 70], w: 6, h: 5, summon: 'songbook', main: 1, reward: { fork: 1, oldsong: 1, slate: 1 }, place: '沈んだ町の学び舎', end: 'オルガンが最後の音をのばして、止まった。黒板の下に、落書きの石板が残っていた' },
+        gate: { name: '閉じたままの門', hp: 11000, atk: [66, 82], w: 5, h: 9, summon: 'oldsong', keepSummon: 1, main: 1, reward: { bar: 1, whiteway: 1 }, place: '沈んだ町の一番下', end: '門が少しだけ開いた。足もとの白い線が、ほどけそうになっている' },
+        nameless: { name: '名前のないもの', hp: 15000, atk: [72, 90], w: 4, h: 4, summons: MEMS, main: 1, reward: {}, place: '白い底', end: '' },
+        windmill: { name: 'まわらない風車', hp: 3800, atk: [30, 40], w: 4, h: 7, summon: 'dryvane', main: 0, reward: { windshoes: 1 }, place: '枯れ砂の丘の上', end: '風車が1回だけまわった。羽根の間に、古い靴がはさまっていた' },
+        snowman: { name: 'とけない雪だるま', hp: 5000, atk: [40, 50], w: 3, h: 4, summon: 'oldscarf', main: 0, reward: { snowball: 1 }, place: '白い峰のてっぺん', end: 'えり巻きをまくと、雪だるまが少しだけ笑った' },
+        bookshelf: { name: '読まれない本棚', hp: 10500, atk: [60, 76], w: 5, h: 6, summon: 'overdue', main: 0, reward: { pagebind: 1 }, place: '沈んだ町の図書館', end: '本が1冊ずつ棚にもどった。貸し出しの紙に、同じ名前が何度も書いてあった' }
+    });
+    // 前の大わすれがくれる思い出（3段めで足した）
+    BOSSES.umbrella.reward.redumb = 1; BOSSES.wheel.reward.kidcloth = 1; BOSSES.train.reward.oneway = 1;
+    Object.assign(RESIDENTS, {
+        gardener: { name: '庭師', item: 'seedbag', when: '畑で3回とる', job: '種' },
+        fisher: { name: '釣り人', item: 'float', when: '魚を15ぴき釣る', job: 'えさと魚' },
+        teacher: { name: '先生', item: 'brokenslate', when: '沈んだ町に着く', job: '古い文字を読む' }
+    });
+    GOALS.push(
+        { id: 'garden', text: '蒸気の心を持って、枯れ砂の湯気に乗る', done: s => !!s.areas.garden },
+        { id: 'boss5', text: '白い封筒を作って、浮かぶ庭の郵便受けに置く', done: s => s.beaten.letter },
+        { id: 'town', text: '町の鍵で、石の層の下の屋根を開ける', done: s => !!s.areas.town },
+        { id: 'boss6', text: '歌の本を作って、学び舎の台に置く', done: s => s.beaten.organ },
+        { id: 'boss7', text: '古い歌を持って、町の一番下の門へ', done: s => s.beaten.gate },
+        { id: 'white', text: '白い底への道で、門の下の白い線を開ける', done: s => !!s.areas.white },
+        { id: 'boss8', text: '5つの思い出を持って、白い底の台へ', done: s => s.beaten.nameless }
+    );
+    const api = { T, TILES, ITEMS, HAND, RECIPES, FOES, BOSSES, RESIDENTS, CHARMS, STATION_JP, MARKS, PAL_COLORS, TIME, GOALS, TEXT, MEMS, CROPS, FISH };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.WasureData = api;
 })(typeof window !== 'undefined' ? window : globalThis);

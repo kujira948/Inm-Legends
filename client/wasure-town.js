@@ -8,7 +8,7 @@
     const WS = window.Wasure, D = window.WasureData, G = window.WasureGen, A = window.WasureArt;
     const { T, TILES, ITEMS, BOSSES, RESIDENTS, CHARMS } = D;
     const ws = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('ws', k, Object.assign({ gap: 50 }, o || {})); } catch (e) {} };
-    const ORDER = ['seller', 'smith', 'sewer', 'mapper', 'conductor'];
+    const ORDER = ['seller', 'smith', 'sewer', 'mapper', 'conductor', 'gardener', 'fisher', 'teacher'];
     // 物売りが買う物: [何こで, 切符何まい]
     const SELL = { wood: [10, 1], stone: [10, 1], dirt: [20, 1], sand: [12, 1], coal: [5, 1], cuore: [4, 1], copper: [2, 1], ironore: [3, 1], iron: [1, 1], quartz: [2, 1], amber: [1, 2], glass: [1, 1], sap: [2, 1], mush: [4, 1], reed: [6, 1], clay: [8, 1], fogball: [1, 1], glassbit: [2, 1], gear: [1, 1], spring: [1, 1], rust: [2, 1], leather: [1, 1] };
     const STOCK = [['torch', 4, 2], ['mush', 3, 2], ['salve', 1, 4], ['arrow', 20, 3], ['fabric', 1, 3], ['glass', 1, 4], ['sap', 2, 3], ['bamboo', 3, 2], ['thread', 4, 3], ['shard', 2, 2], ['leather', 1, 4], ['reed', 4, 2]];
@@ -61,8 +61,8 @@
         // 1秒ごと: 場所を見た・線路が直る・部屋
         townTick() {
             const st = this.st, p = st.p, x = Math.floor(p.x);
-            const ar = p.y > 111 ? 'stone' : p.y > (st.w.surf[x] || 70) + 12 ? 'roots' : G.biome(x);
-            if (!st.areas[ar]) { st.areas[ar] = 1; if (Object.keys(st.areas).length > 1) this.toast(G.AREA_JP[ar]); }
+            const ar = p.y >= 199 ? 'white' : p.y >= 158 ? 'town' : p.y < 31 && x >= 388 ? 'garden' : p.y > 111 ? 'stone' : p.y > (st.w.surf[x] || 70) + 12 ? 'roots' : G.biome(x);
+            if (!st.areas[ar]) { st.areas[ar] = 1; if (Object.keys(st.areas).length > 1) this.toast(G.AREA_JP[ar]); this.renderGoal(); }
             // 地図: 見た所（4マスごと）
             const cx = Math.floor(p.x / 4), cy = Math.floor(p.y / 4), CW = G.W / 4, CH = G.H / 4;
             for (let dy = -3; dy <= 3; dy++) for (let dx = -4; dx <= 4; dx++) { const X = cx + dx, Y = cy + dy; if (X >= 0 && Y >= 0 && X < CW && Y < CH) st.seen[Y * CW + X] = 1; }
@@ -123,7 +123,7 @@
                 box.appendChild(mk('small', '', '線路で行く。切符2'));
                 const dest = [['home', '寝床']].concat(Object.keys(st.visit).map(s => [s, BOSSES[s].place]));
                 dest.forEach(([s, nm]) => this.row(box, 'punch', nm, '行く', () => { if ((p.inv.ticket || 0) < 2) return; if (this.travel(s)) { pay(2); this.closePanel(); } }, (p.inv.ticket || 0) < 2 || (s === 'home' && st.bed == null)));
-            }
+            } else if (this.shop3) this.shop3(k, box, again, pay);
             P0.appendChild(box);
         },
         travel(s) {

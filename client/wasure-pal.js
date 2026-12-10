@@ -12,7 +12,7 @@
     const ORE_JP = { coal: '石炭', cuore: '銅鉱', ironore: '鉄鉱', amber: '琥珀', quartz: '石英' };
     const FOE_JP = { glove: 'かた手袋', cup: 'ころがり湯のみ', kite: 'やぶれ凧', lint: '糸くず', broom: 'ほうき', umbrella: 'ひとり傘', bell: '迷い鈴', sandal: 'わらじ', boot: '長靴', rod: '釣り竿', bottle: '空びん', keys: '鍵束', pin: '針山', clock: '止まり時計', doll: '錆び人形', well: 'つるべ', cart: 'トロッコ', umbrellaB: '待ちぼうけの傘', wheel: '糸車', ship: '船', train: '汽車', table: '食卓' };
     const NIGHT_JP = { dig: '夜も掘る。暗い所に明かりを置く', craft: '夜は作る。かまどのそばで待つ', sleep: '夜は寝る。寝床で待っている' };
-    const slots = (s) => Math.min(8, SLOTS + ((s && s.ch) || 0));
+    const slots = (s) => Math.min(9, SLOTS + ((s && s.ch) || 0) + ((s && s.extra) || 0));
 
     function create(name, color) {
         return { name: name || 'コト', color: color || 0, bond: 0, ch: 0, deco: null, knots: [], c: { job: {}, ore: {}, fight: { n: 0, d: 0 }, foe: {}, torch: { n: 0, gaps: [] }, heal: { n: 0, f: 0 }, night: {}, toss: {}, line: {} }, lead: { k: null, min: 0 }, recent: [], play: 0, forced: false };

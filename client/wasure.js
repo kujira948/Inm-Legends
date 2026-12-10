@@ -1,9 +1,10 @@
 // =====================================================================
-// 🪢 わすれ野（2026-12-10・2段め・管理者だけに公開）: なんでも忘れてしまう土地を、ぜんぶ覚えてくれる相棒といっしょに掘り進む
+// 🪢 わすれ野（2026-12-11・3段め・管理者だけに公開）: なんでも忘れてしまう土地を、ぜんぶ覚えてくれる相棒といっしょに掘り進む
 //   設計: docs/WASURENO.md。土地は wasure-gen.js・相棒の覚える仕組みは wasure-pal.js・表は wasure-data.js・絵は wasure-art.js
 //   2段めの わすれもの・大わすれ・水は wasure-foes.js、部屋・住人・お守り・地図は wasure-town.js（どちらも Wasure に足す）
 //   1段め: 草地と根の層・毒の霧・ふた・口おおい・霧玉・掘る・置く・作る・箱・寝床・昼と夜・忘れる夜・わすれもの4つ・相棒（札10・合図・覚える1〜6・手帳）
 //   2段め: 横600（湖・霧の林・草地・枯れ砂・白い峰）・石の層・水と息・鉄と琥珀・かなとこ・機織り・思い出の机・槍・弓・防具・わすれもの13・大わすれ4と食卓・住人5人・切符・お守り・札16・覚える7〜10
+//   3段め（wasure-deep.js・wasure-life.js）: 浮かぶ庭・沈んだ町・白い底・大わすれ5〜8と寄り道3体・終わりと星の夜・釣り・畑・料理・家具・天気
 //   画面はゆらさない・寄せない。出る数字はなし（体力は紐の長さ）
 // =====================================================================
 (function () {
@@ -73,7 +74,7 @@
             cv.addEventListener('pointermove', aim);
             cv.addEventListener('pointerdown', e => {
                 if (!this.st || this.panel) return; aim(e); e.preventDefault();
-                if (e.pointerType === 'touch') { const it = this.held(); if (it && ITEMS[it].place != null) this.use(); else if (this.hitPal()) this.openSig(); else this.mouse.l = true; return; }
+                if (e.pointerType === 'touch') { const it = this.held(), I = it && ITEMS[it]; if (this.st.fish || (I && (I.place != null || I.fish || I.seed || I.hoe))) this.use(); else if (this.hitPal()) this.openSig(); else this.mouse.l = true; return; }
                 if (e.button === 2) { if (this.hitPal()) this.openSig(); else this.use(); } else if (e.button === 0) this.mouse.l = true;
             });
             const up = () => { this.mouse.l = false; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', up);
@@ -111,6 +112,7 @@
             { const v = this.view(), p = this.st.p; this.cam.x = clamp(p.x - v.w / 2, 0, G.W - v.w); this.cam.y = clamp(p.y - 1 - v.h / 2, 0, G.H - v.h); this.lightT = 0; }
             this.renderBar(); this.renderGoal();
             if (this.st.migrated) { this.st.migrated = false; this.dialog('土地が広がった', `${this.st.pal.s.name}と持ち物はそのまま。土地は新しくなった。\n湖・霧の林・枯れ砂・白い峰、そして太い根の下に石の層がある。`, [['歩き出す', () => {}]]); this.save(); }
+            else if (this.st.up3) { const n = this.st.up3.mem; this.st.up3 = null; this.dialog('土地がまた広がった', `空に浮かぶ庭、瓦の下の町、その下の白い所ができた。${n ? `\n前に勝った大わすれの思い出を${n}つ持っている。` : ''}`, [['歩き出す', () => {}]]); this.save(); }
             cancelAnimationFrame(this.raf); this.last = performance.now(); this.saveT = 0;
             const loop = now => { this.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000)); this.last = now; if (this.st && !this.paused()) this.update(dt); if (!window.Gfx || Gfx.drawNow(this)) this.draw(); };
             this.raf = requestAnimationFrame(loop);
@@ -151,7 +153,7 @@
             // 大わすれと戦っている間の糸のかべは、保存しない
             const shut = st.boss ? st.boss.shut : []; for (const [i, v] of shut) st.w.t[i] = v;
             const o = { v: 2, w: G.encode(st.w), day: st.day, t: Math.round(st.t), play: Math.round(st.play), p: { x: st.p.x, y: st.p.y, hp: st.p.hp, inv: st.p.inv, bar: st.p.bar, sel: st.p.sel, charms: st.p.charms }, pal: { s: st.pal.s, x: st.pal.x, y: st.pal.y, hp: st.pal.hp, wait: st.pal.wait }, chests: st.chests, bed: st.bed, got: st.got, made: st.made, stats: st.stats, goalOff: st.goalOff, pity: st.pity, lastTorch: st.lastTorch,
-                beaten: st.beaten, res: st.res, areas: st.areas, visit: st.visit, up: st.up, seen: rle(st.seen), watchDay: st.watchDay };
+                beaten: st.beaten, res: st.res, areas: st.areas, visit: st.visit, up: st.up, seen: rle(st.seen), watchDay: st.watchDay, x3: this.save3() };
             for (const [i] of shut) st.w.t[i] = T.BARRIER;
             try { localStorage.setItem(SAVE, JSON.stringify(o)); } catch (e) { this.toast('保存できなかった'); }
             try { if (window.Meta && Meta.flushPlay) Meta.flushPlay(); } catch (e) {}
@@ -177,7 +179,7 @@
             st.p.charms = (st.p.charms || []).filter(id => st.p.inv[id] > 0).slice(0, 3);
             st.p.air = 20;
             st.fogm = G.fogMask(st.w);
-            this.st = st; return true;
+            this.st = st; this.load3(o.x3 || {}); return true;
         },
 
         // ---------------- 持ち物 ----------------
@@ -195,20 +197,22 @@
             const st = this.st, inv = st.p.inv, h = this.held(); let id = h && ITEMS[h].weapon ? h : null;
             if (!id) { let b = 0; for (const k in inv) { const it = ITEMS[k]; if (it && it.weapon && !it.wk && inv[k] > 0 && it.weapon > b) { b = it.weapon; id = k; } } }
             const it = id ? ITEMS[id] : null, wk = it ? it.wk || 'sword' : 'hand';
-            let dmg = it ? it.weapon : D.HAND.dmg; dmg *= 1 + 0.15 * ((st.up || {})[id] || 0); if (this.charm('warmc')) dmg *= 1.05;
+            let dmg = it ? it.weapon : D.HAND.dmg; dmg *= 1 + 0.15 * ((st.up || {})[id] || 0); if (this.charm('warmc')) dmg *= 1.05; dmg *= this.k3('atk');
             const K = { hand: [0.45, 2.2], sword: [0.45, 2.6], spear: [0.6, 3.6], hammer: [0.9, 2.4], bow: [0.7, 18], line: [0.35, 5] }[wk];
             let cd = (it && it.cd) || K[0]; if (this.charm('screwc')) cd *= 0.88;
             return { id, wk, dmg: Math.round(dmg), cd, reach: K[1] };
         },
         weapon() { return this.wpn().dmg; },
-        armor() { const inv = this.st.p.inv, best = {}; for (const k in inv) { const it = ITEMS[k]; if (it && it.armor && inv[k] > 0) best[it.slot] = Math.max(best[it.slot] || 0, it.armor); } return Object.values(best).reduce((a, b) => a + b, 0); },
+        armor() { const inv = this.st.p.inv, best = {}; for (const k in inv) { const it = ITEMS[k]; if (it && it.armor && inv[k] > 0) best[it.slot] = Math.max(best[it.slot] || 0, it.armor); } return Object.values(best).reduce((a, b) => a + b, 0) + this.armor3(); },
         charm(k) { const p = this.st && this.st.p; return !!(p && p.charms && p.charms.includes(k) && p.inv[k] > 0); },
-        endure() { return this.st.p.inv.mask ? ITEMS.mask.mask : TIME.ENDURE; },
+        endure() { let m = TIME.ENDURE; for (const k of ['mask', 'ambermask', 'bluemask']) if (this.st.p.inv[k]) m = Math.max(m, ITEMS[k].mask); return m + this.k3v('fog'); },
+        // 3段めで上書きする（料理・防具のそろい・お守り）
+        k3() { return 1; }, k3v() { return 0; }, armor3() { return 0; }, jumpV() { return JUMP_V; }, fallK() { return 1; }, save3() { return null; }, load3() {}, steamPre() {}, deepFrame() {}, draw3() {}, drawSky3() {}, use3() { return false; }, cast3() { return false; }, rem3() {}, dodge3() {},
 
         // ---------------- 時間 ----------------
         dayLen() { return this.st.day === 1 ? TIME.DAY1 : TIME.DAY; },
         phase() { const t = this.st.t, d = this.dayLen(); return t < TIME.MORN && this.st.day > 1 ? 'morn' : t < d ? 'day' : t < d + TIME.DUSK ? 'dusk' : 'night'; },
-        fogFront() { const t = this.st.t, d = this.dayLen(); if (t < d) return -1; if (t >= d + TIME.DUSK) return 999; return (t - d) * TIME.FOG_SPEED * (this.st.day === 1 ? 0.5 : 1); }, // 両はしから寄ってくる（1日目は半分の速さ）
+        fogFront() { const t = this.st.t, d = this.dayLen(); if (t < d || this.st.ended) return -1; if (t >= d + TIME.DUSK) return 999; return (t - d) * TIME.FOG_SPEED * (this.st.day === 1 ? 0.5 : 1); }, // 両はしから寄ってくる（1日目は半分の速さ）
         fogCover(x) { const k = this.fogFront(); return k >= 999 || (k >= 0 && (x < k || x > G.W - 1 - k)); },
         fogAt(x, y) { const st = this.st; x = Math.floor(x); y = Math.floor(y); if (!st.fogm || x < 0 || y < 0 || x >= G.W || y >= G.H) return false; return !!st.fogm[G.idx(x, y)] && this.fogCover(x); },
         newDay(slept) {
@@ -221,7 +225,7 @@
             if (this.onNewDay) this.onNewDay();
             st.fogm = G.fogMask(st.w); st.warned = {}; this.save();
         },
-        surfY(x) { const w = this.st.w; for (let y = 0; y < G.H; y++) if (solidV(w.t[G.idx(x, y)])) return y; return G.H - 1; },
+        surfY(x) { const w = this.st.w; for (let y = 30; y < G.H; y++) if (solidV(w.t[G.idx(x, y)])) return y; return G.H - 1; },
 
         // ---------------- 動き ----------------
         tileAt(x, y) { x = Math.floor(x); y = Math.floor(y); if (x < 0 || x >= G.W || y >= G.H) return T.BEDROCK; if (y < 0) return T.AIR; return this.st.w.t[G.idx(x, y)]; },
@@ -261,21 +265,22 @@
             p.blindT = Math.max(0, (p.blindT || 0) - dt);
             p.hurtT = Math.max(0, p.hurtT - dt); p.dodgeT = Math.max(0, p.dodgeT - dt); p.dodgeCD = Math.max(0, p.dodgeCD - dt); p.atkCD = Math.max(0, p.atkCD - dt); p.swingT = Math.max(0, p.swingT - dt); p.slowT = Math.max(0, p.slowT - dt); p.flash = Math.max(0, (p.flash || 0) - dt);
             const wet = this.tileAt(p.x, p.y - 0.9) === T.WATER;
-            const sp = WALK * (p.slowT > 0 ? 0.65 : 1) * (wet && !this.charm('bootc') ? 0.6 : 1) * (this.charm('warajic') && Math.hypot(st.pal.x - p.x, st.pal.y - p.y) < 5 ? 1.12 : 1);
-            const dir = (k.right ? 1 : 0) - (k.left ? 1 : 0);
+            const sp = WALK * this.k3('spd') * (p.slowT > 0 ? 0.65 : 1) * (wet && !this.charm('bootc') ? 0.6 : 1) * (this.charm('warajic') && Math.hypot(st.pal.x - p.x, st.pal.y - p.y) < 5 ? 1.12 : 1);
+            const dir = (p.trapT > 0 ? 0 : 1) * ((k.right ? 1 : 0) - (k.left ? 1 : 0));
             if (p.dodgeT > 0) p.vx = p.face * 14;
             else { const tv = dir * sp; p.vx += (tv - p.vx) * Math.min(1, dt * (p.onG ? 18 : 8)); if (dir) p.face = dir; }
-            if (k.jump && p.onG) { p.vy = -JUMP_V; p.onG = false; k.jumpHeld = true; ws('jump', { gap: 120 }); }
+            if (k.jump && p.onG && !(p.trapT > 0)) { p.vy = -this.jumpV(); p.onG = false; k.jumpHeld = true; ws('jump', { gap: 120 }); }
             else if (k.jump && wet) { p.vy = Math.max(-6, p.vy - 45 * dt); if (this.tileAt(p.x, p.y - p.h - 0.2) !== T.WATER && p.vy < -5) p.vy = -JUMP_V * 0.8; } // 🏊 泳ぐ
             else if (k.jump && !k.jumpHeld && !p.onG && !p.dj && this.charm('kitec')) { p.dj = 1; p.vy = -JUMP_V * 0.85; k.jumpHeld = true; ws('jump', { gap: 0, pitch: 1.3 }); }
             if (!k.jump) k.jumpHeld = false; if (p.onG) p.dj = 0;
             if (!k.jump && p.vy < -6) p.vy *= 0.85; // 短く押すと低く
             p.slowFall = this.charm('rainc');
-            if (k.dodge && p.dodgeCD <= 0) { k.dodge = false; p.dodgeT = 0.3; p.dodgeCD = 1.2; p.slowT = 0; ws('dodge', { gap: 0 }); }
+            if (k.dodge && p.dodgeCD <= 0) { k.dodge = false; p.dodgeT = 0.3; p.dodgeCD = 1.2; p.slowT = 0; ws('dodge', { gap: 0 }); this.dodge3(); }
             const wasG = p.onG; if (!wasG) p.peak = Math.min(p.peak, p.y);
+            this.steamPre(dt);
             this.move(p, dt, k.down);
             if (p.wet || p.slowFall) p.peak = p.y; // 水に落ちる・雨やどりは痛くない
-            if (p.onG && !wasG) { const fall = p.y - p.peak; if (fall > 1.5) ws('land', { gap: 100, pitch: fall > 6 ? 0.8 : 1 }); if (fall > 8) this.hurt(Math.round((fall - 8) * 6), null); p.peak = p.y; }
+            if (p.onG && !wasG) { const fall = p.y - p.peak; if (fall > 1.5) ws('land', { gap: 100, pitch: fall > 6 ? 0.8 : 1 }); if (fall > 8) this.hurt(Math.round((fall - 8) * 6 * this.fallK()), null); p.peak = p.y; }
             if (p.onG) p.peak = p.y;
             // 🫧 息: 頭が水の中だと減る。なくなると痛い
             { const head = this.tileAt(p.x, p.y - p.h + 0.15) === T.WATER, mx = this.maxAir(); if (p.air == null) p.air = mx;
@@ -299,7 +304,7 @@
             else if (p.fogT > 0) { p.clearT += dt; if (p.clearT >= TIME.CLEAR) { p.fogT = 0; p.clearT = 0; } }
             this.updatePal(dt);
             this.updateFoes(dt);
-            this.updateShots(dt); this.updateHaz(dt); this.updateBoss(dt); this.townFrame(dt);
+            this.updateShots(dt); this.updateHaz(dt); this.updateBoss(dt); this.townFrame(dt); this.deepFrame(dt);
             if ((st.wT = (st.wT || 0) - dt) <= 0) { st.wT = 0.1; this.stepWater(); }
             for (let i = st.fx.length - 1; i >= 0; i--) { const f = st.fx[i]; f.t -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.g || 0) * dt; if (f.t <= 0) st.fx.splice(i, 1); }
             if (st.hint && (st.hint.t -= dt) <= 0) st.hint = null;
@@ -352,15 +357,16 @@
         act(dt) {
             const st = this.st, p = st.p, a = this.aimTile();
             p.face = a.fx >= p.x ? 1 : -1;
+            if (p.blankT > 0) { if (!st.blankS) { st.blankS = 1; this.toast('手が白くて、何も持てない'); ws('nope', { gap: 0 }); } return; } st.blankS = 0;
             const W = this.wpn();
             // 🏹 弓: ねらった方へ矢を飛ばす（掘らない）
             if (W.wk === 'bow') {
                 if (p.atkCD > 0) return;
-                const ar = p.inv.arrowI > 0 ? 'arrowI' : p.inv.arrow > 0 ? 'arrow' : null;
+                const ar = p.inv.arrowW > 0 ? 'arrowW' : p.inv.arrowI > 0 ? 'arrowI' : p.inv.arrow > 0 ? 'arrow' : null;
                 if (!ar) { if (!st.noArrow) { st.noArrow = 1; this.toast('矢がない'); ws('nope', { gap: 0 }); } return; }
                 st.noArrow = 0; this.take(ar, 1); p.atkCD = W.cd; p.swingT = 0.3; st.act.fight = st.play;
                 const dx = a.fx - p.x, dy = a.fy - (p.y - 1.1), d = Math.hypot(dx, dy) || 1;
-                this.shoot(p.x, p.y - 1.1, dx / d * 22, dy / d * 22, { mine: 1, dmg: W.dmg + ITEMS[ar].arrow, g: 6, life: 1.2, kind: 'arrow', r: 0.35 }); ws('arrow', { gap: 0 });
+                this.shoot(p.x, p.y - 1.1, dx / d * 22, dy / d * 22, { mine: 1, dmg: W.dmg + ITEMS[ar].arrow, g: 6, life: 1.2, kind: 'arrow', r: 0.35, home: W.id === 'bowL' ? 1 : 0, pierce: ar === 'arrowW' ? 1 : 0, ghost: ar === 'arrowW' ? 1 : 0 }); ws('arrow', { gap: 0 });
                 return;
             }
             // 近くにわすれものがいれば攻撃（槍・投げ糸は遠くまでとどく）
@@ -370,7 +376,8 @@
             if ((near.length || hazNear) && (!near.length || Math.hypot(a.fx - near[0].x, a.fy - (near[0].y - near[0].h / 2)) < Math.max(2.5, near[0].w / 2 + 1.5) || !this.inReach(a.x, a.y) || this.tileAt(a.x, a.y) === T.AIR)) {
                 if (p.atkCD <= 0) {
                     p.atkCD = W.cd; p.swingT = 0.3; st.act.fight = st.play;
-                    near.forEach(f => { this.hitFoe(f, W.dmg, p.x); if (!f.boss && f.type !== 'doll') { if (W.wk === 'hammer') f.vx = Math.sign(f.x - p.x || 1) * 10; if (W.wk === 'line') f.vx = Math.sign(p.x - f.x) * 8; } });
+                    let dmg = W.dmg; if (W.id === 'fork' && (p.forkN = (p.forkN || 0) + 1) % 3 === 0) { dmg *= 2; ws('organHigh', { gap: 0 }); } // 音叉: 3回目が2倍
+                    near.forEach(f => { this.hitFoe(f, dmg, p.x); if (!f.boss && f.type !== 'doll') { if (W.wk === 'hammer') f.vx = Math.sign(f.x - p.x || 1) * 10; if (W.wk === 'line') f.vx = Math.sign(p.x - f.x) * 8; } });
                     if (W.id === 'whistle') st.foes.forEach(f => { if (!f.die && !near.includes(f) && Math.sign(f.x - p.x || 1) === p.face && Math.abs(f.x - p.x) < 8 + f.w / 2 && Math.abs(f.y - p.y) < 3) this.hitFoe(f, Math.round(W.dmg * 0.5), p.x); });
                     if (hazNear) this.cutHaz(p.x + p.face * R / 2, p.y, R);
                     ws(W.wk === 'hammer' ? 'hit' : 'swing', { gap: 0, pitch: W.wk === 'spear' ? 0.85 : W.wk === 'hammer' ? 0.6 : 1 });
@@ -381,13 +388,13 @@
             const v = this.tileAt(a.x, a.y); let def = TILES[v];
             if (v === T.THICK && p.inv.scissors) def = { name: '太い根', hard: 2.5, tier: 0, drop: 'wood' }; // ✂ 糸切りばさみで切れる
             if (v === T.AIR || !def || def.hard >= 1e8) {
-                if (def && def.hard >= 1e8 && v !== T.WATER && v !== T.AIR && (!st.dig || st.dig.i !== G.idx(a.x, a.y))) { st.dig = { i: G.idx(a.x, a.y), k: 0 }; const hint = { [T.THICK]: '太い根。何かで切れそう', [T.TDOOR]: '糸でとじた扉。右クリックで見る', [T.GATE]: '改札。右クリックで見る', [T.OLDWALL]: '古いかべ。こわれない', [T.ALTAR]: '台。右クリックで見る' }[v]; if (hint) { this.toast(hint); this.mark('question'); ws('nope', { gap: 0 }); } return; }
+                if (def && def.hard >= 1e8 && v !== T.WATER && v !== T.AIR && (!st.dig || st.dig.i !== G.idx(a.x, a.y))) { st.dig = { i: G.idx(a.x, a.y), k: 0 }; const hint = { [T.THICK]: '太い根。何かで切れそう', [T.TDOOR]: '糸でとじた扉。右クリックで見る', [T.GATE]: '改札。右クリックで見る', [T.OLDWALL]: '古いかべ。こわれない', [T.ALTAR]: '台。右クリックで見る', [T.SHINGLE]: '古い瓦の屋根。右クリックで見る', [T.WHITELINE]: '白い線。右クリックで見る', [T.WHITEWALL]: '白いかべ。こわれない', [T.STEAM]: '熱い湯気', [T.LINE]: '線の足場。こわれない' }[v]; if (hint) { this.toast(hint); this.mark('question'); ws('nope', { gap: 0 }); } return; }
                 if (!def || def.hard < 1e8) st.dig = null; return;
             }
             const tool = this.bestTool(), i = G.idx(a.x, a.y);
-            if (def.tier > tool.tier) { if (!st.dig || st.dig.i !== i) { this.mark('question'); this.toast(def.tier === 2 ? '石のつるはしがいる' : 'つるはしがいる'); ws('nope', { gap: 0 }); } st.dig = { i, k: 0 }; return; }
+            if (def.tier > tool.tier) { if (!st.dig || st.dig.i !== i) { this.mark('question'); this.toast(['つるはしがいる', 'つるはしがいる', '石のつるはしがいる', '銅のつるはしがいる', '鉄のつるはしがいる', '琥珀のつるはしがいる', '蒼鉄のつるはしがいる', '古銀のつるはしがいる'][def.tier] || 'もっと強いつるはしがいる'); ws('nope', { gap: 0 }); } st.dig = { i, k: 0 }; return; }
             if (!st.dig || st.dig.i !== i) st.dig = { i, k: 0 };
-            const help = P.active(st.pal.s, 'job:dig')[0], q = st.pal, mult = (help && q.curl <= 0 && Math.hypot(q.x - (a.x + 0.5), q.y - a.y) < 4 ? 1 + 0.15 * (help.lv + 1) : 1) * (this.charm('screwc') ? 1.12 : 1);
+            const help = P.active(st.pal.s, 'job:dig')[0], q = st.pal, mult = (help && q.curl <= 0 && Math.hypot(q.x - (a.x + 0.5), q.y - a.y) < 4 ? 1 + 0.15 * (help.lv + 1) * this.k3('paldig') : 1) * (this.charm('screwc') ? 1.12 : 1) * this.k3('dig');
             st.dig.k += dt * tool.power * mult / def.hard; p.digging = true; st.act.dig = st.play;
             if (Math.random() < dt * 8) this.dust(a.x + 0.5, a.y + 0.5, v, 1);
             if ((st.digS = (st.digS || 0) - dt) <= 0) { st.digS = 0.22; ws('dig' + mat(v), { gap: 0, pitch: 0.92 + Math.random() * 0.16 }, a.x + 0.5); }
@@ -423,7 +430,9 @@
         dust(x, y, v, n) { const st = this.st, col = { [T.DIRT]: A.C.straw[2], [T.GRASS]: A.C.green[1], [T.STONE]: A.C.blue[2], [T.COAL]: A.C.ink[1], [T.COPPER]: A.C.copper, [T.TRUNK]: A.C.straw[3] }[v] || A.C.paper[2]; for (let i = 0; i < n; i++) st.fx.push({ x, y, vx: (Math.random() - 0.5) * 6, vy: -Math.random() * 6, g: 30, t: 0.4 + Math.random() * 0.3, col, s: 2 }); if (st.fx.length > 200) st.fx.splice(0, st.fx.length - 200); },
         // 🧱 置く・開く（右クリック）
         use() {
-            const st = this.st, a = this.aimTile(); if (!this.inReach(a.x, a.y)) return;
+            const st = this.st, a = this.aimTile(); if (st.fish) { this.reel(); return; }
+            if (this.cast3(a)) return;
+            if (!this.inReach(a.x, a.y)) return;
             const v = this.tileAt(a.x, a.y), def = TILES[v], i = G.idx(a.x, a.y);
             if (def && def.toggle != null) { // 扉・ふた
                 G.setTile(st.w, a.x, a.y, def.toggle, true);
@@ -436,14 +445,16 @@
             if (TILES[v] && TILES[v].station) { this.openInv(); return; }
             if (v === T.MUSH || v === T.TALL || v === T.REED) { this.breakTile(a.x, a.y); return; }
             // 👑 台: 呼び出す品を置く
-            if (v === T.ALTAR) { const k = this.bossAt(i); if (k && !st.boss) { if (st.p.inv[BOSSES[k].summon]) this.startBoss(k); else { this.toast(`${ITEMS[BOSSES[k].summon].name}を置く台`); this.mark('oldknot'); } } return; }
+            if (v === T.ALTAR) { const k = this.bossAt(i), B = k && BOSSES[k]; if (k && !st.boss) { if (B.summons ? B.summons.every(id => st.p.inv[id] > 0) : st.p.inv[B.summon]) this.startBoss(k); else { this.toast(B.summons ? '5つの思い出を置く台' : `${ITEMS[B.summon].name}を置く台`); this.mark('oldknot'); } } return; }
             // 🚪 ふさいでいる物: 持っている品で開く
             if (def && def.gate) {
                 if (def.gate === 'scissors') { this.toast(st.p.inv.scissors ? '左クリックで切れる' : '太い根。何かで切れそう'); return; }
-                if (!st.p.inv[def.gate]) { this.toast(v === T.TDOOR ? '糸でとじている。雨にぬれた骨で、ほどけそう' : '改札。息が長く続く物がいる'); this.mark('question'); return; }
-                for (let dy = -2; dy <= 2; dy++) if (this.tileAt(a.x, a.y + dy) === v) G.setTile(st.w, a.x, a.y + dy, T.AIR, false);
-                this.wakeWater(a.x, a.y); this.toast(v === T.TDOOR ? '糸がほどけた' : '改札が開いた'); ws('door', { gap: 0 }); st.fogDirty = true; return;
+                const MSG = { [T.TDOOR]: ['糸でとじている。雨にぬれた骨で、ほどけそう', '糸がほどけた'], [T.GATE]: ['改札。息が長く続く物がいる', '改札が開いた'], [T.SHINGLE]: ['古い瓦の屋根。下に町がある。鍵がいる', '屋根が開いた'], [T.WHITELINE]: ['白い線。この下へ行く道がいる', '白い線がほどけた'] }[v] || ['開かない', '開いた'];
+                if (!st.p.inv[def.gate]) { this.toast(MSG[0]); this.mark('question'); return; }
+                const band = v === T.SHINGLE || v === T.WHITELINE; for (let dy = -2; dy <= 2; dy++) for (let dx = band ? -1 : 0; dx <= (band ? 1 : 0); dx++) if (this.tileAt(a.x + dx, a.y + dy) === v) G.setTile(st.w, a.x + dx, a.y + dy, T.AIR, false);
+                this.wakeWater(a.x, a.y); this.toast(MSG[1]); ws('door', { gap: 0 }); st.fogDirty = true; return;
             }
+            if (this.use3(a, v, i)) return;
             const id = this.held(); if (!id) return;
             const it = ITEMS[id];
             if (it.heal) { this.eat(id); return; }
@@ -453,18 +464,18 @@
             const blocked = (x, y) => [st.p, st.pal, ...st.foes].some(e => x + 1 > e.x - e.w / 2 && x < e.x + e.w / 2 && y + 1 > e.y - e.h && y < e.y);
             if (sol && blocked(a.x, a.y)) return;
             const below = this.solidAt(a.x, a.y + 1), any = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => this.tileAt(a.x + dx, a.y + dy) !== T.AIR), under = a.y > st.w.surf[a.x];
-            if (['bench', 'furnace', 'chest', 'bed', 'anvil', 'loom', 'desk'].includes(id) && !below) { this.toast('床の上に置く'); return; }
+            if (['bench', 'furnace', 'chest', 'bed', 'anvil', 'loom', 'desk', 'pot', 'steamf', 'oldf', 'chairF', 'tableF', 'shelfF', 'clockF', 'potF', 'rugF'].includes(id) && !below) { this.toast('床の上に置く'); return; }
             if (id === 'door') { if (this.tileAt(a.x, a.y - 1) !== T.AIR || !below || blocked(a.x, a.y - 1)) { this.toast('高さ2マスの所に置く'); return; } G.setTile(st.w, a.x, a.y - 1, T.DOOR, true); }
             else if (!any && !under) return;
             G.setTile(st.w, a.x, a.y, pv, true); this.take(id, 1);
             if (id === 'chest') st.chests[i] = {};
             if (id === 'bed') { st.bed = i; this.toast('ここで目がさめるようになった'); }
             if (id === 'torch') { const gap = st.lastTorch == null ? 0 : Math.abs(st.lastTorch - a.x); P.note(st.pal.s, 'torch', { gap }, st.play); st.lastTorch = a.x; }
-            if (['bench', 'furnace', 'anvil', 'loom', 'desk'].includes(id)) st.made[id] = true;
+            if (['bench', 'furnace', 'anvil', 'loom', 'desk', 'pot', 'steamf', 'oldf'].includes(id)) st.made[id] = true;
             this.palLine(id, a.x, a.y);
             st.fogDirty = true; st.fogT = 0; ws(id === 'torch' ? 'torch' : sol && TILES[pv] && (TILES[pv].tier >= 1 || pv === T.STONE) ? 'placeStone' : 'place', { gap: 0, pitch: 0.95 + Math.random() * 0.1 }, a.x + 0.5); this.renderGoal();
         },
-        eat(id) { const st = this.st, p = st.p; if (p.hp >= p.max) return; P.note(st.pal.s, 'heal', { f: p.hp / p.max }, st.play); this.take(id, 1); p.hp = Math.min(p.max, p.hp + ITEMS[id].heal * (1 + (this.charm('cupc') ? 0.25 : 0) + (p.inv.tablecloth ? 0.5 : 0))); ws('eat', { gap: 0 }); },
+        eat(id) { const st = this.st, p = st.p; if (p.hp >= p.max && !ITEMS[id].buff) return; this.buff3(id); P.note(st.pal.s, 'heal', { f: p.hp / p.max }, st.play); this.take(id, 1); p.hp = Math.min(p.max, p.hp + ITEMS[id].heal * (1 + (this.charm('cupc') ? 0.25 : 0) + (p.inv.tablecloth ? 0.5 : 0))); ws('eat', { gap: 0 }); },
         sleep(i) {
             const st = this.st, ph = this.phase();
             st.bed = i;
@@ -603,7 +614,7 @@
                 if (f.boss) continue; // 大わすれは updateBoss で動く
                 // 夜の地上には、わすれものは出ない（霧と影だけ）: 霧に入ると消える
                 if (!under && !st.boss && this.fogAt(f.x, f.y - 0.5) && f.type !== 'lint') { st.foes.splice(i, 1); continue; }
-                const tgt = f.lure > 0 && st.pal.curl <= 0 ? st.pal : p, dx = tgt.x - f.x, ad = Math.abs(dx); if (!(f.type === 'cart' && f.run)) f.dir = dx >= 0 ? 1 : -1;
+                const tgt = st.decoy && st.decoy.t > 0 ? st.decoy : f.lure > 0 && st.pal.curl <= 0 ? st.pal : p, dx = tgt.x - f.x, ad = Math.abs(dx); if (!(f.type === 'cart' && f.run)) f.dir = dx >= 0 ? 1 : -1;
                 if (f.stun > 0) { f.weak = f.type === 'clock' || f.type === 'cart' ? 1 : f.weak; f.vx *= 0.8; if (!f.fly) this.move(f, dt); continue; }
                 let ai = false;
                 if (!OLD_FOES.has(f.type)) ai = this.foeAI(f, F, dt, tgt, dx, ad);
@@ -674,7 +685,8 @@
         // 思い出した: 光の粒が集まって、元の品になる
         remembered(f) {
             const st = this.st, F = FOES[f.type];
-            st.stats.rem++; P.note(st.pal.s, 'fight', { dist: f.lastDist == null ? 2 : f.lastDist }, st.play);
+            if (f.minion) { ws('remember', { gap: 200 }, f.x); return; } // 大わすれが呼んだものは、何も落とさない
+            st.stats.rem++; this.rem3(f); P.note(st.pal.s, 'fight', { dist: f.lastDist == null ? 2 : f.lastDist }, st.play);
             for (const id in F.drop) this.give(id, F.drop[id]);
             if (f.type !== 'shade') this.give('ticket', f.old ? 5 : 1);
             if (!F.item) return;
@@ -689,9 +701,9 @@
         calcLight() {
             const st = this.st, v = this.view(), x0 = Math.max(0, Math.floor(v.x0) - 10), x1 = Math.min(G.W - 1, Math.ceil(v.x1) + 10), y0 = Math.max(0, Math.floor(v.y0) - 10), y1 = Math.min(G.H - 1, Math.ceil(v.y1) + 10);
             const W = x1 - x0 + 1, H = y1 - y0 + 1, L = new Float32Array(W * H), sun = this.sun(), t = st.w.t;
-            for (let x = x0; x <= x1; x++) { let open = true; for (let y = 0; y <= y1; y++) { const tv = t[G.idx(x, y)]; if (solidV(tv)) open = false; if (y >= y0) { let l = open ? sun : 0; const li = TILES[tv] && TILES[tv].light; if (li) l = Math.max(l, li + 4); L[(y - y0) * W + (x - x0)] = l; } } }
+            for (let x = x0; x <= x1; x++) { let open = true; for (let y = 0; y <= y1; y++) { const tv = t[G.idx(x, y)]; if (solidV(tv) && y >= 30) open = false; if (y >= y0) { let l = open ? sun : y >= 199 ? 8 : 0; const li = TILES[tv] && TILES[tv].light; if (li) l = Math.max(l, li + 4); L[(y - y0) * W + (x - x0)] = l; } } }
             const glow = (e, n) => { const ex = Math.floor(e.x) - x0, ey = Math.floor(e.y - 0.5) - y0; if (ex >= 0 && ey >= 0 && ex < W && ey < H) L[ey * W + ex] = Math.max(L[ey * W + ex], n); };
-            glow(st.p, 7); glow(st.pal, 6);
+            glow(st.p, this.charm('lampc') ? 11 : 7); glow(st.pal, 6);
             const S = (i, j) => { const k = solidV(t[G.idx(x0 + (i % W), y0 + ((i / W) | 0))]) ? 3 : 1; const nv = L[j] - k; if (nv > L[i]) L[i] = nv; };
             for (let pass = 0; pass < 2; pass++) {
                 for (let y = 0; y < H; y++) { for (let x = 1; x < W; x++) S(y * W + x, y * W + x - 1); for (let x = W - 2; x >= 0; x--) S(y * W + x, y * W + x + 1); }
@@ -712,6 +724,7 @@
             const sky = c.createLinearGradient(0, 0, 0, cv.height);
             const SK = { morn: ['#efe2cc', '#f1eadb'], day: ['#c3ccd3', '#f1eadb'], dusk: ['#d7a98c', '#ddd3bd'], night: ['#46525e', '#6b7a87'] }[ph];
             sky.addColorStop(0, SK[0]); sky.addColorStop(1, SK[1]); c.fillStyle = sky; c.fillRect(0, 0, cv.width, cv.height);
+            this.drawSky3(c, v, ph, now, 0);
             // 遠くの景色（3枚）
             const gy = (st.w.surf[G.W >> 1] - v.y0) * S;
             [0.1, 0.3, 0.6].forEach((k, i) => { const img = A.hills(i, cv.width, Math.max(200, cv.height * 0.6)); const off = -((v.x0 * S * k) % cv.width); const top = gy - img.height * 0.82 + i * 20; c.drawImage(img, off, top); });
@@ -720,7 +733,7 @@
             const ox = -v.x0 * S, oy = -v.y0 * S, t = st.w.t;
             for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
                 const tv = t[G.idx(x, y)], px = Math.round(ox + x * S), py = Math.round(oy + y * S), n = (x * 7 + y * 13) & 3;
-                if (y > st.w.surf[x] && !solidV(tv)) c.drawImage(A.back(n, y > 95), px, py, S, S);
+                if (y > st.w.surf[x] && !solidV(tv)) c.drawImage(A.back(n, y > 197 ? 3 : y > 157 ? 2 : y > 95 ? 1 : 0), px, py, S, S);
                 if (tv === T.AIR) continue;
                 if (tv === T.WATER) { const top = t[G.idx(x, y - 1)] !== T.WATER, d = Math.max(0, y - G.WATER_Y); c.fillStyle = `rgba(78,96,110,${(0.5 + Math.min(0.32, d * 0.02)).toFixed(2)})`; c.fillRect(px, py, S, S); if (top) { const w = Math.round(Math.sin(now * 2 + x * 0.7) * s); c.fillStyle = 'rgba(160,176,188,0.55)'; c.fillRect(px, py + w, S, 3 * s); c.fillStyle = 'rgba(214,221,226,0.9)'; c.fillRect(px, py + w, S, s); } else if (((x * 5 + y * 3 + Math.floor(now * 0.8)) % 23) === 0) { c.fillStyle = 'rgba(160,176,188,0.35)'; c.fillRect(px + 3 * s, py + 7 * s, 6 * s, s); } continue; }
                 c.drawImage(A.tile(tv, n), px, py, S, S);
@@ -737,7 +750,7 @@
             for (const o of st.drops) { const img = A.icon(o.pile ? 'cloth' : o.id), bob = Math.sin(now * 3 + (o.bob || 0)) * s; c.drawImage(img, ox + o.x * S - 6 * s, oy + o.y * S - 13 * s + bob, 12 * s, 12 * s); }
             // わすれもの・相棒・自分
             for (const f of st.foes) { if (f.boss) { if (f.air === 2 || f.air === 3) { c.fillStyle = 'rgba(39,37,31,0.35)'; c.beginPath(); c.ellipse(ox + f.x * S, oy + (st.boss.a.y1 + 1) * S, f.w * S * 0.5, S * 0.3, 0, 0, 7); c.fill(); } A.drawBoss(c, ox + f.x * S, oy + f.y * S, s, f, now); } else A.drawFoe(c, ox + f.x * S, oy + f.y * S, s, f, now); }
-            this.drawTown(c, ox, oy, S, s, now);
+            this.drawTown(c, ox, oy, S, s, now); this.draw3(c, ox, oy, S, s, now, x0, y0, x1, y1);
             const q = st.pal; A.drawPal(c, ox + q.x * S, oy + q.y * S, s, Object.assign({ ear: this.palEar() }, q), q.s.color, now);
             A.drawPlayer(c, ox + st.p.x * S, oy + st.p.y * S, s, st.p, now);
             for (const f of st.fx) { c.fillStyle = f.col; c.fillRect(ox + f.x * S, oy + f.y * S, f.s * s, f.s * s); }
@@ -753,7 +766,8 @@
                 if (front >= 0 && front < 999) for (const fx of [front, G.W - 1 - front]) { const px = ox + fx * S, g = c.createLinearGradient(px - 3 * S, 0, px + 3 * S, 0); g.addColorStop(0, 'rgba(159,184,154,0)'); g.addColorStop(0.5, 'rgba(159,184,154,0.6)'); g.addColorStop(1, 'rgba(159,184,154,0)'); c.fillStyle = g; c.fillRect(px - 3 * S, 0, 6 * S, oy + 72 * S); }
             }
             // 時刻の色（かけ算）
-            const TINT = { morn: ['#f6e7cf', 0.15], day: null, dusk: [front >= 0 ? '#d9e3cc' : '#e8b98f', front >= 0 ? 0.3 : 0.25], night: ['#6f7f6a', 0.5] }[ph];
+            const TINT = { morn: ['#f6e7cf', 0.15], day: null, dusk: [front >= 0 ? '#d9e3cc' : '#e8b98f', front >= 0 ? 0.3 : 0.25], night: st.ended ? ['#5d6a86', 0.45] : ['#6f7f6a', 0.5] }[ph];
+            if (ph === 'night' && st.ended) this.drawSky3(c, v, ph, now, 1);
             if (TINT) { c.save(); c.globalCompositeOperation = 'multiply'; c.globalAlpha = TINT[1]; c.fillStyle = TINT[0]; c.fillRect(0, 0, cv.width, cv.height); c.restore(); }
             // 霧の中: 画面の角から白く・たえる時間の輪
             if (st.p.fogT > 0) {

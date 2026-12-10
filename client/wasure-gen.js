@@ -1,14 +1,15 @@
 // =====================================================================
-// 🪢 わすれ野 土地（2026-12-10・2段め）: 番号から土地を作る・霧のとどく所・忘れる夜・保存の形
+// 🪢 わすれ野 土地（2026-12-11・3段め）: 番号から土地を作る・霧のとどく所・忘れる夜・保存の形
 //   画面を使わない（tests/wasure.test.js がそのまま読む）
-//   横600・縦160マス。地面は 40〜82（峰は高い）、根の層 80〜109、太い根 110〜111、石の層 112〜155、いちばん下は 岩盤
+//   横600・縦240マス。浮かぶ庭 12〜30（枯れ砂と峰の上）、地面は 40〜82（峰は高い）、根の層 80〜109、太い根 110〜111、石の層 112〜155
+//   沈んだ町 156〜197（瓦の屋根 156〜157・街路の床 169・183・195）、白い線 198、白い底 199〜235、いちばん下は 岩盤
 //   横: 湖 0〜89・霧の林 90〜219・草地 220〜379・枯れ砂 380〜499・白い峰 500〜599
 // =====================================================================
 (function (root) {
     'use strict';
     const D = typeof module !== 'undefined' && module.exports ? require('./wasure-data.js') : root.WasureData;
     const { T, TILES } = D;
-    const W = 600, H = 160, SAFE_IN = 6;
+    const W = 600, H = 240, SAFE_IN = 6;
     // 番号から決まる乱数
     function rng(seed) { let a = (seed >>> 0) || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
     const solid = v => !!(TILES[v] && TILES[v].solid);
@@ -16,7 +17,7 @@
     const inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 
     function biome(x) { return x < 90 ? 'lake' : x < 220 ? 'forest' : x < 380 ? 'grass' : x < 500 ? 'sand' : 'peak'; }
-    const AREA_JP = { lake: 'しずかな湖', forest: '霧の林', grass: 'はじまりの草地', sand: '枯れ砂', peak: '白い峰', roots: '根の層', stone: '石の層' };
+    const AREA_JP = { lake: 'しずかな湖', forest: '霧の林', grass: 'はじまりの草地', sand: '枯れ砂', peak: '白い峰', roots: '根の層', stone: '石の層', garden: '浮かぶ庭', town: '沈んだ町', white: '白い底' };
     const WATER_Y = 64; // 湖の水の高さ
     // 大わすれの場所（部屋の中の空き: x0〜x1・y0〜y1。y1 が床の上の行）
     const SITE = {
@@ -24,7 +25,11 @@
         wheel: { x0: 331, x1: 359, y0: 93, y1: 105 },
         table: { x0: 201, x1: 223, y0: 97, y1: 105 },
         ship: { x0: 15, x1: 75, y0: 92, y1: 108 },
-        train: { x0: 440, x1: 520, y0: 126, y1: 150 }
+        train: { x0: 440, x1: 520, y0: 126, y1: 150 },
+        // 3段め
+        windmill: { x0: 466, x1: 490 }, snowman: { x0: 574, x1: 594 }, letter: { x0: 450, x1: 487 },
+        bookshelf: { x0: 424, x1: 450, y0: 159, y1: 168 }, organ: { x0: 236, x1: 288, y0: 172, y1: 182 }, gate: { x0: 520, x1: 578, y0: 184, y1: 194 },
+        nameless: { x0: 262, x1: 330, y0: 214, y1: 229 }
     };
 
     function gen(seed) {
@@ -188,14 +193,105 @@
             if ((b === 'lake' || x2 < 100) && (get(x2, s) === T.GRASS || get(x2, s) === T.SAND || get(x2, s) === T.CLAY) && get(x2, s - 1) === T.AIR && R() < 0.5) set(x2, s - 1, T.REED);
         }
         for (let k = 0; k < 260; k++) { const x2 = Math.floor(R() * W), y2 = 80 + Math.floor(R() * 28); if (get(x2, y2) === T.AIR && solid(get(x2, y2 + 1)) && get(x2, y2 + 1) !== T.OLDWALL && R() < 0.5) set(x2, y2, T.MUSH); }
+        deep(seed, t, surf, sites, loot);
         const spawn = { x: SX + 0.5, y: surf[SX] };
         return { seed, w: W, h: H, t, base: t.slice(), surf, spawn, room, sites, loot, placed: new Set(), dug: [] };
+    }
+
+    // =================== 3段め: 浮かぶ庭・沈んだ町・白い底（2026-12-11） ===================
+    // 2段めの土地を作ったあとに、別の乱数で足す（2段めの保存はそのまま開ける）
+    const ROOF = 156, LINE_Y = 198, STREETS = [169, 183, 195];
+    const ISL = [{ x0: 390, w: 23, top: 24 }, { x0: 419, w: 24, top: 21 }, { x0: 449, w: 40, top: 18 }, { x0: 495, w: 26, top: 21 }, { x0: 527, w: 34, top: 19 }];
+    const STEAM_X = [388, 389], SHAFTS = [40, 130, 200, 330, 400, 500], WSHAFT = [548, 549, 550];
+    function deep(seed, t, surf, sites, loot) {
+        const R = rng((seed ^ 0x2545F491) >>> 0);
+        const set = (x, y, v) => { if (inb(x, y)) t[idx(x, y)] = v; };
+        const get = (x, y) => inb(x, y) ? t[idx(x, y)] : T.BEDROCK;
+        const blob = (v, y0, y1, n, size, from) => { for (let k = 0; k < n; k++) { let x = Math.floor(R() * W), y = y0 + Math.floor(R() * (y1 - y0)); const m = size[0] + Math.floor(R() * (size[1] - size[0] + 1)); for (let i = 0; i < m; i++) { if (from.includes(get(x, y))) set(x, y, v); x += Math.floor(R() * 3) - 1; y += Math.floor(R() * 3) - 1; y = Math.max(y0, Math.min(y1, y)); } } };
+        const chest = (x, y, items) => { const i = idx(x, y); t[i] = T.CHEST; loot[i] = items; };
+        const arena = (k, S, fl, top) => { // 地上の大わすれの場所（停留所と同じ形）: 平らにして、上をあける
+            const isTree = v => TILES[v] && TILES[v].tree;
+            for (let x = S.x0 - 14; x <= S.x1 + 14; x++) {
+                if (x < 0 || x >= W) continue; const d = x < S.x0 - 3 ? S.x0 - 3 - x : x > S.x1 + 3 ? x - S.x1 - 3 : 0, ns = Math.round(fl + (surf[x] - fl) * Math.min(1, d / 11)), old = surf[x];
+                for (let y = 30; y < Math.max(ns, old); y++) if (y < ns) { if (!(y >= ns - 14 || isTree(get(x, y)))) continue; set(x, y, T.AIR); } else set(x, y, y === ns ? top : top === T.SNOW ? T.SNOW : T.SAND);
+                set(x, ns, top); surf[x] = ns;
+                for (let y = 30; y < ns; y++) if (isTree(get(x, y))) set(x, y, T.AIR);
+            }
+            S.y0 = fl - 12; S.y1 = fl - 1;
+            const altar = idx((S.x0 + S.x1) >> 1, fl - 1); t[altar] = T.ALTAR;
+            const shut = []; for (const xx of [S.x0 - 1, S.x1 + 1]) for (let yy = S.y0; yy <= S.y1; yy++) shut.push(idx(xx, yy));
+            sites[k] = { a: { x0: S.x0, y0: S.y0, x1: S.x1, y1: S.y1 }, altar, shut };
+        };
+        // 🌬 寄り道: まわらない風車（枯れ砂の丘）・とけない雪だるま（白い峰のてっぺん）
+        arena('windmill', SITE.windmill, surf[(SITE.windmill.x0 + SITE.windmill.x1) >> 1], T.SAND);
+        arena('snowman', SITE.snowman, Math.min(...surf.slice(SITE.snowman.x0, SITE.snowman.x1 + 1)), T.SNOW);
+        // ☁ 浮かぶ庭: 島が5つ。間は足場の橋。下側に蒼鉄鉱。左の島の横に湯気の柱
+        ISL.forEach((I, n) => {
+            for (let x = I.x0; x < I.x0 + I.w; x++) {
+                const k = 1 - Math.abs(2 * (x - I.x0) / (I.w - 1) - 1), th = 3 + Math.round(k * 4 + R() * 1.2);
+                for (let d = 0; d <= th; d++) { const y = I.top + d; set(x, y, d === 0 ? T.GRASS : d === 1 ? T.DIRT : d >= th - 1 && R() < 0.5 ? T.BLUEORE : T.SKYSTONE); }
+                if (n !== 2 && x > I.x0 + 1 && x < I.x0 + I.w - 2 && get(x, I.top - 1) === T.AIR) { const r = R(); if (r < 0.14) set(x, I.top - 1, T.PFLOWER); else if (r < 0.3) set(x, I.top - 1, T.FEATHERG); }
+            }
+            if (n < ISL.length - 1) { const J = ISL[n + 1], xa = I.x0 + I.w, xb = J.x0 - 1; for (let x = xa; x <= xb; x++) { const k = (x - xa + 1) / (xb - xa + 1); set(x, Math.round(I.top + (J.top - I.top) * k), T.PLAT); } }
+        });
+        { const P = ISL[4]; for (let x = 538; x <= 545; x++) for (const y of [P.top, P.top + 1]) set(x, y, T.WATER); for (let x = 537; x <= 546; x++) set(x, P.top + 2, T.SKYSTONE); }
+        chest(ISL[1].x0 + 3, ISL[1].top - 1, { seedbag: 1, feather: 6, oldpaper: 4, seed_bean: 3 });
+        chest(ISL[4].x0 + 4, ISL[4].top - 1, { oldpaper: 6, feather: 4, ticket: 8 });
+        for (const x of STEAM_X) { const g = surf[x]; for (let y = ISL[0].top - 4; y < g; y++) set(x, y, T.STEAM); }
+        { const S = SITE.letter; S.y1 = ISL[2].top - 1; S.y0 = S.y1 - 11; const altar = idx((S.x0 + S.x1) >> 1, S.y1); t[altar] = T.ALTAR; const shut = []; for (const xx of [S.x0 - 1, S.x1 + 1]) for (let yy = S.y0; yy <= S.y1; yy++) shut.push(idx(xx, yy)); sites.letter = { a: { x0: S.x0, y0: S.y0, x1: S.x1, y1: S.y1 }, altar, shut }; }
+        // 🏚 沈んだ町: 瓦の屋根（町の鍵）・泥・3本の街路・家・街灯・縦穴・水路
+        for (let x = 0; x < W; x++) for (let y = ROOF; y < H - 4; y++) set(x, y, y < ROOF + 2 ? T.SHINGLE : y < 196 ? T.MUD : y < LINE_Y ? T.COBBLE : y === LINE_Y ? T.WHITELINE : T.WHITE);
+        blob(T.TOWNWALL, 158, 195, 40, [6, 12], [T.MUD]);
+        blob(T.SILVERORE, 158, 195, 75, [4, 8], [T.MUD, T.TOWNWALL]);
+        blob(T.RUBY, 160, 195, 25, [1, 3], [T.MUD, T.TOWNWALL]);
+        blob(T.COAL, 158, 195, 20, [5, 9], [T.MUD]);
+        for (const F of STREETS) for (let x = 3; x < W - 3; x++) { for (let y = F - 4; y < F; y++) set(x, y, T.AIR); set(x, F, T.COBBLE); }
+        for (const [a, b] of [[60, 110], [200, 236], [380, 418]]) { for (let x = a; x <= b; x++) for (const y of [193, 194]) set(x, y, T.WATER); for (const y of [193, 194]) { set(a - 1, y, T.COBBLE); set(b + 1, y, T.COBBLE); } }
+        const busy = []; for (const k of ['bookshelf', 'organ', 'gate']) busy.push([SITE[k].x0 - 4, SITE[k].x1 + 4]); for (const x of SHAFTS) busy.push([x - 3, x + 4]); for (const [a, b] of [[58, 112], [198, 238], [378, 420]]) busy.push([a, b]);
+        const free = (a, b) => !busy.some(([c, d]) => a <= d && b >= c);
+        let firstA = true, firstB = true;
+        for (const F of [169, 183]) {
+            let x = 8 + Math.floor(R() * 10);
+            while (x < W - 20) {
+                const w = 10 + Math.floor(R() * 5), x1 = x + w - 1, top = F - 9;
+                if (!free(x - 1, x1 + 1)) { x += 5; continue; }
+                for (let xx = x; xx <= x1; xx++) for (let yy = top; yy < F; yy++) set(xx, yy, xx === x || xx === x1 || yy === top ? T.TOWNWALL : T.AIR);
+                for (const xx of [x, x1]) for (const yy of [F - 2, F - 1]) set(xx, yy, T.DOOR_OPEN);
+                set(x + 3, top, T.GLASSW); set(x + 4, top, T.GLASSW);
+                if (R() < 0.75) { set(x + 2, F - 1, T.SHELF); set(x + 2, F - 2, T.SHELF); }
+                set(x1 - 2, F - 1, T.LAMP);
+                if (F === 169 && firstA) { chest(x + 4, F - 1, { brokenslate: 1, book: 3, ink: 4 }); firstA = false; }
+                else if (F === 183 && firstB) { chest(x + 4, F - 1, { float: 1, bait: 6, book: 2 }); firstB = false; }
+                else if (R() < 0.4) chest(x + 4, F - 1, { book: 2, ink: 2, oldpaper: 3, ticket: 6 });
+                busy.push([x - 1, x1 + 1]); x = x1 + 6 + Math.floor(R() * 14);
+            }
+            for (let xx = 6; xx < W - 6; xx += 14) if (free(xx, xx) && get(xx, F - 1) === T.AIR) set(xx, F - 1, T.LAMP);
+        }
+        for (let xx = 6; xx < W - 6; xx += 14) if (get(xx, 194) === T.AIR && get(xx, 195) === T.COBBLE) set(xx, 194, T.LAMP);
+        for (const x of SHAFTS) for (const xx of [x, x + 1]) for (let y = ROOF + 2; y < 195; y++) set(xx, y, (y - ROOF) % 3 === 0 || STREETS.includes(y) ? T.PLAT : T.AIR);
+        const room = (k, wall, openL, openR) => { // 古いかべの部屋。open: 左右の出入り口の行
+            const S = SITE[k]; for (let yy = S.y0 - 1; yy <= S.y1 + 1; yy++) for (let xx = S.x0 - 1; xx <= S.x1 + 1; xx++) set(xx, yy, xx < S.x0 || xx > S.x1 || yy < S.y0 || yy > S.y1 ? wall : T.AIR);
+            const shut = []; for (const [xx, rows] of [[S.x0 - 1, openL], [S.x1 + 1, openR]]) for (const yy of rows) { set(xx, yy, T.AIR); shut.push(idx(xx, yy)); }
+            return { a: { x0: S.x0, y0: S.y0, x1: S.x1, y1: S.y1 }, shut };
+        };
+        { const S = SITE.bookshelf, r = room('bookshelf', T.OLDWALL, [S.y1 - 1, S.y1], [S.y1 - 1, S.y1]); for (const [a, b] of [[S.x0 + 2, S.x0 + 8], [S.x1 - 8, S.x1 - 2]]) for (let x = a; x <= b; x++) { set(x, S.y1 - 4, T.PLAT); set(x, S.y1 - 5, T.SHELF); } r.altar = idx((S.x0 + S.x1) >> 1, S.y1); t[r.altar] = T.ALTAR; sites.bookshelf = r; }
+        { const S = SITE.organ, r = room('organ', T.OLDWALL, [S.y1 - 1, S.y1], [S.y1 - 1, S.y1]); r.ledges = []; for (const k of [0.1, 0.3, 0.7, 0.9]) { const c = Math.round(S.x0 + (S.x1 - S.x0) * k); for (let x = c - 2; x <= c + 2; x++) set(x, S.y1 - 3, T.PLAT); r.ledges.push(c); } r.altar = idx(S.x0 + 5, S.y1); t[r.altar] = T.ALTAR; sites.organ = r; }
+        { const S = SITE.gate, r = room('gate', T.OLDWALL, [S.y1 - 1, S.y1], []); r.altar = idx(S.x0 + 6, S.y1); t[r.altar] = T.ALTAR; for (const x of WSHAFT) for (let y = 195; y < LINE_Y; y++) set(x, y, T.AIR); sites.gate = r; }
+        // ⚪ 白い底: 線でできた広い道・線の足場・白石。名前のないものの部屋
+        const N = SITE.nameless, near = x => Math.max(0, 1 - Math.max(0, Math.max(N.x0 - x, x - N.x1)) / 25);
+        const fy = [], cy = [];
+        for (let x = 0; x < W; x++) { const k = near(x); fy[x] = Math.round((226 + Math.sin(x / 23) * 3 + Math.sin(x / 7)) * (1 - k) + (N.y1 + 1) * k); cy[x] = Math.round((207 + Math.sin(x / 31 + 1) * 3) * (1 - k) + (N.y0 - 2) * k); }
+        for (let x = 4; x < W - 4; x++) for (let y = cy[x]; y < fy[x]; y++) set(x, y, T.AIR);
+        blob(T.WHITESTONE, LINE_Y + 1, H - 5, 60, [5, 9], [T.WHITE]);
+        for (let k = 0; k < 34; k++) { const x0 = 8 + Math.floor(R() * (W - 24)), len = 4 + Math.floor(R() * 5), y = fy[x0] - 3 - Math.floor(R() * 4); if (x0 + len >= N.x0 - 2 && x0 <= N.x1 + 2) continue; for (let x = x0; x < x0 + len; x++) if (get(x, y) === T.AIR) set(x, y, T.LINE); }
+        for (const x of WSHAFT) for (let y = LINE_Y + 1; y < cy[x]; y++) set(x, y, (y - LINE_Y) % 3 === 0 ? T.LINE : T.AIR);
+        { const r = room('nameless', T.WHITEWALL, [N.y1 - 1, N.y1], [N.y1 - 1, N.y1]); r.altar = idx((N.x0 + N.x1) >> 1, N.y1); t[r.altar] = T.ALTAR; sites.nameless = r; }
     }
 
     // 🌫 霧が入れる所（1 = 入る）: 上に何もない所（外）と、そこから閉じていない所を6マスまで
     function fogMask(world) {
         const { t } = world, m = new Uint8Array(W * H), d = new Int16Array(W * H).fill(-1), q = [];
-        for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { const v = t[idx(x, y)]; if (solid(v)) break; if (y >= 30) { m[idx(x, y)] = 1; d[idx(x, y)] = 0; q.push(idx(x, y)); } }
+        for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { const v = t[idx(x, y)]; if (solid(v) && y >= 30) break; if (y >= 30) { m[idx(x, y)] = 1; d[idx(x, y)] = 0; q.push(idx(x, y)); } }
         for (let h = 0; h < q.length; h++) {
             const i = q[h], x = i % W, y = (i / W) | 0, k = d[i]; if (k >= SAFE_IN) continue;
             for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -257,24 +353,36 @@
         return world;
     }
 
-    // 🚶 歩いて行けるか（テスト用）: 立てる所から、横1・上へ3マスまで跳べる・下へは落ちられる
+    // 🚶 歩いて行けるか（テスト用）: 立てる所から、横1・上へ3マスまで跳べる・下へは落ちられる・足場からはおりられる・湯気の中は上へ
     function reach(world, from, to) {
         const ok = (x, y) => inb(x, y) && !solid(world.t[idx(x, y)]) && !solid(world.t[idx(x, y - 1)]);
         const stand = (x, y) => ok(x, y) && (solid(world.t[idx(x, y + 1)]) || TILES[world.t[idx(x, y + 1)]].plat);
-        const fall = (x, y) => { while (inb(x, y + 1) && ok(x, y + 1) && !stand(x, y)) y++; return y; };
+        const steam = (x, y) => inb(x, y - 1) && world.t[idx(x, y - 1)] === T.STEAM; // 湯気の中（蒸気の心で上へ）
+        const fall = (x, y) => { while (inb(x, y + 1) && ok(x, y + 1) && !stand(x, y) && !steam(x, y)) y++; return y; };
         const s = [Math.floor(from.x), fall(Math.floor(from.x), Math.floor(from.y) - 1)], seen = new Set([s.join()]), q = [s];
         while (q.length) {
             const [x, y] = q.shift(); if (x === to.x && y === to.y) return true;
+            if (inb(x, y + 1) && TILES[world.t[idx(x, y + 1)]].plat && ok(x, y + 1)) { const Y = fall(x, y + 1), key = x + ',' + Y; if (!seen.has(key) && (stand(x, Y) || steam(x, Y))) { seen.add(key); q.push([x, Y]); } } // 足場は下へおりられる
+            if (steam(x, y)) for (const [X, Y0] of [[x, y - 1], [x - 1, y], [x + 1, y]]) { if (!ok(X, Y0)) continue; const Y = fall(X, Y0), key = X + ',' + Y; if (!seen.has(key) && (stand(X, Y) || steam(X, Y))) { seen.add(key); q.push([X, Y]); } }
             for (const dx of [-1, 1]) for (let up = 0; up <= 3; up++) {
                 let blocked = false; for (let k = 1; k <= up; k++) if (!ok(x, y - k)) blocked = true; if (blocked) break;
                 const X = x + dx, Y0 = y - up; if (!ok(X, Y0)) continue;
-                const Y = fall(X, Y0); const key = X + ',' + Y; if (!seen.has(key) && stand(X, Y)) { seen.add(key); q.push([X, Y]); }
+                const Y = fall(X, Y0); const key = X + ',' + Y; if (!seen.has(key) && (stand(X, Y) || steam(X, Y))) { seen.add(key); q.push([X, Y]); }
             }
         }
         return false;
     }
 
-    const api = { W, H, SAFE_IN, WATER_Y, SITE, AREA_JP, gen, biome, fogMask, setTile, forget, encode, decode, reach, solid, idx, rng };
+    // ⛏ 掘って行けるか（テスト用）: 掘れるマスは通れる。ふさぐ物は keys に品があれば通れる。古いかべ・岩盤は通れない
+    function reachDig(world, from, to, keys) {
+        keys = keys || {};
+        const pass = (i) => { const v = world.t[i], d = TILES[v]; if (!d || !d.solid && !d.gate) return true; if (d.gate) return !!keys[d.gate]; return d.hard < 1e8; };
+        const s = idx(Math.floor(from.x), Math.floor(from.y) - 1), goal = idx(to.x, to.y), seen = new Uint8Array(W * H), q = [s]; seen[s] = 1;
+        for (let h = 0; h < q.length; h++) { const i = q[h]; if (i === goal) return true; const x = i % W; for (const j of [i - 1, i + 1, i - W, i + W]) { if (j < 0 || j >= W * H || Math.abs((j % W) - x) > 1 || seen[j]) continue; if (!pass(j)) continue; seen[j] = 1; q.push(j); } }
+        return false;
+    }
+    const LAYER = { ROOF, LINE_Y, STREETS, ISL, STEAM_X, SHAFTS, WSHAFT };
+    const api = { W, H, SAFE_IN, WATER_Y, SITE, AREA_JP, LAYER, gen, biome, fogMask, setTile, forget, encode, decode, reach, reachDig, solid, idx, rng };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.WasureGen = api;
 })(typeof window !== 'undefined' ? window : globalThis);
