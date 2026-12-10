@@ -3314,8 +3314,8 @@ function sendLobbyChat() {
     if (!input || !isChatEnabled()) return;
     let text = input.value.trim();
     if (!text) return;
-    // 50文字より長いときは、だまって切らずに知らせる（/admin のコマンドは長くてよい）
-    if (!/^\/admin(\s|$)/i.test(text) && text.length > 50) { showLobbyChatNote(`50文字までです（今 ${text.length}文字）。短くしてから送ってください。`); return; }
+    // 500文字より長いときは、だまって切らずに知らせる（/admin のコマンドは長くてよい）
+    if (!/^\/admin(\s|$)/i.test(text) && text.length > 500) { showLobbyChatNote(`500文字までです。いま${text.length}文字なので、短くしてから送ってください。`); return; }
     if (!socket || socket.readyState !== WebSocket.OPEN) {
         showLobbyChatNote('サーバーにつながっていません。');
         return;

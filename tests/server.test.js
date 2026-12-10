@@ -566,6 +566,17 @@ module.exports = async function serverTest() {
             ok((await adm(M, 'rename', { pid: pN.pid, name: 'へんこう' })).ok && (last(N, 'adm_rename') || {}).name === 'へんこう', '開発者のツール: 名前を変えられる');
             ok((await adm(M, 'wipe', { pid: pN.pid })).ok && !!last(N, 'adm_wipe'), '開発者のツール: データ消去（本人の端末にも消すように知らせる）');
             N.send(JSON.stringify({ type: 'acct_create', name: 'けされる人', pass: 'pass1234' })); await sleep(250);
+            {
+                const pr = await adm(M, 'passreset', { pid: pN.pid }), np = (pr.pass || {}).pass;
+                const Y = await client('Y', 'acc_y_' + Date.now()); await sleep(150);
+                Y.send(JSON.stringify({ type: 'acct_login', name: 'けされる人', pass: 'pass1234' })); await sleep(250);
+                const yOld = !last(Y, 'acct_ok');
+                Y.send(JSON.stringify({ type: 'acct_login', name: 'けされる人', pass: np })); await sleep(250);
+                const yNew = (last(Y, 'acct_ok') || {}).name === 'けされる人';
+                const byN = (await adm(N, 'passreset', { pid: pM.pid })).ok === false;
+                ok(pr.ok && /^[A-Za-z0-9]{8}$/.test(np || '') && yOld && yNew && byN, '🔑 管理者はアカウントのパスワードを新しくできる・前のパスワードは使えない ' + JSON.stringify({ ok: pr.ok, yOld, yNew, byN }));
+                Y.close(); await sleep(100);
+            }
             ok((await adm(M, 'acctdel', { pid: pN.pid })).ok && !!last(N, 'adm_acct_removed'), '開発者のツール: アカウントを消せる');
             const Z = await client('Z', 'acc_z_' + Date.now()); await sleep(150);
             Z.send(JSON.stringify({ type: 'acct_login', name: 'けされる人', pass: 'pass1234' })); await sleep(250);

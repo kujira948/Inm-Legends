@@ -217,5 +217,16 @@ module.exports = function createAccounts({ Store, getOrCreateUser, sockets, reti
         Store.setUser(token, d);
         return { token, name, pass, display: d.name };
     }
-    return { handle, onRegister, onClose, isAdmin, isAdminToken, forget, createTest, _active: active };
+    // 🔑 パスワードを新しくする（admin-tools.js の passreset）: 保存しているのは scrypt なので、今のパスワードは見られない。新しいものを作って返す
+    function resetPass(token) {
+        const d = token && accountOf(token);
+        if (!d || d.account.key === ADMIN_NAME) return null;
+        const pass = crypto.randomBytes(6).toString('base64').replace(/[^A-Za-z0-9]/g, 'x').slice(0, 8);
+        const salt = crypto.randomBytes(16).toString('hex');
+        d.account.salt = salt; d.account.hash = hash(pass, salt);
+        fails.delete(d.account.key);
+        Store.setUser(token, d);
+        return pass;
+    }
+    return { handle, onRegister, onClose, isAdmin, isAdminToken, forget, createTest, resetPass, _active: active };
 };

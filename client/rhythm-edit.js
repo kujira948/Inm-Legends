@@ -27,7 +27,7 @@
             root.innerHTML = `
                 <div class="rhe-top">
                     <b class="rhe-title">✏ クリエイト譜面</b>
-                    <input id="rhe-name" maxlength="20" placeholder="譜面の名前">
+                    <input id="rhe-name" maxlength="40" placeholder="譜面の名前">
                     <select id="rhe-song"></select>
                     <select id="rhe-lanes"><option value="4">4レーン</option><option value="6">6レーン</option></select>
                     <span class="rhe-count" id="rhe-count"></span>
@@ -225,7 +225,7 @@
                 if (!songOf(o.s) || songOf(o.s).id !== o.s || !Array.isArray(o.x) || o.x.length > 5000) return null;
                 const lanes = o.l === 6 ? 6 : 4, T = ['tap', 'hold', 'flick'];
                 const notes = o.x.filter(a => Array.isArray(a) && a[1] >= 0 && a[1] < lanes && a[0] >= 0).map(a => ({ t: a[0] / 1000, lane: a[1] | 0, type: T[a[2]] || 'tap', ...(a[2] === 1 && a[3] > a[0] ? { end: a[3] / 1000 } : {}) })).map(n => n.type === 'hold' && !n.end ? { t: n.t, lane: n.lane, type: 'tap' } : n);
-                return { id: 'c' + Date.now().toString(36), name: String(o.n || 'もらった譜面').slice(0, 20), song: o.s, lanes, notes };
+                return { id: 'c' + Date.now().toString(36), name: String(o.n || 'もらった譜面').slice(0, 40), song: o.s, lanes, notes };
             } catch (e) { return null; }
         },
         share() {

@@ -22,8 +22,9 @@ const WebSocket = require('ws');
 
 const LEVEL = { owner: 3, sub: 2, mod: 1 };
 const ROLE_JP = { owner: '管理者', sub: '副管理者', mod: 'モデレーター' };
-const NEED = { survey: 1, rankself: 1, list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, fbstar: 2, role: 3, rankset: 3, mktest: 3 };
+const NEED = { survey: 1, rankself: 1, list: 1, timeout: 1, untimeout: 1, kick: 1, rename: 1, chatdel: 1, fb: 1, announce: 2, wipe: 2, acctdel: 2, chatclear: 2, fbdel: 2, fbstar: 2, role: 3, rankset: 3, mktest: 3, passreset: 3 };
 //   🏆 rankset（管理者）: その人をランキングに出すか（show 出す・hide 出さない・auto ふつう＝権限のある人とテストは出さない）
+//   🔑 passreset（管理者）: その人のパスワードを新しくして返す（今のパスワードは scrypt で保存しているので見られない）
 //   🧪 mktest（管理者）: テストアカウントを作る（名前とパスワードを返す）。使い捨て: だれもつないでいなくなって10分たつか、作って24時間で消す
 const TEST_IDLE_MS = +process.env.TEST_IDLE_MS || 10 * 60 * 1000, TEST_MAX_MS = 24 * 3600 * 1000, TEST_SWEEP_MS = +process.env.TEST_SWEEP_MS || 60 * 1000; // （テストでは短くする）
 const FB_CAT = { bug: '🐞 不具合', idea: '💡 要望', review: '⭐ レビュー', other: '💬 その他' };
@@ -75,7 +76,7 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
         if (lv < NEED[act]) { reply(ws, false, `「${ROLE_JP[role]}」はこれを使えません。`); return true; }
         if (act === 'list') { reply(ws, true, '', Object.assign({ rankSelf: ((Store.getUser(ws.userToken) || {}).rankShow === 'show') ? 'show' : 'hide', players: listPlayers(data.q), chat: chat.get().slice(-60).map(m => ({ id: m.id, name: m.name, text: m.text, time: m.time })), log: log.slice(0, 40), role }, {})); return true; }
         if (act === 'announce') {
-            const text = String(data.text || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200);
+            const text = String(data.text || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 1000);
             if (!text) { reply(ws, false, 'お知らせの文を入れてください。'); return true; }
             chat.announce(text); record(ws, `お知らせ「${text}」`); reply(ws, true, 'お知らせを出しました。'); return true;
         }
@@ -159,6 +160,13 @@ module.exports = function createAdminTools({ Store, Accounts, sockets, scoreOf, 
                 Accounts.forget(t);
                 on.forEach(w => send(w, { type: 'adm_acct_removed', name: an }));
                 record(ws, `アカウント「${an}」を消去`); reply(ws, true, `アカウント「${an}」を消しました（この名前とパスワードではログインできません）。`); break;
+            }
+            case 'passreset': {
+                if (!d.account) { reply(ws, false, `「${who}」はアカウントを作っていません。`); break; }
+                const an = d.account.name, pass = Accounts.resetPass(t);
+                if (!pass) { reply(ws, false, 'このアカウントはできません。'); break; }
+                record(ws, `アカウント「${an}」のパスワードを新しくした`);
+                reply(ws, true, `アカウント「${an}」の新しいパスワードは「${pass}」です。`, { pass: { name: an, pass } }); break;
             }
             case 'rankset': {
                 const m = ['show', 'hide'].includes(data.mode) ? data.mode : null;

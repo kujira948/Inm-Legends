@@ -372,7 +372,7 @@ function broadcastOnlinePlayers() {
 // ===============================================================
 const CHAT_MAX_SAVED = 500;      // 保存する件数（古いものから消える）
 const CHAT_SEND_ON_JOIN = 100;   // 接続したときに送る件数
-const CHAT_MAX_LENGTH = 50;      // 1回の文字数
+const CHAT_MAX_LENGTH = 500;     // 1回の文字数（2026-12-10 50 → 500。個人チャット・部屋のチャットも同じ）
 const CHAT_INTERVAL_MS = 2000;   // 同じ人が続けて送れる間隔
 // 👀 全体チャットの既読（2026-12-04）: 見た人の pid を m.sp に入れる（書いた人 m.ap はのぞく）。画面には人数（rd）だけを送る
 function pubChat(m) { const o = Object.assign({}, m); delete o.ap; delete o.sp; o.rd = m.sp ? m.sp.length : 0; return o; }
@@ -536,7 +536,7 @@ function handleDmRead(ws, data) {
 function handleDM(ws, data) {
     const now = Date.now();
     if (typeof data.text !== 'string' || typeof data.to !== 'string') return;
-    const text = data.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 100);
+    const text = data.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, CHAT_MAX_LENGTH);
     if (!text) return;
     if (/^\s*\/admin(\s|$)/i.test(text)) { ws.send(JSON.stringify({ type: 'dm_error', to: data.to, reason: '個人チャットではコマンドは使えません。' })); return; }
     const muted = AdminTools.muted(ws);
@@ -598,7 +598,7 @@ wss.on('connection', (ws) => {
             // 💬 部屋のチャット（2026-12-02）: 同じ部屋の人にだけ届く（保存しない）
             if (data.type === 'lobby_rchat') {
                 const room = ws.lobbyRoom && Lobby._rooms.get(ws.lobbyRoom);
-                const text = typeof data.text === 'string' ? data.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 100) : '';
+                const text = typeof data.text === 'string' ? data.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, CHAT_MAX_LENGTH) : '';
                 const muted = AdminTools.muted(ws);
                 if (muted) { ws.send(JSON.stringify({ type: 'room_chat_error', reason: muted })); return; }
                 if (!room || !text) return;

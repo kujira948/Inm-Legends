@@ -7,7 +7,7 @@
 // =====================================================================
 (function () {
     'use strict';
-    const SAVE = 'inamu_study', OWN_MAX = 5, OWN_Q = 300, OWN_LEN = 20000; // 5科目で10万文字まで（アカウントの記録の上限は51万文字）
+    const SAVE = 'inamu_study', OWN_MAX = 5, OWN_Q = 300, OWN_LEN = 30000; // 5科目で15万文字まで（アカウントの記録の上限は51万文字）
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const snd = (k, o) => { try { if (window.SoundManager) SoundManager.sfx('ui', k, o || {}); } catch (e) {} };
     const { SUBJECTS, norm, make, parse, judge, ansText, altText } = window.StudyCore; // 採点・問題の書き方
@@ -229,7 +229,7 @@
             const multi = !!q.opt && q.ans.length > 1; E.check.hidden = !!q.opt && !multi; E.check.textContent = '答え合わせ'; E.show.hidden = false;
             if (q.opt) shuffle(q.opt.slice()).forEach((t, i) => { const b = mk('button', 'st-opt'); b.type = 'button'; b.dataset.v = t; b.append(mk('i', '', String(i + 1)), mk('span', '', t)); b.onclick = () => { if (multi) { if (!R.done) { b.classList.toggle('on'); snd('click'); } } else this.answer([t]); }; E.inp.appendChild(b); });
             if (multi) E.inp.appendChild(mk('small', 'st-hint', `正しいものを${q.ans.length}つ選びます`)); // ☑ 全部選ぶ問題（2026-12-10）
-            else q.ans.forEach((g, i) => { const x = old[i] || mk('input'); x.value = ''; x.className = ''; x.readOnly = x.disabled = false; x.type = 'text'; x.maxLength = 60; x.spellcheck = false; x.setAttribute('autocapitalize', 'off'); x.placeholder = (q.ord && R.set.labels || [])[i] || (q.ans.length > 1 ? `${i + 1}つ目の答え` : '答えを入力'); x.setAttribute('aria-label', x.placeholder); if (!old[i]) E.inp.appendChild(x); });
+            else q.ans.forEach((g, i) => { const x = old[i] || mk('input'); x.value = ''; x.className = ''; x.readOnly = x.disabled = false; x.type = 'text'; x.maxLength = 200; x.spellcheck = false; x.setAttribute('autocapitalize', 'off'); x.placeholder = (q.ord && R.set.labels || [])[i] || (q.ans.length > 1 ? `${i + 1}つ目の答え` : '答えを入力'); x.setAttribute('aria-label', x.placeholder); if (!old[i]) E.inp.appendChild(x); });
             if (!q.opt && !q.ord && q.ans.length > 1) E.inp.appendChild(mk('small', 'st-hint', '順番はどれからでも大丈夫です'));
             const f = E.inp.querySelector('input'); if (f) f.focus(); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         },
@@ -276,11 +276,11 @@
         openAdd() {
             const d = this.data(), box = mk('div', 'st-add'), close = () => { this.el.dialog.hidden = true; };
             if (d.own.length >= OWN_MAX) { this.dialog(`追加できるのは${OWN_MAX}つまでです`, null, [['閉じる', close]]); return; }
-            const name = mk('input'); name.type = 'text'; name.maxLength = 12; name.placeholder = '単元の名前'; let sj = d.sj; const sb = this.sjPick(() => sj, v => { sj = v; }); name.id = 'st-own-name';
+            const name = mk('input'); name.type = 'text'; name.maxLength = 30; name.placeholder = '単元の名前'; let sj = d.sj; const sb = this.sjPick(() => sj, v => { sj = v; }); name.id = 'st-own-name';
             const ta = mk('textarea'); ta.id = 'st-own-csv'; ta.rows = 7; ta.maxLength = OWN_LEN; ta.placeholder = '日本で一番高い山は？,富士山\n東北地方の県を2つ,青森県|秋田県\n地球に一番近い恒星は？,太陽,太陽|月|火星';
             const how = mk('div', 'st-how'); ['1行に1問。「問題,答え」の形で書きます。', '「|」で区切ると、全部答える問題になります。', '「>」で区切ると、書いた順に全部答える問題になります。', '「/」で区切ると、どれか1つで正解になります。1/2 のような分数はそのまま書けます。', '3つ目に選択肢を「|」で区切って書くと、選ぶ問題になります。'].forEach(t => how.appendChild(mk('p', '', t)));
             const file = mk('input'); file.type = 'file'; file.accept = '.csv,.txt,text/csv,text/plain'; file.hidden = true; const fb = mk('button', 'st-file', '📂 CSVファイルを読み込む'); fb.onclick = () => file.click(); const msg = mk('p', 'st-msg');
-            file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f) return; const t = f.size > OWN_LEN * 4 ? null : this.decode(await f.arrayBuffer()); if (t == null || t.length > OWN_LEN) { msg.textContent = 'ファイルが大きすぎます'; return; } ta.value = t; if (!name.value) name.value = f.name.replace(/\.[^.]*$/, '').slice(0, 12); msg.textContent = `${parse(ta.value).qs.length}問を読み込みました`; };
+            file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f) return; const t = f.size > OWN_LEN * 4 ? null : this.decode(await f.arrayBuffer()); if (t == null || t.length > OWN_LEN) { msg.textContent = 'ファイルが大きすぎます'; return; } ta.value = t; if (!name.value) name.value = f.name.replace(/\.[^.]*$/, '').slice(0, 30); msg.textContent = `${parse(ta.value).qs.length}問を読み込みました`; };
             box.append(sb, name, how, ta, fb, file, msg);
             this.dialog('➕ 問題を追加', box, [['追加する', () => { const e = this.addOwn(name.value, ta.value, sj); if (e) { msg.textContent = e; snd('error'); } else { close(); this.renderSetup(); snd('achieve'); } }], ['戻る', close]]);
         },
@@ -288,7 +288,7 @@
         // 科目を選ぶボタンの列
         sjPick(get, set) { const box = mk('div', 'bg-choice st-sjpick'); for (const [k, ic, nm] of SUBJECTS) { const b = mk('button', get() === k ? 'on' : '', `${ic} ${nm}`); b.dataset.sj = k; b.type = 'button'; b.onclick = () => { set(k); box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }; box.appendChild(b); } return box; },
         addOwn(name, csv, sj) {
-            name = String(name || '').trim().slice(0, 12); csv = String(csv || '').trim(); const d = this.data(), P = parse(csv);
+            name = String(name || '').trim().slice(0, 30); csv = String(csv || '').trim(); const d = this.data(), P = parse(csv);
             if (d.own.length >= OWN_MAX) return `追加できるのは${OWN_MAX}つまでです`;
             if (!name) return '単元の名前を入れてください'; if (P.bad.length) return `${P.bad.slice(0, 5).join('・')}行目の書き方を確かめてください`; if (!P.qs.length) return '問題を入れてください';
             if (P.qs.length > OWN_Q || csv.length > OWN_LEN) return P.qs.length > OWN_Q ? `1つの単元は${OWN_Q}問までです` : '文が長すぎます';

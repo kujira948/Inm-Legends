@@ -33,7 +33,7 @@
                 <div class="dm-note"></div>
                 <div class="dm-list"></div>
                 <div class="dm-msgs"></div>
-                <div class="dm-row"><input type="text" class="dm-input" maxlength="100" placeholder="メッセージ（100文字まで）"><button class="dm-send">送信</button></div>`;
+                <div class="dm-row"><input type="text" class="dm-input" maxlength="500" placeholder="メッセージ"><button class="dm-send">送信</button></div>`;
             document.body.appendChild(box);
             const fab = mk0('button'); fab.id = 'dm-fab'; fab.title = '💬 チャット（全体・部屋・個人）';
             document.body.appendChild(fab);

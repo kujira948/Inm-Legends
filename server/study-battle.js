@@ -51,7 +51,7 @@ function handle(ws, data) {
     const room = roomOf(ws), seat = ws.sbSeat; if (data.type === 'sb_leave') { leave(ws); return; } if (!room) return;
     if (data.type === 'sb_again') { if (!room.over || !room.players[0] || !room.players[1]) return; room.again[seat] = true; if (room.again[0] && room.again[1]) begin(room); else all(room, { type: 'sb_again', seat }); return; }
     if (data.type !== 'sb_ans' || room.over || data.i !== room.i[seat] || Date.now() < room.next[seat]) return;
-    const q = room.qAt(seat), ins = Array.isArray(data.ins) ? data.ins.slice(0, 10).map(x => String(x == null ? '' : x).slice(0, 60)) : null, ok = !!ins && C.judge(q, ins);
+    const q = room.qAt(seat), ins = Array.isArray(data.ins) ? data.ins.slice(0, 10).map(x => String(x == null ? '' : x).slice(0, 200)) : null, ok = !!ins && C.judge(q, ins);
     const race = room.rule === 'race', S = room.seq[seat]; if (race && !ok) S.push(S[room.i[seat] % S.length]); // 🏁 間違えた問題は、うしろにもう一度
     room.i[seat]++; room.next[seat] = Date.now() + (ok ? B.OK_MS : B.NG_MS); if (ok) room.got[seat]++;
     const r = ok && !race ? C.strike(room.hp, seat, q, room.max) : { dmg: 0, heal: 0 };

@@ -430,8 +430,8 @@ module.exports = async function browserTest() {
                 appendLobbyChatMessage({ id: 'zz1', name: 'X', text: 'けす', time: Date.now() });
                 handleServerMessage({ type: 'lobby_chat_delete', ids: ['zz1'] });
                 out.chatDel = !document.querySelector('#lobby-chat-messages [data-id="zz1"]');
-                const inp = document.getElementById('lobby-chat-input'); inp.value = 'あ'.repeat(60); sendLobbyChat();
-                out.long = inp.value.length === 60;
+                const inp = document.getElementById('lobby-chat-input'); inp.value = 'あ'.repeat(501); sendLobbyChat();
+                out.long = inp.value.length === 501 && /500文字まで/.test(document.getElementById('lobby-chat-note').textContent);
                 inp.value = '';
                 // データ消去: この端末のゲームの記録を消す（端末の番号・名前は残す）
                 window.__noWipeReload = true; localStorage.setItem('inamu_zz_test', '1'); const tok = localStorage.getItem('inamu_user_token');
@@ -439,7 +439,7 @@ module.exports = async function browserTest() {
                 out.wipe = !localStorage.getItem('inamu_zz_test') && localStorage.getItem('inamu_user_token') === tok && !!localStorage.getItem('inamu_player_name');
                 return out; })()`);
             ok(r.fab0 && r.fab1 && r.badge && r.tabs && r.svTab && r.denied, '開発者のツール: 権限があると ホームの 左に 🛠 が出る（📮 の 数・📊 アンケートの タブ）（モデレーターは「この端末」なし・サーバーが断ると知らせる） ' + JSON.stringify(r));
-            ok(r.chatDel && r.long, '全体チャット: 開発者が消すと画面からも消える・50文字より長いと送らずに知らせる');
+            ok(r.chatDel && r.long, '全体チャット: 開発者が消すと画面からも消える・500文字より長いと送らずに知らせる');
             ok(r.wipe, '開発者のデータ消去: この端末のゲームの記録が消える（端末の番号・名前は残る）');
         }
         // 📊 アンケート: サイトを 開いたとき 1回だけ 聞く・3つまで・送ると とじる・もう 聞かない

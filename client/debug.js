@@ -41,6 +41,7 @@
                     if (d.fb) { this.fb = d.fb; if (this.isShown()) this.render(); break; }
                     if (d.survey) { this.survey = d.survey; if (this.isShown()) this.render(); break; }
                     if (d.rankSelf && !d.players) { if (this.data) this.data.rankSelf = d.rankSelf; this.say('✅ ' + d.text); if (this.isShown()) this.render(); break; }
+                    if (d.pass) { this.say('✅ ' + d.text); try { prompt('🔑 新しいパスワード。本人に伝えてください', `ログイン名: ${d.pass.name}　パスワード: ${d.pass.pass}`); } catch (e) {} break; }
                     if (d.test) { this.lastTest = d.test; this.say('✅ ' + d.text); try { prompt('🧪 テストアカウント（コピーして、べつのブラウザやシークレットウィンドウでログイン）', `ログイン名: ${d.test.name}　パスワード: ${d.test.pass}`); } catch (e) {} this.refresh(); break; }
                     if (d.players) { this.data = d; if (d.role) this.role = d.role; if (this.isShown()) this.render(); }
                     else { if (d.text) this.say((d.ok ? '✅ ' : '⚠ ') + d.text, !d.ok); if (d.ok) this.refresh(); }
@@ -155,6 +156,7 @@
                 this.btn('🗑 データ消去', () => { if (confirm(`「${p.name}」の記録（点・レート・保存した記録・その人の端末の記録）を全部消しますか？\n元にもどせません。`)) this.req('wipe', { pid }); }, 'danger'),
                 p.acct ? this.btn('👤 アカウント消去', () => { if (confirm(`アカウント「${p.acct}」を消しますか？\nこの名前とパスワードでログインできなくなります。元にもどせません。`)) this.req('acctdel', { pid }); }, 'danger') : mk('span', 'dbg-dim', 'アカウントなし')
             ]);
+            if (lv >= 3 && p.acct) row('🔑 パスワード', [this.btn('新しくする', () => { if (confirm(`アカウント「${p.acct}」のパスワードを新しくしますか？\n今のパスワードは使えなくなります。`)) this.req('passreset', { pid }); }, 'danger')]);
             if (lv >= 3) row('🏆 ランキング', [['auto', 'ふつう'], ['show', '出す'], ['hide', '出さない']].map(([m, l]) => this.btn(l, () => this.req('rankset', { pid, mode: m }), (p.rankShow || 'auto') === m ? 'on' : '')));
             if (lv >= 3) row('🛠 権限', [['', 'なし'], ['mod', 'モデレーター'], ['sub', '副管理者']].map(([r, l]) => this.btn(l, () => { if (r && !confirm(`「${p.name}」を「${l}」にしますか？`)) return; this.req('role', { pid, role: r }); }, (p.role || '') === r ? 'on' : '')));
             return A;
@@ -163,7 +165,7 @@
             const lv = this.lv(), d = this.data;
             if (lv >= 2) {
                 const an = mk('div', 'dbg-search');
-                const inp = mk('input'); inp.placeholder = '全員に出すお知らせ（200文字まで）'; inp.maxLength = 200;
+                const inp = mk('input'); inp.placeholder = '全員に出すお知らせ'; inp.maxLength = 1000;
                 an.append(inp, this.btn('📢 出す', () => { if (inp.value.trim() && confirm('全員にお知らせを出しますか？')) { this.req('announce', { text: inp.value.trim() }); inp.value = ''; } }));
                 P.appendChild(an);
             }
