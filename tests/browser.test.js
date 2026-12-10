@@ -823,13 +823,13 @@ module.exports = async function browserTest() {
                 const btn = document.querySelector('.home-big-btn.hb-guide'); if (!btn) return 'nobtn'; localStorage.removeItem('inamu_tut_guide'); btn.click(); await w(300);
                 const out = { on: Coach.isActive() && Coach.i === 0 };
                 const nx = () => document.querySelector('#coach .coach-next').click();
-                nx(); nx(); await w(100); Hub.select('block'); await w(400); out.pick = Coach.i === 3;
-                nx(); nx(); await w(100); out.daily = Coach.i === 5 && !!document.querySelector('#hub-popup .daily-box'); nx(); nx(); await w(100);
-                document.querySelector('#top-right .tr-skin').click(); await w(400); out.skin = Coach.i === 8; document.querySelector('#hub-popup .hub-popup-title button').click(); await w(400);
-                nx(); nx(); nx(); await w(100); document.getElementById('dm-fab').click(); await w(400); out.chat = Coach.i === 13; DM.close(); await w(400);
+                const t4 = []; nx(); for (let k = 0; k < 4; k++) { nx(); await w(50); t4.push(Coach.i === k + 2 && /キング|農園|いなむ～|灯の底/.test(document.querySelector('#coach').textContent)); } nx(); await w(100); out.worlds = t4.every(Boolean); Hub.select('farm'); await w(400); out.pick = Coach.i === 7;
+                nx(); nx(); await w(100); out.daily = Coach.i === 9 && !!document.querySelector('#hub-popup .daily-box'); nx(); nx(); await w(100);
+                document.querySelector('#top-right .tr-skin').click(); await w(400); out.skin = Coach.i === 12; document.querySelector('#hub-popup .hub-popup-title button').click(); await w(400);
+                nx(); nx(); nx(); await w(100); document.getElementById('dm-fab').click(); await w(400); out.chat = Coach.i === 17; DM.close(); await w(400);
                 nx(); nx(); nx(); await w(200); out.done = !Coach.isActive() && localStorage.getItem('inamu_tut_guide') === '1';
                 return JSON.stringify(out); })()`);
-            ok(/"on":true,"pick":true,"daily":true,"skin":true,"chat":true,"done":true/.test(r), '📖 ガイド: このサイトの全部を案内（押して進む・次へで進む・終わると記録） ' + r);
+            ok(/"on":true,"worlds":true,"pick":true,"daily":true,"skin":true,"chat":true,"done":true/.test(r), '📖 ガイド: このサイトの全部を案内・いなむー系の4つの世界をくわしく（押して進む・次へで進む・終わると記録） ' + r);
         }
         await A(`BlockGame.close(); TowerDefense.open(); document.getElementById('td-btn-start').click(); 1`);
         await A(`(() => { const T = TowerDefense, st = T.st; st.pick = 'TRI_FIRE'; const r = T.el.canvas.getBoundingClientRect(); T.clickCanvas({ clientX: r.left + 4.5 * r.width / 16, clientY: r.top + 2.5 * r.height / 9 }); st.pick = null; T.nextWave(true); T.speed = 3; })(); 1`); await sleep(2500);
