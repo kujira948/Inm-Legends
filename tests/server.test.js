@@ -342,7 +342,7 @@ module.exports = async function serverTest() {
             A.send(JSON.stringify({ type: 'score_report', total: 400 })); await sleep(250); // 前の版の計算（ver なし）は受け取らない
             ok(!(await (await fetch(base + '/api/score_ranking?kind=all')).json()).list.some(x => x.name === 'A'), 'ランキング: 前の版の計算の点は数えない');
             ok(!last(A, 'score_ok'), 'ランキング: 受け取らなかった点には「受け取った」を返さない（ブラウザが送り直す）');
-            A.send(JSON.stringify({ type: 'score_report', total: 500, ver: 2, parts: { inamu: 100, king: 50, shogi: 300, block: 50 } })); B2.send(JSON.stringify({ type: 'score_report', total: 300, ver: 2, parts: { block: 300 } })); await sleep(250);
+            A.send(JSON.stringify({ type: 'score_report', total: 500, ver: 3, parts: { inamu: 100, king: 50, shogi: 300, block: 50 } })); B2.send(JSON.stringify({ type: 'score_report', total: 300, ver: 3, parts: { block: 300 } })); await sleep(250);
             const rk = await (await fetch(base + '/api/score_ranking?kind=all', { headers: { 'x-user-token': tB } })).json();
             ok(rk.list.length >= 2 && rk.list[0].name === 'A' && rk.list[0].score === 500 && rk.me.rank === 2, 'ランキング: 点の高い順・自分の順位');
             ok(rk.days === 7 && rk.list[0].diff === 500 && rk.me.diff === 300, 'ランキング: 7日間にふえた点・昨日からの差（▲▼）');
@@ -351,7 +351,7 @@ module.exports = async function serverTest() {
             const gi = await (await fetch(base + '/api/score_ranking?kind=g:inamu')).json(), gt = await (await fetch(base + '/api/score_ranking?kind=g:table')).json(), go = await (await fetch(base + '/api/score_ranking?kind=g:block')).json(), gr = await (await fetch(base + '/api/score_ranking?kind=g:rhythm')).json();
             ok(gi.list[0].name === 'A' && gi.list[0].score === 50 && gt.list[0].score === 300 && go.list[0].name === 'B' && go.list[0].score === 300 && go.list[1].score === 50 && gr.kind === 'g:rhythm' && !gr.list.length, 'ランキング: ジャンル別（いなむー系・テーブルゲーム・ブロック・リズム。いなむーレジェンズの点は入らない）');
             await sleep(2100);
-            A.send(JSON.stringify({ type: 'score_report', total: 999999, ver: 2, parts: {}, seq: 42 })); await sleep(250);
+            A.send(JSON.stringify({ type: 'score_report', total: 999999, ver: 3, parts: {}, seq: 42 })); await sleep(250);
             ok((last(A, 'score_ok') || {}).seq === 42, 'ランキング: 受け取った点には、送った番号（seq）を返す');
             const rk2 = await (await fetch(base + '/api/score_ranking?kind=all')).json();
             ok(rk2.list[0].score === 5500, 'ランキング: 1回に増える点には上限がある（ずる対策）');
@@ -431,7 +431,7 @@ module.exports = async function serverTest() {
             ok((await adm(N, 'role', { pid: pM.pid, role: '' })).ok === false, 'モデレーターは権限を渡せない');
             // 🙈 権限のある人はランキングに出ない・管理者が「出す」にできる・名前の色のための role が一覧にのる
             {
-                N.send(JSON.stringify({ type: 'score_report', total: 777, ver: 2, parts: { shogi: 777 } })); await sleep(2300);
+                N.send(JSON.stringify({ type: 'score_report', total: 777, ver: 3, parts: { shogi: 777 } })); await sleep(2300);
                 const inRank = async () => (await (await fetch(base + '/api/score_ranking?kind=all')).json()).list.some(x => x.score === 777);
                 const r1 = await inRank();
                 const onl = (last(N, 'online_players_update') || { players: [] }).players.find(p => p.name === 'Other') || {};
@@ -577,7 +577,7 @@ module.exports = async function serverTest() {
             ok(!last(Y, 'name_taken'), '名前: 空のときは何も言わない（「プレイヤー」を代わりに使わない）');
             Y.send(JSON.stringify({ type: 'register_player', name: 'プレイヤー', token: 'nm_y2_' + Date.now() })); await sleep(200);
             ok(/使えません/.test((last(Y, 'name_taken') || {}).reason || ''), '名前: 「プレイヤー」は使えない');
-            X.send(JSON.stringify({ type: 'score_report', total: 120, ver: 2, parts: { block: 120 }, prof: { ach: [3, 40], stars: 77, play: { block: 30 }, title: '見習い' } })); await sleep(250);
+            X.send(JSON.stringify({ type: 'score_report', total: 120, ver: 3, parts: { block: 120 }, prof: { ach: [3, 40], stars: 77, play: { block: 30 }, title: '見習い' } })); await sleep(250);
             Y.send(JSON.stringify({ type: 'profile_get', name: 'Uniq' })); await sleep(250);
             const pr = (last(Y, 'profile') || {}).p || {};
             ok(pr.name === 'Uniq' && pr.online && pr.score === 120 && pr.parts.block === 120 && pr.prof && pr.prof.ach[0] === 3 && pr.prof.play.block === 30 && pr.ranks.all.rank >= 1 && pr.me === false, '👤 プロフィール: 名前・オンライン・点・順位・実績・遊んだ分が見られる');

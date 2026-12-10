@@ -26,9 +26,10 @@
     const FARM_STARS = [0, 1, 3, 8, 20];
     const starOf = a => (/^farm:/.test(a.key) ? FARM_STARS : TIER_STARS)[a.tier];
     const TIER_SCORE = [0, 10, 30, 80, 200];
-    const SCORE_VER = 2; // 点の計算を変えたら上げる（サーバーは前の版の点を0にもどす）
+    const SCORE_VER = 3; // 2026-12-10 3: √ をやめて、いつも同じだけ増える // 点の計算を変えたら上げる（サーバーは前の版の点を0にもどす）
     const GENRE_GAMES = { inamu: ['king', 'farm', 'colony', 'deep'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'], study: ['study'] }; // サーバーの SCORE_GENRES と同じ。📚 勉強も点になる（2026-12-10） // 🕯 灯の底は いなむー系（2026-12-05） // 🥤 いなむーレジェンズは遊べなくした（2026-12-02・記録は残す）
     const GAME_NAMES = { inamu: '🥤 いなむーレジェンズ', king: '🏰 キングディフェンス', farm: '🌾 いなむー農園', colony: '🏕 いなむ～', shogi: '☗ 将棋', chess: '♟ チェス', mahjong: '🀄 麻雀', reversi: '⚫ リバーシ', block: '🟦 ブロック', rhythm: '🎵 リズム' , deep: '🕯 灯の底' };
+    const SCORE_K = 3; // 🏆 もとの点1で3点（1分遊ぶと3点）
     const GAME_ORDER = ['king', 'farm', 'colony', 'deep', 'shogi', 'chess', 'mahjong', 'reversi', 'block', 'rhythm'];
     const SCORE_ORDER = GAME_ORDER.concat('study'); // 🏆 点のある世界（📚 勉強は実績がないので GAME_ORDER には入れない）
     const jstDate = (t) => new Date((t || Date.now()) + 9 * 3600 * 1000);
@@ -668,8 +669,8 @@
         // ---------------- 🏆 ランキングの点 ----------------
         // 🏆 ランキングの点（2026-11-29 作り直し）
         //   世界ごとの「もとの点」= 遊んだ時間（1分で1点・操作しているときだけ）＋ 実績（その世界の実績を全部とると 2000）＋ 勝ち・クリアなど
-        //   ゲームの点 = 30 × √もとの点。全体 = 9つのゲームの点の合計（√ なので、いろいろな世界を同じくらい遊ぶのがいちばん点が高い）
-        //   勝ち・クリアなどは、どの世界も1時間あたり同じくらいになるように。農園の転生などは、たくさんしても点がのびすぎないように log
+        //   ゲームの点 = 3 × もとの点（2026-12-10: 前は 30 × √ で、遊ぶほど増えにくかった）。全体 = 世界ごとの点の合計
+        //   勝ち・クリアなどは、どの世界も1時間あたり同じくらいになるように
         score() {
             const raw = {};
             const add = (g, v) => { raw[g] = (raw[g] || 0) + (isFinite(v) ? Math.max(0, v) : 0); };
@@ -688,9 +689,9 @@
             add('deep', n(G('deep').totalSec) / 60 + n(G('deep').clears) * 10 + n(G('deep').bosses) * 3 + n(G('deep').online) * 3); // 🕯 たえた時間（1分で1）・夜明け・ぬし・みんなで 遊んだ 回数（2026-12-06）
             try { const ts = JSON.parse(localStorage.getItem('inamu_td_save') || '{}'); let st = 0; for (const k in ts.maps || {}) st += ts.maps[k].stars || 0; add('king', st * 5 + n(G('king').waves) / 10); } catch (e) {}
             add('colony', n(G('colony').bestDays) * 6 + n(G('colony').nights) + n(G('colony').maxPpl) * 2 + n(G('colony').kills) / 50);
-            add('farm', 30 * log2(G('farm').rebirths) + 60 * log2(G('farm').tenchi) + 100 * log2(G('farm').sousei) + 150 * log2(G('farm').cosmos));
+            add('farm', 5 * n(G('farm').rebirths) + 15 * n(G('farm').tenchi) + 30 * n(G('farm').sousei) + 60 * n(G('farm').cosmos));
             const parts = {}; let total = 0;
-            for (const g of SCORE_ORDER) { const v = Math.round(30 * Math.sqrt(raw[g] || 0)); parts[g] = v; total += v; }
+            for (const g of SCORE_ORDER) { const v = Math.round(SCORE_K * (raw[g] || 0)); parts[g] = v; total += v; } // 2026-12-10「後になるほど増えにくい」→ √ をやめて、もとの点の3倍
             return { total, parts, raw };
         },
         // ジャンルの点（inamu / table / other）

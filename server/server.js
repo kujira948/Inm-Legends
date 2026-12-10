@@ -125,7 +125,7 @@ function weekId(t = Date.now()) { const d = new Date(t + 9 * 3600 * 1000); const
 //   kind=g:inamu / g:table / g:block / g:rhythm: ジャンル別（そのジャンルのゲームの点の合計）。点の計算を変えたら SCORE_VER を上げる（前の版の点は数えない）
 //   2026-12-01: 「ほかのゲーム」をブロック・リズムに分けた（点はゲームごとに持っているので、計算は変わらない）
 //   🙈 ランキングに出さない人: 権限のある人（管理者・副管理者・モデレーター）・テストアカウント。管理者が人ごとに「出す・出さない」を決められる（d.rankShow）
-const SCORE_VER = 2;
+const SCORE_VER = 3; // 2026-12-10 3: √ をやめた（切りかえた日から増えた分だけランキングに入る）
 const SCORE_GENRES = { inamu: ['king', 'farm', 'colony', 'deep'], table: ['shogi', 'chess', 'mahjong', 'reversi'], block: ['block'], rhythm: ['rhythm'], study: ['study'] }; // 🕯 灯の底は いなむー系（2026-12-05） // 🥤 いなむーレジェンズは遊べなくした（2026-12-02）。前の点は dropInamu で引く
 const RANK_KINDS = ['all'].concat(Object.keys(SCORE_GENRES).map(g => 'g:' + g));
 function rankHidden(t, d) {
@@ -721,17 +721,20 @@ wss.on('connection', (ws) => {
                     const v = Math.floor(Number(data.total));
                     if (!isFinite(v) || v < 0) break;
                     const d = getOrCreateUser(ws.userToken);
-                    if (!d.score || d.score.ver !== SCORE_VER) d.score = { total: 0, base: 0, wk: weekId(), ver: SCORE_VER, parts: {} }; // 計算が変わったら0から
+                    if (!d.score || d.score.ver !== SCORE_VER) d.score = Object.assign({ total: 0, base: 0, wk: weekId(), ver: SCORE_VER, parts: {} }, d.score ? { fresh: 1 } : {}); // 計算が変わったら、はじめの点を そのまま受け取り、そこから増えた分を数える
                     const sc = d.score; dropInamu(sc);
-                    const prevT = sc.total, prevP = Object.assign({}, sc.parts || {});
-                    const next = Math.min(v, sc.total + 5000);
-                    let changed = false;
+                    const fresh = !!sc.fresh; delete sc.fresh;
+                    const prevT = fresh ? v : sc.total;
+                    const next = fresh ? v : Math.min(v, sc.total + 5000);
+                    let changed = false; const prevP0 = Object.assign({}, sc.parts || {});
                     if (next > sc.total) { sc.total = next; changed = true; }
                     // ゲームごとの点: 合計が全体の点をこえないように
                     const src = data.parts && typeof data.parts === 'object' ? data.parts : {}, parts = {};
                     let sum = 0; for (const g of SCORE_GAMES) { const p = Math.max(0, Math.floor(Number(src[g]) || 0)); parts[g] = p; sum += p; }
                     if (sum > sc.total && sum > 0) { const k = sc.total / sum; for (const g of SCORE_GAMES) parts[g] = Math.floor(parts[g] * k); }
                     if (JSON.stringify(parts) !== JSON.stringify(sc.parts || {})) { sc.parts = parts; changed = true; }
+                    const prevP = fresh ? Object.assign({}, parts) : prevP0;
+                    if (fresh) { sc.base = v; changed = true; }
                     if (snapToday(sc, prevT, prevP)) changed = true; // 📅 7日間の点のための記録（前の週の base も使うので、週を切りかえる前に）
                     if (sc.wk !== weekId()) { sc.wk = weekId(); sc.base = prevT; changed = true; }
                     // 👤 プロフィールに出す記録（実績の数・もらったスター・ゲームごとの遊んだ分・称号）
