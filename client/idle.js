@@ -5,7 +5,9 @@
 //   強化: 働き手が10・25・50…人で力が2倍、タップの力、農園ぜんたいの強化、♾ 何回でも買える強化（RUPS・2026-12-04）
 //   転生（6段・2026-12-04 作り直し）: それぞれの段の通貨で、20この「何回でも買える強化」を買う（LAYERS）
 //     🌱 転生 → 種もみ ・ 🌌 天地返し → 黄金の稲穂 ・ 🌠 創世 → 星の宝石 ・ 🪐 新宇宙 → 宇宙のかけら
-//     🌀 次元越え → 次元の結晶 ・ 🕳 特異点 → 始まりの光（この2つは、とてもむずかしい）
+//     🌀 次元越え → 次元の結晶 ・ 🕳 特異点 → 始まりの光
+//   🎁 段ごとのしくみ（2026-12-11）: 関所とむずかしさをなくして、かわりに段ごとにちがうしくみ（苗床・天気・星座・探査・共鳴・はじまりの木）。
+//      転生しやすくなった分、段の強化と ♾ 何回でも買える強化は値段を上げて、力を下げた
 //   実績200個（1つで生産+1%・🍀 実りの葉）。閉じている間も増える
 //   🧪 研究所: 20この研究・どれも Lv100 まで（閉じている間も進む）
 //   🤖 自動化・🏆 チャレンジ（35こ）・🎉 イベント
@@ -109,7 +111,9 @@
     const FLAT = { autotap: 1, offH: 1, startW: 1, startExp: 1, startEar: 1, startGem: 1, startKak: 1, ach: 1 };
     const isKeep = k => /^keep/.test(k);
     const kindVal = (k, v, lv) => isKeep(k) ? 1 - Math.pow(1 - v, lv) : v * lv; // その Lv の力（表示用）
-    const it = a => ({ id: a[0], name: a[1], k: a[2], v: a[3], base: a[4], gr: a[5] });
+    // ⚖ 2026-12-11: 関所とむずかしさをなくして転生しやすくした分、段の強化は 値段 ×3・のび +0.1・力 ×0.8（たし算の力と「のこす」は そのまま）
+    const LAY_COST = 3, LAY_GR = 0.1, LAY_POW = 0.8;
+    const it = a => ({ id: a[0], name: a[1], k: a[2], v: FLAT[a[2]] || isKeep(a[2]) ? a[3] : Math.round(a[3] * LAY_POW * 1e6) / 1e6, base: a[4] * LAY_COST, gr: Math.round((a[5] + LAY_GR) * 100) / 100 });
     const LAYERS = {
         S: { key: 'infS', cur: 'seeds', spent: 'spent', all: 'seedsAll', icon: '🌱', name: '種もみ', title: '🌱 種もみの強化（20こ・どれも何回でも）', items: [
             ['sd_sun', 'お日さまの恵み', 'prod', 0.25, 1, 1.35], ['sd_pray', '豊作の祈り', 'tap', 0.5, 1, 1.35], ['sd_auto', '自動の手', 'autotap', 1, 2, 1.4], ['sd_eye', '黄金の目', 'rate', 0.1, 3, 1.45],
@@ -342,9 +346,7 @@
     ];
     const RUN_KEYS = ['rice', 'total', 'owned', 'ups', 'clickUps', 'rup'];
     const REB_BASE = 1e10, TEN_BASE = 100, SOU_BASE = 50; // 転生・天地返し・創世に必要な量（1回目）
-    // 📈 むずかしさ（2026-12-04）: 段が上がるほど、基礎の必要な量が ×(段の数)²（放物線）。転生 ×1・天地返し ×4・創世 ×9・新宇宙 ×16・次元越え ×25・特異点 ×36
-    //   何回しても必要な量は同じ（回数では上がらない）
-    const HARD = [1, 4, 9, 16, 25, 36];
+    // 📈 むずかしさ（段の数²）は 2026-12-11 になくした。何回しても必要な量は同じ
     const TEN_NEED = 1000; // 🌌 天地返しは、種もみを合わせて1000から（2026-12-02: 前は100からで、転生からすぐだったので遠くした。1000で稲穂5つ）
     // 🪐 新宇宙: 宇宙のかけら = √(この回の星の宝石 ÷ COS_BASE)
     // 🌀 次元越え・🕳 特異点（2026-12-04）は とてもむずかしい: 3乗根・必要な量がとても多い。次元越えは新宇宙10回・特異点は次元越え5回から
@@ -358,19 +360,43 @@
         { T: 'D', cnt: 'dims', last: 'lastDim', tab: 'dim', btn: 'if-btn-dim', auto: 'dim', icon: '🌀', name: '次元越え', B: DIM_BASE, p: 1 / 3, fl: 3.5, msg: '🌀 次元をこえた！ 次元の結晶を手に入れた', ev: 'dim' },
         { T: 'L', cnt: 'sings', last: 'lastSing', tab: 'sing', btn: 'if-btn-sing', auto: 'sing', icon: '🕳', name: '特異点', B: SING_BASE, p: 1 / 3, fl: 4, msg: '🕳 特異点にたどりついた！ 始まりの光を手に入れた', ev: 'sing' }
     ];
-    // 🚧 関所（2026-12-05: 「レボリューションアイドルを参考に、転生ごとに いろいろな工程を踏まないといけないように。どんどん次の転生に行けてしまう」）
-    //   どの段も、通貨のほかに 関所を ぜんぶ こえないと できない（チャレンジ中は なし）
-    //   転生: ⬆ 何回でも買える強化と 働き手の しゅるい。天地返し〜特異点: 下の段の 20この強化を 全部 Lv1 以上・合わせて GATE_LV・研究の Lv・クリアした チャレンジ
-    const GATE_LV = [0, 60, 50, 40, 30, 25], GATE_RES = [0, 20, 60, 150, 300, 500], GATE_CHAL = [0, 3, 8, 15, 20, 25], GATE_RUP = 12, GATE_W = 6;
+    // 🚧 関所は 2026-12-11 になくした（かわりに 🎁 段ごとのしくみ）
     const pw = (x, p) => p === 1 / 3 ? Math.cbrt(x) : p === 0.5 ? Math.sqrt(x) : Math.pow(x, p);
+    // 🎁 段ごとのしくみ（2026-12-11）: その段を1回すると使える。ずっと続く
+    //   🌱 苗床: 働き手を1つえらぶと、転生などのあと10分で力が ×3 まで育つ
+    //   🌌 天気: 4つから1つ。よい所と悪い所がある。かえると1分待つ
+    //   🌠 星座: 創世1回と、開いている10分ごとに星が1つ。星で順に結ぶ。結んだ星座はずっと続く
+    //   🪐 探査: 星へ行って、宇宙のかけらを持って帰る（前の新宇宙でもらった数 × 割合）
+    //   🌀 共鳴: 力の種類を1つえらんで ×2。次元越えのたびに、えらび直せる
+    //   🕳 はじまりの木: 10分に1回 水をやると年輪が1つ。年輪1つで もらえる種もみ〜始まりの光 +5%（200まで）
+    const NAE_MAX = 3, NAE_SEC = 600;
+    const SKY = [
+        { id: 'rain', icon: '🌧', name: '雨', desc: '生産×2・タップ×0.5', prod: 2, tap: 0.5 },
+        { id: 'sun', icon: '☀', name: '晴れ', desc: 'タップ×4・生産×0.7', prod: 0.7, tap: 4 },
+        { id: 'wind', icon: '🍃', name: '風', desc: 'キメラが来やすく×2・生産×0.8', prod: 0.8, rate: 2 },
+        { id: 'mist', icon: '🌫', name: '霧', desc: '研究の速さ×2・生産×0.8', prod: 0.8, lab: 2 }
+    ], SKY_CD = 60;
+    const STARS = [
+        { id: 'c_cow', icon: '🐄', name: '牛飼い座', need: 3, desc: '生産×2', prod: 2 },
+        { id: 'c_ear', icon: '🌾', name: '稲穂座', need: 6, desc: 'タップ×2', tap: 2 },
+        { id: 'c_chim', icon: '🦄', name: 'キメラ座', need: 10, desc: 'キメラのボーナス×2', gold: 2 },
+        { id: 'c_sage', icon: '🧪', name: '学者座', need: 15, desc: '研究の速さ×1.5', lab: 1.5 },
+        { id: 'c_owl', icon: '🌙', name: '夜番座', need: 25, desc: '閉じている間に増える速さ×1.5', offE: 1.5 },
+        { id: 'c_gem', icon: '💎', name: '宝石座', need: 40, desc: 'もらえる星の宝石×1.5', gem: 1.5 }
+    ], STAR_SEC = 600;
+    const PLANETS = [{ icon: '🌕', name: '月', min: 5, k: 0.1 }, { icon: '🔴', name: '火星', min: 15, k: 0.25 }, { icon: '🟠', name: '木星', min: 30, k: 0.5 }, { icon: '🪐', name: '土星', min: 60, k: 1 }, { icon: '🔵', name: '海王星', min: 120, k: 2 }];
+    const RESO = [['prod', '生産'], ['tap', 'タップ'], ['gold', 'キメラのボーナス'], ['lab', '研究の速さ'], ['seed', 'もらえる種もみ'], ['ear', 'もらえる黄金の稲穂'], ['gem', 'もらえる星の宝石']];
+    const RING_SEC = 600, RING_K = 0.05, RING_MAX = 200;
+    const UQ = [['🌱', '苗床'], ['🌦', '天気'], ['✨', '星座'], ['🛰', '探査'], ['🪞', '共鳴'], ['🌳', 'はじまりの木']];
     // ⬆ 何回でも買える強化（お米で買う・転生で最初にもどる）（2026-12-04）。値段は base × gr^Lv
+    //   2026-12-11: のびを +1（4 → 5 など）・農地は +25% → +20%
     const RUPS = [
-        { id: 'r_prod', icon: '🌾', name: '農地を広げる', desc: '生産 +25%', base: 1e3, gr: 4 },
-        { id: 'r_auto', icon: '💧', name: '水車', desc: '自動で1秒に1回タップ', base: 5e3, gr: 4 },
-        { id: 'r_cheap', icon: '🏪', name: '村の市場', desc: '働き手の値段 ×0.97', base: 1e4, gr: 5 },
-        { id: 'r_gold', icon: '🍙', name: 'キメラのえさ箱', desc: 'シークレットキメラのボーナス +10%', base: 1e5, gr: 5 },
-        { id: 'r_rate', icon: '🗼', name: 'キメラの見張り台', desc: 'シークレットキメラが来やすく +5%', base: 1e6, gr: 6 },
-        { id: 'r_seed', icon: '🌰', name: '種もみ選び', desc: 'もらえる種もみ +3%', base: 1e9, gr: 8 }
+        { id: 'r_prod', icon: '🌾', name: '農地を広げる', desc: '生産 +20%', base: 1e3, gr: 5 },
+        { id: 'r_auto', icon: '💧', name: '水車', desc: '自動で1秒に1回タップ', base: 5e3, gr: 5 },
+        { id: 'r_cheap', icon: '🏪', name: '村の市場', desc: '働き手の値段 ×0.97', base: 1e4, gr: 6 },
+        { id: 'r_gold', icon: '🍙', name: 'キメラのえさ箱', desc: 'シークレットキメラのボーナス +10%', base: 1e5, gr: 6 },
+        { id: 'r_rate', icon: '🗼', name: 'キメラの見張り台', desc: 'シークレットキメラが来やすく +5%', base: 1e6, gr: 7 },
+        { id: 'r_seed', icon: '🌰', name: '種もみ選び', desc: 'もらえる種もみ +3%', base: 1e9, gr: 10 }
     ];
     // 🍀 スキル（2026-12-04 作り直し）: 「農園の心得」から6つの道に分かれる。どれも、ほかではもらえない特別な力
     //   🍀 実りの葉は実績でもらう。実績を全部とっても、最後まで行けるのは3つの道だけ（値段と、「道の最後は3つまで」のきまり）
@@ -545,7 +571,7 @@
         upsBlocked() { return ['c2', 'c11', 'c15'].includes(this.s.chal) || !!this.rule('upsOff'); },
         achMult() { return 1 + Object.keys(this.s.ach || {}).length * (0.01 + this.eff('ach') + 0.0002 * this.rl('ach')); },
         globalMult() { let m = 1; for (const g of GLOBAL_UPS) if (g.mult && this.s.ups[g.id]) m *= g.mult; return m; },
-        prodMult(i) { let m = 1; for (const ms of MILESTONES) if (this.s.ups[i + ':' + ms]) m *= 2; return m; },
+        prodMult(i) { let m = 1; for (const ms of MILESTONES) if (this.s.ups[i + ':' + ms]) m *= 2; return m * this.naeMul(i); },
         rl(id) { if (this.rule('labOff')) return 0; return (this.s.res || {})[id] || 0; }, // 研究の力（研究所の休みのときは 0）
         resLv(id) { return (this.s.res || {})[id] || 0; }, // 研究の Lv（いつも）
         rupLv(id) { return (this.s.rup || {})[id] || 0; }, // ⬆ 何回でも買える強化の Lv
@@ -556,8 +582,7 @@
         chalRw(k) { let m = 1; for (const c of CHALLENGES) if (c.rw && c.rw[k] && this.s.chals[c.id]) m *= c.rw[k]; return m; },
         canReb() { return !this.s.chal || this.tierOf() !== 'r'; },
         canTen() { return !this.s.chal || this.tierOf() === 's'; },
-        rebBase() { return REB_BASE * this.hardMul(0); },
-        hardMul(j) { return HARD[j]; },
+        rebBase() { return REB_BASE; },
         leaves() { return leafW().n; },
         // 取った実績の分の葉をもらう（もらった数を返す）
         grantLeaves() {
@@ -595,7 +620,7 @@
             this._eT = m; this._eS = s; this._eG = this._gen; this._eC = s.chal; this._eTr = tr;
             return m;
         },
-        eff(k) { const v = this.effT()[k]; return v === undefined ? (FLAT[k] || isKeep(k) ? 0 : 1) : v; },
+        eff(k) { const t = this.effT()[k], v = t === undefined ? (FLAT[k] || isKeep(k) ? 0 : 1) : t; return this.resoK() === k ? v * 2 : v; }, // 🪞 共鳴で ×2
         lv(T, id) { return ((this.s[LAYERS[T].key] || {})[id]) || 0; },
         layCost(T, x) { return Math.ceil(x.base * Math.pow(x.gr, this.lv(T, x.id))); },
         buyLay(key) {
@@ -607,8 +632,8 @@
             s[D.key] = s[D.key] || {}; s[D.key][id] = (s[D.key][id] || 0) + 1;
             this.bump(); this.save(); sfx('upgrade', { gap: 0 }); this.renderPanel(true);
         },
-        allMult() { return soft(this.allMultRaw()) * (this.rule('prodMul') || 1) * (['c3', 'c12', 'c15'].includes(this.s.chal) ? 0.1 : this.s.chal === 'c10' ? 0.01 : 1) * (this.tree('t_speed') ? 1.25 : 1) * this.towerMult(); },
-        allMultRaw() { const c = this.s.chals; return this.eff('prod') * this.eff('all') * this.evMul('prod') * this.chalRw('prod') * this.achMult() * this.globalMult() * this.earMult() * (1 + 0.1 * this.rl('prod')) * (1 + 0.25 * this.rupLv('r_prod')) * (c.c2 ? 1.5 : 1) * (c.c6 ? 1.5 : 1) * (c.c12 ? 2 : 1) * (c.c14 ? 2 : 1) * (c.c15 ? 3 : 1) * (1 + this.seasonMul(this.seasonVal('prod'))); },
+        allMult() { return soft(this.allMultRaw()) * (this.rule('prodMul') || 1) * this.skyMul('prod') * this.consMul('prod') * (['c3', 'c12', 'c15'].includes(this.s.chal) ? 0.1 : this.s.chal === 'c10' ? 0.01 : 1) * (this.tree('t_speed') ? 1.25 : 1) * this.towerMult(); },
+        allMultRaw() { const c = this.s.chals; return this.eff('prod') * this.eff('all') * this.evMul('prod') * this.chalRw('prod') * this.achMult() * this.globalMult() * this.earMult() * (1 + 0.1 * this.rl('prod')) * (1 + 0.2 * this.rupLv('r_prod')) * (c.c2 ? 1.5 : 1) * (c.c6 ? 1.5 : 1) * (c.c12 ? 2 : 1) * (c.c14 ? 2 : 1) * (c.c15 ? 3 : 1) * (1 + this.seasonMul(this.seasonVal('prod'))); },
         globalTap() { let m = 1; for (const g of GLOBAL_UPS) if (g.tap && this.s.ups[g.id]) m *= g.tap; return m; },
         // 🎉 イベントの力（起きていないときは 1）。🔥 もりあがり: 力が2倍（×3 → ×5・半額 → 1/4）
         evNow() { const e = this.s && this.s.ev; return e && e.until > Date.now() ? EVENTS.find(x => x.id === e.id) : null; },
@@ -627,8 +652,8 @@
             s.evCount = (s.evCount || 0) + 1;
             this.save();
         },
-        goldenMult() { return this.eff('gold') * (this.s.ups.g_sickle ? 2 : 1) * (this.s.ups.g_bait ? 2 : 1) * (1 + 0.1 * this.rl('golden')) * (1 + 0.1 * this.rupLv('r_gold')); },
-        labSpeed() { return Math.round(this.eff('lab') * this.evMul('lab') * this.chalRw('lab') * (this.s.chals.c5 ? 1.5 : 1) * (this.s.chals.c9 ? 1.5 : 1) * (1 + 0.02 * this.rl('labspd')) * (this.tree('t_speed') ? 1.25 : 1) * 100) / 100; },
+        goldenMult() { return this.eff('gold') * this.consMul('gold') * (this.s.ups.g_sickle ? 2 : 1) * (this.s.ups.g_bait ? 2 : 1) * (1 + 0.1 * this.rl('golden')) * (1 + 0.1 * this.rupLv('r_gold')); },
+        labSpeed() { return Math.round(this.eff('lab') * this.skyMul('lab') * this.consMul('lab') * this.evMul('lab') * this.chalRw('lab') * (this.s.chals.c5 ? 1.5 : 1) * (this.s.chals.c9 ? 1.5 : 1) * (1 + 0.02 * this.rl('labspd')) * (this.tree('t_speed') ? 1.25 : 1) * 100) / 100; },
         resTime(r) { return r.base * LAB_DOWN * (this.tree('r_god') ? 1 : Math.pow(1.07, this.resLv(r.id))) / this.labSpeed(); },
         canHire(i) { const c = this.s.chal, hm = this.rule('hireMax'); if (hm && i >= hm) return false; if ((c === 'c1' || c === 'c11') && i > 0) return false; if (c === 'c8' && i > 2) return false; if ((c === 'c4' || c === 'c12') && this.s.owned[i] >= 10) return false; return true; },
         // 上の段をしたことがあるか（i: 0 天地返し 〜 4 特異点 から上）
@@ -645,19 +670,19 @@
             if (t === 'sing') return (s.dims || 0) >= SING_NEED || this.hi(4);
             return true;
         },
-        tenchiBase() { return TEN_BASE * this.hardMul(1); },
-        soushiBase() { return SOU_BASE * this.hardMul(2); },
+        tenchiBase() { return TEN_BASE; },
+        soushiBase() { return SOU_BASE; },
         // 🌱 種もみ: この回のお米の √ × 力。seedFree（キメラのおみやげ・ふるさとの王でもらった分）は、転生でもらう数を減らさない
-        seedF() { return this.eff('seed') * (this.rule('seedGainMul') || 1) * this.chalRw('seed') * (1 + 0.05 * this.rl('seed')) * (this.s.chals.c3 ? 1.25 : 1) * (this.s.chals.c10 ? 1.5 : 1) * (1 + 0.03 * this.rupLv('r_seed')); },
+        seedF() { return this.eff('seed') * this.ringMul() * (this.rule('seedGainMul') || 1) * this.chalRw('seed') * (1 + 0.05 * this.rl('seed')) * (this.s.chals.c3 ? 1.25 : 1) * (this.s.chals.c10 ? 1.5 : 1) * (1 + 0.03 * this.rupLv('r_seed')); },
         seedsAvailable() { if (this.s.chal && this.tierOf() === 'r') return 0; const t = this.s.total; return Math.floor((isBig(t) ? Math.pow(10, (t.l - Math.log10(this.rebBase())) / 2) : Math.sqrt(t / this.rebBase())) * this.seedF()); },
         seedRun() { const s = this.s; return s.seeds + (s.spent || 0) - (s.seedFree || 0); },
         seedGain() { return Math.max(0, this.seedsAvailable() - this.seedRun()); },
         addFreeSeeds(n) { const s = this.s; s.seeds += n; s.seedsAll = (s.seedsAll || 0) + n; s.seedFree = (s.seedFree || 0) + n; },
         // 🌌〜🕳 もらえる数 = (この回の前の段の通貨 ÷ B)^p × 力
-        gainF(j) { return [1, this.eff('ear') * (1 + 0.03 * this.rl('ear')), this.eff('gem') * (1 + 0.02 * this.rl('gem')), this.eff('kak') * (1 + 0.02 * this.rl('kak')), this.eff('crys') * (1 + 0.01 * this.rl('crys')), this.eff('light') * (1 + 0.01 * this.rl('light'))][j]; },
+        gainF(j) { return (j ? this.ringMul() : 1) * (j === 2 ? this.consMul('gem') : 1) * [1, this.eff('ear') * (1 + 0.03 * this.rl('ear')), this.eff('gem') * (1 + 0.02 * this.rl('gem')), this.eff('kak') * (1 + 0.02 * this.rl('kak')), this.eff('crys') * (1 + 0.01 * this.rl('crys')), this.eff('light') * (1 + 0.01 * this.rl('light'))][j]; },
         srcAmt(j) { const D = LAYERS[ORDER[j - 1]]; return (this.s[D.cur] || 0) + (this.s[D.spent] || 0); },
-        gainOf(j) { if (j === 0) return this.seedGain(); const P = PRES[j], A = this.srcAmt(j); if (A < (P.need || 0)) return 0; return Math.floor(pw(A / (P.B * this.hardMul(j)), P.p) * this.gainF(j)); },
-        nextNeed(j) { const P = PRES[j]; return Math.max(P.need || 0, Math.ceil(P.B * this.hardMul(j) * Math.pow((this.gainOf(j) + 1) / this.gainF(j), 1 / P.p))); },
+        gainOf(j) { if (j === 0) return this.seedGain(); const P = PRES[j], A = this.srcAmt(j); if (A < (P.need || 0)) return 0; return Math.floor(pw(A / P.B, P.p) * this.gainF(j)); },
+        nextNeed(j) { const P = PRES[j]; return Math.max(P.need || 0, Math.ceil(P.B * Math.pow((this.gainOf(j) + 1) / this.gainF(j), 1 / P.p))); },
         earsRaw() { const n = this.srcAmt(1); return n < TEN_NEED ? 0 : Math.floor(Math.pow(n / this.tenchiBase(), 0.7)); },
         earsAvailable() { return this.gainOf(1); },
         gemsAvailable() { return this.gainOf(2); },
@@ -669,7 +694,7 @@
         clickPower() {
             const base = soft(this.tapMultRaw()) * this.towerMult() * (1 + this.s.clickUps) * Math.pow(2, Math.floor(this.s.clickUps / 5));
             if (this.s.chal === 'c6') return 0; // 手作業なし
-            return (base + this.rps() * 0.01 * Math.min(10, this.s.clickUps + 1)) * (1 + this.seasonMul(this.seasonVal('tap')));
+            return (base + this.rps() * 0.01 * Math.min(10, this.s.clickUps + 1)) * (1 + this.seasonMul(this.seasonVal('tap'))) * this.skyMul('tap') * this.consMul('tap');
         },
         // タップの倍率（おさえる前）
         tapMultRaw() { const c = this.s.chals; return this.eff('tap') * this.eff('all') * this.evMul('tap') * this.globalTap() * this.chalRw('tap') * this.achMult() * this.earMult() * (c.c1 ? 3 : 1) * (1 + 0.25 * this.rl('tap')) * (c.c8 ? 2 : 1) * (c.c11 ? 5 : 1) * (c.c15 ? 3 : 1); },
@@ -716,7 +741,7 @@
             this.el = { root, scene: $('if-scene'), rice: $('if-rice'), rps: $('if-rps'), season: $('if-season'), boostEl: $('if-boost'), tapnote: $('if-tapnote'), tabs: $('if-tabs'), panel: $('if-panel'), chalbar: $('if-chalbar'), event: $('if-event'), golden: $('if-golden'), dialog: $('if-dialog'), dialogBody: $('if-dialog-body') };
             $('if-btn-close').onclick = () => this.close();
             $('if-btn-opt').onclick = () => this.openOpts();
-            $('if-btn-help').onclick = () => this.dialog('🌾 遊び方', '上の田んぼをタップしてお米をとろう。お米で「働き手」（ユニット）を雇うと、自動でお米が増えていく。\n\n働き手が10・25・50…人になると「強化」で力が2倍に。⬆ 強化には「♾ 何回でも買える強化」もある。ときどき飛んでくるシークレットキメラをタップするとボーナス！\n\n季節は4分ごとに変わり、季節ごとにボーナスがある（春: 生産+10%、夏: タップ+50%、秋: 生産+25%、冬: タップ×2）。\n\nお米をたくさんとったら「転生」で最初からやり直し、種もみをもらう。種もみで「種もみの強化」（20こ・どれも何回でも買える）を買って強くなる（使わずに持っているだけでは強くならない）。\n\n実績（200こ）1つで生産+1%と 🍀実りの葉（★の数で 5・15・40・100）。\n\n🌙 閉じている間も、お米が増える。しばらく開いておくと、種もみなどの増える速さもおぼえて、閉じている間に増える。もどってくると、少しのあいだ生産×3。\n⚙ 設定: 数字の書き方（万・億・兆 か 1.00e○○）を変えられる。\n\n🧪 研究: 20こ・どれも Lv100 まで。時間がたつと終わって、ずっと続く力になる（閉じていても進む）。\n🤖 自動: 転生すると使える。働き手や強化を自動で買い、決めた数で自動で転生など。\n🏆 チャレンジ: しばりのある回。今の農園は取っておかれ、終わるともどる。クリアでずっと続くごほうび。\n\n転生は6段: 🌱 転生（種もみ）→ 🌌 天地返し（黄金の稲穂）→ 🌠 創世（星の宝石）→ 🪐 新宇宙（宇宙のかけら）→ 🌀 次元越え（次元の結晶）→ 🕳 特異点（始まりの光）。上の段をすると、その下の段の通貨と強化が最初にもどる（回数・研究・チャレンジ・自動化・実績・スキルはそのまま）。どの段にも20この強化があって、どれも何回でも買える。🌀 次元越えと 🕳 特異点は、とてもむずかしい。\n\n🍀 スキル: 🍀実りの葉で覚える。6つの道に分かれていて、ほかではもらえない特別な力（キメラを自動でつかまえる・研究を自動で始める・自動の新宇宙…）。実績を全部とっても、道の最後まで行けるのは3つだけ。「振り直す」で、いつでも🍀を全部もどせる。\n📉 生産・タップの倍率が1000倍をこえると、こえた分は少しずつおさえられる（数字がふくらみすぎないように。いつでも少しずつ強くなる）。\n\nタップは1秒に20回まで。', [['OK', () => {}]]);
+            $('if-btn-help').onclick = () => this.dialog('🌾 遊び方', '上の田んぼをタップしてお米をとろう。お米で「働き手」（ユニット）を雇うと、自動でお米が増えていく。\n\n働き手が10・25・50…人になると「強化」で力が2倍に。⬆ 強化には「♾ 何回でも買える強化」もある。ときどき飛んでくるシークレットキメラをタップするとボーナス！\n\n季節は4分ごとに変わり、季節ごとにボーナスがある（春: 生産+10%、夏: タップ+50%、秋: 生産+25%、冬: タップ×2）。\n\nお米をたくさんとったら「転生」で最初からやり直し、種もみをもらう。種もみで「種もみの強化」（20こ・どれも何回でも買える）を買って強くなる（使わずに持っているだけでは強くならない）。\n\n実績（200こ）1つで生産+1%と 🍀実りの葉（★の数で 5・15・40・100）。\n\n🌙 閉じている間も、お米が増える。しばらく開いておくと、種もみなどの増える速さもおぼえて、閉じている間に増える。もどってくると、少しのあいだ生産×3。\n⚙ 設定: 数字の書き方（万・億・兆 か 1.00e○○）を変えられる。\n\n🧪 研究: 20こ・どれも Lv100 まで。時間がたつと終わって、ずっと続く力になる（閉じていても進む）。\n🤖 自動: 転生すると使える。働き手や強化を自動で買い、決めた数で自動で転生など。\n🏆 チャレンジ: しばりのある回。今の農園は取っておかれ、終わるともどる。クリアでずっと続くごほうび。\n\n転生は6段: 🌱 転生（種もみ）→ 🌌 天地返し（黄金の稲穂）→ 🌠 創世（星の宝石）→ 🪐 新宇宙（宇宙のかけら）→ 🌀 次元越え（次元の結晶）→ 🕳 特異点（始まりの光）。上の段をすると、その下の段の通貨と強化が最初にもどる（回数・研究・チャレンジ・自動化・実績・スキルはそのまま）。どの段にも20この強化があって、どれも何回でも買える。\n\n🎁 段ごとのしくみ: その段を1回すると使える。🌱 苗床・🌌 天気・🌠 星座・🪐 探査・🌀 共鳴・🕳 はじまりの木。\n\n🍀 スキル: 🍀実りの葉で覚える。6つの道に分かれていて、ほかではもらえない特別な力（キメラを自動でつかまえる・研究を自動で始める・自動の新宇宙…）。実績を全部とっても、道の最後まで行けるのは3つだけ。「振り直す」で、いつでも🍀を全部もどせる。\n📉 生産・タップの倍率が1000倍をこえると、こえた分は少しずつおさえられる（数字がふくらみすぎないように。いつでも少しずつ強くなる）。\n\nタップは1秒に20回まで。', [['OK', () => {}]]);
             this.el.tabs.onclick = e => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.t; b.classList.remove('if-new'); this.renderPanel(true); sfx('buy', { gap: 0 }); } };
             this.el.scene.addEventListener('pointerdown', e => { e.preventDefault(); this.tap(e.clientX, e.clientY); });
             this.el.panel.addEventListener('click', e => {
@@ -725,6 +750,7 @@
                 if ((b = q('[data-up]'))) { this.buyUp(b.dataset.up); return; }
                 if ((b = q('[data-lay]'))) { this.buyLay(b.dataset.lay); return; }
                 if ((b = q('[data-pres]'))) { this.askUp(+b.dataset.pres); return; }
+                if ((b = q('[data-uq]'))) { const [k, v] = b.dataset.uq.split(':'); this.uqDo(k, v); return; }
                 if ((b = q('[data-n]'))) { this.buyN = +b.dataset.n; this.renderPanel(true); return; }
                 if ((b = q('[data-res]'))) { this.startResearch(b.dataset.res); return; }
                 if ((b = q('[data-auto]'))) { this.toggleAuto(b.dataset.auto); return; }
@@ -777,7 +803,7 @@
         },
         // 🌙 閉じている間に増える時間（時間）と、ふだんの何倍の速さか（5倍まで）
         awayCapH() { return Math.round((8 + this.eff('offH') + 0.5 * this.rl('offline') + (this.tree('df_away') ? 24 : 0)) * 10) / 10; },
-        awayEff() { return Math.min(5, 0.5 * this.eff('offE') * (1 + 0.01 * this.rl('offE')) * (this.tree('df_away') ? 2 : 1)); },
+        awayEff() { return Math.min(5, 0.5 * this.eff('offE') * this.consMul('offE') * (1 + 0.01 * this.rl('offE')) * (this.tree('df_away') ? 2 : 1)); },
         // 1分ごとに「これまでにもらった 種もみ〜始まりの光」をおぼえる（開いている間だけ。60こまで）。さいごは開いた回のしるし
         rateTick() {
             const s = this.s, h = s.rh = s.rh || [];
@@ -830,7 +856,7 @@
         towerNext() { return fromL(300 + 10 * this.towerLv()); },
         earn(v) { if (typeof v === 'number' && !(v > 0 && isFinite(v))) return; const s = this.s; s.rice = bAdd(s.rice, v); s.total = bAdd(s.total, v); s.allTime = bAdd(s.allTime, v); },
         // キメラのよく来る度（1 = ふつう）。よく来るほど、間をあけて「同時に何体も」来る（2026-12-02）
-        goldenRate() { return this.evMul('gold') * this.eff('rate') * this.seasonVal('golden') * (1 + 0.03 * this.rl('rate')) * (1 + 0.05 * this.rupLv('r_rate')); },
+        goldenRate() { return this.skyMul('rate') * this.evMul('gold') * this.eff('rate') * this.seasonVal('golden') * (1 + 0.03 * this.rl('rate')) * (1 + 0.05 * this.rupLv('r_rate')); },
         goldenCount() { const m = this.goldenRate(); return m >= 25 ? 5 : m >= 12 ? 4 : m >= 5 ? 3 : m >= 2 ? 2 : 1; },
         goldenGap() { return Math.max(3000, (40000 + Math.random() * 60000) / this.goldenRate() * this.goldenCount()); }, // 何体も来るときは、そのぶん間があく
         chimOk() { return !this.s.chal || this.tree('k_chal'); }, // キメラが来るか（🏆 挑戦のキメラ: チャレンジ中も）
@@ -936,6 +962,8 @@
                     if (!nx) break; this.startResearch(nx.id, true);
                 }
             }
+            // ✨ 星座: 開いている10分ごとに星が1つ
+            if (this.uqOn(2)) { const now = Date.now(), dt = Math.min(5, Math.max(0, (now - (this._stT || now)) / 1000)); this._stT = now; s.starT = (s.starT || 0) + dt; if (s.starT >= STAR_SEC) { s.starT -= STAR_SEC; s.stars = (s.stars || 0) + 1; } }
             // 👑 ふるさとの王: 今の転生でもらえる種もみの1%を、1秒ごとに
             if (this.tree('h_king') && !(s.chal && this.tierOf() === 'r')) {
                 const now = Date.now(), dt = Math.min(5, Math.max(0, (now - (this._hkT || now)) / 1000)); this._hkT = now;
@@ -1130,18 +1158,75 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
         // 前の転生などから4秒たっていないとき・自動のときは、静かにする（音・お知らせ・光なし）
         quietPrestige(auto) { const now = Date.now(), q = auto || now - (this._lastPrestige || 0) < 4000; this._lastPrestige = now; return q; },
         carry(drop) { const keep = Object.assign({}, this.s); RUN_KEYS.concat(drop).forEach(k => delete keep[k]); delete keep.last; return keep; },
-        canUp(j) { if (!this.gateOk(j)) return false; if (j === 0) return this.canReb(); if (j === 1) return this.canTen(); return !this.s.chal && this.unlocked(PRES[j].tab); },
-        // 🚧 関所の 一覧 { t: 何を, cur: 今, need: いる数 }
-        gates(j) {
-            const s = this.s;
-            if (j === 0) return [{ t: '⬆ 何回でも買える強化を 合わせて Lv', cur: rupTotal(s), need: GATE_RUP }, { t: '働き手を やとった しゅるい', cur: s.owned.filter(n => n > 0).length, need: GATE_W }];
-            const L = LAYERS[ORDER[j - 1]], o = s[L.key] || {}, lvs = L.items.map(x => o[x.id] || 0);
-            return [{ t: `${L.icon} ${L.name}の強化で Lv1 以上の数`, cur: lvs.filter(v => v > 0).length, need: L.items.length },
-                { t: `${L.icon} ${L.name}の強化を 合わせて Lv`, cur: lvs.reduce((a, b) => a + b, 0), need: GATE_LV[j] },
-                { t: '🧪 研究を 合わせて Lv', cur: Object.values(s.res || {}).reduce((a, b) => a + b, 0), need: GATE_RES[j] },
-                { t: '🏆 クリアした チャレンジ', cur: Object.keys(s.chals || {}).length, need: GATE_CHAL[j] }];
+        // ---------------- 🎁 段ごとのしくみ（2026-12-11） ----------------
+        uqOn(j) { const s = this.s; return j === 0 ? s.rebirths > 0 || this.hi(0) : this.hi(j - 1); },
+        naeMul(i) { const n = this.s.nae; if (!n || n.i !== i || !this.uqOn(0)) return 1; return 1 + (NAE_MAX - 1) * Math.min(1, Math.max(0, Date.now() - n.t) / 1000 / NAE_SEC); },
+        skyNow() { const k = this.s.sky && this.s.sky.k; return k && this.uqOn(1) ? SKY.find(x => x.id === k) || null : null; },
+        skyMul(k) { const w = this.skyNow(); return (w && w[k]) || 1; },
+        skyWait() { const w = this.s.sky; return w ? Math.max(0, Math.ceil(SKY_CD - (Date.now() - w.at) / 1000)) : 0; },
+        consMul(k) { if (!this.uqOn(2)) return 1; const c = this.s.cons || {}; let m = 1; for (const x of STARS) if (c[x.id] && x[k]) m *= x[k]; return m; },
+        probeGain(k) { return Math.max(1, Math.floor((this.s.lastCos || 1) * PLANETS[k].k)); },
+        resoK() { const r = this.s && this.s.reso; return r && this.uqOn(4) ? r.k : null; },
+        ringMul() { return this.uqOn(5) ? 1 + RING_K * (this.s.ring || 0) : 1; },
+        ringWait() { return Math.max(0, Math.ceil(RING_SEC - (Date.now() - (this.s.ringAt || 0)) / 1000)); },
+        // できたら true
+        uqDo(k, v) {
+            const s = this.s, ok = (j) => this.uqOn(j);
+            let done = false;
+            if (k === 'nae' && ok(0)) { s.nae = { i: +v, t: Date.now() }; done = true; }
+            if (k === 'sky' && ok(1) && !this.skyWait() && (!s.sky || s.sky.k !== v) && SKY.some(x => x.id === v)) { s.sky = { k: v, at: Date.now() }; done = true; }
+            if (k === 'star' && ok(2)) { const c = s.cons = s.cons || {}, nx = STARS.find(x => !c[x.id]); if (nx && nx.id === v && (s.stars || 0) >= nx.need) { s.stars -= nx.need; c[nx.id] = Date.now(); done = true; } }
+            if (k === 'probe' && ok(3) && !s.probe && PLANETS[+v]) { s.probe = { k: +v, until: Date.now() + PLANETS[+v].min * 60000 }; done = true; }
+            if (k === 'take' && s.probe && Date.now() >= s.probe.until) { const n = this.probeGain(s.probe.k); s.kakera = (s.kakera || 0) + n; s.kakeraAll = (s.kakeraAll || 0) + n; s.probe = null; done = true; }
+            if (k === 'reso' && ok(4) && RESO.some(x => x[0] === v) && (!s.reso || (s.reso.n < (s.dims || 0) && s.reso.k !== v))) { s.reso = { k: v, n: s.dims || 0 }; done = true; }
+            if (k === 'water' && ok(5) && !this.ringWait() && (s.ring || 0) < RING_MAX) { s.ring = (s.ring || 0) + 1; s.ringAt = Date.now(); done = true; }
+            if (!done) { try { SoundManager.sfx('ui', 'error'); } catch (e) {} return false; }
+            this.bump(); sfx('upgrade', { gap: 0 }); this.save(); this.renderPanel(true); return true;
         },
-        gateOk(j) { return !!this._noGate || !!this.s.chal || this.gates(j).every(g => g.cur >= g.need); },
+        // 画面: 時間で変わる所だけ1秒ごとに
+        uqKey(j, still) {
+            const s = this.s, on = this.uqOn(j), tick = still ? 0 : Math.floor(Date.now() / 1000);
+            if (!on) return 'off';
+            return [j, JSON.stringify([s.nae, s.sky, s.stars, s.cons, s.probe, s.reso, s.ring, s.dims, s.lastCos]), [0, 1, 3, 5].includes(j) ? tick : 0].join('|');
+        },
+        uqRefresh(P, mk, j) { const box = P.querySelector('.if-uniq'), k = this.uqKey(j); if (!box || box.dataset.k === k) return; box.replaceWith(this.uqBox(j, mk)); },
+        uqBox(j, mk) {
+            const s = this.s, [ic, nm] = UQ[j], box = mk('div', 'if-uniq'); box.dataset.k = this.uqKey(j);
+            const btn = (t, uq, dis, on) => { const b = mk('button', 'if-uq-btn' + (on ? ' on' : ''), t); b.dataset.uq = uq; b.disabled = !!dis; return b; };
+            const row = mk('div', 'if-uq-row');
+            box.appendChild(mk('b', '', `${ic} ${nm}`));
+            if (!this.uqOn(j)) { box.appendChild(mk('div', 'if-uq-note', `🔒 ${PRES[j].name}を1回すると使える`)); return box; }
+            if (j === 0) {
+                const n = s.nae; box.appendChild(mk('div', 'if-uq-note', '働き手を1つえらぶと、転生のあと10分で力が×3まで育つ'));
+                PRODUCERS.forEach((p, i) => row.appendChild(btn(n && n.i === i ? `${p.name} ×${this.naeMul(i).toFixed(2)}` : p.name, 'nae:' + i, false, n && n.i === i)));
+            }
+            if (j === 1) {
+                const w = this.skyWait(); box.appendChild(mk('div', 'if-uq-note', w ? `天気をかえられるまで あと${w}秒` : '天気を1つえらぶ。かえると1分待つ'));
+                SKY.forEach(x => row.appendChild(btn(`${x.icon} ${x.name}・${x.desc}`, 'sky:' + x.id, w > 0 || (s.sky && s.sky.k === x.id), s.sky && s.sky.k === x.id)));
+            }
+            if (j === 2) {
+                const c = s.cons || {}, nx = STARS.find(x => !c[x.id]);
+                box.appendChild(mk('div', 'if-uq-note', `★${fmt(s.stars || 0)}・創世1回と、開いている10分ごとに星が1つ。星で順に結ぶ`));
+                STARS.forEach(x => row.appendChild(btn(`${c[x.id] ? '✅' : x.icon} ${x.name}・${x.desc}${c[x.id] ? '' : `・★${x.need}`}`, 'star:' + x.id, c[x.id] || x !== nx || (s.stars || 0) < x.need, !!c[x.id])));
+            }
+            if (j === 3) {
+                const p = s.probe;
+                if (p) { const left = Math.max(0, Math.ceil((p.until - Date.now()) / 1000)), P0 = PLANETS[p.k]; box.appendChild(mk('div', 'if-uq-note', left ? `${P0.icon} ${P0.name}へ行っている・あと${this.dur(left)}` : `${P0.icon} ${P0.name}から帰ってきた`)); row.appendChild(btn(`🔮 受け取る ${fmt(this.probeGain(p.k))}`, 'take:0', left > 0)); }
+                else { box.appendChild(mk('div', 'if-uq-note', '星へ行って、宇宙のかけらを持って帰る')); PLANETS.forEach((x, i) => row.appendChild(btn(`${x.icon} ${x.name}・${x.min}分・🔮${fmt(this.probeGain(i))}`, 'probe:' + i))); }
+            }
+            if (j === 4) {
+                const r = s.reso, can = !r || r.n < (s.dims || 0);
+                box.appendChild(mk('div', 'if-uq-note', can ? '力を1つえらんで×2。次元越えのたびに、えらび直せる' : '次の次元越えのあと、えらび直せる'));
+                RESO.forEach(([k, t]) => row.appendChild(btn(`${r && r.k === k ? '✅ ' : ''}${t}×2`, 'reso:' + k, !can || (r && r.k === k), r && r.k === k)));
+            }
+            if (j === 5) {
+                const w = this.ringWait(), n = s.ring || 0;
+                box.appendChild(mk('div', 'if-uq-note', `年輪 ${n}・もらえる種もみから始まりの光まで +${Math.round(RING_K * n * 100)}%`));
+                row.appendChild(btn(n >= RING_MAX ? '大きく育った' : w ? `次の水まで あと${this.dur(w)}` : '💧 水をやる', 'water:0', w > 0 || n >= RING_MAX));
+            }
+            box.appendChild(row); return box;
+        },
+        canUp(j) { if (j === 0) return this.canReb(); if (j === 1) return this.canTen(); return !this.s.chal && this.unlocked(PRES[j].tab); },
         // 2026-11-29: 確認は出さない（押したらすぐ）
         askUp(j) { const g = this.gainOf(j); if (g > 0 && this.canUp(j)) this.doUp(j, g); },
         // 転生・天地返し・創世・新宇宙・次元越え・特異点（j = 0〜5）
@@ -1160,6 +1245,8 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
             const keep = Object.assign(this.carry(drop), kept);
             keep[D.cur] = (s[D.cur] || 0) + gain; keep[D.all] = (s[D.all] || 0) + gain; keep[P.cnt] = (s[P.cnt] || 0) + 1; keep[P.last] = gain;
             keep.rebRun = j ? 0 : (s.rebRun || 0) + 1;
+            if (j === 2) keep.stars = (s.stars || 0) + 1; // ✨ 創世1回で星が1つ
+            if (keep.nae) keep.nae = { i: keep.nae.i, t: Date.now() }; // 🌱 苗床は育ち直す
             this.s = Object.assign(fresh(), keep); this.bump(); this.applyStart(j); this.homeKeep(s, j);
             this.save(); if (window.Meta) Meta.emit('farm', P.ev, {});
             if (!this.quietPrestige(auto)) { sfx('rebirth', { gap: 0 }); this.flash = P.fl; }
@@ -1241,26 +1328,25 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
         // 🌱〜🕳 それぞれの段の画面（通貨・転生などのボタン・20この強化）
         layerPanel(P, mk, j, full) {
             const s = this.s, Pj = PRES[j], T = Pj.T, D = LAYERS[T], gain = this.gainOf(j), can = this.canUp(j);
-            const key = [s[D.cur] || 0, gain, JSON.stringify(s[D.key] || {}), s.chal || '', NUMF, can, JSON.stringify(this.gates(j))].join(':');
+            const key = [s[D.cur] || 0, gain, JSON.stringify(s[D.key] || {}), s.chal || '', NUMF, can, this.uqKey(j, true)].join(':');
             this._layKey = this._layKey || {};
-            if (!full && key === this._layKey[T]) return;
+            if (!full && key === this._layKey[T]) { this.uqRefresh(P, mk, j); return; }
             this._layKey[T] = key; P.innerHTML = '';
             const head = mk('div', 'if-seed-head' + (j === 1 ? ' if-ten-head' : j >= 2 ? ' if-sou-head' : ''));
             head.append(mk('div', 'if-seed-big', `${D.icon} ${D.name} ${fmt(s[D.cur] || 0)}`), mk('div', '', `${D.name}は、下の20この強化で使う・${Pj.name} ${fmt(s[Pj.cnt] || 0)}回・これまでにもらった${D.name} ${fmt(s[D.all] || 0)}`));
             let need, txt;
             if (j === 0) {
                 need = `種もみは、この回のお米 🌾${fmt(this.rebBase())} で1つ（4倍で2つ、9倍で3つ…）`;
-                txt = !this.gateOk(0) ? '🚧 関所を こえると 転生できる' : !can ? 'チャレンジ中は転生できません' : gain > 0 ? `🌱 転生する（+${fmt(gain)}）` : `転生するには、この回でもっとお米をとる（あと 🌾${fmt(Math.max(0, this.rebBase() * Math.pow((this.seedRun() + 1) / this.seedF(), 2) - s.total))}）`;
+                txt = !can ? 'チャレンジ中は転生できません' : gain > 0 ? `🌱 転生する（+${fmt(gain)}）` : `転生するには、この回でもっとお米をとる（あと 🌾${fmt(Math.max(0, this.rebBase() * Math.pow((this.seedRun() + 1) / this.seedF(), 2) - s.total))}）`;
             } else {
                 const F = LAYERS[ORDER[j - 1]], A = this.srcAmt(j);
                 need = j === 1 ? `天地返しは、種もみを合わせて ${fmt(TEN_NEED)} 集めてから（そのとき稲穂 ${Math.floor(Math.pow(TEN_NEED / this.tenchiBase(), 0.7))}つ・集めるほど多く）`
-                    : `${D.name}は、この回の${F.name} ${fmt(Pj.B * this.hardMul(j))} で1つ（${j === 2 ? '集めるほど多く' : j === 3 ? '4倍で2つ、9倍で3つ…' : '8倍で2つ、27倍で3つ…・とてもむずかしい'}）`;
+                    : `${D.name}は、この回の${F.name} ${fmt(Pj.B)} で1つ（${j === 2 ? '集めるほど多く' : j === 3 ? '4倍で2つ、9倍で3つ…' : '8倍で2つ、27倍で3つ…'}）`;
                 need += `。${F.name}と、その下の全部が最初にもどる（回数・研究・チャレンジ・自動化・実績・スキルはそのまま）`;
-                txt = !this.gateOk(j) && this.unlocked(Pj.tab) ? `🚧 関所を こえると ${Pj.name}できる` : !can ? (s.chal ? 'チャレンジ中はできません' : '🔒 まだ使えません') : gain > 0 ? `${Pj.icon} ${Pj.name}（${D.name} +${fmt(gain)}）` : `${Pj.name}には、${F.name}をもっと集める（今 ${fmt(A)} / ${fmt(this.nextNeed(j))}）`;
+                txt = !can ? (s.chal ? 'チャレンジ中はできません' : '🔒 まだ使えません') : gain > 0 ? `${Pj.icon} ${Pj.name}（${D.name} +${fmt(gain)}）` : `${Pj.name}には、${F.name}をもっと集める（今 ${fmt(A)} / ${fmt(this.nextNeed(j))}）`;
             }
             head.appendChild(mk('div', 'if-ten-need', need));
-            if (!s.chal) { const gl = mk('div', 'if-gate'); gl.appendChild(mk('b', '', `🚧 ${Pj.name}の関所`)); this.gates(j).forEach(q => { const okq = q.cur >= q.need; gl.appendChild(mk('div', 'if-gate-row' + (okq ? ' ok' : ''), `${okq ? '✅' : '⬜'} ${q.t} ${fmt(Math.min(q.cur, q.need))} / ${fmt(q.need)}`)); }); head.appendChild(gl); }
-            { const e = mk('div', 'if-ten-need if-hard', `📈 むずかしさ ×${HARD[j]}（段が上がるほど むずかしい: 段の数²。${Pj.name}を何回しても変わらない）`); e.dataset.hard = j; head.appendChild(e); }
+            head.appendChild(this.uqBox(j, mk));
             const rb = mk('button', 'bg-big ' + ['if-rebirth', 'if-tenchi', 'if-sousei', 'if-cosmos', 'if-cosmos', 'if-cosmos'][j], txt); rb.id = Pj.btn; rb.dataset.pres = j; rb.disabled = !(gain > 0 && can);
             P.append(head, rb, mk('div', 'if-sub', D.title + (this.layerOff(T) ? '　⛔ チャレンジのしばりで、今は力がない' : '')));
             const g = mk('div', 'if-tree');
@@ -1531,7 +1617,7 @@ ${first ? `ごほうび: ${c.reward}（ずっと）` : '（ごほうびはもう
     IF.ACH_LIST = ACH;
     IF.B = { Big, isBig, lg, fromL, add: bAdd, sub: bSub, mul: bMul, cmp: bCmp, revive: bRevive, fmt }; // 🔢 大きな数（テスト・debug 用）
     IF.LEAF_TIER = LEAF_TIER;
-    IF.DATA = { EXT_NODES, ROAD_LEN, HARD, PRODUCERS, STREE, ROADS, LAYERS, INF: LAYERS, ORDER, PRES, RESEARCH, RUPS, LEAF_ALL, ROOT_COST, ROAD_COST, ROAD_MAX, CHALLENGES, EVENTS, KIND }; // 🛠 テスト・バランス調べ用
+    IF.DATA = { EXT_NODES, ROAD_LEN, SKY, STARS, PLANETS, RESO, UQ, PRODUCERS, STREE, ROADS, LAYERS, INF: LAYERS, ORDER, PRES, RESEARCH, RUPS, LEAF_ALL, ROOT_COST, ROAD_COST, ROAD_MAX, CHALLENGES, EVENTS, KIND }; // 🛠 テスト・バランス調べ用
     IF.achUnlocked = function () { if (!this.s) this.load(); return this.s.ach || {}; };
     window.IdleFarm = IF;
 })();

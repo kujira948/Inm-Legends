@@ -2417,10 +2417,14 @@ x-ict { display: none !important; }
 .if-bigperk { background: #2a2414; border-color: #b8962b; }
 .if-bigperk.got { background: #3d3410; border-color: #ffd700; }
 .if-ten-need { font-size: 0.75rem; color: #ffb3b3; margin-top: 2px; }
-.if-gate { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.25); font-size: 0.78rem; display: flex; flex-direction: column; gap: 2px; }
-.if-gate b { color: #ffd98a; }
-.if-gate-row { color: #c9b9a0; }
-.if-gate-row.ok { color: #9fe0a8; }
+.if-uniq { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.25); font-size: 0.78rem; display: flex; flex-direction: column; gap: 4px; }
+.if-uniq b { color: #ffd98a; }
+.if-uq-note { color: #c9b9a0; }
+.if-uq-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.if-uq-btn { font-size: 0.75rem; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: #f3ead8; }
+.if-uq-btn.on { border-color: #ffd98a; background: rgba(255, 217, 138, 0.22); }
+.if-uq-btn:disabled { opacity: 0.55; }
+.if-uq-btn.on:disabled { opacity: 1; }
 
 /* 🛠 デバッグ（管理者だけ） */
 .dbg-fab { position: fixed; left: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); z-index: 8990; width: 48px; height: 48px; border-radius: 50%; background: #3a2a10; border: 2px solid #ffb347; color: #fff; font-size: 1.2rem; padding: 0; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); }

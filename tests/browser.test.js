@@ -916,14 +916,14 @@ module.exports = async function browserTest() {
             st.enemies = [b]; const hp1 = b.hp; Object.keys(b.skT).forEach(k => { b.skT[k] = 99; }); T.update(0.5); out.noAim = b.hp === hp1;
             T.draw && T.draw(); T.close(); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
           ok(/^\{/.test(r) && !/false/.test(r), 'キングディフェンス: 中ボス・ボスの特殊能力（👻 透明化で攻撃を受けない・ねらわれない／🎲 属性チェンジ／💥 ユニット破壊・★2以上は★がへる）' + r); }
-        await A(`TowerDefense.close(); localStorage.removeItem('inamu_idle'); IdleFarm.open(); IdleFarm._noGate = true; 1`); // 🚧 関所は 下の 関所のテストだけで しらべる
+        await A(`TowerDefense.close(); localStorage.removeItem('inamu_idle'); IdleFarm.open(); 1`);
         await A(`(() => { const r = IdleFarm.el.scene.getBoundingClientRect(); for (let i = 0; i < 20; i++) IdleFarm.tap(r.left + 50, r.top + 50); IdleFarm.buy(0); })(); 1`);
         ok(await A(`IdleFarm.s.owned[0] === 1 && IdleFarm.rps() > 0`), '放置農園: タップしてお米をため、働き手を雇える');
         ok(await A(`(() => { const F = IdleFarm; Object.assign(F.s, { rice: 5e9, total: 5e10, owned: [50, 40, 30, 20, 10, 5, 2, 0, 0, 0], seeds: 4000, spent: 10, rebirths: 6 }); F.tick();
             F.startResearch('prod'); F.s.resCur.end = Date.now() - 1; F.tick(); const res = F.s.res.prod === 1;
             const keep = F.s.owned[0]; F.askChallenge('c4'); document.querySelector('#if-dialog-body button').click(); const fresh = F.s.chal === 'c4' && F.s.rice === 0;
             F.s.rice = 1e9; F.buyN = 0; F.buy(0); const cap = F.s.owned[0] === 10; F.s.total = 2e7; F.tick(); const won = !!F.s.chals.c4 && !F.s.chal && F.s.owned[0] === keep; F.el.dialog.hidden = true;
-            F.askTenchi(); const ten = F.s.ears === 5 && F.s.seeds === 0 && F.s.res.prod === 1 && F.s.tenchis === 1;
+            const e0 = F.gainOf(1); F.askTenchi(); const ten = e0 > 5 && F.s.ears === e0 && F.s.seeds === 0 && F.s.res.prod === 1 && F.s.tenchis === 1;
             F.s.auto.reb = true; F.s.lastReb = 1; F.s.auto.rebP = 10; F.s.total = 1e11; F.tick(); const reb = F.s.rebirths === 7 && F.s.seeds > 0;
             return res && fresh && cap && won && ten && reb; })()`), '農園: 研究・チャレンジ（終わると前の農園にもどる）・天地返し・自動で転生');
         {
@@ -935,9 +935,9 @@ module.exports = async function browserTest() {
                 Object.assign(s, { tenchis: 3, ears: 1450, earsSpent: 50 }); F.tick(); const g = F.gemsAvailable(); F.doSousei(g); out.sousei = g >= 2 && F.s.gems === g && F.s.ears === 0 && F.s.souseis === 1 && F.s.res.prod === 1;
                 F.spawnGolden(); out.gold = Math.abs(F.golden.v - 3.2 * Math.min(innerWidth - 16, 1000) / 11) < 0.01 && F.golden.y >= 70 && F.golden.y <= innerHeight; F.catchGolden();
                 // 種もみの強化は何回でも・値段が上がる（20こ・どの段も20こ）
-                s = F.s; s.seeds = 1000; const c1 = s.seeds; F.buyLay('S:sd_harvest'); const p1 = c1 - s.seeds; F.buyLay('S:sd_harvest'); const p2 = c1 - s.seeds - p1; out.perk = F.lv('S', 'sd_harvest') === 2 && p1 === 100 && p2 === 155 && F.DATA.ORDER.every(T => F.DATA.LAYERS[T].items.length === 20);
+                s = F.s; s.seeds = 1000; const c1 = s.seeds; F.buyLay('S:sd_harvest'); const p1 = c1 - s.seeds; F.buyLay('S:sd_harvest'); const p2 = c1 - s.seeds - p1; out.perk = F.lv('S', 'sd_harvest') === 2 && p1 === 300 && p2 === 495 && F.DATA.ORDER.every(T => F.DATA.LAYERS[T].items.length === 20);
                 // 天地返しは種もみを合わせて1000から（900では0）・何回しても必要な量は同じ・📈 段ごとに 段の数² 倍（天地返し ×4・創世 ×9）
-                Object.assign(s, { seeds: 900, spent: 0, tenchis: 0 }); const e9 = F.earsRaw(); Object.assign(s, { seeds: 1600 }); const e0 = F.earsRaw(); s.tenchis = 5; const e1 = F.earsRaw(); out.expo = e9 === 0 && e0 === Math.floor(Math.pow(1600 / 400, 0.7)) && e1 === e0 && F.tenchiBase() === 400 && F.soushiBase() === 450;
+                Object.assign(s, { seeds: 900, spent: 0, tenchis: 0 }); const e9 = F.earsRaw(); Object.assign(s, { seeds: 1600 }); const e0 = F.earsRaw(); s.tenchis = 5; const e1 = F.earsRaw(); out.expo = e9 === 0 && e0 === Math.floor(Math.pow(1600 / 100, 0.7)) && e1 === e0 && F.tenchiBase() === 100 && F.soushiBase() === 50;
                 // チャレンジ中はキメラが来ない・追加のチャレンジ（タップできない）
                 F.askChallenge('c6'); document.querySelector('#if-dialog-body button').click(); F.spawnGolden(); F.update(0.016); const k0 = s.clicks; F._taps = []; F.tap(5, 5);
                 out.chal = !F.golden && F.s.chal === 'c6' && F.s.clicks === k0 && F.s.rice >= 500 && document.querySelectorAll('.if-chal').length >= 0; F.endChallenge(false); F.tab = 'chal'; F.renderPanel(true); out.chal = out.chal && document.querySelectorAll('.if-chal').length >= 15;
@@ -953,7 +953,7 @@ module.exports = async function browserTest() {
                 // 種もみの強化を自動で
                 s.auto.perk = true; s.auto.skipP = { 'S:sd_pray': true }; F.tick(); out.autoPerk = s.seeds < 300 && Object.keys(s.infS).length >= 3 && !s.infS.sd_pray; s.auto.perk = false; s.auto.skipP = {};
                 // 📈 転生の必要量は何回しても同じ・段が上がるほど 段の数² 倍（放物線）
-                { const r0 = s.rebirths; s.rebirths = 0; const b0 = F.rebBase(); s.rebirths = 20; const b20 = F.rebBase(); s.rebirths = r0; out.reb = b0 === 1e10 && b20 === 1e10 && F.DATA.HARD.join() === '1,4,9,16,25,36'; }
+                { const r0 = s.rebirths; s.rebirths = 0; const b0 = F.rebBase(); s.rebirths = 20; const b20 = F.rebBase(); s.rebirths = r0; out.reb = b0 === 1e10 && b20 === 1e10 && F.DATA.UQ.length === 6; }
                 // 天地返しのチャレンジ: 種もみも最初から・転生できる・終わるともどる
                 const keepSeeds = s.seeds; F.askChallenge('t1'); document.querySelector('#if-dialog-body button').click(); s = F.s;
                 out.tier = s.chal === 't1' && s.seeds === 0 && F.canReb() && !F.canTen() && F.layerOff('S');
@@ -966,8 +966,8 @@ module.exports = async function browserTest() {
             ok(await A(`(() => { const F = IdleFarm, s = F.s, out = {}; const keepChal = s.chal; s.chal = null; F.nextEvent = Infinity; s.ev = null;
                 const m0 = F.allMultRaw(); F.startEvent('harvest'); out.ev = Math.abs(F.allMultRaw() / m0 - 3) < 0.01 && !!F.evNow(); s.ev = null;
                 const r0 = s.rice; F.startEvent('star'); out.star = s.rice >= r0; s.ev = null;
-                s.seeds = 1000; s.spent = s.spent || 0; s.infS = {}; F.bump(); const m1 = F.allMultRaw(); F.buyLay('S:sd_sun'); out.inf = F.lv('S', 'sd_sun') === 1 && s.seeds === 999 && Math.abs(F.allMultRaw() / m1 - 1.25) < 0.001;
-                s.gems = 5; s.infG = {}; F.bump(); F.buyLay('G:st_all'); out.infG = F.lv('G', 'st_all') === 1 && s.gems === 1;
+                s.seeds = 1000; s.spent = s.spent || 0; s.infS = {}; F.bump(); const m1 = F.allMultRaw(); F.buyLay('S:sd_sun'); out.inf = F.lv('S', 'sd_sun') === 1 && s.seeds === 997 && Math.abs(F.allMultRaw() / m1 - 1.2) < 0.001;
+                s.gems = 13; s.infG = {}; F.bump(); F.buyLay('G:st_all'); out.infG = F.lv('G', 'st_all') === 1 && s.gems === 1;
                 delete s.auto.tenP; s.souseis = Math.max(1, s.souseis || 0); F.tab = 'auto'; F.renderPanel(true); const b = document.querySelector('[data-pct="tenP:1"]'); if (b) b.click(); out.tenN = F.s.auto.tenP === 110;
                 s.chal = keepChal; return out; })()`).then(r => r.ev && r.star && r.inf && r.infG && r.tenN), '農園: イベント（大豊作で生産×3・流れ星）・転生の強化（種もみ・宝石）・自動化の数が null にならない');
             // 🦄 キメラが同時に・🤖 自動の転生は前回の○%（1回目はしない）・🌟 特別なスキル（研究を2つ同時に・研究の予約）
@@ -1000,8 +1000,8 @@ module.exports = async function browserTest() {
                 const m0 = F.allMult(); s.seeds += 1000; s.ears = (s.ears || 0) + 100; s.gems = (s.gems || 0) + 50; out.noBonus = Math.abs(F.allMult() - m0) < 1e-9;
                 Object.assign(s, { souseis: 3, gems: 1300, gemsSpent: 0, infG: { st_all: 2 }, infU: {} }); F.bump(); F.tick();
                 const g = F.kakeraAvailable(); F.tab = 'cosmos'; F.renderPanel(true); document.getElementById('if-btn-cosmos').click(); const n = F.s;
-                out.cosmos = g === 2 && n.kakera === 2 && n.cosmos === 1 && n.gems === 0 && !(n.infG || {}).st_all && n.souseis === 3;
-                const m1 = F.allMultRaw(); F.buyLay('U:co_prod'); out.uperk = F.lv('U', 'co_prod') === 1 && F.s.kakera === 1 && Math.abs(F.allMultRaw() / m1 - 11) < 0.01;
+                out.cosmos = g === 8 && n.kakera === 8 && n.cosmos === 1 && n.gems === 0 && !(n.infG || {}).st_all && n.souseis === 3;
+                const m1 = F.allMultRaw(); F.buyLay('U:co_prod'); out.uperk = F.lv('U', 'co_prod') === 1 && F.s.kakera === 5 && Math.abs(F.allMultRaw() / m1 - 9) < 0.01;
                 localStorage.setItem('inamu_idle', keep); F.load(); return out; })()`).then(r => r.noBonus && r.cosmos && r.uperk), '農園: 使わない種もみ・稲穂・宝石では強くならない・新宇宙（4段目の転生）で宇宙のかけら・宇宙の強化');
             // 🍀 スキルの6つの道（2026-12-04）: 道の最後は3つまで・振り直し・特別な力。🌀 次元越え・🕳 特異点。研究20こ・Lv100。数字は単位で
             ok(await A(`(() => { try { const F = IdleFarm, s = F.s, out = {}; const keep = JSON.stringify(s), keepT = localStorage.getItem('inamu_idle_tree'), keepL = localStorage.getItem('inamu_idle_leaf'); F.nextEvent = Infinity; s.ev = null; s.chal = null;
@@ -1023,10 +1023,10 @@ module.exports = async function browserTest() {
                 s.rup = { r_prod: 3 }; s.clickUps = 4; s.total = 1e14; F.doRebirth(F.seedGain(), true); out.hups = F.s !== s && F.s.rup.r_prod === 3 && F.s.clickUps === 4;
                 set([]);
                 let n = F.s; Object.assign(n, { cosmos: 10, kakera: 3e5, kakeraSpent: 0, infU: { co_prod: 5 }, gems: 7, crys: 0, crysAll: 0, dims: 0, sings: 0 }); F.bump();
-                out.dimOpen = F.unlocked('dim') && !F.unlocked('sing') && F.crysAvailable() === 1;
+                out.dimOpen = F.unlocked('dim') && !F.unlocked('sing') && F.crysAvailable() === 3;
                 F.tab = 'dim'; F.renderPanel(true); document.getElementById('if-btn-dim').click(); n = F.s;
-                out.dim = n.dims === 1 && n.crys === 1 && n.kakera === 0 && n.gems === 0 && !(n.infU || {}).co_prod && n.cosmos === 10;
-                Object.assign(n, { dims: 5, crys: 30000, crysSpent: 0 }); F.bump(); out.sing = F.unlocked('sing') && F.lightAvailable() === 2; F.doSing(F.lightAvailable()); out.sing = out.sing && F.s.sings === 1 && F.s.light === 2 && F.s.crys === 0;
+                out.dim = n.dims === 1 && n.crys === 3 && n.kakera === 0 && n.gems === 0 && !(n.infU || {}).co_prod && n.cosmos === 10;
+                Object.assign(n, { dims: 5, crys: 30000, crysSpent: 0 }); F.bump(); out.sing = F.unlocked('sing') && F.lightAvailable() === 6; F.doSing(F.lightAvailable()); out.sing = out.sing && F.s.sings === 1 && F.s.light === 6 && F.s.crys === 0;
                 F.s.seeds = 123456789; F.tab = 'seeds'; F.renderPanel(true); out.fmt = /1\.23億/.test(document.querySelector('.if-seed-big').textContent);
                 out.ach = F.ACH_LIST.length === 210 && new Set(F.ACH_LIST.map(a => a[0])).size === 210;
                 if (keepT === null) localStorage.removeItem('inamu_idle_tree'); else localStorage.setItem('inamu_idle_tree', keepT); F._tree = null;
@@ -1037,22 +1037,28 @@ module.exports = async function browserTest() {
                 s.chal = null; s.owned = s.owned.map(() => 0); s.owned[0] = 500; s.ups = {}; s.clickUps = 3;
                 const ids = F.upgrades(true).map(u => u.id); s.owned = s.owned.map(() => 0); const cp0 = F.clickPower(); s.ups.g_glove = true; const cp1 = F.clickPower();
                 const cheap = F.upgrades(true).find(u => u.id === 'click').cost === 25 * Math.pow(5, 3);
-                const rups = F.upgrades().filter(u => /^rup:/.test(u.id)).length === 6; s.rice = 1e4; const mr0 = F.allMultRaw(); F.buyUp('rup:r_prod'); const rup = rups && s.rup.r_prod === 1 && s.rice === 9000 && Math.abs(F.allMultRaw() / mr0 - 1.25) < 1e-9; s.rup = {};
+                const rups = F.upgrades().filter(u => /^rup:/.test(u.id)).length === 6; s.rice = 1e4; const mr0 = F.allMultRaw(); F.buyUp('rup:r_prod'); const rup = rups && s.rup.r_prod === 1 && s.rice === 9000 && Math.abs(F.allMultRaw() / mr0 - 1.2) < 1e-9; s.rup = {};
                 const o = JSON.parse(keep); Object.assign(s, { owned: o.owned, ups: o.ups, clickUps: o.clickUps, chal: o.chal });
                 return ids.includes('0:500') && ids.includes('0:250') && ids.includes('g_rain') && ids.includes('g_glove') && Math.abs(cp1 / cp0 - 2) < 0.2 && cheap && rup; })()`), '農園: 強化がふえた（働き手500人までの×2・生産・タップ・キメラ・♾ 何回でも買える強化）・タップの力アップが安くなった');
-            // 🚧 関所（2026-12-05）: 転生・天地返しなどは 通貨だけでは できない。関所を ぜんぶ こえると できる・チャレンジ中は なし
+            // 🎁 段ごとのしくみ（2026-12-11）: 関所はなく、転生は通貨だけでできる。苗床・天気・星座・探査・共鳴・はじまりの木
             {
-                const r = await A(`(() => { try { const F = IdleFarm, out = {}; if (!F.isOpen()) F.open(); const keep = JSON.stringify(F.s); F._noGate = false; let s = F.s; s.chal = null;
-                    Object.assign(s, { total: 1e14, rup: {}, owned: s.owned.map(() => 0), seeds: 0, spent: 0, seedFree: 0 }); F.bump();
-                    out.reb0 = F.seedGain() > 0 && !F.canUp(0); F.tab = 'seeds'; F.renderPanel(true); const btn = document.getElementById('if-btn-rebirth');
-                    out.ui = document.querySelectorAll('.if-gate-row').length === 2 && btn.disabled && /関所/.test(btn.textContent);
-                    s.rup = { r_prod: 6, r_auto: 6 }; s.owned = s.owned.map((n, i) => i < 6 ? 1 : 0); out.reb1 = F.canUp(0);
-                    const r0 = s.rebirths || 0; F.askRebirth(); out.reb = F.s.rebirths === r0 + 1;
-                    s = F.s; Object.assign(s, { seeds: 5000, spent: 0, infS: {}, res: {}, chals: {} }); F.bump(); out.ten0 = F.gainOf(1) > 0 && !F.canUp(1) && F.gates(1).length === 4;
-                    const o = {}; F.DATA.LAYERS.S.items.forEach(x => { o[x.id] = 3; }); s.infS = o; s.res = { prod: 20 }; s.chals = { c1: 1, c2: 1, c3: 1 }; F.bump(); out.ten1 = F.canUp(1);
-                    s.chal = 'c1'; s.infS = {}; out.chalFree = F.gateOk(1); s.chal = null;
-                    F._noGate = true; localStorage.setItem('inamu_idle', keep); F.load(); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
-                ok(/^\{/.test(r) && !/false/.test(r), '農園: 🚧 関所 転生は 強化と働き手・天地返しから上は 下の段の強化を全部・研究・チャレンジ。こえないと できない ' + r);
+                const r = await A(`(() => { try { const F = IdleFarm, D = F.DATA, out = {}; if (!F.isOpen()) F.open(); const keep = JSON.stringify(F.s); let s = F.s; s.chal = null;
+                    Object.assign(s, { total: 1e14, rup: {}, owned: s.owned.map(() => 0), seeds: 0, spent: 0, seedFree: 0, rebirths: 0, tenchis: 0, souseis: 0, cosmos: 0, dims: 0, sings: 0, nae: null, sky: null, stars: 0, cons: {}, probe: null, reso: null, ring: 0, ringAt: 0 }); F.bump();
+                    out.reb0 = F.seedGain() > 0 && F.canUp(0) && !F.uqOn(0); F.tab = 'seeds'; F.renderPanel(true);
+                    out.lock = /苗床/.test(document.querySelector('.if-uniq').textContent) && /1回すると使える/.test(document.querySelector('.if-uniq').textContent) && !document.querySelector('.if-gate');
+                    F.askRebirth(); s = F.s; out.reb = s.rebirths === 1 && F.uqOn(0);
+                    s.owned[2] = 10; const r0 = F.rpsOf(2); out.nae = F.uqDo('nae', '2') && Math.abs(F.rpsOf(2) / r0 - 1) < 0.01; s.nae.t = Date.now() - 600000; out.nae10 = Math.abs(F.rpsOf(2) / r0 - 3) < 0.01;
+                    F.renderPanel(true); out.naeUi = document.querySelectorAll('.if-uniq [data-uq^="nae:"]').length === 10;
+                    s.tenchis = 1; F.bump(); const m0 = F.allMult(), t0 = F.clickPower(); out.sky = F.uqDo('sky', 'rain') && Math.abs(F.allMult() / m0 - 2) < 0.01 && !F.uqDo('sky', 'sun'); s.sky.at -= 61000; out.sky2 = F.uqDo('sky', 'sun') && Math.abs(F.allMult() / m0 - 0.7) < 0.01; s.sky = null;
+                    s.souseis = 1; s.stars = 2; F.bump(); const m1 = F.allMult(); out.star0 = !F.uqDo('star', 'c_cow'); s.stars = 9; out.star = F.uqDo('star', 'c_cow') && s.stars === 6 && Math.abs(F.allMult() / m1 - 2) < 0.01 && !F.uqDo('star', 'c_chim') && F.uqDo('star', 'c_ear') && s.stars === 0;
+                    s.starT = 599; F._stT = Date.now() - 2000; F.tick(); out.starTime = s.stars === 1;
+                    s.cosmos = 1; s.lastCos = 40; s.kakera = 0; out.probe = F.uqDo('probe', '1') && !F.uqDo('probe', '0') && !F.uqDo('take', '0'); s.probe.until = Date.now() - 1; out.take = F.uqDo('take', '0') && s.kakera === 10 && !s.probe;
+                    s.dims = 1; F.bump(); const g0 = F.goldenMult(); out.reso = F.uqDo('reso', 'gold') && Math.abs(F.goldenMult() / g0 - 2) < 0.01 && !F.uqDo('reso', 'prod'); s.dims = 2; out.reso2 = F.uqDo('reso', 'prod') && Math.abs(F.goldenMult() / g0 - 1) < 0.01; s.reso = null;
+                    s.sings = 1; F.bump(); const f0 = F.seedF(); out.ring = F.uqDo('water', '0') && !F.uqDo('water', '0') && s.ring === 1 && Math.abs(F.seedF() / f0 - 1.05) < 1e-6;
+                    F.tab = 'sing'; F.renderPanel(true); out.ringUi = /年輪 1/.test(document.querySelector('.if-uniq').textContent);
+                    out.texts = [...document.querySelectorAll('.if-uniq')].every(e => !/[（）()]/.test(e.textContent));
+                    localStorage.setItem('inamu_idle', keep); F.load(); return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+                ok(/^\{/.test(r) && !/false/.test(r), '農園: 🎁 関所なしで転生・段ごとのしくみ 苗床・天気・星座・探査・共鳴・はじまりの木 ' + r);
             }
             // 🔢 農園: e300 より先（2026-12-05 その3）・🗼 米の塔・お知らせは実績だけ
             {
@@ -1065,7 +1071,7 @@ module.exports = async function browserTest() {
                     F.tick(); F.checkAch(); out.tower = F.towerLv() >= 11 && F.towerMult() >= 2.1 && !!s.ach.x_tw0 && !!s.ach.x_tw2;
                     const o0 = s.owned[0]; F.buyN = 0; F.buy(0); out.buy = s.owned[0] === o0 + 1000 && B.isBig(s.rice);
                     const lv0 = (s.rup || {}).r_prod || 0; F.buyUp('rup:r_prod'); out.rup = s.rup.r_prod === lv0 + 1;
-                    s.rup.r_prod = 600; const u = F.upgrades(true).find(x => x.id === 'rup:r_prod'); out.rupCost = B.isBig(u.cost) && Math.abs(u.cost.l - (3 + 600 * Math.log10(4))) < 1;
+                    s.rup.r_prod = 600; const u = F.upgrades(true).find(x => x.id === 'rup:r_prod'); out.rupCost = B.isBig(u.cost) && Math.abs(u.cost.l - (3 + 600 * Math.log10(5))) < 1;
                     const r0 = s.rice.l; F.earn(1e20); out.earn = B.isBig(s.rice) && s.rice.l === r0 && !B.isBig(s.total);
                     F.save(); const raw = JSON.parse(localStorage.getItem('inamu_idle')); out.saved = typeof raw.rice === 'string' && /^e4/.test(raw.rice) && typeof raw.bestL === 'number';
                     F.load(); out.load = B.isBig(F.s.rice) && F.s.rice.l > 400 && F.towerLv() >= 11;
