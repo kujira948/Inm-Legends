@@ -421,7 +421,9 @@ module.exports = async function browserTest() {
                 const tabs = [...document.querySelectorAll('#dbg-popup .dbg-tabs button')].map(b => b.textContent);
                 out.tabs = tabs.length === 5 && tabs.some(t => t.includes('意見箱')) && tabs.some(t => t.includes('アンケート')) && !tabs.some(t => t.includes('この端末'));
                 Debug.onServer({ type: 'adm_res', ok: true, survey: [{ id: 'fun1', q: 'Q', max: 3, n: 2, count: { king: 2, deep: 1, farm: 0 }, recent: [{ name: 'A', picks: ['king', 'deep'], at: Date.now() }] }] }); Debug.tab = 'survey'; Debug.render();
-                const rows = [...document.querySelectorAll('#dbg-popup .dbg-svrow')]; out.svTab = rows.length === 3 && rows[0].textContent.includes('キング') && rows[0].querySelector('.dbg-svbar i').style.width === '100%' && rows[0].textContent.includes('100%'); Debug.tab = 'players';
+                const rows = [...document.querySelectorAll('#dbg-popup .dbg-svrow')]; out.svTab = rows.length === 3 && rows[0].textContent.includes('キング') && rows[0].querySelector('.dbg-svbar i').style.width === '100%' && rows[0].textContent.includes('100%');
+                Debug.fb = Array.from({ length: 40 }, (_, i) => ({ id: 'f' + i, name: 'N' + i, text: 'いけん'.repeat(30), cat: 'idea', at: Date.now() - i * 1000 })); Debug.tab = 'fb'; Debug.render(); const FL = () => document.querySelector('#dbg-popup .dbg-list'); FL().scrollTop = 400; const s0 = FL().scrollTop; Debug.fb = Debug.fb.slice(1); Debug.render(); out.fbScroll = s0 > 300 && Math.abs(FL().scrollTop - s0) < 5; // 2026-12-10 消しても上へ飛ばない
+                Debug.tab = 'players';
                 out.denied = /権限がありません/.test(document.querySelector('#dbg-popup .dbg-note').textContent);
                 Debug.close(); Debug.onServer({ type: 'adm_role', role: null });
                 // チャットを消す知らせ・長すぎるチャット

@@ -84,7 +84,7 @@
         },
         close() { if (this.box) this.box.classList.add('hidden'); },
         render() {
-            const B = this.box.querySelector('.hub-popup-body'); B.innerHTML = '';
+            const B = this.box.querySelector('.hub-popup-body'), same = this._rtab === this.tab, sc = same ? [B.scrollTop].concat([...B.querySelectorAll('.dbg-list')].map(x => x.scrollTop)) : null; B.innerHTML = ''; this._rtab = this.tab; // 2026-12-10「意見を消すと一番上に飛ぶ」: 同じタブなら、スクロールの位置を残す
             const who = mk('div', 'dbg-who', `あなたは「${ROLE_JP[this.isAdmin() ? 'owner' : this.role] || '？'}」`);
             // 🏆 自分をランキングに出すか（2026-12-02: 権限のある人は、ふつうは出ない）
             const rs = this.data && this.data.rankSelf === 'show';
@@ -101,6 +101,7 @@
             else if (this.tab === 'survey') this.renderSurvey(body);
             else this.renderLocal(body);
             B.appendChild(mk('div', 'dbg-note' + (/^⚠/.test(this.note) ? ' bad' : ''), this.note || 'ボタンを押すと、サーバーに頼みます'));
+            if (sc) { B.scrollTop = sc[0]; B.querySelectorAll('.dbg-list').forEach((x, i) => { x.scrollTop = sc[i + 1] || 0; }); }
         },
         btn(label, fn, cls) { const b = mk('button', 'dbg-btn' + (cls ? ' ' + cls : ''), label); b.onclick = e => { e.stopPropagation(); try { fn(); } catch (er) { this.say('⚠ ' + er.message, true); } }; return b; },
         renderPlayers(P) {
