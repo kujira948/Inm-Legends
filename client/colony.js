@@ -1636,6 +1636,18 @@
             if (!pa) { if (p.job && p.job.key) { this.bad = this.bad || {}; this.bad[p.job.key] = Date.now() + 8000; } if (p.cmd && p.cmd.k !== 'hold') { this.flash(`${p.name}: そこへは行けない`); p.cmd = null; } p.think = p.job && ['meet', 'camp'].includes(p.job.k) ? 4 : 1; p.job = null; return false; }
             p.path = pa; return pa.length === 0;
         },
+        // 🚩 夜に 集まる マス（2026-12-10「家に帰るのに みんな その場で 止まる」）: 旗の まわりが 畑・罠・寝床で うまると、行ける マスが なく、
+        //   考えなおしを くりかえして 動かなかった。この人が 行ける マスが あるまで 広げる。どこにも なければ null（その場で 待つ）
+        campGoal(p, cx, cy, lo, hi) {
+            const r = this.regAt(p.x, p.y), a = this.regs().a, ok = (x, y) => inb(x, y) && this.walk(x, y) && !this.occ[idx(x, y)];
+            const d = (x, y) => Math.max(Math.abs(x - cx), Math.abs(y - cy)), mk = R => (x, y) => { const k = d(x, y); return k >= lo && k <= R && ok(x, y); };
+            for (const add of [0, 2, 5, 9, 16, 30]) {
+                const R = hi + add; let hit = false;
+                for (let y = cy - R; y <= cy + R && !hit; y++) for (let x = cx - R; x <= cx + R; x++) if (d(x, y) >= lo && ok(x, y) && (!r || a[idx(x, y)] === r)) { hit = true; break; }
+                if (hit) return mk(R);
+            }
+            return null;
+        },
         freeNear(x, y) { for (let r = 1; r <= 6; r++) { let best = null; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const nx = x + dx, ny = y + dy; if (inb(nx, ny) && this.walk(nx, ny)) { const d = dx * dx + dy * dy; if (!best || d < best[2]) best = [nx, ny, d]; } } if (best) return best; } return null; },
         at(p, set) { return set.has(idx(Math.floor(p.x), Math.floor(p.y))); },
         swim(p) { const x = Math.floor(p.x), y = Math.floor(p.y); return inb(x, y) && this.st.ter[idx(x, y)] === T_WATER && !this.occ[idx(x, y)]; }, // 🌊 泳いでいる
@@ -1849,7 +1861,7 @@
                     if (p.hp >= this.maxHp(p) && !j.night) { if (p.cmd && p.cmd.k === 'sleep') { p.cmd = null; this.flash(`${p.name}: 体力は満タン`); } return done(); }
                     const b = j.b && this.bmap.get(j.b);
                     if (j.b && !b) { j.b = 0; return; } // 寝床がなくなった → その場で休む
-                    if (b) { const [w, h] = this.dims(b), on = (x, y) => x >= b.x && x < b.x + w && y >= b.y && y < b.y + h; if (!on(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, on, b.x, b.y)) return; } }
+                    if (b) { const [w, h] = this.dims(b), on = (x, y) => x >= b.x && x < b.x + w && y >= b.y && y < b.y + h; if (!on(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, on, b.x, b.y)) { if (j.night && !p.job && !p.cmd) { p.job = { k: 'camp' }; p.think = 0; } return; } } } // 寝床へ 行けない 夜は 旗へ
                     p.sleeping = true; p.restBed = b ? b.id : 0; p.working = false; p.path = null; p.shelter = !!j.night;
                     return;
                 }
@@ -1899,19 +1911,19 @@
                 }
                 case 'camp': { // 🚩 夜: 旗の まわり（2マス）に 集まって 少し 待つ（2秒ごとに また 考える）
                     const c = this.core(); if (!c || !this.isNight()) return done();
-                    let g = (x, y) => Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) <= (j.arm ? 3 : 2) && this.walk(x, y) && !this.occ[idx(x, y)], face = c.x + 0.5;
-                    if (!j.arm) { const F = this.fireAt(); if (F) { const R2 = st.ppl.filter(q => q.job && q.job.k === 'camp' && !q.job.arm).length > 7 ? 2 : 1; g = (x, y) => { const d = Math.max(Math.abs(x - F.x), Math.abs(y - F.y)); return d >= 1 && d <= R2 && this.walk(x, y) && !this.occ[idx(x, y)]; }; face = F.x + 0.5; } } // 🔥 たき火を かこむ
+                    let g = this.campGoal(p, c.x, c.y, 0, j.arm ? 3 : 2), face = c.x + 0.5;
+                    if (!j.arm) { const F = this.fireAt(); if (F) { const R2 = st.ppl.filter(q => q.job && q.job.k === 'camp' && !q.job.arm).length > 7 ? 2 : 1; g = this.campGoal(p, F.x, F.y, 1, R2); face = F.x + 0.5; } } // 🔥 たき火を かこむ
                     if (j.arm && st.mons.length) { // ⚔ 敵が 来たら 敵の 方を 向いて 横 1列に ならぶ（弓の 人が 前で うてる）
                         let m0 = null; for (const m of st.mons) { const d = Math.hypot(m.x - c.x, m.y - c.y); if (m.hp > 0 && (!m0 || d < m0.d)) m0 = { m, d }; }
                         if (m0 && m0.d < 24) {
                             // 考えなおしている 一瞬の 人も 数える（ぬくと 番号が ずれて 同じ マスに 2人 立つ）
                             const Ls = st.ppl.filter(q => !q.down && (q.job ? q.job.k === 'camp' && q.job.arm : !q.cmd && !q.sleeping && q.eq.weapon && (q.fight || 'near') !== 'none')).sort((a, b) => a.id - b.id), k = Ls.indexOf(p), n = Ls.length, a = Math.round(Math.atan2(m0.m.y - c.y - 0.5, m0.m.x - c.x - 0.5) / (Math.PI / 8)) * (Math.PI / 8); // 向きは16方向にそろえる（敵が少し動くたびに四捨五入が変わって、2人が同じマスに立つのを防ぐ）
                             const lx = Math.round(c.x + 0.5 + Math.cos(a) * 2.6 - Math.sin(a) * (k - (n - 1) / 2) - 0.499), ly = Math.round(c.y + 0.5 + Math.sin(a) * 2.6 + Math.cos(a) * (k - (n - 1) / 2) - 0.499);
-                            g = (x, y) => Math.max(Math.abs(x - lx), Math.abs(y - ly)) <= (this.walk(lx, ly) && !this.occ[idx(lx, ly)] ? 0 : 1) && this.walk(x, y) && !this.occ[idx(x, y)]; face = m0.m.x; j.line = true;
+                            g = this.walk(lx, ly) && !this.occ[idx(lx, ly)] ? this.campGoal(p, lx, ly, 0, 0) : this.campGoal(p, lx, ly, 0, 1); face = m0.m.x; j.line = true;
                             if (n >= 2 && this._rally !== st.day) { this._rally = st.day; this.say = { text: '⚔ 横に ならべ！', col: '#ff5a6e', t: 2.5 }; }
                         }
                     }
-                    if (!g(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, g, c.x, c.y)) return; }
+                    if (g && !g(Math.floor(p.x), Math.floor(p.y))) { if (!this.goTo(p, g, c.x, c.y)) return; }
                     p.face = face < p.x ? -1 : 1; j.t = (j.t || 0) + dt; if (j.t >= (j.arm ? 2 : 6)) done(); // 戦える人は 2秒ごと・たき火の 人は 6秒ごとに 考えなおす
                     return;
                 }

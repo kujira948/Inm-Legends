@@ -1129,6 +1129,22 @@ module.exports = async function browserTest() {
                 return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
             ok(/^\{/.test(r) && !/false/.test(r), '🛡 いなむ～: マップ 144・旗・夜は 家の 寝床の 人は 家で 朝まで 寝る・ない人は 旗に 集まる・👾は 外の 人と 家を ねらう・みんな たおれたら 終わり ' + r);
         }
+        { // 🚩 旗の まわりが 罠で うまっても、夜は 止まらずに 近くへ 集まる（2026-12-10）
+            const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony'); C.open(true); C.el.dialog.hidden = true; C.REPORT = false; const st = C.st, c = C.core(), D = C.DATA, out = {};
+                while (st.ppl.length < 8) C.addPerson(c.x + 0.5 + (st.ppl.length % 4) * 3 - 6, c.y + 9.5 + Math.floor(st.ppl.length / 4) * 2);
+                st.ppl.forEach(p => { p.eq.weapon = null; p.bed = 0; }); const ab = C.assignBeds; C.assignBeds = () => {};
+                for (let y = c.y - 5; y <= c.y + 5; y++) for (let x = c.x - 5; x <= c.x + 5; x++) C.place('trap', x, y);
+                st.blds.forEach(b => { if (b.type === 'trap') { b.done = true; b.hp = b.maxHp; } }); C.rebuildOcc(); C.accCache = new Map();
+                const p0 = st.ppl.map(p => [p.x, p.y]); st.t = D.DAY - 3; for (let i = 0; i < 40; i++) C.step(0.1); st.spawnQ = [];
+                for (let i = 0; i < 200; i++) C.step(0.1);
+                const dist = p => Math.max(Math.abs(Math.floor(p.x) - c.x), Math.abs(Math.floor(p.y) - c.y));
+                out.moved = st.ppl.filter((p, i) => Math.hypot(p.x - p0[i][0], p.y - p0[i][1]) > 1).length >= 5;
+                out.near = st.ppl.every(p => dist(p) <= 9) || st.ppl.map(dist).join(',');
+                out.goal = typeof C.campGoal(st.ppl[0], c.x, c.y, 0, 2) === 'function';
+                C.assignBeds = ab; C.close(); if (keep === null) localStorage.removeItem('inamu_colony'); else localStorage.setItem('inamu_colony', keep);
+                return JSON.stringify(out); } catch (e) { return 'ERR ' + e.stack; } })()`);
+            ok(/^\{/.test(r) && !/false|"near":"/.test(r), '🚩 いなむ～: 旗の まわりが うまっても 夜は 近くへ 集まる ' + r);
+        }
         // 📣 いなむ～: 司令官・班（帽子の 色・班長と 同じ 仕事・後ろに ならんで 歩く）・📜 朝の 報告（時間を 止める・⭐で くせが 変わる）（2026-12-07）
         {
             const r = await A(`(() => { try { const C = Colony, keep = localStorage.getItem('inamu_colony'); localStorage.removeItem('inamu_colony_mind'); C.open(true); C.el.dialog.hidden = true; const st = C.st, c = C.core(), out = {}, D = Colony.DATA, N = D.N;
